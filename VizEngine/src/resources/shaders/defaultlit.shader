@@ -336,7 +336,8 @@ void main()
     if (u_UseAlbedoTexture)
     {
         vec4 texColor = texture(u_AlbedoTexture, v_TexCoords);
-        albedo = texColor.rgb * u_Albedo;  // Multiply texture with tint color
+        // sRGB decode: colour textures are stored gamma-encoded and uploaded as GL_RGBA8, and the tone-mapping pass gamma-encodes again
+        albedo = pow(texColor.rgb, vec3(2.2)) * u_Albedo;
     }
     
     // Metallic-roughness: glTF packs roughness in G and metalness in B, each a multiplier on the scalar factor
