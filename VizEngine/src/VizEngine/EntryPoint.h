@@ -3,8 +3,6 @@
 
 #pragma once
 
-#ifdef VP_PLATFORM_WINDOWS
-
 #include "Engine.h"
 #include "Application.h"  // For CreateApplication declaration
 
@@ -18,5 +16,3 @@ int main()
 
 	return 0;
 }
-
-#endif
