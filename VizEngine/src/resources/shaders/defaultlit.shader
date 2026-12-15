@@ -74,6 +74,12 @@ uniform bool u_UseAlbedoTexture;
 uniform sampler2D u_NormalTexture;
 uniform bool u_UseNormalMap;
 
+// glTF material maps: roughness in G and metalness in B scale u_Roughness and u_Metallic, occlusion in R scales u_AO
+uniform sampler2D u_MetallicRoughnessTexture;
+uniform bool u_UseMetallicRoughnessTexture;
+uniform sampler2D u_AOTexture;
+uniform bool u_UseAOTexture;
+
 // ============================================================================
 // Camera
 // ============================================================================
@@ -333,11 +339,24 @@ void main()
         albedo = texColor.rgb * u_Albedo;  // Multiply texture with tint color
     }
     
+    // Metallic-roughness: glTF packs roughness in G and metalness in B, each a multiplier on the scalar factor
+    float metallic = u_Metallic;
+    float roughness = u_Roughness;
+    if (u_UseMetallicRoughnessTexture)
+    {
+        vec3 mr = texture(u_MetallicRoughnessTexture, v_TexCoords).rgb;
+        roughness *= mr.g;
+        metallic *= mr.b;
+    }
+    float ao = u_AO;
+    if (u_UseAOTexture)
+        ao *= texture(u_AOTexture, v_TexCoords).r;
+
     // Calculate F0 (base reflectivity)
     // Dielectrics: 0.04 (approximately 4% reflectivity)
     // Metals: use albedo as F0 (tinted reflections)
     vec3 F0 = vec3(0.04);
-    F0 = mix(F0, albedo, u_Metallic);
+    F0 = mix(F0, albedo, metallic);
     
     // Accumulate radiance from all lights
     vec3 Lo = vec3(0.0);
@@ -366,14 +385,14 @@ void main()
         // ====================================================================
         
         // D: Normal Distribution Function (microfacet alignment)
-        float D = DistributionGGX(N, H, u_Roughness);
+        float D = DistributionGGX(N, H, roughness);
         
         // F: Fresnel (angle-dependent reflectivity)
         float cosTheta = max(dot(H, V), 0.0);
         vec3 F = FresnelSchlick(cosTheta, F0);
         
         // G: Geometry (self-shadowing/masking)
-        float G = GeometrySmith(N, V, L, u_Roughness);
+        float G = GeometrySmith(N, V, L, roughness);
         
         // Specular BRDF: (D * F * G) / (4 * NdotV * NdotL)
         vec3 numerator = D * F * G;
@@ -392,7 +411,7 @@ void main()
         vec3 kD = vec3(1.0) - kS;
         
         // Metals have no diffuse (all energy goes to specular)
-        kD *= (1.0 - u_Metallic);
+        kD *= (1.0 - metallic);
         
         // Lambertian diffuse: albedo / π
         vec3 diffuse = kD * albedo / PI;
@@ -416,10 +435,10 @@ void main()
         vec3 radiance = u_DirLightColor;
         
         // Cook-Torrance BRDF (same as point lights)
-        float D = DistributionGGX(N, H, u_Roughness);
+        float D = DistributionGGX(N, H, roughness);
         float cosTheta = max(dot(H, V), 0.0);
         vec3 F = FresnelSchlick(cosTheta, F0);
-        float G = GeometrySmith(N, V, L, u_Roughness);
+        float G = GeometrySmith(N, V, L, roughness);
         
         vec3 numerator = D * F * G;
         float NdotV = max(dot(N, V), 0.0);
@@ -428,7 +447,7 @@ void main()
         vec3 specular = numerator / denominator;
         
         vec3 kS = F;
-        vec3 kD = (vec3(1.0) - kS) * (1.0 - u_Metallic);
+        vec3 kD = (vec3(1.0) - kS) * (1.0 - metallic);
         vec3 diffuse = kD * albedo / PI;
         
         // Calculate shadow for directional light
@@ -447,8 +466,8 @@ void main()
     {
         // ----- Diffuse IBL -----
         // Use Fresnel with roughness for IBL to account for surface roughness
-        vec3 kS_IBL = FresnelSchlickRoughness(max(dot(N, V), 0.0), F0, u_Roughness);
-        vec3 kD_IBL = (vec3(1.0) - kS_IBL) * (1.0 - u_Metallic);
+        vec3 kS_IBL = FresnelSchlickRoughness(max(dot(N, V), 0.0), F0, roughness);
+        vec3 kD_IBL = (vec3(1.0) - kS_IBL) * (1.0 - metallic);
 
         // Sample irradiance with lower hemisphere fallback
         vec3 irradiance = SampleIrradianceWithFallback(u_IrradianceMap, N);
@@ -458,11 +477,11 @@ void main()
         vec3 R = reflect(-V, N);
 
         // Sample pre-filtered environment
-        float mipLevel = u_Roughness * u_MaxReflectionLOD;
+        float mipLevel = roughness * u_MaxReflectionLOD;
         vec3 prefilteredColor = SampleEnvironmentWithFallback(u_PrefilteredMap, R, mipLevel);
 
         // Look up BRDF integration
-        vec2 envBRDF = texture(u_BRDF_LUT, vec2(max(dot(N, V), 0.0), u_Roughness)).rg;
+        vec2 envBRDF = texture(u_BRDF_LUT, vec2(max(dot(N, V), 0.0), roughness)).rg;
 
         // Reconstruct specular: F0 * scale + bias
         vec3 specularIBL = prefilteredColor * (F0 * envBRDF.x + envBRDF.y);
@@ -470,17 +489,17 @@ void main()
         // ----- Minimum Metallic Reflection Floor -----
         // For highly metallic surfaces, ensure a minimum reflection based on the fallback color
         // This prevents pure black even when environment and BRDF combine to near-zero
-        float metallicFactor = u_Metallic * (1.0 - u_Roughness);  // Strongest for shiny metals
+        float metallicFactor = metallic * (1.0 - roughness);  // Strongest for shiny metals
         vec3 minReflection = u_LowerHemisphereColor * F0 * metallicFactor * u_LowerHemisphereIntensity;
         specularIBL = max(specularIBL, minReflection);
 
         // ----- Combine -----
-        ambient = (kD_IBL * diffuseIBL + specularIBL) * u_AO * u_IBLIntensity;
+        ambient = (kD_IBL * diffuseIBL + specularIBL) * ao * u_IBLIntensity;
     }
     else
     {
         // Fallback to simple ambient (Chapter 37 style)
-        ambient = vec3(0.03) * albedo * u_AO;
+        ambient = vec3(0.03) * albedo * ao;
     }
     
     vec3 color = ambient + Lo;

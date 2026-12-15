@@ -44,6 +44,11 @@ namespace VizEngine
 		float Metallic = 0.0f;                       // 0 = dielectric, 1 = metal
 		std::shared_ptr<Texture> TexturePtr;        // Optional albedo texture
 
+		// glTF material maps: each one left null falls back to the scalar or interpolated value above
+		std::shared_ptr<Texture> NormalTexturePtr;
+		std::shared_ptr<Texture> MetallicRoughnessTexturePtr;
+		std::shared_ptr<Texture> OcclusionTexturePtr;
+
 		// Material (Option 2: Material reference - production approach)
 		// When set, this takes precedence over direct properties above
 		std::shared_ptr<RenderMaterial> MaterialRef;

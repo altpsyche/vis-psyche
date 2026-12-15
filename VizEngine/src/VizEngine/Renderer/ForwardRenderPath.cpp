@@ -188,6 +188,11 @@ namespace VizEngine
 		else
 			material.SetAlbedoTexture(nullptr);
 
+		// Shared material: every map is set or cleared per object, or the previous object's map would leak onto this one
+		material.SetNormalTexture(obj.NormalTexturePtr);
+		material.SetMetallicRoughnessTexture(obj.MetallicRoughnessTexturePtr);
+		material.SetAOTexture(obj.OcclusionTexturePtr);
+
 		// Bind material: shader + textures + PBR uniform upload
 		material.Bind();
 

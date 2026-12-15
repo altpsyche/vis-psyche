@@ -66,6 +66,10 @@ public:
 				duckObj.Roughness = material.Roughness;
 				if (material.BaseColorTexture)
 					duckObj.TexturePtr = material.BaseColorTexture;
+				duckObj.Metallic = material.Metallic;
+				duckObj.NormalTexturePtr = material.NormalTexture;
+				duckObj.MetallicRoughnessTexturePtr = material.MetallicRoughnessTexture;
+				duckObj.OcclusionTexturePtr = material.OcclusionTexture;
 			}
 		}
 		else
