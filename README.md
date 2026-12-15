@@ -24,7 +24,7 @@ VizPsyche is an open-source 3D graphics engine written in modern C++20 using Ope
 The full documentation for VizPsyche is available as a submodule in `docs/vis-psyche-docs`. To clone it separately:
 
 ```bash
-git clone --recursive git@github.com:DiggingNebula8/vis-psyche-docs.git
+git clone --recursive git@github.com:altpsyche/vis-psyche-docs.git
 ```
 
 ---
