@@ -44,6 +44,7 @@ namespace VizEngine
 		// Depth function control
 		void SetDepthFunc(unsigned int func);  // GL_LESS, GL_LEQUAL, GL_ALWAYS, etc.
 		void SetDepthMask(bool write);         // Enable/disable depth writing
+		void SetColorMask(bool write);         // Enable/disable color writing
 
 		// Stencil testing
 		void EnableStencilTest();

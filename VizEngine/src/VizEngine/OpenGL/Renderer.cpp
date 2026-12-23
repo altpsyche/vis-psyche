@@ -93,6 +93,12 @@ namespace VizEngine
 		glDepthMask(write ? GL_TRUE : GL_FALSE);
 	}
 
+	void Renderer::SetColorMask(bool write)
+	{
+		const GLboolean w = write ? GL_TRUE : GL_FALSE;
+		glColorMask(w, w, w, w);
+	}
+
 	void Renderer::EnableStencilTest()
 	{
 		glEnable(GL_STENCIL_TEST);

@@ -289,56 +289,42 @@ namespace VizEngine
 		auto& obj = scene[static_cast<size_t>(m_SelectedObject)];
 		if (!obj.Active || !obj.MeshPtr) return;
 
-		// Pass 1: Fill stencil buffer
+		// Instanced objects get no outline: both passes place the mesh with u_Model, but an instanced
+		// object's transforms live in its instance buffer, so we would outline a mesh that is not there
+		if (obj.InstanceCount > 0) return;
+
+		// Pass 1: Fill stencil buffer only. The object is already on screen, so color and depth stay untouched
 		renderer.ClearStencil();
 		renderer.EnableStencilTest();
 		renderer.SetStencilFunc(GL_ALWAYS, 1, 0xFF);
 		renderer.SetStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
 		renderer.SetStencilMask(0xFF);
 		renderer.SetDepthFunc(GL_LEQUAL);
+		renderer.SetColorMask(false);
+		renderer.SetDepthMask(false);
 
-		// Re-render selected object to stencil (using PBR material)
+		// Same shader as the main pass, so the depth values match exactly and GL_LEQUAL passes.
+		// Only the matrices matter: the color it computes is masked out
 		if (m_PBRMaterial)
 		{
-			// Set PBR properties via material
-			m_PBRMaterial->SetAlbedo(glm::vec3(obj.Color));
-			m_PBRMaterial->SetAlpha(obj.Color.a);
-			m_PBRMaterial->SetMetallic(obj.Metallic);
-			m_PBRMaterial->SetRoughness(obj.Roughness);
-			m_PBRMaterial->SetAO(1.0f);
-
-			if (obj.TexturePtr)
-				m_PBRMaterial->SetAlbedoTexture(obj.TexturePtr);
-			else
-				m_PBRMaterial->SetAlbedoTexture(nullptr);
-
-			// Same maps as the forward pass, or the last drawn object's maps would show here
-			m_PBRMaterial->SetNormalTexture(obj.NormalTexturePtr);
-			m_PBRMaterial->SetMetallicRoughnessTexture(obj.MetallicRoughnessTexturePtr);
-			m_PBRMaterial->SetAOTexture(obj.OcclusionTexturePtr);
-
-			// Bind material (shader + textures + PBR uniforms)
-			m_PBRMaterial->Bind();
-
-			// Set matrices directly on shader (after Bind)
 			auto shader = m_PBRMaterial->GetShader();
+			shader->Bind();
 			shader->SetMatrix4fv("u_View", camera.GetViewMatrix());
 			shader->SetMatrix4fv("u_Projection", camera.GetProjectionMatrix());
-			glm::mat4 model = obj.ObjectTransform.GetModelMatrix();
-			glm::mat3 normalMatrix = glm::transpose(glm::inverse(glm::mat3(model)));
-			shader->SetMatrix4fv("u_Model", model);
-			shader->SetMatrix3fv("u_NormalMatrix", normalMatrix);
+			shader->SetMatrix4fv("u_Model", obj.ObjectTransform.GetModelMatrix());
 
 			obj.MeshPtr->Bind();
 			renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *shader);
 		}
 
+		renderer.SetColorMask(true);
 		renderer.SetDepthFunc(GL_LESS);
 
-		// Pass 2: Render scaled-up outline where stencil != 1
+		// Pass 2: Render scaled-up outline where stencil != 1 (blended, the outline color has an alpha)
 		renderer.SetStencilFunc(GL_NOTEQUAL, 1, 0xFF);
 		renderer.SetStencilMask(0x00);
-		renderer.SetDepthMask(false);
+		renderer.EnableBlending();
+		renderer.SetBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
 		m_OutlineShader->Bind();
 		m_OutlineShader->SetMatrix4fv("u_View", camera.GetViewMatrix());
@@ -355,6 +341,7 @@ namespace VizEngine
 		renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *m_OutlineShader);
 
 		// Restore state
+		renderer.DisableBlending();
 		renderer.SetDepthMask(true);
 		renderer.SetStencilMask(0xFF);
 		renderer.DisableStencilTest();
