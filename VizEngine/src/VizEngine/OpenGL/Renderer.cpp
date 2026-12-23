@@ -14,6 +14,12 @@ namespace VizEngine
 		glClear(GL_DEPTH_BUFFER_BIT);
 	}
 
+	void Renderer::ClearColor(const float clearColor[4])
+	{
+		glClearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3]);
+		glClear(GL_COLOR_BUFFER_BIT);
+	}
+
 	void Renderer::SetViewport(int x, int y, int width, int height)
 	{
 		glViewport(x, y, width, height);

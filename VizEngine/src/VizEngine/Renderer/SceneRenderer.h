@@ -2,6 +2,7 @@
 // Chapter 43: Central orchestrator for the rendering pipeline.
 // Composes shadow pass, render path, and post-processing into a single Render() call.
 // Chapter 44: Light ownership moved to LightManager (SSBO-backed, no fixed light cap).
+// Chapter 45: Optional depth/normal prepass before the main render path.
 
 #pragma once
 
@@ -13,6 +14,7 @@ namespace VizEngine
 {
 	class RenderPath;
 	class ShadowPass;
+	class DepthNormalPrepass;
 	class PostProcessPipeline;
 	class LightManager;
 	class Scene;
@@ -30,10 +32,12 @@ namespace VizEngine
 	/**
 	 * SceneRenderer orchestrates the full rendering pipeline:
 	 *   1. Shadow pass (shared)
-	 *   2. Main render path (Forward / Forward+ / Deferred)
-	 *   3. Skybox
-	 *   4. Stencil outlines
-	 *   5. Post-processing (Bloom -> Tone Mapping -> Color Grading)
+	 *   2. Depth/normal prepass (when the path or the application asks for it)
+	 *   3. Main render path (Forward / Forward+ / Deferred)
+	 *   4. Skybox
+	 *   5. Transparent objects
+	 *   6. Stencil outlines
+	 *   7. Post-processing (Bloom -> Tone Mapping -> Color Grading)
 	 *
 	 * SandboxApp creates a SceneRenderer and calls Render() each frame,
 	 * reducing the application to scene setup and UI code.
@@ -126,6 +130,12 @@ namespace VizEngine
 		// Shadow pass access
 		ShadowPass* GetShadowPass() { return m_ShadowPass.get(); }
 
+		// Depth/normal prepass (Chapter 45). It always runs for a path that needs it;
+		// this switch turns it on for the other paths too
+		void SetEnableDepthPrepass(bool enable) { m_EnableDepthPrepass = enable; }
+		bool GetEnableDepthPrepass() const { return m_EnableDepthPrepass; }
+		DepthNormalPrepass* GetDepthPrepass() { return m_DepthPrepass.get(); }
+
 		// HDR state
 		std::shared_ptr<Texture> GetHDRColorTexture() const { return m_HDRColorTexture; }
 		std::shared_ptr<Framebuffer> GetHDRFramebuffer() const { return m_HDRFramebuffer; }
@@ -139,6 +149,8 @@ namespace VizEngine
 		// Rendering pipeline components
 		std::unique_ptr<RenderPath> m_ActivePath;
 		std::unique_ptr<ShadowPass> m_ShadowPass;
+		std::unique_ptr<DepthNormalPrepass> m_DepthPrepass;  // Chapter 45
+		bool m_EnableDepthPrepass = false;
 		std::unique_ptr<PostProcessPipeline> m_PostProcess;
 
 		RenderPathType m_CurrentPathType = RenderPathType::Forward;

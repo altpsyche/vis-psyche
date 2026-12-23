@@ -4,6 +4,7 @@
 #include <VizEngine/Renderer/SceneRenderer.h>
 #include <VizEngine/Renderer/PostProcessPipeline.h>
 #include <VizEngine/Renderer/ShadowPass.h>
+#include <VizEngine/Renderer/DepthNormalPrepass.h>
 #include <VizEngine/Renderer/PBRMaterial.h>
 #include <VizEngine/OpenGL/Commons.h>
 #include <chrono>
@@ -817,6 +818,30 @@ public:
 		}
 
 		uiManager.EndWindow();
+
+		// =========================================================================
+		// Depth & Normal Prepass Panel (Chapter 45)
+		// =========================================================================
+		if (m_SceneRenderer)
+		{
+			uiManager.StartWindow("Depth Prepass");
+			bool enablePrepass = m_SceneRenderer->GetEnableDepthPrepass();
+			if (uiManager.Checkbox("Enable Depth Prepass", &enablePrepass))
+				m_SceneRenderer->SetEnableDepthPrepass(enablePrepass);
+
+			auto* prepass = m_SceneRenderer->GetDepthPrepass();
+			if (enablePrepass && prepass && prepass->IsValid())
+			{
+				auto normals = prepass->GetNormalTexture();
+				float aspect = static_cast<float>(normals->GetWidth()) / static_cast<float>(normals->GetHeight());
+				uiManager.Image(
+					reinterpret_cast<void*>(static_cast<uintptr_t>(normals->GetID())),
+					320.0f, 320.0f / aspect
+				);
+				uiManager.Text("World normals (negative components show black)");
+			}
+			uiManager.EndWindow();
+		}
 
 		// =========================================================================
 		// Render Path Debug (Chapter 43)

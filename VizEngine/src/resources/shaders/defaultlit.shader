@@ -21,6 +21,9 @@ uniform mat4 u_View;
 uniform mat4 u_Projection;
 uniform mat4 u_LightSpaceMatrix;  // Light's projection * view
 
+// Chapter 45: the depth prepass draws the same position, and its depth must match ours bit for bit
+invariant gl_Position;
+
 void main()
 {
     // Transform position to world space

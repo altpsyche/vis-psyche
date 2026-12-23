@@ -4,6 +4,7 @@
 #include "RenderPath.h"
 #include "ForwardRenderPath.h"
 #include "ShadowPass.h"
+#include "DepthNormalPrepass.h"
 #include "PostProcessPipeline.h"
 #include "PBRMaterial.h"
 #include "LightManager.h"
@@ -35,6 +36,9 @@ namespace VizEngine
 
 		// Create shadow pass
 		m_ShadowPass = std::make_unique<ShadowPass>(2048);
+
+		// Create depth/normal prepass (Chapter 45), it shares the depth texture of the HDR framebuffer
+		m_DepthPrepass = std::make_unique<DepthNormalPrepass>(width, height, m_HDRDepthTexture);
 
 		// Create post-processing pipeline
 		m_PostProcess = std::make_unique<PostProcessPipeline>(width, height);
@@ -70,25 +74,37 @@ namespace VizEngine
 		// =====================================================================
 		// 1. Shadow Pass (shared across all render paths)
 		// =====================================================================
+		// Without an instanced shader the main pass skips instanced objects, so no other pass may draw them
+		const bool drawInstanced = m_InstancedShader != nullptr;
+
 		ShadowData shadowData;
 		if (m_ShadowPass && m_ShadowPass->IsValid() && m_LightManager->HasDirectionalLight())
 		{
-			// Without an instanced shader the main pass skips instanced objects, so they must not cast shadows
-			const bool drawInstanced = m_InstancedShader != nullptr;
 			shadowData = m_ShadowPass->Process(scene, m_LightManager->GetDirectionalLight(), renderer, drawInstanced);
 		}
 
 		// =====================================================================
-		// 2. Main Render Path: opaque objects (polymorphic dispatch)
+		// 2. Depth/Normal Prepass (Chapter 45)
+		// =====================================================================
+		const bool pathReady = m_ActivePath && m_ActivePath->IsValid();
+		PrepassOutput prepassOutput;
+		if (pathReady && (m_EnableDepthPrepass || m_ActivePath->NeedsDepthPrepass())
+			&& m_DepthPrepass && m_DepthPrepass->IsValid())
+		{
+			prepassOutput = m_DepthPrepass->Process(scene, camera, renderer, drawInstanced);
+		}
+
+		// =====================================================================
+		// 3. Main Render Path: opaque objects (polymorphic dispatch)
 		// =====================================================================
 		RenderPassData passData;
-		const bool pathReady = m_ActivePath && m_ActivePath->IsValid();
 		if (pathReady)
 		{
 			passData.ScenePtr = &scene;
 			passData.CameraPtr = &camera;
 			passData.RendererPtr = &renderer;
 			passData.Shadow = shadowData;
+			passData.Prepass = prepassOutput.Valid ? &prepassOutput : nullptr;
 			passData.TargetFramebuffer = m_HDRFramebuffer;
 			passData.Material = m_PBRMaterial;
 			passData.DefaultLitShader = m_DefaultLitShader;
@@ -112,7 +128,7 @@ namespace VizEngine
 		m_HDRFramebuffer->Bind();
 
 		// =====================================================================
-		// 3. Skybox (after opaque so hidden sky is skipped, before transparent so glass blends over it)
+		// 4. Skybox (after opaque so hidden sky is skipped, before transparent so glass blends over it)
 		// =====================================================================
 		if (m_ShowSkybox && m_Skybox)
 		{
@@ -120,7 +136,7 @@ namespace VizEngine
 		}
 
 		// =====================================================================
-		// 4. Transparent objects (same render path, blended over opaque + skybox)
+		// 5. Transparent objects (same render path, blended over opaque + skybox)
 		// =====================================================================
 		if (pathReady)
 		{
@@ -128,7 +144,7 @@ namespace VizEngine
 		}
 
 		// =====================================================================
-		// 5. Stencil Outlines (rendered into HDR framebuffer)
+		// 6. Stencil Outlines (rendered into HDR framebuffer)
 		// =====================================================================
 		RenderStencilOutline(scene, camera, renderer);
 
@@ -136,7 +152,7 @@ namespace VizEngine
 		m_HDRFramebuffer->Unbind();
 
 		// =====================================================================
-		// 6. Post-Processing (Bloom -> Tone Mapping -> to screen)
+		// 7. Post-Processing (Bloom -> Tone Mapping -> to screen)
 		// =====================================================================
 		if (m_PostProcess && m_PostProcess->IsValid() && m_HDRColorTexture)
 		{
@@ -212,6 +228,10 @@ namespace VizEngine
 			m_Height = oldHeight;
 			return;
 		}
+
+		// Resize prepass: it must follow the new HDR depth texture (Chapter 45)
+		if (m_DepthPrepass)
+			m_DepthPrepass->OnResize(width, height, m_HDRDepthTexture);
 
 		// Resize render path
 		if (m_ActivePath)

@@ -3,6 +3,7 @@
 // Chapter 32: Depth and Stencil Testing — depth func, stencil test, face culling added.
 // Chapter 33: Blending and Transparency — blending state management added.
 // Chapter 35: Instancing — DrawInstanced for hardware-instanced geometry added.
+// Chapter 45: Depth & Normal Prepass — ClearColor added.
 
 #pragma once
 
@@ -21,6 +22,7 @@ namespace VizEngine
 	public:
 		void Clear(const float clearColor[4]);
 		void ClearDepth();
+		void ClearColor(const float clearColor[4]);  // Color only, keeps depth and stencil (Chapter 45)
 		void SetViewport(int x, int y, int width, int height);
 		void Draw(const VertexArray& va, const IndexBuffer& ib, const Shader& shader) const;
 

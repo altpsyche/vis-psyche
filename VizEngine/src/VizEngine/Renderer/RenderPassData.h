@@ -33,6 +33,7 @@ namespace VizEngine
 
 	/**
 	 * Output from the depth/normal prepass (used by Forward+ and screen-space effects).
+	 * DepthTexture is also the depth attachment of TargetFramebuffer (Chapter 45).
 	 */
 	struct PrepassOutput
 	{
@@ -64,7 +65,7 @@ namespace VizEngine
 
 		// Shared resources
 		ShadowData Shadow;
-		PrepassOutput* Prepass = nullptr;
+		PrepassOutput* Prepass = nullptr;  // Null when no prepass ran this frame (Chapter 45)
 
 		// Target framebuffer for HDR output
 		std::shared_ptr<Framebuffer> TargetFramebuffer;

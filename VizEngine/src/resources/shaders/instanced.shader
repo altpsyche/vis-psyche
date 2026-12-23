@@ -23,6 +23,9 @@ out vec2 v_TexCoords;
 uniform mat4 u_View;
 uniform mat4 u_Projection;
 
+// Chapter 45: the depth prepass draws the same position, and its depth must match ours bit for bit
+invariant gl_Position;
+
 void main()
 {
     // Reconstruct model matrix from per-instance attributes

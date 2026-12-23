@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Renderer/ForwardRenderPath.h
 // Chapter 43: Forward rendering strategy (refactored from SandboxApp).
+// Chapter 45: Uses the depth of the prepass when one ran.
 
 #pragma once
 

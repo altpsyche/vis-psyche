@@ -38,12 +38,31 @@ namespace VizEngine
 
 		// Bind HDR framebuffer
 		data.TargetFramebuffer->Bind();
-		data.RendererPtr->Clear(data.ClearColor);
+
+		// After a prepass (Chapter 45) the depth is already final: keep it, and shade only the
+		// fragments that match it. GL_LESS would reject every one of them
+		const bool hasPrepass = data.Prepass && data.Prepass->Valid;
+		if (hasPrepass)
+		{
+			data.RendererPtr->ClearColor(data.ClearColor);
+			data.RendererPtr->SetDepthFunc(GL_LEQUAL);
+			data.RendererPtr->SetDepthMask(false);
+		}
+		else
+		{
+			data.RendererPtr->Clear(data.ClearColor);
+		}
 
 		// Setup per-frame lighting uniforms
 		SetupLighting(data);
 
 		RenderOpaqueObjects(data);
+
+		if (hasPrepass)
+		{
+			data.RendererPtr->SetDepthMask(true);
+			data.RendererPtr->SetDepthFunc(GL_LESS);
+		}
 	}
 
 	void ForwardRenderPath::SetupLighting(const RenderPassData& data)
