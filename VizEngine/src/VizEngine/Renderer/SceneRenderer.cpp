@@ -301,6 +301,11 @@ namespace VizEngine
 			else
 				m_PBRMaterial->SetAlbedoTexture(nullptr);
 
+			// Same maps as the forward pass, or the last drawn object's maps would show here
+			m_PBRMaterial->SetNormalTexture(obj.NormalTexturePtr);
+			m_PBRMaterial->SetMetallicRoughnessTexture(obj.MetallicRoughnessTexturePtr);
+			m_PBRMaterial->SetAOTexture(obj.OcclusionTexturePtr);
+
 			// Bind material (shader + textures + PBR uniforms)
 			m_PBRMaterial->Bind();
 

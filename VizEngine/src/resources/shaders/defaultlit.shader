@@ -346,7 +346,7 @@ void main()
     if (u_UseMetallicRoughnessTexture)
     {
         vec3 mr = texture(u_MetallicRoughnessTexture, v_TexCoords).rgb;
-        roughness *= mr.g;
+        roughness = max(roughness * mr.g, 0.05);  // Same floor as PBRMaterial::SetRoughness, GGX divides by zero at 0
         metallic *= mr.b;
     }
     float ao = u_AO;

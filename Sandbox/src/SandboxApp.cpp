@@ -373,6 +373,10 @@ public:
 				else
 					m_PBRMaterial->SetAlbedoTexture(nullptr);
 
+				m_PBRMaterial->SetNormalTexture(obj.NormalTexturePtr);
+				m_PBRMaterial->SetMetallicRoughnessTexture(obj.MetallicRoughnessTexturePtr);
+				m_PBRMaterial->SetAOTexture(obj.OcclusionTexturePtr);
+
 				m_PBRMaterial->Bind();
 
 				glm::mat4 model = obj.ObjectTransform.GetModelMatrix();
