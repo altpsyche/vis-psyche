@@ -10,6 +10,7 @@ namespace VizEngine
 	/**
 	 * Standard texture slot assignments for PBR rendering.
 	 * Use these constants to avoid slot collisions between materials and manual binding.
+	 * Shaders with several samplers repeat these numbers in layout(binding = N).
 	 */
 	namespace TextureSlots
 	{

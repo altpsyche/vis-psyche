@@ -67,17 +67,17 @@ uniform float u_AO;              // Ambient occlusion
 uniform float u_Alpha;           // Opacity (Chapter 33: Blending)
 
 // Albedo/Base color texture
-uniform sampler2D u_AlbedoTexture;
+layout(binding = 0) uniform sampler2D u_AlbedoTexture;
 uniform bool u_UseAlbedoTexture;
 
 // Normal map (Chapter 34: Normal Mapping)
-uniform sampler2D u_NormalTexture;
+layout(binding = 1) uniform sampler2D u_NormalTexture;
 uniform bool u_UseNormalMap;
 
 // glTF material maps: roughness in G and metalness in B scale u_Roughness and u_Metallic, occlusion in R scales u_AO
-uniform sampler2D u_MetallicRoughnessTexture;
+layout(binding = 2) uniform sampler2D u_MetallicRoughnessTexture;
 uniform bool u_UseMetallicRoughnessTexture;
-uniform sampler2D u_AOTexture;
+layout(binding = 3) uniform sampler2D u_AOTexture;
 uniform bool u_UseAOTexture;
 
 // ============================================================================
@@ -117,14 +117,14 @@ uniform bool u_UseDirLight;         // Enable directional light
 // ============================================================================
 // Shadow Mapping
 // ============================================================================
-uniform sampler2D u_ShadowMap;
+layout(binding = 8) uniform sampler2D u_ShadowMap;
 
 // ============================================================================
 // Image-Based Lighting (Chapter 38)
 // ============================================================================
-uniform samplerCube u_IrradianceMap;
-uniform samplerCube u_PrefilteredMap;
-uniform sampler2D u_BRDF_LUT;
+layout(binding = 5) uniform samplerCube u_IrradianceMap;
+layout(binding = 6) uniform samplerCube u_PrefilteredMap;
+layout(binding = 7) uniform sampler2D u_BRDF_LUT;
 uniform float u_MaxReflectionLOD;
 uniform bool u_UseIBL;
 uniform float u_IBLIntensity;  // Controls strength of environment lighting (default 1.0)
