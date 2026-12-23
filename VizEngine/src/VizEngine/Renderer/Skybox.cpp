@@ -10,6 +10,7 @@
 
 #include <glad/glad.h>
 #include <glm.hpp>
+#include <stdexcept>
 
 namespace VizEngine
 {

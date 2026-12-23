@@ -1,5 +1,5 @@
 // VizEngine/src/VizEngine/OpenGL/CubemapUtils.h
-// Chapter 31: Skybox Rendering — EquirectangularToCubemap conversion for HDR environment maps.
+// Chapter 30: Cubemaps and HDR — EquirectangularToCubemap conversion for HDR environment maps.
 // Chapter 38: Image-Based Lighting — GenerateIrradianceMap, GeneratePrefilteredMap, GenerateBRDFLUT added.
 
 #pragma once
