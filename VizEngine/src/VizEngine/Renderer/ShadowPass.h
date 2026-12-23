@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Renderer/ShadowPass.h
 // Chapter 43: Encapsulates shadow map generation (extracted from SandboxApp).
+// Chapter 44: Instanced objects cast shadows (separate instanced depth shader).
 
 #pragma once
 
@@ -49,6 +50,7 @@ namespace VizEngine
 		std::shared_ptr<Framebuffer> m_ShadowMapFramebuffer;
 		std::shared_ptr<Texture> m_ShadowMapDepth;
 		std::shared_ptr<Shader> m_ShadowDepthShader;
+		std::shared_ptr<Shader> m_InstancedShadowDepthShader;  // Chapter 44
 
 		int m_Resolution;
 		bool m_IsValid = false;

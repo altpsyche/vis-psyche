@@ -51,6 +51,14 @@ namespace VizEngine
 			return;
 		}
 
+		// Load instanced variant (Chapter 44). Not fatal: without it, only instanced objects lose their shadows.
+		m_InstancedShadowDepthShader = std::make_shared<Shader>("resources/shaders/shadow_depth_instanced.shader");
+		if (!m_InstancedShadowDepthShader->IsValid())
+		{
+			VP_CORE_ERROR("ShadowPass: Failed to load instanced shadow depth shader, instanced objects will not cast shadows");
+			m_InstancedShadowDepthShader = nullptr;
+		}
+
 		m_IsValid = true;
 		VP_CORE_INFO("ShadowPass created: {}x{}", resolution, resolution);
 	}
@@ -79,10 +87,7 @@ namespace VizEngine
 		m_ShadowDepthShader->Bind();
 		m_ShadowDepthShader->SetMatrix4fv("u_LightSpaceMatrix", lightSpaceMatrix);
 
-		// Render scene geometry (depth only)
-		// Note: instanced objects are skipped — they use per-instance model matrices
-		// from vertex attributes, not the u_Model uniform. Proper instanced shadow
-		// casting would require a separate instanced shadow depth shader.
+		// Regular objects: one u_Model per draw
 		for (auto& obj : scene)
 		{
 			if (!obj.Active || !obj.MeshPtr) continue;
@@ -93,6 +98,27 @@ namespace VizEngine
 
 			obj.MeshPtr->Bind();
 			renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *m_ShadowDepthShader);
+		}
+
+		// Instanced objects (Chapter 44): model matrices come from vertex attributes, not u_Model
+		if (m_InstancedShadowDepthShader)
+		{
+			m_InstancedShadowDepthShader->Bind();
+			m_InstancedShadowDepthShader->SetMatrix4fv("u_LightSpaceMatrix", lightSpaceMatrix);
+
+			for (auto& obj : scene)
+			{
+				if (!obj.Active || !obj.MeshPtr) continue;
+				if (obj.InstanceCount <= 0) continue;
+
+				obj.MeshPtr->Bind();
+				renderer.DrawInstanced(
+					obj.MeshPtr->GetVertexArray(),
+					obj.MeshPtr->GetIndexBuffer(),
+					*m_InstancedShadowDepthShader,
+					obj.InstanceCount
+				);
+			}
 		}
 
 		renderer.DisablePolygonOffset();
