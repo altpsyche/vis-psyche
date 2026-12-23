@@ -8,14 +8,14 @@ namespace VizEngine
     UnlitMaterial::UnlitMaterial(std::shared_ptr<Shader> shader, const std::string& name)
         : RenderMaterial(shader, name)
     {
-        SetVec4("u_Color", m_Color);
+        SetVec4("u_ObjectColor", m_Color);
         SetBool("u_UseTexture", false);
     }
 
     void UnlitMaterial::SetColor(const glm::vec4& color)
     {
         m_Color = color;
-        SetVec4("u_Color", color);
+        SetVec4("u_ObjectColor", color);
     }
 
     glm::vec4 UnlitMaterial::GetColor() const
@@ -27,12 +27,12 @@ namespace VizEngine
     {
         if (texture)
         {
-            SetTexture("u_Texture", texture, 0);
+            SetTexture("u_MainTex", texture, 0);
             SetBool("u_UseTexture", true);
         }
         else
         {
-            SetTexture("u_Texture", nullptr, 0);
+            SetTexture("u_MainTex", nullptr, 0);
             SetBool("u_UseTexture", false);
         }
     }
