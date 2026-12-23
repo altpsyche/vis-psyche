@@ -33,6 +33,7 @@ namespace VizEngine
 		if (!Init(config))
 		{
 			VP_CORE_ERROR("Engine initialization failed!");
+			m_App = nullptr;
 			return;
 		}
 
