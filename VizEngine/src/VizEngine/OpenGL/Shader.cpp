@@ -4,80 +4,14 @@
 
 namespace VizEngine
 {
-	// Reads a .shader file and outputs one string per stage in the Shader Program Struct
-	ShaderPrograms Shader::ShaderParser(const std::string& shaderFile)
-	{
-		enum class ShaderType
-		{
-			NONE = -1, VERTEX = 0, FRAGMENT = 1, COMPUTE = 2
-		};
-
-		std::ifstream input(shaderFile, std::ios::binary);
-		if (!input)
-		{
-			VP_CORE_ERROR("Failed to open shader file: {}", shaderFile);
-			return {"", "", ""};
-		}
-
-		std::string contents;
-		std::stringstream ss[3];
-		ShaderType shaderType = ShaderType::NONE;
-		while (getline(input, contents))
-		{
-			if (contents.find("#shader") != std::string::npos)
-			{
-				if (contents.find("vertex") != std::string::npos)
-				{
-					shaderType = ShaderType::VERTEX;
-				}
-				else if (contents.find("fragment") != std::string::npos)
-				{
-					shaderType = ShaderType::FRAGMENT;
-				}
-				else if (contents.find("compute") != std::string::npos)
-				{
-					shaderType = ShaderType::COMPUTE;
-				}
-			}
-			else if (contents.rfind("#include", 0) == 0)
-			{
-				// Chapter 47: #include "file", relative to this file. Not nested
-				const size_t open = contents.find('"');
-				const size_t close = contents.rfind('"');
-				const std::string name = (open < close) ? contents.substr(open + 1, close - open - 1) : "";
-				const size_t slash = shaderFile.find_last_of("/\\");
-				const std::string path = (slash == std::string::npos ? "" : shaderFile.substr(0, slash + 1)) + name;
-
-				std::ifstream included(path, std::ios::binary);
-				if (name.empty() || !included)
-				{
-					VP_CORE_ERROR("Failed to open '{}', included by {}", path, shaderFile);
-					return {"", "", ""};
-				}
-				if (shaderType != ShaderType::NONE)
-				{
-					ss[static_cast<int>(shaderType)] << included.rdbuf() << '\n';
-				}
-			}
-			else
-			{
-				if (shaderType != ShaderType::NONE)
-				{
-					ss[static_cast<int>(shaderType)] << contents << '\n';
-				}
-			}
-		}
-		return {ss[0].str(), ss[1].str(), ss[2].str()};
-	}
-
 	// Constructor that builds the final Shader
 	Shader::Shader(const std::string& shaderFile)
 		: m_shaderPath(shaderFile), m_program(0)
 	{
 		// Parse the shader file
-		ShaderPrograms shaders = ShaderParser(shaderFile);
-		const bool isCompute = !shaders.ComputeProgram.empty();
-		if (!isCompute && (shaders.VertexProgram.empty() || shaders.FragmentProgram.empty()))
+		ShaderPrograms sources = ShaderParser(shaderFile);
+		const bool isCompute = !sources.ComputeProgram.empty();
+		if (!isCompute && (sources.VertexProgram.empty() || sources.FragmentProgram.empty()))
 		{
 			VP_CORE_ERROR("Failed to parse shader file: {}", shaderFile);
 			throw std::runtime_error("Failed to parse shader: " + shaderFile);
@@ -85,8 +19,8 @@ namespace VizEngine
 		
 		// Compile and link
 		m_program = isCompute
-			? CreateComputeShader(shaders.ComputeProgram)
-			: CreateShader(shaders.VertexProgram, shaders.FragmentProgram);
+			? CreateComputeShader(sources.ComputeProgram)
+			: CreateShader(sources.VertexProgram, sources.FragmentProgram);
 		if (m_program == 0)
 		{
 			VP_CORE_ERROR("Failed to compile/link shader: {}", shaderFile);
@@ -138,6 +72,62 @@ namespace VizEngine
 	void Shader::Unbind() const
 	{
 		glUseProgram(0);
+	}
+
+	// Reads a .shader file and outputs one string per stage in the Shader Program Struct
+	ShaderPrograms Shader::ShaderParser(const std::string& shaderFile)
+	{
+		std::ifstream file(shaderFile, std::ios::binary);
+		if (!file.is_open())
+		{
+			VP_CORE_ERROR("Failed to open shader file: {}", shaderFile);
+			return {};
+		}
+
+		enum class ShaderType { None = -1, Vertex = 0, Fragment = 1, Compute = 2 };
+		ShaderType type = ShaderType::None;
+
+		std::stringstream ss[3];
+		std::string line;
+
+		while (std::getline(file, line))
+		{
+			if (line.find("#shader") != std::string::npos)
+			{
+				if (line.find("vertex") != std::string::npos)
+					type = ShaderType::Vertex;
+				else if (line.find("fragment") != std::string::npos)
+					type = ShaderType::Fragment;
+				else if (line.find("compute") != std::string::npos)
+					type = ShaderType::Compute;
+			}
+			else if (line.rfind("#include", 0) == 0)
+			{
+				// Chapter 47: #include "file", relative to this file. Not nested
+				const size_t open = line.find('"');
+				const size_t close = line.rfind('"');
+				const std::string name = (open < close) ? line.substr(open + 1, close - open - 1) : "";
+				const size_t slash = shaderFile.find_last_of("/\\");
+				const std::string path = (slash == std::string::npos ? "" : shaderFile.substr(0, slash + 1)) + name;
+
+				std::ifstream included(path, std::ios::binary);
+				if (name.empty() || !included)
+				{
+					VP_CORE_ERROR("Failed to open '{}', included by {}", path, shaderFile);
+					return {};
+				}
+				if (type != ShaderType::None)
+				{
+					ss[int(type)] << included.rdbuf() << '\n';
+				}
+			}
+			else if (type != ShaderType::None)
+			{
+				ss[int(type)] << line << '\n';
+			}
+		}
+
+		return { ss[0].str(), ss[1].str(), ss[2].str() };
 	}
 
 	// compile and create shaders
@@ -221,6 +211,48 @@ namespace VizEngine
 		return program;
 	}
 
+	int Shader::GetUniformLocation(const std::string& name)
+	{
+		if (m_LocationCache.find(name) != m_LocationCache.end())
+			return m_LocationCache[name];
+
+		int location = glGetUniformLocation(m_program, name.c_str());
+		if (location == -1)
+			VP_CORE_WARN("Shader Uniform {} doesn't exist!", name);
+
+		m_LocationCache[name] = location;
+		return location;
+	}
+
+	// utility function for checking shader compilation/linking errors.
+	// Returns true on success, false on error.
+	bool Shader::CheckCompileErrors(unsigned int shader, std::string type)
+	{
+		int success;
+		char infoLog[1024];
+		if (type != "PROGRAM")
+		{
+			glGetShaderiv(shader, GL_COMPILE_STATUS, &success);
+			if (!success)
+			{
+				glGetShaderInfoLog(shader, 1024, NULL, infoLog);
+				VP_CORE_ERROR("SHADER COMPILATION ERROR ({}): {}", type, infoLog);
+				return false;
+			}
+		}
+		else
+		{
+			glGetProgramiv(shader, GL_LINK_STATUS, &success);
+			if (!success)
+			{
+				glGetProgramInfoLog(shader, 1024, NULL, infoLog);
+				VP_CORE_ERROR("SHADER LINKING ERROR ({}): {}", type, infoLog);
+				return false;
+			}
+		}
+		return true;
+	}
+
 	// utility uniform functions
 	void Shader::SetBool(const std::string& name, bool value)
 	{
@@ -265,47 +297,5 @@ namespace VizEngine
 	void Shader::SetMatrix3fv(const std::string& name, const glm::mat3& matrix)
 	{
 		glUniformMatrix3fv(GetUniformLocation(name), 1, GL_FALSE, &matrix[0][0]);
-	}
-
-	int Shader::GetUniformLocation(const std::string& name)
-	{
-		if (m_LocationCache.find(name) != m_LocationCache.end())
-			return m_LocationCache[name];
-
-		int location = glGetUniformLocation(m_program, name.c_str());
-		if (location == -1)
-			VP_CORE_WARN("Shader Uniform {} doesn't exist!", name);
-
-		m_LocationCache[name] = location;
-		return location;
-	}
-
-	// utility function for checking shader compilation/linking errors.
-	// Returns true on success, false on error.
-	bool Shader::CheckCompileErrors(unsigned int shader, std::string type)
-	{
-		int success;
-		char infoLog[1024];
-		if (type != "PROGRAM")
-		{
-			glGetShaderiv(shader, GL_COMPILE_STATUS, &success);
-			if (!success)
-			{
-				glGetShaderInfoLog(shader, 1024, NULL, infoLog);
-				VP_CORE_ERROR("SHADER COMPILATION ERROR ({}): {}", type, infoLog);
-				return false;
-			}
-		}
-		else
-		{
-			glGetProgramiv(shader, GL_LINK_STATUS, &success);
-			if (!success)
-			{
-				glGetProgramInfoLog(shader, 1024, NULL, infoLog);
-				VP_CORE_ERROR("SHADER LINKING ERROR ({}): {}", type, infoLog);
-				return false;
-			}
-		}
-		return true;
 	}
 }
