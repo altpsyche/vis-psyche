@@ -220,7 +220,10 @@ void main()
     // Apply LUT grading (if enabled)
     if (u_EnableColorGrading)
     {
-        vec3 lutColor = texture(u_ColorGradingLUT, ldrColor).rgb;
+        // Color 0 and 1 are stored at the centers of the first and last texels, not at the texture edges
+        vec3 lutSize = vec3(textureSize(u_ColorGradingLUT, 0));
+        vec3 lutCoord = (ldrColor * (lutSize - 1.0) + 0.5) / lutSize;
+        vec3 lutColor = texture(u_ColorGradingLUT, lutCoord).rgb;
         ldrColor = mix(ldrColor, lutColor, u_LUTContribution);
     }
     
