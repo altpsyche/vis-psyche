@@ -37,8 +37,9 @@ void main()
     v_FragPosLightSpace = u_LightSpaceMatrix * worldPos;
 
     // Build TBN matrix for normal mapping (Chapter 34)
-    vec3 T = normalize(u_NormalMatrix * aTangent);
-    vec3 B = normalize(u_NormalMatrix * aBitangent);
+    // Tangents lie in the surface, so they follow the model matrix; only the normal needs the normal matrix
+    vec3 T = normalize(mat3(u_Model) * aTangent);
+    vec3 B = normalize(mat3(u_Model) * aBitangent);
     vec3 N = normalize(u_NormalMatrix * aNormal);
     v_TBN = mat3(T, B, N);
 
@@ -65,6 +66,9 @@ uniform float u_Metallic;        // 0 = dielectric, 1 = metal
 uniform float u_Roughness;       // 0 = smooth, 1 = rough
 uniform float u_AO;              // Ambient occlusion
 uniform float u_Alpha;           // Opacity (Chapter 33: Blending)
+
+// Every sampler gets its own fixed texture unit (same numbers as TextureSlots in Commons.h).
+// Without this they all default to unit 0, and a samplerCube and a sampler2D on one unit is a GL error at draw time.
 
 // Albedo/Base color texture
 layout(binding = 0) uniform sampler2D u_AlbedoTexture;
