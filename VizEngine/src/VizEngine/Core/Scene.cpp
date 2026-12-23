@@ -68,7 +68,8 @@ namespace VizEngine
 			}
 			else
 			{
-				// Unbind texture for objects without textures
+				// Unbind texture for objects without textures (slot 0, another slot may be active)
+				glActiveTexture(GL_TEXTURE0);
 				glBindTexture(GL_TEXTURE_2D, 0);
 			}
 			obj.MeshPtr->Bind();
