@@ -9,13 +9,13 @@
 	url = https://github.com/glfw/glfw.git
 [submodule "VizEngine/vendor/glm"]
 	path = VizEngine/vendor/glm
-	url = https://github.com/icaven/glm.git
+	url = https://github.com/g-truc/glm.git
 [submodule "VizEngine/docs/vis-psyche-docs"]
 	path = VizEngine/docs/vis-psyche-docs
-	url = git@github.com:altpsyche/vis-psyche-docs.git
+	url = https://github.com/altpsyche/vis-psyche-docs.git
 [submodule "VizEngine/vendor/tinygltf"]
 	path = VizEngine/vendor/tinygltf
-	url = git@github.com:syoyo/tinygltf.git
+	url = https://github.com/syoyo/tinygltf.git
 [submodule "VizEngine/assets/gltf-samples"]
 	path = VizEngine/assets/gltf-samples
 	url = https://github.com/KhronosGroup/glTF-Sample-Assets
