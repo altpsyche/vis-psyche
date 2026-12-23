@@ -12,6 +12,7 @@
 #include "VizEngine/Log.h"
 
 #include <glad/glad.h>
+#include <exception>
 
 namespace VizEngine
 {
@@ -52,18 +53,22 @@ namespace VizEngine
 		}
 
 		// Load instanced variant (Chapter 44). Not fatal: without it, only instanced objects lose their shadows.
-		m_InstancedShadowDepthShader = std::make_shared<Shader>("resources/shaders/shadow_depth_instanced.shader");
-		if (!m_InstancedShadowDepthShader->IsValid())
+		// The Shader constructor throws on failure, so catch it here.
+		try
 		{
-			VP_CORE_ERROR("ShadowPass: Failed to load instanced shadow depth shader, instanced objects will not cast shadows");
-			m_InstancedShadowDepthShader = nullptr;
+			m_InstancedShadowDepthShader = std::make_shared<Shader>("resources/shaders/shadow_depth_instanced.shader");
+		}
+		catch (const std::exception& e)
+		{
+			VP_CORE_ERROR("ShadowPass: Instanced objects will not cast shadows: {}", e.what());
 		}
 
 		m_IsValid = true;
 		VP_CORE_INFO("ShadowPass created: {}x{}", resolution, resolution);
 	}
 
-	ShadowData ShadowPass::Process(Scene& scene, const DirectionalLight& light, Renderer& renderer)
+	ShadowData ShadowPass::Process(Scene& scene, const DirectionalLight& light, Renderer& renderer,
+	                               bool drawInstanced)
 	{
 		ShadowData result;
 
@@ -84,6 +89,9 @@ namespace VizEngine
 		// Enable polygon offset to reduce shadow acne
 		renderer.EnablePolygonOffset(2.0f, 4.0f);
 
+		// Clamp casters behind the light's near plane to it instead of clipping them (Chapter 44)
+		glEnable(GL_DEPTH_CLAMP);
+
 		m_ShadowDepthShader->Bind();
 		m_ShadowDepthShader->SetMatrix4fv("u_LightSpaceMatrix", lightSpaceMatrix);
 
@@ -101,7 +109,7 @@ namespace VizEngine
 		}
 
 		// Instanced objects (Chapter 44): model matrices come from vertex attributes, not u_Model
-		if (m_InstancedShadowDepthShader)
+		if (drawInstanced && m_InstancedShadowDepthShader)
 		{
 			m_InstancedShadowDepthShader->Bind();
 			m_InstancedShadowDepthShader->SetMatrix4fv("u_LightSpaceMatrix", lightSpaceMatrix);
@@ -121,6 +129,7 @@ namespace VizEngine
 			}
 		}
 
+		glDisable(GL_DEPTH_CLAMP);
 		renderer.DisablePolygonOffset();
 		m_ShadowMapFramebuffer->Unbind();
 		renderer.PopViewport();

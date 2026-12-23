@@ -36,9 +36,11 @@ namespace VizEngine
 		 * @param scene The scene to render
 		 * @param light The directional light to cast shadows from
 		 * @param renderer The renderer for draw calls
+		 * @param drawInstanced False when instanced objects are not drawn, so they cast no shadow (Chapter 44)
 		 * @return ShadowData with the depth texture and light-space matrix
 		 */
-		ShadowData Process(Scene& scene, const DirectionalLight& light, Renderer& renderer);
+		ShadowData Process(Scene& scene, const DirectionalLight& light, Renderer& renderer,
+		                   bool drawInstanced = true);
 
 		bool IsValid() const { return m_IsValid; }
 		int GetResolution() const { return m_Resolution; }

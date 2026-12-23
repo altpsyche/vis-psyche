@@ -73,7 +73,9 @@ namespace VizEngine
 		ShadowData shadowData;
 		if (m_ShadowPass && m_ShadowPass->IsValid() && m_LightManager->HasDirectionalLight())
 		{
-			shadowData = m_ShadowPass->Process(scene, m_LightManager->GetDirectionalLight(), renderer);
+			// Without an instanced shader the main pass skips instanced objects, so they must not cast shadows
+			const bool drawInstanced = m_InstancedShader != nullptr;
+			shadowData = m_ShadowPass->Process(scene, m_LightManager->GetDirectionalLight(), renderer, drawInstanced);
 		}
 
 		// =====================================================================
