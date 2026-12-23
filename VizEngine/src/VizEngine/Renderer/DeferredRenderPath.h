@@ -55,6 +55,7 @@ namespace VizEngine
 		std::shared_ptr<Texture> m_AlbedoTexture;
 		std::shared_ptr<Texture> m_NormalTexture;     // Same format as in the prepass (Chapter 45)
 		std::shared_ptr<Texture> m_MaterialTexture;   // Roughness, AO, metallic, and whether to light the pixel
+		std::shared_ptr<Texture> m_EmissiveTexture;   // Linear, can be brighter than 1
 		std::shared_ptr<Texture> m_DepthTexture;      // Shared with the HDR framebuffer
 
 		// HDR color without depth: the lighting pass reads the depth texture, so it must not be attached

@@ -58,7 +58,6 @@ namespace VizEngine
 			shader.SetMatrix4fv("u_MVP", mvp);
 			shader.SetMatrix4fv("u_Model", model);
 			shader.SetVec4("u_ObjectColor", obj.Color);
-			shader.SetColor("u_Color", obj.Color);  // Legacy support
 			shader.SetFloat("u_Roughness", obj.Roughness);
 
 			// Draw the object
@@ -73,7 +72,6 @@ namespace VizEngine
 				glActiveTexture(GL_TEXTURE0);
 				glBindTexture(GL_TEXTURE_2D, 0);
 			}
-			obj.MeshPtr->Bind();
 			renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), shader);
 		}
 	}

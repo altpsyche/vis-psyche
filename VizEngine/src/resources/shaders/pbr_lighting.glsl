@@ -204,9 +204,10 @@ vec3 FresnelSchlickRoughness(float cosTheta, vec3 F0, float roughness)
 // ----------------------------------------------------------------------------
 // Environment Reflection Fallback
 // Provides a minimum reflection floor to prevent pure black reflections on
-// flat metallic surfaces. Works in two ways:
-// 1. Blends in fallback color for downward-facing reflections (below horizon)
-// 2. Adds minimum ambient to ALL dark reflections (prevents black regardless of direction)
+// flat metallic surfaces. Blends in a fallback color in two cases:
+// 1. The direction points below the horizon
+// 2. The environment is dark there, whatever the direction
+// It can only add light: a channel where the environment is brighter stays as it is.
 // ----------------------------------------------------------------------------
 vec3 SampleEnvironmentWithFallback(samplerCube envMap, vec3 direction, float lod)
 {
@@ -215,8 +216,8 @@ vec3 SampleEnvironmentWithFallback(samplerCube envMap, vec3 direction, float lod
     // Calculate luminance of the environment sample
     float envLuminance = dot(envColor, vec3(0.2126, 0.7152, 0.0722));
 
-    // Fallback color (what we blend in when environment is dark)
-    vec3 fallbackColor = u_LowerHemisphereColor;
+    // Fallback color, only where it is brighter than the environment
+    vec3 fallbackColor = max(envColor, u_LowerHemisphereColor);
 
     // Factor 1: How much the direction points below horizon
     // direction.y < 0 means pointing below horizon
@@ -227,8 +228,8 @@ vec3 SampleEnvironmentWithFallback(samplerCube envMap, vec3 direction, float lod
     // This ensures even horizontal reflections into dark areas get some color
     float darknessFactor = 1.0 - smoothstep(0.0, 0.1, envLuminance);
 
-    // Combine factors: use whichever is stronger
-    float blendFactor = max(downFactor, darknessFactor * 0.7) * u_LowerHemisphereIntensity;
+    // Combine factors: use whichever is stronger. Above 1, mix() would overshoot
+    float blendFactor = clamp(max(downFactor, darknessFactor * 0.7) * u_LowerHemisphereIntensity, 0.0, 1.0);
 
     return mix(envColor, fallbackColor, blendFactor);
 }
@@ -240,8 +241,8 @@ vec3 SampleIrradianceWithFallback(samplerCube irrMap, vec3 normal)
     // Calculate luminance
     float irrLuminance = dot(irrColor, vec3(0.2126, 0.7152, 0.0722));
 
-    // Fallback color (dimmer for diffuse)
-    vec3 fallbackColor = u_LowerHemisphereColor * 0.5;
+    // Fallback color (dimmer for diffuse), only where it is brighter
+    vec3 fallbackColor = max(irrColor, u_LowerHemisphereColor * 0.5);
 
     // Factor 1: Normals pointing down
     float downFactor = max(-normal.y, 0.0);
@@ -251,7 +252,7 @@ vec3 SampleIrradianceWithFallback(samplerCube irrMap, vec3 normal)
     float darknessFactor = 1.0 - smoothstep(0.0, 0.05, irrLuminance);
 
     // Combine factors
-    float blendFactor = max(downFactor, darknessFactor * 0.5) * u_LowerHemisphereIntensity;
+    float blendFactor = clamp(max(downFactor, darknessFactor * 0.5) * u_LowerHemisphereIntensity, 0.0, 1.0);
 
     return mix(irrColor, fallbackColor, blendFactor);
 }
@@ -339,6 +340,7 @@ struct Surface
     float Metallic;
     float Roughness;
     float AO;
+    vec3 Emissive;            // Linear, added after the lighting
     vec4 FragPosLightSpace;   // For the shadow map
 };
 
@@ -473,7 +475,8 @@ vec3 ComputeLighting(Surface s)
         ambient = vec3(0.03) * albedo * ao;
     }
 
-    vec3 color = ambient + Lo;
+    // Emissive light needs no light source, so neither shadows nor occlusion reduce it
+    vec3 color = ambient + Lo + s.Emissive;
 
     // Chapter 46: blue = 1 light, green = 16, red = 32 or more, black = none
     if (u_UseLightTiles && u_ShowLightHeatmap)

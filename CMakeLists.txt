@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.21)
 project(VizPsyche VERSION 1.0.0 LANGUAGES C CXX)
 
 # =============================================================================

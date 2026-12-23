@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <glad/glad.h>
 #include "VizEngine/Core.h"
 
@@ -12,7 +13,7 @@ namespace VizEngine
 	{
 	public:
 		// Constructor that generates a Vertex Buffer Object and links it to vertices
-		VertexBuffer(const void* vertices, unsigned int size);
+		VertexBuffer(const void* vertices, size_t size);
 		~VertexBuffer();
 
 		// Prevent copying (Rule of 5)

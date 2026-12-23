@@ -32,8 +32,8 @@ const float INV_PI = 0.3183099;      // 1 / π
 vec2 SampleSphericalMap(vec3 v)
 {
     // Inverse of spherical coordinates
-    // atan(y, x) gives angle in XZ plane (longitude)
-    // asin(z) gives angle from equator (latitude)
+    // atan(z, x) gives angle in XZ plane (longitude)
+    // asin(y) gives angle from equator (latitude)
     
     vec2 uv = vec2(atan(v.z, v.x), asin(v.y));
     

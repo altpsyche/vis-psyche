@@ -173,7 +173,6 @@ namespace VizEngine
 		glAttachShader(program, fs);
 		// Wrap-up/Link all the shaders together into the Shader Program
 		glLinkProgram(program);
-		glValidateProgram(program);
 
 		// Cleanup shader objects (attached to program, no longer needed)
 		glDeleteShader(vs);
@@ -236,7 +235,7 @@ namespace VizEngine
 			if (!success)
 			{
 				glGetShaderInfoLog(shader, 1024, NULL, infoLog);
-				VP_CORE_ERROR("SHADER COMPILATION ERROR ({}): {}", type, infoLog);
+				VP_CORE_ERROR("{} Shader Error:\n{}", type, infoLog);
 				return false;
 			}
 		}
@@ -246,7 +245,7 @@ namespace VizEngine
 			if (!success)
 			{
 				glGetProgramInfoLog(shader, 1024, NULL, infoLog);
-				VP_CORE_ERROR("SHADER LINKING ERROR ({}): {}", type, infoLog);
+				VP_CORE_ERROR("Shader Linking Error:\n{}", infoLog);
 				return false;
 			}
 		}

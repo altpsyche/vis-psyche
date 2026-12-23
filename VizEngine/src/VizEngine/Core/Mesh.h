@@ -1,6 +1,7 @@
 // VizEngine/src/VizEngine/Core/Mesh.h
-// Chapter 13: Transform and Mesh — Vertex struct, Mesh class, factory shapes (Cube, Sphere, Plane).
-// Chapter 34: Normal Mapping — Tangent and Bitangent added to Vertex for TBN matrix.
+// Chapter 13: Transform and Mesh — Vertex struct, Mesh class, factory shapes (Pyramid, Cube, Plane).
+// Chapter 34: Normal Mapping — Tangent and Bitangent added to Vertex for TBN matrix, CreateSphere added.
+// Chapter 43: Scene Renderer — constructor for raw vertex data and SetupMesh added.
 
 #pragma once
 
@@ -22,20 +23,22 @@ namespace VizEngine
 		glm::vec3 Normal;
 		glm::vec4 Color;
 		glm::vec2 TexCoords;
-		glm::vec3 Tangent;    // Tangent vector for normal mapping (Chapter 34)
-		glm::vec3 Bitangent;  // Bitangent vector for normal mapping (Chapter 34)
+		glm::vec3 Tangent = glm::vec3(0.0f);    // Tangent vector for normal mapping (Chapter 34)
+		glm::vec3 Bitangent = glm::vec3(0.0f);  // Bitangent vector for normal mapping (Chapter 34)
 
 		Vertex() = default;
 
 		// Constructor with normal
 		Vertex(const glm::vec4& pos, const glm::vec3& norm, const glm::vec4& col, const glm::vec2& tex)
-			: Position(pos), Normal(norm), Color(col), TexCoords(tex),
-			  Tangent(0.0f), Bitangent(0.0f) {}
+			: Position(pos), Normal(norm), Color(col), TexCoords(tex) {}
+
+		// Convenience: vec3 position (w defaults to 1)
+		Vertex(const glm::vec3& pos, const glm::vec3& norm, const glm::vec4& col, const glm::vec2& tex)
+			: Position(glm::vec4(pos, 1.0f)), Normal(norm), Color(col), TexCoords(tex) {}
 
 		// Legacy constructor (defaults normal to up)
 		Vertex(const glm::vec4& pos, const glm::vec4& col, const glm::vec2& tex)
-			: Position(pos), Normal(0.0f, 1.0f, 0.0f), Color(col), TexCoords(tex),
-			  Tangent(0.0f), Bitangent(0.0f) {}
+			: Position(pos), Normal(0.0f, 1.0f, 0.0f), Color(col), TexCoords(tex) {}
 	};
 
 	class VizEngine_API Mesh

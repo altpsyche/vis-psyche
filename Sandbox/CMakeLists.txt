@@ -67,11 +67,15 @@ add_custom_target(SandboxResources
     COMMAND ${CMAKE_COMMAND} -E copy_directory 
         "${CMAKE_SOURCE_DIR}/VizEngine/src/resources" 
         "${SANDBOX_OUTPUT_DIR}/resources"
-    # Copy glTF sample assets (only Duck for now to save space)
+    # Copy glTF sample assets (only the models we use, to save space)
     COMMAND ${CMAKE_COMMAND} -E make_directory "${SANDBOX_OUTPUT_DIR}/assets/gltf-samples/Models/Duck/glTF-Binary"
     COMMAND ${CMAKE_COMMAND} -E copy
         "${CMAKE_SOURCE_DIR}/VizEngine/assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb"
         "${SANDBOX_OUTPUT_DIR}/assets/gltf-samples/Models/Duck/glTF-Binary/"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${SANDBOX_OUTPUT_DIR}/assets/gltf-samples/Models/WaterBottle/glTF-Binary"
+    COMMAND ${CMAKE_COMMAND} -E copy
+        "${CMAKE_SOURCE_DIR}/VizEngine/assets/gltf-samples/Models/WaterBottle/glTF-Binary/WaterBottle.glb"
+        "${SANDBOX_OUTPUT_DIR}/assets/gltf-samples/Models/WaterBottle/glTF-Binary/"
     VERBATIM
 )
 add_dependencies(Sandbox SandboxResources)

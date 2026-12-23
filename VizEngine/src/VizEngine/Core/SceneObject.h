@@ -1,7 +1,10 @@
 // VizEngine/src/VizEngine/Core/SceneObject.h
 // Chapter 15: Scene Management — SceneObject bundles mesh, transform, and material for rendering.
+// Chapter 34: Normal Mapping — NormalTexturePtr added.
 // Chapter 35: Instancing — InstanceCount field for hardware-instanced draws.
+// Chapter 37: PBR Implementation — Metallic added.
 // Chapter 42: Material System — MaterialRef field for the production material pipeline.
+// Chapter 42b: glTF Material Maps — metallic-roughness, occlusion and emissive maps added.
 
 #pragma once
 
@@ -28,7 +31,7 @@ namespace VizEngine
 	 * Code that draws objects itself can use it.
 	 *
 	 * Note: Production engines typically use Entity Component Systems (ECS) for better
-	 * flexibility and performance. See Part XI (Chapters 39+) for ECS implementation.
+	 * flexibility and performance. Part XIII (Chapter 51) introduces one.
 	 */
 	struct VizEngine_API SceneObject
 	{
@@ -48,6 +51,10 @@ namespace VizEngine
 		std::shared_ptr<Texture> NormalTexturePtr;
 		std::shared_ptr<Texture> MetallicRoughnessTexturePtr;
 		std::shared_ptr<Texture> OcclusionTexturePtr;
+
+		// Light the surface gives off itself: factor * map. No upper limit, black = none
+		std::shared_ptr<Texture> EmissiveTexturePtr;
+		glm::vec3 EmissiveFactor = glm::vec3(0.0f);
 
 		// Material (Option 2: a material of its own, not read by the SceneRenderer yet)
 		std::shared_ptr<RenderMaterial> MaterialRef;

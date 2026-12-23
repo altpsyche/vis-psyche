@@ -32,7 +32,7 @@ namespace VizEngine
 
 	void Camera::SetFOV(float fov)
 	{
-		m_FOV = fov;
+		m_FOV = glm::clamp(fov, 10.0f, 120.0f);
 		RecalculateProjectionMatrix();
 	}
 

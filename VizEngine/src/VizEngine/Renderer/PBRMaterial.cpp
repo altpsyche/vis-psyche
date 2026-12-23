@@ -18,6 +18,7 @@ namespace VizEngine
         SetBool("u_UseAlbedoTexture", false);
         SetBool("u_UseNormalMap", false);
         SetFloat("u_Alpha", m_Alpha);
+        SetVec3("u_EmissiveFactor", m_EmissiveFactor);
         SetBool("u_UseIBL", false);
 
         // Lower hemisphere defaults (prevents black reflections on flat surfaces)
@@ -82,6 +83,17 @@ namespace VizEngine
     float PBRMaterial::GetAlpha() const
     {
         return m_Alpha;
+    }
+
+    void PBRMaterial::SetEmissiveFactor(const glm::vec3& factor)
+    {
+        m_EmissiveFactor = glm::max(factor, glm::vec3(0.0f));
+        SetVec3("u_EmissiveFactor", m_EmissiveFactor);
+    }
+
+    glm::vec3 PBRMaterial::GetEmissiveFactor() const
+    {
+        return m_EmissiveFactor;
     }
 
     // =========================================================================
@@ -204,7 +216,7 @@ namespace VizEngine
 
     void PBRMaterial::SetLowerHemisphereIntensity(float intensity)
     {
-        m_LowerHemisphereIntensity = glm::clamp(intensity, 0.0f, 2.0f);
+        m_LowerHemisphereIntensity = glm::clamp(intensity, 0.0f, 1.0f);
         SetFloat("u_LowerHemisphereIntensity", m_LowerHemisphereIntensity);
     }
 

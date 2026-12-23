@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Engine.h
-// Chapter 23: Engine and Game Loop — Engine singleton (game loop, subsystem owner, event routing).
+// Chapter 23: Engine and Game Loop — Engine singleton (game loop, subsystem owner).
+// Chapter 25: Event System — routes window events to the application.
 
 #pragma once
 

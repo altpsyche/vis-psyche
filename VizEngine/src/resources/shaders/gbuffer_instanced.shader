@@ -44,6 +44,7 @@ void main()
 layout(location = 0) out vec4 AlbedoOut;
 layout(location = 1) out vec4 NormalOut;
 layout(location = 2) out vec4 MaterialOut;
+layout(location = 3) out vec4 EmissiveOut;
 
 in vec3 v_Normal;
 
@@ -54,4 +55,5 @@ void main()
     AlbedoOut = vec4(0.0);
     NormalOut = vec4(normalize(v_Normal), 1.0);
     MaterialOut = vec4(0.0);
+    EmissiveOut = vec4(0.0);
 }

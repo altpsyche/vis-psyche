@@ -1,8 +1,11 @@
 // VizEngine/src/VizEngine/OpenGL/Renderer.h
-// Chapter 10: Shader and Renderer — draw calls, viewport, clear.
+// Chapter 12: Renderer — draw calls, viewport, clear.
+// Chapter 29: Shadow Mapping — polygon offset helpers added.
 // Chapter 32: Depth and Stencil Testing — depth func, stencil test, face culling added.
 // Chapter 33: Blending and Transparency — blending state management added.
 // Chapter 35: Instancing — DrawInstanced for hardware-instanced geometry added.
+// Chapter 39: HDR Pipeline — EnableDepthTest and DisableDepthTest added.
+// Chapter 43: Scene Renderer — clearing all attachments with one color added.
 // Chapter 45: Depth & Normal Prepass — ClearColor added.
 // Chapter 46: Forward+ Rendering — Dispatch and IssueMemoryBarrier added.
 

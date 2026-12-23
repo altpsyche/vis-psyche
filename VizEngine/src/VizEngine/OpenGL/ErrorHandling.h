@@ -1,24 +1,14 @@
 // VizEngine/src/VizEngine/OpenGL/ErrorHandling.h
-// Chapter 7: OpenGL Fundamentals — GL_DEBUG_OUTPUT error callback for runtime GL error reporting.
+// Chapter 6: Window and Context — OpenGL debug output callback that logs errors and warnings.
 
 #pragma once
 
-#include <glad/glad.h>
 #include "VizEngine/Core.h"
 
 namespace VizEngine
 {
-	class VizEngine_API ErrorHandling
+	namespace ErrorHandling
 	{
-	public:
-		static void GLAPIENTRY ErrorHandler(GLenum source,
-			GLenum type,
-			GLuint id,
-			GLenum severity,
-			GLsizei length,
-			const GLchar* message,
-			const void* userParam);
-
-		static void HandleErrors();
-	};
+		VizEngine_API void HandleErrors();
+	}
 }

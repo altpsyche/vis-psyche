@@ -1,5 +1,7 @@
 // VizEngine/src/VizEngine/EntryPoint.h
-// Chapter 23: Engine and Game Loop — main() entry point that runs CreateApplication().
+// Chapter 4: DLL Architecture — main() entry point that calls CreateApplication().
+// Chapter 5: Logging System — initializes the loggers.
+// Chapter 23: Engine and Game Loop — hands the application to Engine::Run().
 
 #pragma once
 

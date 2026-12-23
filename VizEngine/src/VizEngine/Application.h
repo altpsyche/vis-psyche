@@ -1,5 +1,7 @@
 // VizEngine/src/VizEngine/Application.h
-// Chapter 23: Engine and Game Loop — base Application class with OnCreate/OnUpdate/OnRender/OnEvent hooks.
+// Chapter 4: DLL Architecture — Application base class with Run().
+// Chapter 23: Engine and Game Loop — lifecycle hooks OnCreate, OnUpdate, OnRender, OnImGuiRender and OnDestroy.
+// Chapter 25: Event System — OnEvent added.
 
 #pragma once
 

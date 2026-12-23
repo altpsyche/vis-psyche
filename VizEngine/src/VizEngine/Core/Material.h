@@ -1,5 +1,8 @@
 // VizEngine/src/VizEngine/Core/Material.h
-// Chapter 20: Model Loader Materials — PBR Material struct (metallic-roughness workflow) for glTF models.
+// Chapter 20: Model Loader Materials — material struct for glTF models.
+// Chapter 34: Normal Mapping — NormalTexture added.
+// Chapter 37: PBR Implementation — Metallic added.
+// Chapter 42b: glTF Material Maps — the remaining maps, emissive, alpha mode and Bind() added.
 
 #pragma once
 

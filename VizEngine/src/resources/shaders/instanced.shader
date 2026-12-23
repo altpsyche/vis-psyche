@@ -84,8 +84,8 @@ void main()
     float diff = max(dot(N, L), 0.0);
     vec3 diffuse = diff * u_DirLightColor * u_ObjectColor;
 
-    // Specular (Blinn-Phong for simplicity)
-    float spec = pow(max(dot(N, H), 0.0), 32.0);
+    // Specular (Blinn-Phong for simplicity), only where the light reaches the surface
+    float spec = diff > 0.0 ? pow(max(dot(N, H), 0.0), 32.0) : 0.0;
     vec3 specular = spec * u_DirLightColor * 0.3;
 
     vec3 color = ambient + diffuse + specular;

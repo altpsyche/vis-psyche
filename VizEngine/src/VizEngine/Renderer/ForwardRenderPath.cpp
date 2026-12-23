@@ -262,6 +262,8 @@ namespace VizEngine
 		material.SetNormalTexture(obj.NormalTexturePtr);
 		material.SetMetallicRoughnessTexture(obj.MetallicRoughnessTexturePtr);
 		material.SetAOTexture(obj.OcclusionTexturePtr);
+		material.SetEmissiveTexture(obj.EmissiveTexturePtr);
+		material.SetEmissiveFactor(obj.EmissiveFactor);
 
 		// Bind material: shader + textures + PBR uniform upload
 		material.Bind();

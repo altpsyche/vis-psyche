@@ -10,6 +10,7 @@ namespace VizEngine
 		shader.SetFloat("u_Metallic", Metallic);
 		shader.SetFloat("u_Roughness", Roughness);
 		shader.SetFloat("u_AO", AO);
+		shader.SetVec3("u_EmissiveFactor", EmissiveFactor);
 	}
 }
 

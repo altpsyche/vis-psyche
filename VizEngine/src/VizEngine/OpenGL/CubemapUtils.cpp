@@ -136,6 +136,10 @@ namespace VizEngine
 		glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, resolution, resolution);
 		glBindRenderbuffer(GL_RENDERBUFFER, 0);
 
+		// Save the current viewport first, because Bind() changes it
+		GLint prevViewport[4];
+		glGetIntegerv(GL_VIEWPORT, prevViewport);
+
 		// Attach depth renderbuffer to framebuffer
 		framebuffer->Bind();
 		glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, rbo);
@@ -145,6 +149,7 @@ namespace VizEngine
 		{
 			VP_CORE_ERROR("Cubemap conversion: Framebuffer incomplete after depth attachment");
 			glDeleteRenderbuffers(1, &rbo);
+			glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
 			return nullptr;
 		}
 
@@ -154,6 +159,7 @@ namespace VizEngine
 		{
 			VP_CORE_ERROR("Cubemap conversion: Failed to load shader 'resources/shaders/equirect_to_cube.shader'");
 			glDeleteRenderbuffers(1, &rbo);
+			glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
 			return nullptr;
 		}
 
@@ -186,10 +192,6 @@ namespace VizEngine
 		shader->SetMatrix4fv("u_Projection", captureProjection);
 		equirectangularMap->Bind(0);
 		shader->SetInt("u_EquirectangularMap", 0);
-
-		// Save current viewport
-		GLint prevViewport[4];
-		glGetIntegerv(GL_VIEWPORT, prevViewport);
 
 		glViewport(0, 0, resolution, resolution);
 		framebuffer->Bind();
@@ -265,6 +267,10 @@ namespace VizEngine
 		glBindRenderbuffer(GL_RENDERBUFFER, rbo);
 		glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, resolution, resolution);
 
+		// Save the current viewport first, because Bind() changes it
+		GLint prevViewport[4];
+		glGetIntegerv(GL_VIEWPORT, prevViewport);
+
 		framebuffer->Bind();
 		glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, rbo);
 
@@ -274,6 +280,7 @@ namespace VizEngine
 			VP_CORE_ERROR("GenerateIrradianceMap: Framebuffer incomplete after depth attachment");
 			glDeleteRenderbuffers(1, &rbo);
 			framebuffer->Unbind();
+			glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
 			return nullptr;
 		}
 
@@ -284,6 +291,7 @@ namespace VizEngine
 			VP_CORE_ERROR("Failed to load irradiance_convolution.shader");
 			glDeleteRenderbuffers(1, &rbo);
 			framebuffer->Unbind();
+			glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
 			return nullptr;
 		}
 
@@ -313,8 +321,6 @@ namespace VizEngine
 		environmentMap->Bind(0);
 		shader->SetInt("u_EnvironmentMap", 0);
 
-		GLint prevViewport[4];
-		glGetIntegerv(GL_VIEWPORT, prevViewport);
 		glViewport(0, 0, resolution, resolution);
 
 		for (unsigned int i = 0; i < 6; ++i)
@@ -391,12 +397,13 @@ namespace VizEngine
 		environmentMap->Bind(0);
 		shader->SetInt("u_EnvironmentMap", 0);
 
+		// Save the current viewport first, because Bind() changes it
+		GLint prevViewport[4];
+		glGetIntegerv(GL_VIEWPORT, prevViewport);
+
 		// Create framebuffer
 		auto framebuffer = std::make_shared<Framebuffer>(resolution, resolution);
 		framebuffer->Bind();
-
-		GLint prevViewport[4];
-		glGetIntegerv(GL_VIEWPORT, prevViewport);
 
 		// Create single RBO for all mip levels (reused by resizing)
 		// Must attach before checking framebuffer completeness
@@ -412,6 +419,7 @@ namespace VizEngine
 			VP_CORE_ERROR("GeneratePrefilteredMap: Framebuffer not usable");
 			glDeleteRenderbuffers(1, &rbo);
 			framebuffer->Unbind();
+			glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
 			return nullptr;
 		}
 
@@ -472,6 +480,10 @@ namespace VizEngine
 			return nullptr;
 		}
 
+		// Save the current viewport first, because AttachColorTexture() binds the framebuffer and changes it
+		GLint prevViewport[4];
+		glGetIntegerv(GL_VIEWPORT, prevViewport);
+
 		// Create framebuffer
 		auto framebuffer = std::make_shared<Framebuffer>(resolution, resolution);
 		framebuffer->AttachColorTexture(brdfLUT, 0);
@@ -479,6 +491,8 @@ namespace VizEngine
 		if (!framebuffer->IsComplete())
 		{
 			VP_CORE_ERROR("BRDF LUT framebuffer incomplete!");
+			framebuffer->Unbind();
+			glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
 			return nullptr;
 		}
 
@@ -498,9 +512,6 @@ namespace VizEngine
 
 		auto quadVAO = std::make_shared<VertexArray>();
 		quadVAO->LinkVertexBuffer(*quadVBO, layout);
-
-		GLint prevViewport[4];
-		glGetIntegerv(GL_VIEWPORT, prevViewport);
 
 		framebuffer->Bind();
 		glViewport(0, 0, resolution, resolution);

@@ -3,7 +3,7 @@
 namespace VizEngine
 {
 	// Constructor that generates a Vertex Buffer Object and links it to vertices
-	VertexBuffer::VertexBuffer(const void* vertices, unsigned int size)
+	VertexBuffer::VertexBuffer(const void* vertices, size_t size)
 		: m_vbo(0)
 	{
 		glGenBuffers(1, &m_vbo);

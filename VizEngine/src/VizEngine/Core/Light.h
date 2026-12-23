@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Core/Light.h
 // Chapter 17: Lighting — DirectionalLight and PointLight structs for Blinn-Phong shading.
+// Chapter 44: Light Management & SSBOs — PointLight constructor from position and color added.
 // Chapter 46: Forward+ Rendering — PointLight has a range, beyond which it adds nothing.
 
 #pragma once

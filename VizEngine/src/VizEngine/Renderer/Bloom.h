@@ -38,12 +38,10 @@ namespace VizEngine
 		// Settings
 		void SetThreshold(float threshold) { m_Threshold = threshold; }
 		void SetKnee(float knee) { m_Knee = knee; }
-		void SetIntensity(float intensity) { m_Intensity = intensity; }
 		void SetBlurPasses(int passes) { m_BlurPasses = passes; }
 
 		float GetThreshold() const { return m_Threshold; }
 		float GetKnee() const { return m_Knee; }
-		float GetIntensity() const { return m_Intensity; }
 		int GetBlurPasses() const { return m_BlurPasses; }
 
 		// Validation
@@ -70,7 +68,6 @@ namespace VizEngine
 		// Bloom parameters
 		float m_Threshold = 1.0f;    // Brightness threshold for bloom
 		float m_Knee = 0.1f;         // Soft threshold range
-		float m_Intensity = 0.04f;   // Bloom intensity (set via composite, but stored here)
 		int m_BlurPasses = 5;        // Number of blur iterations (more = softer)
 
 		int m_Width, m_Height;

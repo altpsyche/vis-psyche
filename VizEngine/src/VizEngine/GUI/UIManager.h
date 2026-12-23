@@ -1,5 +1,8 @@
 // VizEngine/src/VizEngine/GUI/UIManager.h
 // Chapter 16: Dear ImGui — ImGui integration wrapper (context, frames, widget helpers).
+// Chapter 23: Engine and Game Loop — widget wrappers added, so that applications do not need ImGui.
+// Chapter 26: Advanced Lifecycle — OnEvent marks events that ImGui uses as handled.
+// Chapters 27, 32, 39, 40: Image, CollapsingHeader, Combo and SliderInt added.
 
 #pragma once
 

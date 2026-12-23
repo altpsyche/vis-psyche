@@ -1,15 +1,21 @@
+// Sandbox/src/SandboxApp.cpp
+
 #include <VizEngine.h>
-#include <VizEngine/Events/ApplicationEvent.h>
-#include <VizEngine/Events/KeyEvent.h>
+#include <VizEngine/OpenGL/Commons.h>
 #include <VizEngine/Renderer/SceneRenderer.h>
 #include <VizEngine/Renderer/PostProcessPipeline.h>
 #include <VizEngine/Renderer/ShadowPass.h>
 #include <VizEngine/Renderer/DepthNormalPrepass.h>
 #include <VizEngine/Renderer/SSAOEffect.h>
 #include <VizEngine/Renderer/RenderPath.h>
-#include <VizEngine/Renderer/PBRMaterial.h>
-#include <VizEngine/OpenGL/Commons.h>
+
+#include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
 
 class Sandbox : public VizEngine::Application
 {
@@ -22,23 +28,31 @@ public:
 		m_PyramidMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreatePyramid().release());
 		m_CubeMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreateCube().release());
 		m_PlaneMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreatePlane(20.0f).release());
+		m_SphereMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreateSphere(1.0f, 32).release());
+		m_BumpNormalMap = CreateBumpNormalMap(1024, 16);
+		m_FlatNormalMap = CreateBumpNormalMap(1, 0);  // One pixel, no bumps
 
 		// =========================================================================
 		// Build Scene
 		// =========================================================================
+		// Add a ground plane
 		auto& ground = m_Scene.Add(m_PlaneMesh, "Ground");
 		ground.ObjectTransform.Position = glm::vec3(0.0f, -1.0f, 0.0f);
 		ground.Color = glm::vec4(0.3f, 0.3f, 0.35f, 1.0f);
+		ground.NormalTexturePtr = m_BumpNormalMap;
 
+		// Add a pyramid
 		auto& pyramid = m_Scene.Add(m_PyramidMesh, "Pyramid");
 		pyramid.ObjectTransform.Position = glm::vec3(-3.0f, 0.0f, 0.0f);
 		pyramid.ObjectTransform.Scale = glm::vec3(2.0f, 4.0f, 2.0f);
 		pyramid.Color = glm::vec4(0.3f, 0.5f, 0.9f, 1.0f);
 
+		// Add a cube
 		auto& cube = m_Scene.Add(m_CubeMesh, "Cube");
 		cube.ObjectTransform.Position = glm::vec3(3.0f, 0.0f, 0.0f);
 		cube.ObjectTransform.Scale = glm::vec3(2.0f);
 		cube.Color = glm::vec4(0.9f, 0.5f, 0.3f, 1.0f);
+		cube.NormalTexturePtr = m_BumpNormalMap;
 
 		// =========================================================================
 		// Load glTF Model
@@ -48,31 +62,22 @@ public:
 		{
 			VP_INFO("Duck model loaded: {} meshes", duckModel->GetMeshCount());
 
+			// Store mesh and material properties for reuse (Add Duck button)
 			if (duckModel->GetMeshCount() > 0)
 			{
 				m_DuckMesh = duckModel->GetMeshes()[0];
-				const auto& material = duckModel->GetMaterialForMesh(0);
-				m_DuckColor = material.BaseColor;
-				m_DuckRoughness = material.Roughness;
-				if (material.BaseColorTexture)
-					m_DuckTexture = material.BaseColorTexture;
+				m_DuckMaterial = duckModel->GetMaterialForMesh(0);
 			}
 
+			// Add initial duck to scene
 			for (size_t i = 0; i < duckModel->GetMeshCount(); i++)
 			{
 				auto& duckObj = m_Scene.Add(duckModel->GetMeshes()[i], "Duck");
-				duckObj.ObjectTransform.Position = glm::vec3(0.0f, 0.0f, 3.0f);
+				duckObj.ObjectTransform.Position = glm::vec3(0.0f, -1.2f, 3.0f);  // Its lowest point is 0.2 above its origin
 				duckObj.ObjectTransform.Scale = glm::vec3(0.02f);
 
-				const auto& material = duckModel->GetMaterialForMesh(i);
-				duckObj.Color = material.BaseColor;
-				duckObj.Roughness = material.Roughness;
-				if (material.BaseColorTexture)
-					duckObj.TexturePtr = material.BaseColorTexture;
-				duckObj.Metallic = material.Metallic;
-				duckObj.NormalTexturePtr = material.NormalTexture;
-				duckObj.MetallicRoughnessTexturePtr = material.MetallicRoughnessTexture;
-				duckObj.OcclusionTexturePtr = material.OcclusionTexture;
+				// Copy material properties from glTF
+				ApplyMaterial(duckObj, duckModel->GetMaterialForMesh(i));
 			}
 		}
 		else
@@ -80,10 +85,41 @@ public:
 			VP_ERROR("Failed to load Duck model!");
 		}
 
+		// Add a water bottle, which uses every glTF material map
+		auto bottleModel = VizEngine::Model::LoadFromFile("assets/gltf-samples/Models/WaterBottle/glTF-Binary/WaterBottle.glb");
+		if (bottleModel && bottleModel->GetMeshCount() > 0)
+		{
+			auto& bottle = m_Scene.Add(bottleModel->GetMeshes()[0], "Water Bottle");
+			bottle.ObjectTransform.Position = glm::vec3(1.5f, 0.042f, -5.0f);
+			bottle.ObjectTransform.Scale = glm::vec3(8.0f);
+			bottle.ObjectTransform.Rotation.y = glm::radians(-80.0f);  // Logo and display towards the camera
+			ApplyMaterial(bottle, bottleModel->GetMaterialForMesh(0));
+		}
+		else
+		{
+			VP_ERROR("Failed to load Water Bottle model!");
+		}
+
+		// Add a sphere
+		auto& sphere = m_Scene.Add(m_SphereMesh, "Sphere");
+		sphere.ObjectTransform.Position = glm::vec3(-1.5f, 0.2f, -4.0f);
+		sphere.Color = glm::vec4(0.8f, 0.8f, 0.8f, 1.0f);
+		sphere.NormalTexturePtr = m_BumpNormalMap;
+
+		// Add a transparent glass pane
+		auto& glass = m_Scene.Add(m_CubeMesh, "Glass Pane");
+		glass.ObjectTransform.Position = glm::vec3(0.0f, 3.0f, -2.0f);
+		glass.ObjectTransform.Scale = glm::vec3(4.0f, 4.0f, 0.1f);
+		glass.Color = glm::vec4(0.3f, 0.6f, 0.9f, 0.4f);  // Blue tint, 40% opacity
+
+		// One white pixel, so that only the color above is visible
+		const unsigned char white[4] = { 255, 255, 255, 255 };
+		glass.TexturePtr = std::make_shared<VizEngine::Texture>(white, 1, 1, 4);
+
 		// =========================================================================
 		// Lighting
 		// =========================================================================
-		m_Light.Direction = glm::vec3(-0.5f, -1.0f, -0.3f);
+		m_Light.Direction = glm::vec3(-0.5f, -1.0f, 0.3f);
 		m_Light.Ambient = glm::vec3(0.2f, 0.2f, 0.25f);
 		m_Light.Diffuse = m_SunColor * m_SunIntensity;
 		m_Light.Specular = glm::vec3(1.0f, 1.0f, 0.95f);
@@ -93,18 +129,61 @@ public:
 		// =========================================================================
 		m_Camera = VizEngine::Camera(45.0f, 800.0f / 800.0f, 0.1f, 100.0f);
 		m_Camera.SetPosition(glm::vec3(0.0f, 6.0f, -15.0f));
+		m_Camera.SetRotation(-0.3f, 0.0f);  // Look slightly down, in radians
 
 		// =========================================================================
-		// Load Shared Assets
+		// Load Assets
 		// =========================================================================
-		m_DefaultTexture = std::make_shared<VizEngine::Texture>("resources/textures/uvchecker.png");
+		m_DefaultLitShader = std::make_shared<VizEngine::Shader>("resources/shaders/defaultlit.shader");
 		m_InstancedShader = std::make_shared<VizEngine::Shader>("resources/shaders/instanced.shader");
+		m_DefaultTexture = std::make_shared<VizEngine::Texture>("resources/textures/uvchecker.png");
 
-		// Assign default texture to objects that don't have one
+		// Assign default texture to basic objects (created before this point)
 		for (size_t i = 0; i < m_Scene.Size(); i++)
 		{
 			if (!m_Scene[i].TexturePtr)
+			{
 				m_Scene[i].TexturePtr = m_DefaultTexture;
+			}
+		}
+
+		// =========================================================================
+		// Create Framebuffer for offscreen rendering
+		// =========================================================================
+		int fbWidth = 800;
+		int fbHeight = 800;
+
+		// Create color attachment (RGBA8)
+		m_FramebufferColor = std::make_shared<VizEngine::Texture>(
+			fbWidth, fbHeight,
+			GL_RGBA8,           // Internal format
+			GL_RGBA,            // Format
+			GL_UNSIGNED_BYTE    // Data type
+		);
+
+		// Create depth-stencil attachment (depth + stencil for outlines)
+		m_FramebufferDepth = std::make_shared<VizEngine::Texture>(
+			fbWidth, fbHeight,
+			GL_DEPTH24_STENCIL8,    // Internal format: 24-bit depth + 8-bit stencil
+			GL_DEPTH_STENCIL,       // Format
+			GL_UNSIGNED_INT_24_8    // Data type: packed 24+8
+		);
+
+		// Create framebuffer and attach textures
+		m_Framebuffer = std::make_shared<VizEngine::Framebuffer>(fbWidth, fbHeight);
+		m_Framebuffer->AttachColorTexture(m_FramebufferColor, 0);
+		m_Framebuffer->AttachDepthStencilTexture(m_FramebufferDepth);
+
+		// Verify framebuffer is complete
+		if (!m_Framebuffer->IsComplete())
+		{
+			VP_ERROR("Framebuffer is not complete!");
+			m_Framebuffer.reset();
+			m_ShowFramebufferTexture = false;
+		}
+		else
+		{
+			VP_INFO("Framebuffer created successfully: {}x{}", fbWidth, fbHeight);
 		}
 
 		// =========================================================================
@@ -112,12 +191,21 @@ public:
 		// =========================================================================
 		VP_INFO("Loading environment HDRI...");
 
+		// Load HDR equirectangular map
 		auto environmentHDRI = std::make_shared<VizEngine::Texture>(
-			"resources/textures/environments/qwantani_dusk_2_puresky_2k.hdr", true
+			"resources/textures/environments/qwantani_dusk_2_puresky_2k.hdr",
+			true  // isHDR
 		);
 
-		int cubemapResolution = 512;
-		m_SkyboxCubemap = VizEngine::CubemapUtils::EquirectangularToCubemap(environmentHDRI, cubemapResolution);
+		// Convert to cubemap (one-time operation)
+		int cubemapResolution = 512;  // 512x512 per face
+		m_SkyboxCubemap = VizEngine::CubemapUtils::EquirectangularToCubemap(
+			environmentHDRI,
+			cubemapResolution
+		);
+
+		// Release the original HDRI (12.6 MB of GPU memory for a 2K image)
+		// The cubemap now contains all the data we need
 		environmentHDRI.reset();
 
 		if (!m_SkyboxCubemap)
@@ -133,49 +221,39 @@ public:
 		}
 
 		// =========================================================================
-		// Generate IBL Maps (Chapter 38)
+		// Generate IBL Maps (one-time cost at startup)
 		// =========================================================================
-		auto iblStart = std::chrono::high_resolution_clock::now();
-
-		if (m_UseIBL && m_SkyboxCubemap)
+		if (m_UseIBL)
 		{
+			auto iblStart = std::chrono::high_resolution_clock::now();
+
 			m_IrradianceMap = VizEngine::CubemapUtils::GenerateIrradianceMap(m_SkyboxCubemap, 32);
 			m_PrefilteredMap = VizEngine::CubemapUtils::GeneratePrefilteredMap(m_SkyboxCubemap, 512);
 			m_BRDFLut = VizEngine::CubemapUtils::GenerateBRDFLUT(512);
-		}
-		else
-		{
-			m_UseIBL = false;
-		}
 
-		bool iblValid = m_IrradianceMap && m_PrefilteredMap && m_BRDFLut;
-		if (!iblValid)
-		{
-			VP_ERROR("Failed to generate IBL maps - IBL disabled");
-			m_UseIBL = false;
-		}
+			auto iblEnd = std::chrono::high_resolution_clock::now();
+			auto iblDuration = std::chrono::duration_cast<std::chrono::milliseconds>(iblEnd - iblStart);
 
-		auto iblEnd = std::chrono::high_resolution_clock::now();
-		auto iblDuration = std::chrono::duration_cast<std::chrono::milliseconds>(iblEnd - iblStart);
-		if (m_UseIBL) VP_INFO("IBL maps generated in {}ms", iblDuration.count());
+			if (m_IrradianceMap && m_PrefilteredMap && m_BRDFLut)
+			{
+				VP_INFO("IBL maps generated in {}ms", iblDuration.count());
+			}
+			else
+			{
+				VP_ERROR("Failed to generate IBL maps - IBL disabled");
+				m_UseIBL = false;
+			}
+		}
 
 		// =========================================================================
-		// PBR Rendering Setup (Chapter 37)
+		// Material System Setup (Chapter 42)
 		// =========================================================================
-		m_DefaultLitShader = std::make_shared<VizEngine::Shader>("resources/shaders/defaultlit.shader");
-
 		m_PBRMaterial = std::make_shared<VizEngine::PBRMaterial>(m_DefaultLitShader, "Scene PBR Material");
 
-		if (m_UseIBL && iblValid)
-		{
-			m_PBRMaterial->SetIrradianceMap(m_IrradianceMap);
-			m_PBRMaterial->SetPrefilteredMap(m_PrefilteredMap);
-			m_PBRMaterial->SetBRDFLUT(m_BRDFLut);
-			m_PBRMaterial->SetUseIBL(true);
-		}
-
-		m_SphereMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreateSphere(1.0f, 32).release());
-		VP_INFO("PBR rendering initialized");
+		// Textures that are the same for every object
+		m_PBRMaterial->SetIrradianceMap(m_IrradianceMap);
+		m_PBRMaterial->SetPrefilteredMap(m_PrefilteredMap);
+		m_PBRMaterial->SetBRDFLUT(m_BRDFLut);
 
 		// =========================================================================
 		// Create Scene Renderer (Chapter 43)
@@ -212,27 +290,6 @@ public:
 		VP_INFO("Scene Renderer initialized: {}", m_SceneRenderer->GetRenderPathName());
 
 		// =========================================================================
-		// Offscreen Preview Framebuffer (F2)
-		// =========================================================================
-		int fbWidth = 800, fbHeight = 800;
-		m_FramebufferColor = std::make_shared<VizEngine::Texture>(
-			fbWidth, fbHeight, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE
-		);
-		m_FramebufferDepth = std::make_shared<VizEngine::Texture>(
-			fbWidth, fbHeight, GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8
-		);
-		m_Framebuffer = std::make_shared<VizEngine::Framebuffer>(fbWidth, fbHeight);
-		m_Framebuffer->AttachColorTexture(m_FramebufferColor, 0);
-		m_Framebuffer->AttachDepthStencilTexture(m_FramebufferDepth);
-
-		if (!m_Framebuffer->IsComplete())
-		{
-			VP_ERROR("Offscreen framebuffer not complete!");
-			m_Framebuffer.reset();
-			m_ShowFramebufferTexture = false;
-		}
-
-		// =========================================================================
 		// Chapter 35: Instancing Demo Setup
 		// =========================================================================
 		SetupInstancingDemo();
@@ -245,7 +302,7 @@ public:
 		// =========================================================================
 		m_FrameCount++;
 		m_FpsUpdateTimer += deltaTime;
-		if (m_FpsUpdateTimer >= 0.5f)
+		if (m_FpsUpdateTimer >= 0.5f)  // Update every 0.5 seconds
 		{
 			m_CurrentFPS = 1.0f / deltaTime;
 			m_FpsUpdateTimer = 0.0f;
@@ -258,6 +315,7 @@ public:
 		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::LeftShift))
 			speed *= m_SprintMultiplier;
 
+		// WASD movement
 		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::W)) m_Camera.MoveForward(speed);
 		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::S)) m_Camera.MoveForward(-speed);
 		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::A)) m_Camera.MoveRight(-speed);
@@ -265,6 +323,7 @@ public:
 		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::E)) m_Camera.MoveUp(speed);
 		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::Q)) m_Camera.MoveUp(-speed);
 
+		// Mouse look (hold right mouse button)
 		if (VizEngine::Input::IsMouseButtonHeld(VizEngine::MouseCode::Right))
 		{
 			glm::vec2 delta = VizEngine::Input::GetMouseDelta();
@@ -274,6 +333,7 @@ public:
 			m_Camera.SetRotation(pitch, yaw);
 		}
 
+		// Scroll zoom
 		float scroll = VizEngine::Input::GetScrollDelta();
 		if (scroll != 0.0f)
 		{
@@ -286,7 +346,7 @@ public:
 		// =========================================================================
 		for (auto& obj : m_Scene)
 		{
-			if (obj.Name == "Ground") continue;
+			if (obj.Name == "Ground" || obj.Name == "Glass Pane") continue;
 			obj.ObjectTransform.Rotation.y += m_RotationSpeed * deltaTime;
 		}
 
@@ -307,13 +367,9 @@ public:
 			m_SceneRenderer->SetSelectedObject(m_SelectedObject);
 		}
 
-		// Sync IBL settings to the offscreen preview material so F2 preview matches
-		if (m_PBRMaterial)
-		{
-			m_PBRMaterial->SetUseIBL(m_UseIBL);
-		}
-
-		// Sync instancing demo state to the scene object
+		// =========================================================================
+		// Sync the instancing controls to the scene object
+		// =========================================================================
 		if (m_InstancedSceneIndex >= 0 && m_InstancedSceneIndex < static_cast<int>(m_Scene.Size()))
 		{
 			auto& instancedObj = m_Scene[static_cast<size_t>(m_InstancedSceneIndex)];
@@ -380,6 +436,8 @@ public:
 					m_PBRMaterial->SetNormalTexture(obj.NormalTexturePtr);
 					m_PBRMaterial->SetMetallicRoughnessTexture(obj.MetallicRoughnessTexturePtr);
 					m_PBRMaterial->SetAOTexture(obj.OcclusionTexturePtr);
+					m_PBRMaterial->SetEmissiveTexture(obj.EmissiveTexturePtr);
+					m_PBRMaterial->SetEmissiveFactor(obj.EmissiveFactor);
 
 					m_PBRMaterial->Bind();
 
@@ -420,11 +478,12 @@ public:
 		auto* postProcess = m_SceneRenderer ? m_SceneRenderer->GetPostProcess() : nullptr;
 
 		// =========================================================================
-		// Engine Stats Panel (F1)
+		// Engine Stats Panel (toggle with F1)
 		// =========================================================================
 		if (m_ShowEngineStats)
 		{
 			uiManager.StartWindow("Engine Stats");
+
 			uiManager.Text("FPS: %.1f", m_CurrentFPS);
 			uiManager.Text("Delta: %.2f ms", engine.GetDeltaTime() * 1000.0f);
 			uiManager.Text("Frame: %llu", static_cast<unsigned long long>(m_FrameCount));
@@ -433,64 +492,65 @@ public:
 			uiManager.Text("Render Path: %s", m_SceneRenderer ? m_SceneRenderer->GetRenderPathName() : "None");
 			uiManager.Separator();
 			uiManager.Text("Press F1 to toggle");
+
 			uiManager.EndWindow();
 		}
 
 		// =========================================================================
-		// Offscreen Preview (F2)
+		// Framebuffer Texture Preview (toggle with F2)
 		// =========================================================================
 		if (m_ShowFramebufferTexture)
 		{
 			uiManager.StartFixedWindow("Offscreen Render", 360.0f, 420.0f);
+
 			if (m_FramebufferColor && m_Framebuffer)
 			{
+				// Image() takes the texture ID and the display size
 				unsigned int texID = m_FramebufferColor->GetID();
-				float width = static_cast<float>(m_Framebuffer->GetWidth());
-				float height = static_cast<float>(m_Framebuffer->GetHeight());
+
+				// Display at fixed size (framebuffer is 800x800, preview is 320x320)
 				float displaySize = 320.0f;
-				float aspect = width / height;
 				uiManager.Image(
 					reinterpret_cast<void*>(static_cast<uintptr_t>(texID)),
-					displaySize, displaySize / aspect
+					displaySize,
+					displaySize  // 1:1 aspect for square framebuffer
 				);
+
 				uiManager.Separator();
 				uiManager.Text("Framebuffer: %dx%d", m_Framebuffer->GetWidth(), m_Framebuffer->GetHeight());
 			}
-			else
-			{
-				uiManager.Text("Framebuffer not available");
-			}
+
 			uiManager.Checkbox("Show Preview", &m_ShowFramebufferTexture);
 			uiManager.EndWindow();
 		}
 
 		// =========================================================================
-		// Shadow Map Preview (F3)
+		// Shadow Map Preview (toggle with F3)
 		// =========================================================================
 		if (m_ShowShadowMap && m_SceneRenderer)
 		{
 			uiManager.StartFixedWindow("Shadow Map Debug", 360.0f, 420.0f);
+
 			auto* shadowPass = m_SceneRenderer->GetShadowPass();
 			if (shadowPass && shadowPass->IsValid())
 			{
-				auto shadowMap = shadowPass->GetShadowMap();
-				if (shadowMap)
-				{
-					unsigned int shadowTexID = shadowMap->GetID();
-					float displaySize = 320.0f;
-					uiManager.Image(
-						reinterpret_cast<void*>(static_cast<uintptr_t>(shadowTexID)),
-						displaySize, displaySize
-					);
-					uiManager.Separator();
-					uiManager.Text("Shadow Map: %dx%d", shadowPass->GetResolution(), shadowPass->GetResolution());
-				}
+				unsigned int shadowTexID = shadowPass->GetShadowMap()->GetID();
+				float displaySize = 320.0f;
+				uiManager.Image(
+					reinterpret_cast<void*>(static_cast<uintptr_t>(shadowTexID)),
+					displaySize,
+					displaySize
+				);
+
+				uiManager.Separator();
+				uiManager.Text("Shadow Map: %dx%d", shadowPass->GetResolution(), shadowPass->GetResolution());
 			}
 			else
 			{
 				uiManager.Text("Shadow map not available");
 			}
 			uiManager.Checkbox("Show Shadow Map", &m_ShowShadowMap);
+
 			uiManager.EndWindow();
 		}
 
@@ -498,6 +558,7 @@ public:
 		// Scene Objects Panel
 		// =========================================================================
 		uiManager.StartWindow("Scene Objects");
+
 		uiManager.Text("Objects (%zu)", m_Scene.Size());
 		uiManager.Separator();
 
@@ -505,30 +566,40 @@ public:
 		{
 			bool isSelected = (m_SelectedObject == static_cast<int>(i));
 			if (uiManager.Selectable(m_Scene[i].Name.c_str(), isSelected))
+			{
 				m_SelectedObject = static_cast<int>(i);
+			}
 		}
 
 		uiManager.Separator();
 
+		// Edit selected object
 		if (m_SelectedObject >= 0 && m_SelectedObject < static_cast<int>(m_Scene.Size()))
 		{
 			auto& obj = m_Scene[static_cast<size_t>(m_SelectedObject)];
+
 			uiManager.Text("Selected: %s", obj.Name.c_str());
 			uiManager.Checkbox("Active", &obj.Active);
+
 			uiManager.Separator();
 			uiManager.Text("Transform");
 			uiManager.DragFloat3("Position", &obj.ObjectTransform.Position.x, 0.1f);
 
 			glm::vec3 rotDegrees = obj.ObjectTransform.GetRotationDegrees();
 			if (uiManager.DragFloat3("Rotation", &rotDegrees.x, 1.0f))
+			{
 				obj.ObjectTransform.SetRotationDegrees(rotDegrees);
+			}
 
-			uiManager.DragFloat3("Scale", &obj.ObjectTransform.Scale.x, 0.1f, 0.1f, 10.0f);
+			uiManager.DragFloat3("Scale", &obj.ObjectTransform.Scale.x, 0.01f, 0.001f, 10.0f);
+
 			uiManager.Separator();
 			uiManager.Text("Material");
 			uiManager.ColorEdit4("Color", &obj.Color.x);
 			uiManager.SliderFloat("Roughness", &obj.Roughness, 0.05f, 1.0f);
 			uiManager.SliderFloat("Metallic", &obj.Metallic, 0.0f, 1.0f);
+			uiManager.DragFloat3("Emissive", &obj.EmissiveFactor.x, 0.05f, 0.0f, 100.0f);
+
 			uiManager.Separator();
 			if (uiManager.Button("Delete Object"))
 			{
@@ -547,9 +618,10 @@ public:
 
 		uiManager.Separator();
 
+		// Add new objects
 		if (uiManager.Button("Add Pyramid"))
 		{
-			auto& newObj = m_Scene.Add(m_PyramidMesh, "Pyramid_" + std::to_string(m_NextObjectID++));
+			auto& newObj = m_Scene.Add(m_PyramidMesh, "Pyramid " + std::to_string(m_NextObjectID++));
 			newObj.ObjectTransform.Scale = glm::vec3(2.0f, 4.0f, 2.0f);
 			newObj.Color = glm::vec4(0.5f, 0.5f, 0.9f, 1.0f);
 			newObj.TexturePtr = m_DefaultTexture;
@@ -557,7 +629,7 @@ public:
 		uiManager.SameLine();
 		if (uiManager.Button("Add Cube"))
 		{
-			auto& newObj = m_Scene.Add(m_CubeMesh, "Cube_" + std::to_string(m_NextObjectID++));
+			auto& newObj = m_Scene.Add(m_CubeMesh, "Cube " + std::to_string(m_NextObjectID++));
 			newObj.ObjectTransform.Scale = glm::vec3(2.0f);
 			newObj.Color = glm::vec4(0.9f, 0.5f, 0.3f, 1.0f);
 			newObj.TexturePtr = m_DefaultTexture;
@@ -567,31 +639,27 @@ public:
 			uiManager.SameLine();
 			if (uiManager.Button("Add Duck"))
 			{
-				auto& newObj = m_Scene.Add(m_DuckMesh, "Duck_" + std::to_string(m_NextObjectID++));
+				auto& newObj = m_Scene.Add(m_DuckMesh, "Duck " + std::to_string(m_NextObjectID++));
 				newObj.ObjectTransform.Scale = glm::vec3(0.02f);
-				newObj.Color = m_DuckColor;
-				newObj.Roughness = m_DuckRoughness;
-				newObj.TexturePtr = m_DuckTexture;
+				ApplyMaterial(newObj, m_DuckMaterial);
 			}
 		}
-		if (m_SphereMesh)
+		uiManager.SameLine();
+		if (uiManager.Button("Add Sphere"))
 		{
-			uiManager.SameLine();
-			if (uiManager.Button("Add Sphere"))
-			{
-				auto& newObj = m_Scene.Add(m_SphereMesh, "Sphere_" + std::to_string(m_NextObjectID++));
-				newObj.ObjectTransform.Scale = glm::vec3(1.0f);
-				newObj.Color = glm::vec4(0.8f, 0.2f, 0.2f, 1.0f);
-				newObj.Metallic = 0.5f;
-				newObj.Roughness = 0.3f;
-			}
+			auto& newObj = m_Scene.Add(m_SphereMesh, "Sphere " + std::to_string(m_NextObjectID++));
+			newObj.Color = glm::vec4(0.8f, 0.2f, 0.2f, 1.0f);
+			newObj.Metallic = 0.5f;
+			newObj.Roughness = 0.3f;
 		}
+
 		uiManager.EndWindow();
 
 		// =========================================================================
 		// Lighting Panel
 		// =========================================================================
 		uiManager.StartWindow("Lighting");
+
 		uiManager.Text("Directional Light");
 		if (uiManager.DragFloat3("Direction", &m_Light.Direction.x, 0.01f, -1.0f, 1.0f))
 			m_SceneRenderer->SetDirectionalLight(m_Light);
@@ -654,31 +722,43 @@ public:
 		// Scene Controls Panel
 		// =========================================================================
 		uiManager.StartWindow("Scene Controls");
+
 		uiManager.Text("Background");
 		uiManager.ColorEdit4("Clear Color", m_ClearColor);
 		uiManager.Separator();
+
 		uiManager.Text("Animation");
 		uiManager.SliderFloat("Rotation Speed", &m_RotationSpeed, 0.0f, 5.0f);
 		uiManager.Separator();
+
 		uiManager.Text("Camera");
 		glm::vec3 camPos = m_Camera.GetPosition();
 		if (uiManager.DragFloat3("Camera Pos", &camPos.x, 0.1f))
+		{
 			m_Camera.SetPosition(camPos);
+		}
+
 		uiManager.EndWindow();
 
 		// =========================================================================
-		// Skybox Controls
+		// Skybox Panel (toggle skybox with F4)
 		// =========================================================================
 		uiManager.StartWindow("Skybox");
 		uiManager.Checkbox("Show Skybox", &m_ShowSkybox);
+
 		if (m_SkyboxCubemap)
+		{
 			uiManager.Text("Cubemap: %dx%d per face", m_SkyboxCubemap->GetWidth(), m_SkyboxCubemap->GetHeight());
+		}
 		else
+		{
 			uiManager.Text("Cubemap: Not loaded");
+		}
+
 		uiManager.EndWindow();
 
 		// =========================================================================
-		// IBL Controls
+		// IBL Panel
 		// =========================================================================
 		uiManager.StartWindow("IBL");
 		uiManager.Checkbox("Use IBL", &m_UseIBL);
@@ -698,7 +778,8 @@ public:
 		uiManager.Separator();
 		uiManager.Text("Lower Hemisphere");
 		uiManager.ColorEdit3("Ground Color", &m_LowerHemisphereColor.x);
-		uiManager.SliderFloat("Ground Intensity", &m_LowerHemisphereIntensity, 0.0f, 2.0f);
+		uiManager.SliderFloat("Ground Intensity", &m_LowerHemisphereIntensity, 0.0f, 1.0f);
+
 		uiManager.EndWindow();
 
 		// =========================================================================
@@ -723,8 +804,7 @@ public:
 			{
 				if (uiManager.SliderFloat("Exposure", &exposure, 0.1f, 5.0f))
 					postProcess->SetExposure(exposure);
-				float fStops = log2f(exposure);
-				uiManager.Text("(%.2f f-stops)", fStops);
+				uiManager.Text("(%.2f f-stops)", std::log2(exposure));
 			}
 
 			if (toneMode == 1)
@@ -805,7 +885,7 @@ public:
 		uiManager.EndWindow();
 
 		// =========================================================================
-		// OpenGL Essentials Panel (Chapters 32-35)
+		// OpenGL Essentials Panel
 		// =========================================================================
 		uiManager.StartWindow("OpenGL Essentials");
 
@@ -823,8 +903,22 @@ public:
 
 		if (uiManager.CollapsingHeader("Transparency (Ch 33)"))
 		{
-			uiManager.Text("Set alpha < 1.0 via Color editor above.");
+			uiManager.Text("Set alpha < 1.0 via Color in Scene Objects.");
 			uiManager.Text("Transparent objects are sorted back-to-front.");
+		}
+
+		if (uiManager.CollapsingHeader("Normal Mapping (Ch 34)"))
+		{
+			if (uiManager.Checkbox("Enable Normal Maps", &m_EnableNormalMaps))
+			{
+				// The renderer draws what the scene says, so swap the maps in the scene
+				auto from = m_EnableNormalMaps ? m_FlatNormalMap : m_BumpNormalMap;
+				auto to = m_EnableNormalMaps ? m_BumpNormalMap : m_FlatNormalMap;
+				for (auto& obj : m_Scene)
+				{
+					if (obj.NormalTexturePtr == from) obj.NormalTexturePtr = to;
+				}
+			}
 		}
 
 		if (uiManager.CollapsingHeader("Instancing (Ch 35)"))
@@ -935,6 +1029,7 @@ public:
 	{
 		VizEngine::EventDispatcher dispatcher(e);
 
+		// Handle window resize - update camera and track dimensions
 		dispatcher.Dispatch<VizEngine::WindowResizeEvent>(
 			[this](VizEngine::WindowResizeEvent& event) {
 				m_WindowWidth = event.GetWidth();
@@ -942,48 +1037,54 @@ public:
 
 				if (m_WindowWidth > 0 && m_WindowHeight > 0)
 				{
-					float aspect = static_cast<float>(m_WindowWidth) / static_cast<float>(m_WindowHeight);
+					float aspect = static_cast<float>(m_WindowWidth)
+					             / static_cast<float>(m_WindowHeight);
 					m_Camera.SetAspectRatio(aspect);
 
 					// Delegate resize to SceneRenderer
 					if (m_SceneRenderer)
 						m_SceneRenderer->OnResize(m_WindowWidth, m_WindowHeight);
 				}
-				return false;
+				return false;  // Don't consume, allow propagation
 			}
 		);
 
+		// Hotkeys
 		dispatcher.Dispatch<VizEngine::KeyPressedEvent>(
 			[this](VizEngine::KeyPressedEvent& event) {
 				if (event.GetKeyCode() == VizEngine::KeyCode::F1 && !event.IsRepeat())
 				{
 					m_ShowEngineStats = !m_ShowEngineStats;
 					VP_INFO("Engine Stats: {}", m_ShowEngineStats ? "ON" : "OFF");
-					return true;
+					return true;  // Consumed
 				}
+				// F2 toggles Framebuffer Preview
 				if (event.GetKeyCode() == VizEngine::KeyCode::F2 && !event.IsRepeat())
 				{
 					m_ShowFramebufferTexture = !m_ShowFramebufferTexture;
 					VP_INFO("Framebuffer Preview: {}", m_ShowFramebufferTexture ? "ON" : "OFF");
-					return true;
+					return true;  // Consumed
 				}
+				// F3 toggles Shadow Map Preview
 				if (event.GetKeyCode() == VizEngine::KeyCode::F3 && !event.IsRepeat())
 				{
 					m_ShowShadowMap = !m_ShowShadowMap;
 					VP_INFO("Shadow Map Preview: {}", m_ShowShadowMap ? "ON" : "OFF");
-					return true;
+					return true;  // Consumed
 				}
+				// F4 toggles Skybox
 				if (event.GetKeyCode() == VizEngine::KeyCode::F4 && !event.IsRepeat())
 				{
 					m_ShowSkybox = !m_ShowSkybox;
 					VP_INFO("Skybox: {}", m_ShowSkybox ? "ON" : "OFF");
-					return true;
+					return true;  // Consumed
 				}
+				// F5 toggles Stencil Outlines
 				if (event.GetKeyCode() == VizEngine::KeyCode::F5 && !event.IsRepeat())
 				{
 					m_EnableOutlines = !m_EnableOutlines;
 					VP_INFO("Stencil Outlines: {}", m_EnableOutlines ? "ON" : "OFF");
-					return true;
+					return true;  // Consumed
 				}
 				return false;
 			}
@@ -997,12 +1098,29 @@ public:
 
 private:
 	// =========================================================================
-	// Helper: Chapter 35 — Setup instancing demo
+	// Helpers
 	// =========================================================================
+	// Copy everything a glTF material holds to an object
+	static void ApplyMaterial(VizEngine::SceneObject& obj, const VizEngine::Material& material)
+	{
+		obj.Color = material.BaseColor;
+		obj.Roughness = material.Roughness;
+		obj.Metallic = material.Metallic;
+		obj.TexturePtr = material.BaseColorTexture;
+		obj.NormalTexturePtr = material.NormalTexture;
+		obj.MetallicRoughnessTexturePtr = material.MetallicRoughnessTexture;
+		obj.OcclusionTexturePtr = material.OcclusionTexture;
+		obj.EmissiveTexturePtr = material.EmissiveTexture;
+		obj.EmissiveFactor = material.EmissiveFactor;
+	}
+
+	// Create a grid of instanced cubes
 	void SetupInstancingDemo()
 	{
+		// Create a dedicated cube mesh for instancing (separate VAO from scene cubes)
 		m_InstancedCubeMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreateCube().release());
 
+		// Generate a grid of instance transforms
 		const int gridSize = 10;
 		m_InstanceCount = gridSize * gridSize;
 		std::vector<glm::mat4> instanceMatrices(m_InstanceCount);
@@ -1017,26 +1135,31 @@ private:
 			{
 				glm::mat4 model = glm::mat4(1.0f);
 				model = glm::translate(model, glm::vec3(
-					x * spacing - offset, 5.0f, z * spacing - offset
+					x * spacing - offset,
+					5.0f,   // Elevated above scene
+					z * spacing - offset
 				));
 				instanceMatrices[index++] = model;
 			}
 		}
 
+		// Create instance VBO with transform data
 		m_InstanceVBO = std::make_unique<VizEngine::VertexBuffer>(
 			instanceMatrices.data(),
 			static_cast<unsigned int>(m_InstanceCount * sizeof(glm::mat4))
 		);
 
+		// Setup instance attributes on the dedicated cube mesh's VAO
+		// mat4 = 4 x vec4 (locations 6, 7, 8, 9)
 		VizEngine::VertexBufferLayout instanceLayout;
-		instanceLayout.Push<float>(4);
-		instanceLayout.Push<float>(4);
-		instanceLayout.Push<float>(4);
-		instanceLayout.Push<float>(4);
+		instanceLayout.Push<float>(4);  // Column 0 (location 6)
+		instanceLayout.Push<float>(4);  // Column 1 (location 7)
+		instanceLayout.Push<float>(4);  // Column 2 (location 8)
+		instanceLayout.Push<float>(4);  // Column 3 (location 9)
 
 		m_InstancedCubeMesh->GetVertexArray().LinkInstanceBuffer(*m_InstanceVBO, instanceLayout, 6);
 
-		// Add instanced cubes to the scene as a scene-level object
+		// Add instanced mesh to the scene so it renders through the main pipeline
 		auto& instancedObj = m_Scene.Add(m_InstancedCubeMesh, "Instanced Cubes");
 		instancedObj.InstanceCount = m_InstanceCount;
 		instancedObj.Color = glm::vec4(m_InstanceColor, 1.0f);
@@ -1046,9 +1169,43 @@ private:
 		VP_INFO("Instancing demo ready: {} instances ({}x{} grid)", m_InstanceCount, gridSize, gridSize);
 	}
 
-	// =========================================================================
+	// Generate a normal map: a grid of round bumps
+	std::shared_ptr<VizEngine::Texture> CreateBumpNormalMap(int size, int bumps)
+	{
+		std::vector<unsigned char> pixels(static_cast<size_t>(size) * size * 4);
+
+		for (int y = 0; y < size; y++)
+		{
+			for (int x = 0; x < size; x++)
+			{
+				// Position inside the bump cell, from -1 to 1
+				float u = (static_cast<float>(x) + 0.5f) / static_cast<float>(size) * static_cast<float>(bumps);
+				float v = (static_cast<float>(y) + 0.5f) / static_cast<float>(size) * static_cast<float>(bumps);
+				float cx = (u - std::floor(u)) * 2.0f - 1.0f;
+				float cy = (v - std::floor(v)) * 2.0f - 1.0f;
+
+				// Flat between the bumps, tilted away from the center on a bump
+				glm::vec3 normal(0.0f, 0.0f, 1.0f);
+				float r2 = (cx * cx + cy * cy) / (0.8f * 0.8f);
+				if (r2 < 1.0f)
+				{
+					float tilt = 4.0f * (1.0f - r2);  // Fades out at the edge of the bump
+					normal = glm::normalize(glm::vec3(cx * tilt, cy * tilt, 1.0f));
+				}
+
+				// [-1,1] -> [0,1] -> byte
+				size_t i = (static_cast<size_t>(y) * size + x) * 4;
+				pixels[i + 0] = static_cast<unsigned char>((normal.x * 0.5f + 0.5f) * 255.0f + 0.5f);
+				pixels[i + 1] = static_cast<unsigned char>((normal.y * 0.5f + 0.5f) * 255.0f + 0.5f);
+				pixels[i + 2] = static_cast<unsigned char>((normal.z * 0.5f + 0.5f) * 255.0f + 0.5f);
+				pixels[i + 3] = 255;
+			}
+		}
+
+		return std::make_shared<VizEngine::Texture>(pixels.data(), size, size, 4);
+	}
+
 	// Scene Renderer (Chapter 43)
-	// =========================================================================
 	std::unique_ptr<VizEngine::SceneRenderer> m_SceneRenderer;
 
 	// Scene
@@ -1056,50 +1213,14 @@ private:
 	VizEngine::Camera m_Camera;
 	VizEngine::DirectionalLight m_Light;
 
-	// Assets
-	std::shared_ptr<VizEngine::Shader> m_DefaultLitShader;
-	std::shared_ptr<VizEngine::PBRMaterial> m_PBRMaterial;
-	std::shared_ptr<VizEngine::Texture> m_DefaultTexture;
-	std::shared_ptr<VizEngine::Mesh> m_PyramidMesh;
-	std::shared_ptr<VizEngine::Mesh> m_CubeMesh;
-	std::shared_ptr<VizEngine::Mesh> m_PlaneMesh;
-	std::shared_ptr<VizEngine::Mesh> m_SphereMesh;
-
-	// Duck model assets (for spawning)
-	std::shared_ptr<VizEngine::Mesh> m_DuckMesh;
-	std::shared_ptr<VizEngine::Texture> m_DuckTexture;
-	glm::vec4 m_DuckColor = glm::vec4(1.0f);
-	float m_DuckRoughness = 0.5f;
-
-	// Skybox
-	std::shared_ptr<VizEngine::Texture> m_SkyboxCubemap;
-	std::unique_ptr<VizEngine::Skybox> m_Skybox;
-
-	// IBL
-	std::shared_ptr<VizEngine::Texture> m_IrradianceMap;
-	std::shared_ptr<VizEngine::Texture> m_PrefilteredMap;
-	std::shared_ptr<VizEngine::Texture> m_BRDFLut;
-	bool m_UseIBL = true;
-	float m_IBLIntensity = 0.3f;
-
-	// Lower hemisphere fallback
-	glm::vec3 m_LowerHemisphereColor = glm::vec3(0.15f, 0.15f, 0.2f);
-	float m_LowerHemisphereIntensity = 0.5f;
-
-	// Offscreen preview framebuffer (F2)
-	std::shared_ptr<VizEngine::Framebuffer> m_Framebuffer;
-	std::shared_ptr<VizEngine::Texture> m_FramebufferColor;
-	std::shared_ptr<VizEngine::Texture> m_FramebufferDepth;
-	bool m_ShowFramebufferTexture = true;
-
-	// Lights
+	// Point lights (Chapter 37)
 	glm::vec3 m_PBRLightPositions[4] = {
 		glm::vec3(-10.0f,  10.0f, 10.0f),
 		glm::vec3( 10.0f,  10.0f, 10.0f),
 		glm::vec3(-10.0f, -10.0f, 10.0f),
 		glm::vec3( 10.0f, -10.0f, 10.0f)
 	};
-	glm::vec3 m_PBRLightColors[4] = {
+	glm::vec3 m_PBRLightColors[4] = {  // = color * intensity
 		glm::vec3(3.0f), glm::vec3(3.0f), glm::vec3(3.0f), glm::vec3(3.0f)
 	};
 	float m_PBRLightIntensity = 3.0f;
@@ -1111,18 +1232,70 @@ private:
 	glm::vec3 m_SunColor = glm::vec3(1.0f, 1.0f, 0.94f);
 	float m_SunIntensity = 4.0f;
 
+	// Assets
+	std::shared_ptr<VizEngine::Shader> m_DefaultLitShader;
+	std::shared_ptr<VizEngine::Texture> m_DefaultTexture;
+	std::shared_ptr<VizEngine::Mesh> m_PyramidMesh;
+	std::shared_ptr<VizEngine::Mesh> m_CubeMesh;
+	std::shared_ptr<VizEngine::Mesh> m_PlaneMesh;
+
+	// Framebuffer for offscreen rendering
+	std::shared_ptr<VizEngine::Framebuffer> m_Framebuffer;
+	std::shared_ptr<VizEngine::Texture> m_FramebufferColor;
+	std::shared_ptr<VizEngine::Texture> m_FramebufferDepth;
+	bool m_ShowFramebufferTexture = true;
+
+	// Shadow map preview
+	bool m_ShowShadowMap = false;
+
+	// Skybox
+	std::shared_ptr<VizEngine::Texture> m_SkyboxCubemap;
+	std::unique_ptr<VizEngine::Skybox> m_Skybox;
+	bool m_ShowSkybox = true;
+
+	// IBL maps (Chapter 38)
+	std::shared_ptr<VizEngine::Texture> m_IrradianceMap;
+	std::shared_ptr<VizEngine::Texture> m_PrefilteredMap;
+	std::shared_ptr<VizEngine::Texture> m_BRDFLut;
+	bool m_UseIBL = true;
+	float m_IBLIntensity = 0.3f;  // Balance between direct and ambient lighting
+
+	// Lower hemisphere fallback
+	glm::vec3 m_LowerHemisphereColor = glm::vec3(0.15f, 0.15f, 0.2f);  // Slightly blue-ish ground
+	float m_LowerHemisphereIntensity = 0.5f;
+
+	// Material System (Chapter 42)
+	std::shared_ptr<VizEngine::PBRMaterial> m_PBRMaterial;
+
+	// Stencil outlines
+	bool m_EnableOutlines = true;
+	glm::vec4 m_OutlineColor = glm::vec4(1.0f, 0.6f, 0.0f, 1.0f);  // Orange
+	float m_OutlineScale = 1.05f;
+
+	// Normal mapping
+	bool m_EnableNormalMaps = true;
+	std::shared_ptr<VizEngine::Texture> m_BumpNormalMap;
+	std::shared_ptr<VizEngine::Texture> m_FlatNormalMap;
+	std::shared_ptr<VizEngine::Mesh> m_SphereMesh;
+
+	// Chapter 35: Instancing
+	std::shared_ptr<VizEngine::Shader> m_InstancedShader;
+	std::shared_ptr<VizEngine::Mesh> m_InstancedCubeMesh;
+	std::unique_ptr<VizEngine::VertexBuffer> m_InstanceVBO;
+	int m_InstanceCount = 0;
+	int m_InstancedSceneIndex = -1;  // Index into m_Scene for the instanced object
+	bool m_ShowInstancingDemo = false;
+	glm::vec3 m_InstanceColor = glm::vec3(0.4f, 0.7f, 0.9f);  // Light blue
+
+	// Duck model assets (for spawning)
+	std::shared_ptr<VizEngine::Mesh> m_DuckMesh;
+	VizEngine::Material m_DuckMaterial;
+
 	// Runtime state
 	float m_ClearColor[4] = { 0.1f, 0.1f, 0.15f, 1.0f };
 	float m_RotationSpeed = 0.5f;
 	int m_SelectedObject = 0;
-	uint32_t m_NextObjectID = 1;
-	bool m_ShowSkybox = true;
-	bool m_ShowShadowMap = false;
-
-	// Camera controller
-	float m_MoveSpeed = 5.0f;
-	float m_SprintMultiplier = 2.5f;
-	float m_LookSensitivity = 0.003f;
+	int m_NextObjectID = 1;  // Numbers new objects, so every name in the list stays unique
 
 	// Engine stats
 	bool m_ShowEngineStats = true;
@@ -1132,19 +1305,10 @@ private:
 	int m_WindowWidth = 800;
 	int m_WindowHeight = 800;
 
-	// Stencil outlines
-	bool m_EnableOutlines = true;
-	glm::vec4 m_OutlineColor = glm::vec4(1.0f, 0.6f, 0.0f, 1.0f);
-	float m_OutlineScale = 1.05f;
-
-	// Instancing demo
-	std::shared_ptr<VizEngine::Shader> m_InstancedShader;
-	std::shared_ptr<VizEngine::Mesh> m_InstancedCubeMesh;
-	std::unique_ptr<VizEngine::VertexBuffer> m_InstanceVBO;
-	int m_InstanceCount = 0;
-	int m_InstancedSceneIndex = -1;
-	bool m_ShowInstancingDemo = false;
-	glm::vec3 m_InstanceColor = glm::vec3(0.4f, 0.7f, 0.9f);
+	// Camera controller settings
+	float m_MoveSpeed = 5.0f;
+	float m_SprintMultiplier = 2.5f;
+	float m_LookSensitivity = 0.003f;
 };
 
 std::unique_ptr<VizEngine::Application> VizEngine::CreateApplication(VizEngine::EngineConfig& config)

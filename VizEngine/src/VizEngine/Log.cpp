@@ -9,38 +9,17 @@ namespace VizEngine
 
 	void Log::Init()
 	{
-		// Set the global log pattern
-		// [%Y-%m-%d %H:%M:%S.%e]: Date and time of the log message
-		// - %Y-%m-%d: Year-Month-Day
-		// - %H:%M:%S.%e: Hour:Minute:Second.Milliseconds
-		// This provides precise timing information for each log entry.
+		// Set global pattern: [timestamp] [logger] [level] message
+		// %^...%$ applies color to the level
+		spdlog::set_pattern("%^[%T] [%n] [%l]%$ %v");
 
-		// [thread %t]: Thread ID
-		// - %t: Thread identifier
-		// This is useful in multi-threaded applications to identify which thread generated the log message.
-
-		// [%^%l%$]: Log level with color
-		// - %^: Start color range
-		// - %l: Log level (info, warn, error, etc.)
-		// - %$: End color range
-		// The log level part is colorized to quickly distinguish between different types of log messages.
-
-		// %v: The actual log message
-		spdlog::set_pattern("[%Y-%m-%d %H:%M:%S.%e] [thread %t] [%^%l%$] %v");
-
-		// Initialize Core Logger
+		// Create core logger (for engine messages)
 		s_CoreLogger = spdlog::stdout_color_mt("VizPsyche");
+		s_CoreLogger->set_level(spdlog::level::trace);
 
-		// Initialize Client Logger
+		// Create client logger (for application messages)
 		s_ClientLogger = spdlog::stdout_color_mt("Client");
-
-		// Default log level setup
-		SetCoreLogLevel(LogLevel::Trace);
-		SetClientLogLevel(LogLevel::Debug);
-
-		// Log initialization messages
-		VP_CORE_INFO("Core Logger initialised");
-		VP_CORE_INFO("Client Logger initialised");
+		s_ClientLogger->set_level(spdlog::level::trace);
 	}
 
 	void Log::SetCoreLogLevel(LogLevel level)

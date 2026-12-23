@@ -15,10 +15,11 @@ void main()
 
 out vec4 FragColor;
 
-// Units 0-2 hold the material textures in the forward shader, here they hold the G-buffer
+// Units 0-4 hold the material textures in the forward shader. Here they hold the G-buffer, 3 stays free
 layout(binding = 0) uniform sampler2D u_GAlbedo;
 layout(binding = 1) uniform sampler2D u_GNormal;
 layout(binding = 2) uniform sampler2D u_GMaterial;
+layout(binding = 4) uniform sampler2D u_GEmissive;
 layout(binding = 12) uniform sampler2D u_DepthTexture;
 
 uniform mat4 u_InvViewProjection;
@@ -49,6 +50,7 @@ void main()
     surface.Metallic = material.b;
     surface.Roughness = material.r;
     surface.AO = material.g;
+    surface.Emissive = texelFetch(u_GEmissive, pixel, 0).rgb;
     surface.FragPosLightSpace = u_LightSpaceMatrix * worldPos;
 
     FragColor = vec4(ComputeLighting(surface), 1.0);

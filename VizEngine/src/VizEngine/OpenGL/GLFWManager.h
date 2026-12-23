@@ -1,5 +1,7 @@
 // VizEngine/src/VizEngine/OpenGL/GLFWManager.h
-// Chapter 6: Window and Context — GLFW window lifecycle, input callbacks, event dispatch.
+// Chapter 6: Window and Context — GLFW window lifecycle.
+// Chapter 21: Input System — connects Input, scroll callback added.
+// Chapter 25: Event System — GLFW callbacks dispatch events.
 
 #pragma once
 

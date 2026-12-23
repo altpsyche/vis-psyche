@@ -1,6 +1,5 @@
 // VizEngine/src/VizEngine/OpenGL/Shader.h
 // Chapter 10: Shader and Renderer — GLSL shader loader, compiler, and uniform setter.
-// Chapter 37: PBR Implementation — SetMatrix3fv added for u_NormalMatrix upload.
 // Chapter 46: Forward+ Rendering — compute shaders (#shader compute).
 // Chapter 47: Deferred Rendering — #include "file" pastes a shared GLSL file.
 

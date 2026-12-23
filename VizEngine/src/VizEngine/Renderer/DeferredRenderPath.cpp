@@ -56,6 +56,7 @@ namespace VizEngine
 		m_AlbedoTexture.reset();
 		m_NormalTexture.reset();
 		m_MaterialTexture.reset();
+		m_EmissiveTexture.reset();
 		m_DepthTexture.reset();
 		m_TargetColor.reset();
 
@@ -76,6 +77,7 @@ namespace VizEngine
 		m_AlbedoTexture = std::make_shared<Texture>(width, height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE);
 		m_NormalTexture = std::make_shared<Texture>(width, height, GL_RGBA16F, GL_RGBA, GL_FLOAT);
 		m_MaterialTexture = std::make_shared<Texture>(width, height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE);
+		m_EmissiveTexture = std::make_shared<Texture>(width, height, GL_RGBA16F, GL_RGBA, GL_FLOAT);
 		// As in the prepass: a blend of two normals belongs to neither surface
 		m_NormalTexture->SetFilter(GL_NEAREST, GL_NEAREST);
 
@@ -83,8 +85,9 @@ namespace VizEngine
 		m_GBuffer->AttachColorTexture(m_AlbedoTexture, 0);
 		m_GBuffer->AttachColorTexture(m_NormalTexture, 1);
 		m_GBuffer->AttachColorTexture(m_MaterialTexture, 2);
+		m_GBuffer->AttachColorTexture(m_EmissiveTexture, 3);
 		m_GBuffer->AttachDepthStencilTexture(m_DepthTexture);
-		m_GBuffer->SetDrawBuffers(3);
+		m_GBuffer->SetDrawBuffers(4);
 
 		m_LightingFramebuffer = std::make_unique<Framebuffer>(width, height);
 		m_LightingFramebuffer->AttachColorTexture(m_TargetColor, 0);
@@ -139,7 +142,7 @@ namespace VizEngine
 
 		m_GBuffer->Bind();
 
-		// Clears all three color textures. Alpha 0 in the material texture marks the background
+		// Clears all four color textures. Alpha 0 in the material texture marks the background
 		const float empty[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 		renderer.Clear(empty);
 
@@ -167,11 +170,13 @@ namespace VizEngine
 			shader.SetVec3("u_Albedo", glm::vec3(obj.Color));
 			shader.SetFloat("u_Metallic", glm::clamp(obj.Metallic, 0.0f, 1.0f));
 			shader.SetFloat("u_Roughness", glm::clamp(obj.Roughness, 0.05f, 1.0f));
+			shader.SetVec3("u_EmissiveFactor", glm::max(obj.EmissiveFactor, glm::vec3(0.0f)));
 
 			bindMap("u_UseAlbedoTexture", obj.TexturePtr, TextureSlots::Albedo);
 			bindMap("u_UseNormalMap", obj.NormalTexturePtr, TextureSlots::Normal);
 			bindMap("u_UseMetallicRoughnessTexture", obj.MetallicRoughnessTexturePtr, TextureSlots::MetallicRoughness);
 			bindMap("u_UseAOTexture", obj.OcclusionTexturePtr, TextureSlots::AO);
+			bindMap("u_UseEmissiveTexture", obj.EmissiveTexturePtr, TextureSlots::Emissive);
 
 			const glm::mat4 model = obj.ObjectTransform.GetModelMatrix();
 			shader.SetMatrix4fv("u_Model", model);
@@ -224,12 +229,13 @@ namespace VizEngine
 		if (data.Shadow.Valid && data.Shadow.ShadowMap)
 			data.Shadow.ShadowMap->Bind(TextureSlots::ShadowMap);
 		shader.SetVec3("u_LowerHemisphereColor", data.LowerHemisphereColor);
-		shader.SetFloat("u_LowerHemisphereIntensity", glm::clamp(data.LowerHemisphereIntensity, 0.0f, 2.0f));
+		shader.SetFloat("u_LowerHemisphereIntensity", glm::clamp(data.LowerHemisphereIntensity, 0.0f, 1.0f));
 
 		const std::pair<const Texture*, int> gBuffer[] = {
 			{ m_AlbedoTexture.get(), TextureSlots::Albedo },
 			{ m_NormalTexture.get(), TextureSlots::Normal },
 			{ m_MaterialTexture.get(), TextureSlots::MetallicRoughness },
+			{ m_EmissiveTexture.get(), TextureSlots::Emissive },
 			{ m_DepthTexture.get(), TextureSlots::Custom0 }
 		};
 		for (const auto& [texture, slot] : gBuffer)
@@ -237,7 +243,7 @@ namespace VizEngine
 
 		data.Quad->Render();
 
-		// All four are attachments of the passes that follow, now or in the next frame
+		// All five are attachments of the passes that follow, now or in the next frame
 		for (const auto& [texture, slot] : gBuffer)
 		{
 			glActiveTexture(GL_TEXTURE0 + slot);
@@ -265,6 +271,7 @@ namespace VizEngine
 		show("Albedo", *m_AlbedoTexture);
 		show("World normals", *m_NormalTexture);
 		show("Roughness (red), AO (green), metallic (blue)", *m_MaterialTexture);
+		show("Emissive", *m_EmissiveTexture);
 		ImGui::End();
 	}
 }

@@ -101,7 +101,7 @@ namespace VizEngine
 	void Mesh::SetupMesh(const float* vertexData, size_t vertexDataSize, const unsigned int* indices, size_t indexCount)
 	{
 		m_VertexArray = std::make_unique<VertexArray>();
-		m_VertexBuffer = std::make_unique<VertexBuffer>(vertexData, static_cast<unsigned int>(vertexDataSize));
+		m_VertexBuffer = std::make_unique<VertexBuffer>(vertexData, vertexDataSize);
 
 		VertexBufferLayout layout;
 		layout.Push<float>(4); // Position (vec4)
@@ -112,6 +112,9 @@ namespace VizEngine
 		layout.Push<float>(3); // Bitangent (vec3) - Chapter 34: Normal Mapping
 
 		m_VertexArray->LinkVertexBuffer(*m_VertexBuffer, layout);
+
+		// The index buffer comes last, because the bound VAO remembers it.
+		// Created earlier, it would replace the index buffer of another mesh's VAO
 		m_IndexBuffer = std::make_unique<IndexBuffer>(indices, static_cast<unsigned int>(indexCount));
 	}
 
@@ -146,10 +149,10 @@ namespace VizEngine
 
 		std::vector<Vertex> vertices = {
 			// Base (facing down) - 4 vertices
-			Vertex(glm::vec4(-0.5f, 0.0f,  0.5f, 1.0f), normDown, white, glm::vec2(0.0f, 0.0f)),  // 0
-			Vertex(glm::vec4(-0.5f, 0.0f, -0.5f, 1.0f), normDown, white, glm::vec2(0.0f, 1.0f)),  // 1
-			Vertex(glm::vec4( 0.5f, 0.0f, -0.5f, 1.0f), normDown, white, glm::vec2(1.0f, 1.0f)),  // 2
-			Vertex(glm::vec4( 0.5f, 0.0f,  0.5f, 1.0f), normDown, white, glm::vec2(1.0f, 0.0f)),  // 3
+			Vertex(glm::vec4(-0.5f, 0.0f,  0.5f, 1.0f), normDown, white, glm::vec2(0.0f, 1.0f)),  // 0
+			Vertex(glm::vec4(-0.5f, 0.0f, -0.5f, 1.0f), normDown, white, glm::vec2(0.0f, 0.0f)),  // 1
+			Vertex(glm::vec4( 0.5f, 0.0f, -0.5f, 1.0f), normDown, white, glm::vec2(1.0f, 0.0f)),  // 2
+			Vertex(glm::vec4( 0.5f, 0.0f,  0.5f, 1.0f), normDown, white, glm::vec2(1.0f, 1.0f)),  // 3
 
 			// Front face (+Z side) - 3 vertices
 			Vertex(glm::vec4(-0.5f, 0.0f,  0.5f, 1.0f), normFront, white, glm::vec2(0.0f, 0.0f)), // 4
@@ -266,11 +269,12 @@ namespace VizEngine
 		glm::vec4 white(1.0f, 1.0f, 1.0f, 1.0f);
 		glm::vec3 normUp(0.0f, 1.0f, 0.0f);
 
+		// U grows towards -X. Seen from above, with +Z at the top, that is left to right
 		std::vector<Vertex> vertices = {
-			Vertex(glm::vec4(-half, 0.0f, -half, 1.0f), normUp, white, glm::vec2(0.0f, 0.0f)),
-			Vertex(glm::vec4( half, 0.0f, -half, 1.0f), normUp, white, glm::vec2(1.0f, 0.0f)),
-			Vertex(glm::vec4( half, 0.0f,  half, 1.0f), normUp, white, glm::vec2(1.0f, 1.0f)),
-			Vertex(glm::vec4(-half, 0.0f,  half, 1.0f), normUp, white, glm::vec2(0.0f, 1.0f)),
+			Vertex(glm::vec4(-half, 0.0f, -half, 1.0f), normUp, white, glm::vec2(1.0f, 0.0f)),
+			Vertex(glm::vec4( half, 0.0f, -half, 1.0f), normUp, white, glm::vec2(0.0f, 0.0f)),
+			Vertex(glm::vec4( half, 0.0f,  half, 1.0f), normUp, white, glm::vec2(0.0f, 1.0f)),
+			Vertex(glm::vec4(-half, 0.0f,  half, 1.0f), normUp, white, glm::vec2(1.0f, 1.0f)),
 		};
 
 		// Counter-clockwise when seen from above
@@ -307,7 +311,9 @@ namespace VizEngine
 
 				glm::vec3 position(xPos * radius, yPos * radius, zPos * radius);
 				glm::vec3 normal(xPos, yPos, zPos);  // Normal = position normalized (unit sphere)
-				glm::vec2 texCoords(xSegment, ySegment);
+				// Seen from outside, x runs from right to left and y from top to bottom.
+				// U runs from left to right and V from bottom to top, so both are reversed
+				glm::vec2 texCoords(1.0f - xSegment, 1.0f - ySegment);
 
 				vertices.emplace_back(
 					glm::vec4(position, 1.0f),

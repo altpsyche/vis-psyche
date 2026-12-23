@@ -1,5 +1,7 @@
 // VizEngine/src/VizEngine/Core/Model.h
-// Chapter 19: Model Loader Geometry — glTF/GLB model loader with Mesh and Material composition.
+// Chapter 19: Model Loader Geometry — glTF/GLB model loader for meshes.
+// Chapter 20: Model Loader Materials — materials and textures added.
+// Chapter 42b: glTF Material Maps — material count and index accessors added.
 
 #pragma once
 
@@ -32,7 +34,8 @@ namespace VizEngine
 	public:
 		/**
 		 * Load a model from a glTF or GLB file.
-		 * Returns nullptr on failure.
+		 * Returns nullptr if the file is missing or cannot be parsed.
+		 * A file without usable triangles gives a model without meshes: check IsValid().
 		 */
 		static std::unique_ptr<Model> LoadFromFile(const std::string& filepath);
 
@@ -50,7 +53,7 @@ namespace VizEngine
 		const std::vector<std::shared_ptr<Mesh>>& GetMeshes() const { return m_Meshes; }
 		const std::vector<Material>& GetMaterials() const { return m_Materials; }
 
-		// Get the material index for a specific mesh
+		// Get the material index for a specific mesh (SIZE_MAX if it has no material)
 		size_t GetMaterialIndexForMesh(size_t meshIndex) const;
 		
 		// Get the material for a specific mesh (convenience)

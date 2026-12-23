@@ -7,8 +7,11 @@
 #define TINYGLTF_NO_STB_IMAGE_WRITE
 #define TINYGLTF_NO_INCLUDE_STB_IMAGE_WRITE
 #include "tiny_gltf.h"
+#include "stb_image.h"
 
+#include <cstdint>
 #include <filesystem>
+#include <type_traits>
 #include <cmath>
 
 namespace VizEngine
@@ -63,6 +66,16 @@ namespace VizEngine
 	template<typename T>
 	static const T* GetBufferData(const tinygltf::Model& model, const tinygltf::Accessor& accessor)
 	{
+		// The file must store the type that we read. glTF also allows integers, for example for UVs
+		if constexpr (std::is_same_v<T, float>)
+		{
+			if (accessor.componentType != TINYGLTF_COMPONENT_TYPE_FLOAT)
+			{
+				VP_CORE_ERROR("Expected float data, but the accessor has component type {}", accessor.componentType);
+				return nullptr;
+			}
+		}
+
 		// Validate bufferView index
 		if (accessor.bufferView < 0 || accessor.bufferView >= static_cast<int>(model.bufferViews.size()))
 		{
@@ -184,7 +197,7 @@ namespace VizEngine
 		{
 			return m_MeshMaterialIndices[meshIndex];
 		}
-		return 0;
+		return SIZE_MAX;  // No material
 	}
 
 	const Material& Model::GetMaterialForMesh(size_t meshIndex) const
@@ -609,7 +622,8 @@ namespace VizEngine
 				auto mesh = std::make_shared<Mesh>(vertices, indices);
 				m_Model->m_Meshes.push_back(mesh);
 
-				size_t materialIndex = 0;
+				// SIZE_MAX is never a valid index, so GetMaterialForMesh returns the default material
+				size_t materialIndex = SIZE_MAX;
 				if (primitive.material >= 0)
 				{
 					size_t matIdx = static_cast<size_t>(primitive.material);
@@ -748,8 +762,19 @@ namespace VizEngine
 			std::string fullPath = m_Directory.empty()
 				? image.uri
 				: m_Directory + "/" + image.uri;
-			tex = std::make_shared<Texture>(fullPath);
-			VP_CORE_TRACE("Loaded external texture: {}", image.uri);
+			// Texture(path) flips the image, but glTF images must not be flipped. So decode it here
+			int width = 0, height = 0, channels = 0;
+			unsigned char* pixels = stbi_load(fullPath.c_str(), &width, &height, &channels, 4);
+			if (pixels)
+			{
+				tex = std::make_shared<Texture>(pixels, width, height, 4);
+				stbi_image_free(pixels);
+				VP_CORE_TRACE("Loaded external texture: {}", image.uri);
+			}
+			else
+			{
+				VP_CORE_ERROR("Failed to load external texture: {}", fullPath);
+			}
 		}
 
 		if (tex)

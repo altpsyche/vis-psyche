@@ -45,6 +45,7 @@ void main()
 layout(location = 0) out vec4 AlbedoOut;    // rgb = albedo (gamma-encoded), a = 1
 layout(location = 1) out vec4 NormalOut;    // xyz = world-space normal, w = 1 (same as the prepass)
 layout(location = 2) out vec4 MaterialOut;  // r = roughness, g = AO, b = metallic, a = 1: light this pixel
+layout(location = 3) out vec4 EmissiveOut;  // rgb = emissive (linear), a = 1
 
 in vec3 v_Normal;
 in vec2 v_TexCoords;
@@ -55,6 +56,7 @@ uniform vec3 u_Albedo;
 uniform float u_Metallic;
 uniform float u_Roughness;
 uniform float u_AO;
+uniform vec3 u_EmissiveFactor;
 
 layout(binding = 0) uniform sampler2D u_AlbedoTexture;
 uniform bool u_UseAlbedoTexture;
@@ -64,6 +66,8 @@ layout(binding = 2) uniform sampler2D u_MetallicRoughnessTexture;
 uniform bool u_UseMetallicRoughnessTexture;
 layout(binding = 3) uniform sampler2D u_AOTexture;
 uniform bool u_UseAOTexture;
+layout(binding = 4) uniform sampler2D u_EmissiveTexture;
+uniform bool u_UseEmissiveTexture;
 
 void main()
 {
@@ -91,8 +95,13 @@ void main()
     if (u_UseAOTexture)
         ao *= texture(u_AOTexture, v_TexCoords).r;
 
+    vec3 emissive = u_EmissiveFactor;
+    if (u_UseEmissiveTexture)
+        emissive *= pow(texture(u_EmissiveTexture, v_TexCoords).rgb, vec3(2.2));
+
     // 8 bits are too few for dark linear colors. Gamma encoding spends more of them there
     AlbedoOut = vec4(pow(albedo, vec3(1.0 / 2.2)), 1.0);
     NormalOut = vec4(N, 1.0);
     MaterialOut = vec4(roughness, ao, metallic, 1.0);
+    EmissiveOut = vec4(emissive, 1.0);
 }

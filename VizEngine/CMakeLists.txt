@@ -87,6 +87,7 @@ set(VIZENGINE_HEADERS
     src/VizEngine/OpenGL/Renderer.h
     src/VizEngine/OpenGL/Shader.h
     src/VizEngine/OpenGL/Texture.h
+    src/VizEngine/OpenGL/Texture3D.h
     src/VizEngine/OpenGL/Framebuffer.h
     src/VizEngine/OpenGL/VertexArray.h
     src/VizEngine/OpenGL/VertexBuffer.h
@@ -142,6 +143,12 @@ add_library(VizEngine SHARED
     ${VIZENGINE_SOURCES} 
     ${VIZENGINE_HEADERS}
     ${VENDOR_SOURCES}
+)
+
+# Hide every symbol without VizEngine_API, as a Windows DLL does
+set_target_properties(VizEngine PROPERTIES
+    C_VISIBILITY_PRESET hidden
+    CXX_VISIBILITY_PRESET hidden
 )
 
 # Group files in IDE

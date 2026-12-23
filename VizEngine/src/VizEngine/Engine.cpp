@@ -35,6 +35,7 @@ namespace VizEngine
 		{
 			VP_CORE_ERROR("Engine initialization failed!");
 			m_App = nullptr;
+			Shutdown();  // Frees what Init() created before it failed
 			return;
 		}
 
@@ -74,24 +75,31 @@ namespace VizEngine
 				m_Window->SwapBuffers();
 				Input::EndFrame();  // Reset scroll delta for next frame
 			}
-
-			// Application cleanup (normal exit)
-			app->OnDestroy();
 		}
 		catch (const std::exception& e)
 		{
 			VP_CORE_ERROR("Exception in engine loop: {}", e.what());
-			if (appCreated)
-			{
-				app->OnDestroy();
-			}
 		}
 		catch (...)
 		{
 			VP_CORE_ERROR("Unknown exception in engine loop");
-			if (appCreated)
+		}
+
+		// Application cleanup: runs once, after a normal exit and after an exception.
+		// It has its own try block, because Shutdown() must run even if OnDestroy() throws
+		if (appCreated)
+		{
+			try
 			{
 				app->OnDestroy();
+			}
+			catch (const std::exception& e)
+			{
+				VP_CORE_ERROR("Exception in OnDestroy: {}", e.what());
+			}
+			catch (...)
+			{
+				VP_CORE_ERROR("Unknown exception in OnDestroy");
 			}
 		}
 
@@ -161,7 +169,6 @@ namespace VizEngine
 		if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
 		{
 			VP_CORE_ERROR("Failed to initialize GLAD");
-			m_Window.reset();
 			return false;
 		}
 

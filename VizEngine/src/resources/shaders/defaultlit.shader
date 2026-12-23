@@ -1,7 +1,7 @@
 #shader vertex
 #version 460 core
 
-// Match existing Mesh vertex layout (see Mesh.cpp SetupMesh)
+// Match existing Mesh vertex layout (see Mesh.cpp)
 layout(location = 0) in vec4 aPos;       // Position (vec4)
 layout(location = 1) in vec3 aNormal;    // Normal (vec3)
 layout(location = 2) in vec4 aColor;     // Color (vec4) - unused in PBR but must be declared
@@ -87,6 +87,11 @@ uniform bool u_UseMetallicRoughnessTexture;
 layout(binding = 3) uniform sampler2D u_AOTexture;
 uniform bool u_UseAOTexture;
 
+// Emissive: light the surface gives off itself
+layout(binding = 4) uniform sampler2D u_EmissiveTexture;
+uniform bool u_UseEmissiveTexture;
+uniform vec3 u_EmissiveFactor;   // Linear, can be brighter than 1
+
 // Camera, lights, shadows, IBL and the BRDF (Chapter 47)
 #include "pbr_lighting.glsl"
 
@@ -128,6 +133,11 @@ void main()
     if (u_UseAOTexture)
         ao *= texture(u_AOTexture, v_TexCoords).r;
 
+    // Emissive: the map is a color, so it is decoded like the albedo. The factor is linear already
+    vec3 emissive = u_EmissiveFactor;
+    if (u_UseEmissiveTexture)
+        emissive *= pow(texture(u_EmissiveTexture, v_TexCoords).rgb, vec3(2.2));
+
     // Chapter 47: the lighting itself is shared with the deferred path
     Surface surface;
     surface.WorldPos = v_WorldPos;
@@ -136,6 +146,7 @@ void main()
     surface.Metallic = metallic;
     surface.Roughness = roughness;
     surface.AO = ao;
+    surface.Emissive = emissive;
     surface.FragPosLightSpace = v_FragPosLightSpace;
     vec3 color = ComputeLighting(surface);
 

@@ -1,7 +1,9 @@
 // VizEngine/src/VizEngine/OpenGL/Texture.h
-// Chapter 11: Textures — 2D texture loading from file, raw data, or as framebuffer attachment.
+// Chapter 11: Textures — 2D texture loading from a file.
+// Chapter 20: Model Loader Materials — constructor for raw pixel data added.
+// Chapter 27: Framebuffers — empty texture constructor for attachments added.
+// Chapter 28: Texture Parameters — SetFilter, SetWrap and SetBorderColor added.
 // Chapter 30: Cubemaps and HDR — HDR equirectangular and empty cubemap constructors added.
-// Chapter 41: Color Grading — CreateNeutralLUT3D and BindTexture3D static utilities added.
 
 #pragma once
 
@@ -69,30 +71,6 @@ namespace VizEngine
 		inline unsigned int GetID() const { return m_texture; }
 		inline bool IsCubemap() const { return m_IsCubemap; }
 	inline bool IsHDR() const { return m_IsHDR; }
-
-	// =========================================================================
-	// Static Utility Methods
-	// =========================================================================
-
-	/**
-	 * Create a neutral (identity) 3D color grading LUT.
-	 * @param size LUT dimensions (e.g., 16 for 16x16x16)
-	 * @return OpenGL texture ID for GL_TEXTURE_3D (caller owns, must delete)
-	 */
-	static unsigned int CreateNeutralLUT3D(int size = 16);
-
-	/**
-	 * Bind a 3D texture (e.g., color grading LUT) to a texture unit.
-	 * @param textureID OpenGL texture ID for GL_TEXTURE_3D
-	 * @param slot Texture unit (0-15)
-	 */
-	static void BindTexture3D(unsigned int textureID, unsigned int slot);
-
-	/**
-	 * Delete a 3D texture created by CreateNeutralLUT3D.
-	 * @param textureID OpenGL texture ID to delete
-	 */
-	static void DeleteTexture3D(unsigned int textureID);
 
 	private:
 		unsigned int m_texture;
