@@ -173,9 +173,9 @@ namespace VizEngine
 		};
 
 		std::vector<unsigned int> indices = {
-			// Base
-			0, 2, 1,
-			0, 3, 2,
+			// Base (counter-clockwise when seen from below)
+			0, 1, 2,
+			0, 2, 3,
 			// Front
 			4, 5, 6,
 			// Right
@@ -273,9 +273,10 @@ namespace VizEngine
 			Vertex(glm::vec4(-half, 0.0f,  half, 1.0f), normUp, white, glm::vec2(0.0f, 1.0f)),
 		};
 
+		// Counter-clockwise when seen from above
 		std::vector<unsigned int> indices = {
-			0, 1, 2,
-			2, 3, 0
+			0, 3, 2,
+			2, 1, 0
 		};
 
 		ComputeTangents(vertices, indices);
@@ -325,14 +326,14 @@ namespace VizEngine
 				unsigned int current = y * (segments + 1) + x;
 				unsigned int next = current + segments + 1;
 
-				// Two triangles per quad
+				// Two triangles per quad, counter-clockwise when seen from outside
 				indices.push_back(current);
-				indices.push_back(next);
 				indices.push_back(current + 1);
+				indices.push_back(next);
 
 				indices.push_back(current + 1);
-				indices.push_back(next);
 				indices.push_back(next + 1);
+				indices.push_back(next);
 			}
 		}
 
