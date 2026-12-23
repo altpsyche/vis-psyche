@@ -76,7 +76,10 @@ namespace VizEngine
 			t = glm::normalize(t - n * glm::dot(n, t));
 
 			// Compute bitangent from cross product (ensures orthogonal frame)
-			v.Bitangent = glm::cross(n, t);
+			// The accumulated bitangent tells if the UV mapping is mirrored
+			glm::vec3 b = glm::cross(n, t);
+			float handedness = glm::dot(b, v.Bitangent) < 0.0f ? -1.0f : 1.0f;
+			v.Bitangent = b * handedness;
 		}
 	}
 
