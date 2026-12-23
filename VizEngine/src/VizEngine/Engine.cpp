@@ -93,6 +93,11 @@ namespace VizEngine
 			}
 		}
 
+		// Destroy the application while the OpenGL context still exists: its shaders, textures and
+		// buffers call glDelete* in their destructors
+		m_App = nullptr;
+		app.reset();
+
 		Shutdown();
 	}
 
