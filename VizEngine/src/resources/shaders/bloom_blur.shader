@@ -28,12 +28,12 @@ uniform bool u_Horizontal;      // true = horizontal pass, false = vertical
 uniform vec2 u_TextureSize;     // For calculating pixel offsets
 
 // ============================================================================
-// Gaussian Blur (5-tap separable)
+// Gaussian Blur (9-tap separable)
 // ============================================================================
 
 void main()
 {
-    // Gaussian weights for 5-tap kernel (sigma ≈ 1.0)
+    // Gaussian weights for 9-tap kernel (sigma ≈ 1.8): center + 4 on each side
     // Normalized to sum to 1.0 (energy-conserving)
     float weights[5] = float[](0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216);
     

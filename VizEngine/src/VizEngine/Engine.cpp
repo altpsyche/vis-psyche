@@ -8,6 +8,7 @@
 #include "OpenGL/ErrorHandling.h"
 #include "GUI/UIManager.h"
 #include "Core/Input.h"
+#include "Renderer/MaterialFactory.h"
 
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
@@ -204,6 +205,9 @@ namespace VizEngine
 	void Engine::Shutdown()
 	{
 		VP_CORE_INFO("Shutting down Engine...");
+
+		// The factory caches its shaders in static variables. Free them while the OpenGL context exists
+		MaterialFactory::ClearCache();
 
 		// Reset subsystems in reverse order of creation
 		m_Renderer.reset();

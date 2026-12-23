@@ -6,6 +6,8 @@
 #include "VizEngine/OpenGL/Shader.h"
 #include "VizEngine/Log.h"
 
+#include <exception>
+
 namespace VizEngine
 {
     // Static shader cache

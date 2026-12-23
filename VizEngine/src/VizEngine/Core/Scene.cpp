@@ -48,6 +48,7 @@ namespace VizEngine
 			// Skip inactive or invalid objects
 			if (!obj.Active) continue;
 			if (!obj.MeshPtr) continue;
+			if (obj.InstanceCount > 0) continue;  // Needs a shader that reads the instance buffer (Chapter 35)
 
 			// Calculate matrices
 			glm::mat4 model = obj.ObjectTransform.GetModelMatrix();

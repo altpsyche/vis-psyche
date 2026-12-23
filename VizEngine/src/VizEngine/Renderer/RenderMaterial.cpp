@@ -8,7 +8,7 @@
 namespace VizEngine
 {
     RenderMaterial::RenderMaterial(std::shared_ptr<Shader> shader, const std::string& name)
-        : m_Shader(shader), m_Name(name)
+        : m_Name(name), m_Shader(shader)
     {
         if (!m_Shader)
         {

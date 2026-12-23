@@ -22,10 +22,10 @@ namespace VizEngine
 	 *
 	 * Material properties can be specified in two ways:
 	 * 1. Direct properties (Color, Roughness, Metallic) - Simple, good for learning
-	 * 2. RenderMaterial reference - Production approach, used by Material System
+	 * 2. RenderMaterial reference - A material of its own (Chapter 42)
 	 *
-	 * When MaterialRef is set, it takes precedence over direct properties.
-	 * This dual approach allows gradual transition from manual to material-based rendering.
+	 * The SceneRenderer draws with the direct properties and does not read MaterialRef yet.
+	 * Code that draws objects itself can use it.
 	 *
 	 * Note: Production engines typically use Entity Component Systems (ECS) for better
 	 * flexibility and performance. See Part XI (Chapters 39+) for ECS implementation.
@@ -49,8 +49,7 @@ namespace VizEngine
 		std::shared_ptr<Texture> MetallicRoughnessTexturePtr;
 		std::shared_ptr<Texture> OcclusionTexturePtr;
 
-		// Material (Option 2: Material reference - production approach)
-		// When set, this takes precedence over direct properties above
+		// Material (Option 2: a material of its own, not read by the SceneRenderer yet)
 		std::shared_ptr<RenderMaterial> MaterialRef;
 
 		// Instancing (Chapter 35)
