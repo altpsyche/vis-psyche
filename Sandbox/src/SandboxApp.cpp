@@ -356,40 +356,54 @@ public:
 			shader->SetMatrix4fv("u_Projection", m_Camera.GetProjectionMatrix());
 			shader->SetFloat("u_IBLIntensity", m_UseIBL ? m_IBLIntensity : 0.0f);
 
-			for (auto& obj : m_Scene)
+			auto drawObjects = [&](bool transparent)
 			{
-				if (!obj.Active || !obj.MeshPtr) continue;
-				if (obj.InstanceCount > 0) continue; // Instanced objects use a different shader
+				for (auto& obj : m_Scene)
+				{
+					if (!obj.Active || !obj.MeshPtr) continue;
+					if (obj.InstanceCount > 0) continue; // Instanced objects use a different shader
+					if ((obj.Color.a < 1.0f) != transparent) continue;
 
-				// Set PBR properties + rebind textures via material
-				m_PBRMaterial->SetAlbedo(glm::vec3(obj.Color));
-				m_PBRMaterial->SetAlpha(obj.Color.a);
-				m_PBRMaterial->SetMetallic(obj.Metallic);
-				m_PBRMaterial->SetRoughness(obj.Roughness);
-				m_PBRMaterial->SetAO(1.0f);
+					// Set PBR properties + rebind textures via material
+					m_PBRMaterial->SetAlbedo(glm::vec3(obj.Color));
+					m_PBRMaterial->SetAlpha(obj.Color.a);
+					m_PBRMaterial->SetMetallic(obj.Metallic);
+					m_PBRMaterial->SetRoughness(obj.Roughness);
+					m_PBRMaterial->SetAO(1.0f);
 
-				if (obj.TexturePtr)
-					m_PBRMaterial->SetAlbedoTexture(obj.TexturePtr);
-				else
-					m_PBRMaterial->SetAlbedoTexture(nullptr);
+					if (obj.TexturePtr)
+						m_PBRMaterial->SetAlbedoTexture(obj.TexturePtr);
+					else
+						m_PBRMaterial->SetAlbedoTexture(nullptr);
 
-				m_PBRMaterial->SetNormalTexture(obj.NormalTexturePtr);
-				m_PBRMaterial->SetMetallicRoughnessTexture(obj.MetallicRoughnessTexturePtr);
-				m_PBRMaterial->SetAOTexture(obj.OcclusionTexturePtr);
+					m_PBRMaterial->SetNormalTexture(obj.NormalTexturePtr);
+					m_PBRMaterial->SetMetallicRoughnessTexture(obj.MetallicRoughnessTexturePtr);
+					m_PBRMaterial->SetAOTexture(obj.OcclusionTexturePtr);
 
 				m_PBRMaterial->Bind();
 
-				glm::mat4 model = obj.ObjectTransform.GetModelMatrix();
-				glm::mat3 normalMatrix = glm::transpose(glm::inverse(glm::mat3(model)));
-				shader->SetMatrix4fv("u_Model", model);
-				shader->SetMatrix3fv("u_NormalMatrix", normalMatrix);
+					glm::mat4 model = obj.ObjectTransform.GetModelMatrix();
+					glm::mat3 normalMatrix = glm::transpose(glm::inverse(glm::mat3(model)));
+					shader->SetMatrix4fv("u_Model", model);
+					shader->SetMatrix3fv("u_NormalMatrix", normalMatrix);
 
-				obj.MeshPtr->Bind();
-				renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *shader);
-			}
+					obj.MeshPtr->Bind();
+					renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *shader);
+				}
+			};
+
+			// Same order as SceneRenderer: opaque, skybox, transparent (not sorted, this is only a preview)
+			drawObjects(false);
 
 			if (m_ShowSkybox && m_Skybox)
 				m_Skybox->Render(m_Camera);
+
+			renderer.EnableBlending();
+			renderer.SetBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+			renderer.SetDepthMask(false);
+			drawObjects(true);
+			renderer.SetDepthMask(true);
+			renderer.DisableBlending();
 
 			m_Framebuffer->Unbind();
 

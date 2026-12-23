@@ -159,7 +159,7 @@ namespace VizEngine
 		}
 
 		// OpenGL state setup
-		glEnable(GL_BLEND);
+		// Blending stays off by default: only transparent draws enable it, and they disable it again
 		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 		glEnable(GL_DEPTH_TEST);
 

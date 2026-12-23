@@ -484,13 +484,9 @@ namespace VizEngine
 		glViewport(0, 0, resolution, resolution);
 		glClear(GL_COLOR_BUFFER_BIT);
 
-		// Blending off: the shader writes RG with no alpha, and the engine-wide SRC_ALPHA blend would scale every texel to the cleared zero
-		const GLboolean blendWasOn = glIsEnabled(GL_BLEND);
-		glDisable(GL_BLEND);
 		shader->Bind();
 		quadVAO->Bind();
 		glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-		if (blendWasOn) glEnable(GL_BLEND);
 
 		framebuffer->Unbind();
 		glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
