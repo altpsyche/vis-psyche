@@ -9,8 +9,10 @@ namespace VizEngine
 		: m_texture(0), m_FilePath(path), m_LocalBuffer(nullptr),
 		  m_Width(0), m_Height(0), m_BPP(0)
 	{
+		// The flip flag is global in stb_image: reset it after the load, or later glTF images would be flipped too
 		stbi_set_flip_vertically_on_load(1);
 		m_LocalBuffer = stbi_load(path.c_str(), &m_Width, &m_Height, &m_BPP, 4);
+		stbi_set_flip_vertically_on_load(0);
 
 		if (!m_LocalBuffer)
 		{
@@ -116,7 +118,7 @@ namespace VizEngine
 		: m_texture(0), m_FilePath(filepath), m_LocalBuffer(nullptr),
 		  m_Width(0), m_Height(0), m_BPP(0), m_IsHDR(isHDR)
 	{
-		// stb_image loads with bottom-left origin, OpenGL expects bottom-left
+		// stb_image loads the top row first, OpenGL expects the bottom row first (flag reset at the end)
 		stbi_set_flip_vertically_on_load(1);
 
 		if (m_IsHDR)
@@ -183,6 +185,7 @@ namespace VizEngine
 			}
 		}
 
+		stbi_set_flip_vertically_on_load(0);
 		glBindTexture(GL_TEXTURE_2D, 0);
 	}
 
