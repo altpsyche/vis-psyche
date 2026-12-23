@@ -375,7 +375,7 @@ public:
 					m_PBRMaterial->SetMetallicRoughnessTexture(obj.MetallicRoughnessTexturePtr);
 					m_PBRMaterial->SetAOTexture(obj.OcclusionTexturePtr);
 
-				m_PBRMaterial->Bind();
+					m_PBRMaterial->Bind();
 
 					glm::mat4 model = obj.ObjectTransform.GetModelMatrix();
 					glm::mat3 normalMatrix = glm::transpose(glm::inverse(glm::mat3(model)));
@@ -527,6 +527,13 @@ public:
 			if (uiManager.Button("Delete Object"))
 			{
 				m_Scene.Remove(static_cast<size_t>(m_SelectedObject));
+
+				// Objects after the removed one moved down by one, so keep our stored index on the same object
+				if (m_InstancedSceneIndex == m_SelectedObject)
+					m_InstancedSceneIndex = -1;
+				else if (m_InstancedSceneIndex > m_SelectedObject)
+					m_InstancedSceneIndex--;
+
 				m_SelectedObject = std::min(m_SelectedObject, static_cast<int>(m_Scene.Size()) - 1);
 				if (m_SelectedObject < 0) m_SelectedObject = 0;
 			}
