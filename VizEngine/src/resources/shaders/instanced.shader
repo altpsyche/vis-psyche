@@ -64,6 +64,10 @@ uniform vec3 u_DirLightColor;
 uniform vec3 u_ViewPos;
 uniform vec3 u_ObjectColor;
 
+// Chapter 48: ambient occlusion, as in pbr_lighting.glsl
+layout(binding = 13) uniform sampler2D u_SSAOTexture;
+uniform bool u_UseSSAO;
+
 void main()
 {
     vec3 N = normalize(v_Normal);
@@ -73,6 +77,8 @@ void main()
 
     // Ambient
     vec3 ambient = 0.15 * u_ObjectColor;
+    if (u_UseSSAO)
+        ambient *= texelFetch(u_SSAOTexture, ivec2(gl_FragCoord.xy), 0).r;
 
     // Diffuse (Lambertian)
     float diff = max(dot(N, L), 0.0);

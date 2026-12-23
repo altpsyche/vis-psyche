@@ -2,6 +2,8 @@
 
 #include "ForwardRenderPath.h"
 #include "LightManager.h"
+#include "SSAOEffect.h"
+#include "VizEngine/OpenGL/Commons.h"
 #include "VizEngine/OpenGL/Renderer.h"
 #include "VizEngine/OpenGL/Shader.h"
 #include "VizEngine/OpenGL/Texture.h"
@@ -27,6 +29,7 @@ namespace VizEngine
 
 	void ForwardRenderPath::OnDetach()
 	{
+		m_AmbientOcclusion.reset();
 		m_IsValid = false;
 		VP_CORE_INFO("ForwardRenderPath detached");
 	}
@@ -36,12 +39,17 @@ namespace VizEngine
 		if (!data.ScenePtr || !data.CameraPtr || !data.RendererPtr || !data.Material) return;
 		if (!data.TargetFramebuffer) return;
 
+		// SSAO draws into framebuffers of its own, so it comes before we bind ours (Chapter 48)
+		const bool hasPrepass = data.Prepass && data.Prepass->Valid;
+		ComputeAmbientOcclusion(data,
+			hasPrepass ? data.Prepass->DepthTexture : nullptr,
+			hasPrepass ? data.Prepass->NormalTexture : nullptr);
+
 		// Bind HDR framebuffer
 		data.TargetFramebuffer->Bind();
 
 		// After a prepass (Chapter 45) the depth is already final: keep it, and shade only the
 		// fragments that match it. GL_LESS would reject every one of them
-		const bool hasPrepass = data.Prepass && data.Prepass->Valid;
 		if (hasPrepass)
 		{
 			data.RendererPtr->ClearColor(data.ClearColor);
@@ -131,6 +139,23 @@ namespace VizEngine
 		shader.SetFloat("u_IBLIntensity", iblValid ? data.IBLIntensity : 0.0f);
 		if (iblValid)
 			shader.SetFloat("u_MaxReflectionLOD", 4.0f);
+
+		UploadAmbientOcclusion(shader);
+	}
+
+	void ForwardRenderPath::ComputeAmbientOcclusion(const RenderPassData& data,
+		const std::shared_ptr<Texture>& depth, const std::shared_ptr<Texture>& normals)
+	{
+		m_AmbientOcclusion = nullptr;
+		if (data.SSAO && data.Quad && depth && normals)
+			m_AmbientOcclusion = data.SSAO->Process(*data.CameraPtr, *data.RendererPtr, *data.Quad, depth, normals);
+	}
+
+	void ForwardRenderPath::UploadAmbientOcclusion(Shader& shader)
+	{
+		shader.SetBool("u_UseSSAO", m_AmbientOcclusion != nullptr);
+		if (m_AmbientOcclusion)
+			m_AmbientOcclusion->Bind(TextureSlots::Custom1);
 	}
 
 	void ForwardRenderPath::RenderOpaqueObjects(const RenderPassData& data)
@@ -174,6 +199,12 @@ namespace VizEngine
 		auto& scene = *data.ScenePtr;
 		auto& renderer = *data.RendererPtr;
 
+		// The occlusion belongs to the opaque surface behind the glass, not to the glass (Chapter 48).
+		// This also leaves the shared shader without SSAO for whoever uses it next
+		auto shader = data.Material->GetShader();
+		shader->Bind();
+		shader->SetBool("u_UseSSAO", false);
+
 		std::vector<size_t> transparentIndices;
 		for (size_t i = 0; i < scene.Size(); i++)
 		{
@@ -183,7 +214,7 @@ namespace VizEngine
 				transparentIndices.push_back(i);
 		}
 
-		// Lighting uniforms are still set from Execute()
+		// The other lighting uniforms are still set from Execute()
 		// Sort and render transparent objects back-to-front
 		if (!transparentIndices.empty())
 		{
@@ -269,6 +300,7 @@ namespace VizEngine
 		}
 
 		shader.SetVec3("u_ObjectColor", glm::vec3(obj.Color));
+		UploadAmbientOcclusion(shader);
 
 		obj.MeshPtr->Bind();
 		renderer.DrawInstanced(

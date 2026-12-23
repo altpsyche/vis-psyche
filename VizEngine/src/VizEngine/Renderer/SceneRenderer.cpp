@@ -7,6 +7,7 @@
 #include "DeferredRenderPath.h"
 #include "ShadowPass.h"
 #include "DepthNormalPrepass.h"
+#include "SSAOEffect.h"
 #include "PostProcessPipeline.h"
 #include "PBRMaterial.h"
 #include "LightManager.h"
@@ -41,6 +42,9 @@ namespace VizEngine
 
 		// Create depth/normal prepass (Chapter 45), it shares the depth texture of the HDR framebuffer
 		m_DepthPrepass = std::make_unique<DepthNormalPrepass>(width, height, m_HDRDepthTexture);
+
+		// Create ambient occlusion (Chapter 48)
+		m_SSAO = std::make_unique<SSAOEffect>(width, height);
 
 		// Create post-processing pipeline
 		m_PostProcess = std::make_unique<PostProcessPipeline>(width, height);
@@ -91,8 +95,10 @@ namespace VizEngine
 		const bool pathReady = m_ActivePath && m_ActivePath->IsValid();
 		PrepassOutput prepassOutput;
 		// A path with a G-buffer writes its own depth and normals (Chapter 47)
+		// SSAO needs depth and normals from one of the two (Chapter 48)
+		const bool useSSAO = m_EnableSSAO && m_SSAO && m_SSAO->IsValid();
 		const bool wantsPrepass = pathReady && (m_ActivePath->NeedsDepthPrepass()
-			|| (m_EnableDepthPrepass && !m_ActivePath->ProvidesGBufferDepth()));
+			|| ((m_EnableDepthPrepass || useSSAO) && !m_ActivePath->ProvidesGBufferDepth()));
 		if (wantsPrepass
 			&& m_DepthPrepass && m_DepthPrepass->IsValid())
 		{
@@ -123,6 +129,7 @@ namespace VizEngine
 			passData.UseIBL = m_UseIBL && m_IrradianceMap && m_PrefilteredMap && m_BRDFLut;
 			passData.IBLIntensity = m_IBLIntensity;
 			passData.Lights = m_LightManager.get();
+			passData.SSAO = useSSAO ? m_SSAO.get() : nullptr;
 			passData.LowerHemisphereColor = m_LowerHemisphereColor;
 			passData.LowerHemisphereIntensity = m_LowerHemisphereIntensity;
 			std::copy(std::begin(m_ClearColor), std::end(m_ClearColor), std::begin(passData.ClearColor));
@@ -243,6 +250,10 @@ namespace VizEngine
 		// Resize prepass: it must follow the new HDR depth texture (Chapter 45)
 		if (m_DepthPrepass)
 			m_DepthPrepass->OnResize(width, height, m_HDRDepthTexture);
+
+		// Resize ambient occlusion (Chapter 48)
+		if (m_SSAO)
+			m_SSAO->OnResize(width, height);
 
 		// Resize render path
 		if (m_ActivePath)

@@ -41,6 +41,7 @@ set(VIZENGINE_SOURCES
     src/VizEngine/Renderer/MaterialFactory.cpp
     src/VizEngine/Renderer/ShadowPass.cpp
     src/VizEngine/Renderer/DepthNormalPrepass.cpp
+    src/VizEngine/Renderer/SSAOEffect.cpp
     src/VizEngine/Renderer/PostProcessPipeline.cpp
     src/VizEngine/Renderer/ForwardRenderPath.cpp
     src/VizEngine/Renderer/ForwardPlusRenderPath.cpp
@@ -106,6 +107,7 @@ set(VIZENGINE_HEADERS
     src/VizEngine/Renderer/RenderPath.h
     src/VizEngine/Renderer/ShadowPass.h
     src/VizEngine/Renderer/DepthNormalPrepass.h
+    src/VizEngine/Renderer/SSAOEffect.h
     src/VizEngine/Renderer/PostProcessPipeline.h
     src/VizEngine/Renderer/ForwardRenderPath.h
     src/VizEngine/Renderer/ForwardPlusRenderPath.h

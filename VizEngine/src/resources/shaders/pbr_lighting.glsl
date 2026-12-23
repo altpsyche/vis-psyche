@@ -71,6 +71,12 @@ uniform vec3 u_LowerHemisphereColor;  // Color for reflections pointing below ho
 uniform float u_LowerHemisphereIntensity;  // Blend intensity (0 = off, 1 = full)
 
 // ============================================================================
+// Screen-Space Ambient Occlusion (Chapter 48)
+// ============================================================================
+layout(binding = 13) uniform sampler2D u_SSAOTexture;  // Same size as the screen
+uniform bool u_UseSSAO;
+
+// ============================================================================
 // Constants
 // ============================================================================
 const float PI = 3.14159265359;
@@ -345,6 +351,11 @@ vec3 ComputeLighting(Surface s)
     float metallic = s.Metallic;
     float roughness = s.Roughness;
     float ao = s.AO;
+
+    // Chapter 48: the AO map knows the small folds of one material, SSAO knows the objects around it.
+    // Both reduce only the ambient light below
+    if (u_UseSSAO)
+        ao *= texelFetch(u_SSAOTexture, ivec2(gl_FragCoord.xy), 0).r;
 
     // Calculate F0 (base reflectivity)
     // Dielectrics: 0.04 (approximately 4% reflectivity)

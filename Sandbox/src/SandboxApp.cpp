@@ -5,6 +5,7 @@
 #include <VizEngine/Renderer/PostProcessPipeline.h>
 #include <VizEngine/Renderer/ShadowPass.h>
 #include <VizEngine/Renderer/DepthNormalPrepass.h>
+#include <VizEngine/Renderer/SSAOEffect.h>
 #include <VizEngine/Renderer/RenderPath.h>
 #include <VizEngine/Renderer/PBRMaterial.h>
 #include <VizEngine/OpenGL/Commons.h>
@@ -856,7 +857,10 @@ public:
 			const bool pathHasGBuffer = m_SceneRenderer->GetRenderPathType() == VizEngine::RenderPathType::Deferred;
 			if (pathHasGBuffer)
 				uiManager.Text("Not used: Deferred has a G-buffer");
-			if (((enablePrepass && !pathHasGBuffer) || pathNeedsPrepass) && prepass && prepass->IsValid())
+			const bool ssaoNeedsPrepass = m_SceneRenderer->GetEnableSSAO() && !pathHasGBuffer;
+			if (ssaoNeedsPrepass && !pathNeedsPrepass)
+				uiManager.Text("On: SSAO needs it");
+			if (((enablePrepass && !pathHasGBuffer) || pathNeedsPrepass || ssaoNeedsPrepass) && prepass && prepass->IsValid())
 			{
 				auto normals = prepass->GetNormalTexture();
 				float aspect = static_cast<float>(normals->GetWidth()) / static_cast<float>(normals->GetHeight());
@@ -865,6 +869,48 @@ public:
 					320.0f, 320.0f / aspect
 				);
 				uiManager.Text("World normals (negative components show black)");
+			}
+			uiManager.EndWindow();
+		}
+
+		// =========================================================================
+		// Ambient Occlusion Panel (Chapter 48)
+		// =========================================================================
+		if (m_SceneRenderer && m_SceneRenderer->GetSSAO())
+		{
+			auto* ssao = m_SceneRenderer->GetSSAO();
+			uiManager.StartWindow("SSAO");
+
+			bool enableSSAO = m_SceneRenderer->GetEnableSSAO();
+			if (uiManager.Checkbox("Enable SSAO", &enableSSAO))
+				m_SceneRenderer->SetEnableSSAO(enableSSAO);
+
+			float radius = ssao->GetRadius();
+			float bias = ssao->GetBias();
+			float power = ssao->GetPower();
+			int samples = ssao->GetSampleCount();
+			bool blur = ssao->GetEnableBlur();
+
+			if (uiManager.SliderFloat("Radius", &radius, 0.1f, 5.0f))
+				ssao->SetRadius(radius);
+			if (uiManager.SliderFloat("Bias", &bias, 0.0f, 0.2f))
+				ssao->SetBias(bias);
+			if (uiManager.SliderFloat("Power", &power, 0.5f, 4.0f))
+				ssao->SetPower(power);
+			if (uiManager.SliderInt("Samples", &samples, 1, VizEngine::SSAOEffect::MaxSamples))
+				ssao->SetSampleCount(samples);
+			if (uiManager.Checkbox("Blur", &blur))
+				ssao->SetEnableBlur(blur);
+
+			if (enableSSAO && ssao->IsValid())
+			{
+				auto occlusion = ssao->GetTexture();
+				float aspect = static_cast<float>(occlusion->GetWidth()) / static_cast<float>(occlusion->GetHeight());
+				uiManager.Image(
+					reinterpret_cast<void*>(static_cast<uintptr_t>(occlusion->GetID())),
+					320.0f, 320.0f / aspect
+				);
+				uiManager.Text("Red: open, black: occluded (one channel)");
 			}
 			uiManager.EndWindow();
 		}

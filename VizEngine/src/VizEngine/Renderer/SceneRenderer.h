@@ -3,6 +3,7 @@
 // Composes shadow pass, render path, and post-processing into a single Render() call.
 // Chapter 44: Light ownership moved to LightManager (SSBO-backed, no fixed light cap).
 // Chapter 45: Optional depth/normal prepass before the main render path.
+// Chapter 48: Owns the SSAO effect. The render paths run it when their depth and normals are ready.
 
 #pragma once
 
@@ -15,6 +16,7 @@ namespace VizEngine
 	class RenderPath;
 	class ShadowPass;
 	class DepthNormalPrepass;
+	class SSAOEffect;
 	class PostProcessPipeline;
 	class LightManager;
 	class Scene;
@@ -33,7 +35,7 @@ namespace VizEngine
 	 * SceneRenderer orchestrates the full rendering pipeline:
 	 *   1. Shadow pass (shared)
 	 *   2. Depth/normal prepass (when the path or the application asks for it)
-	 *   3. Main render path (Forward / Forward+ / Deferred)
+	 *   3. Main render path (Forward / Forward+ / Deferred), including SSAO before the lighting
 	 *   4. Skybox
 	 *   5. Transparent objects
 	 *   6. Stencil outlines
@@ -136,6 +138,11 @@ namespace VizEngine
 		bool GetEnableDepthPrepass() const { return m_EnableDepthPrepass; }
 		DepthNormalPrepass* GetDepthPrepass() { return m_DepthPrepass.get(); }
 
+		// Ambient occlusion (Chapter 48). For a path without a G-buffer it also turns the prepass on
+		void SetEnableSSAO(bool enable) { m_EnableSSAO = enable; }
+		bool GetEnableSSAO() const { return m_EnableSSAO; }
+		SSAOEffect* GetSSAO() { return m_SSAO.get(); }
+
 		// HDR state
 		std::shared_ptr<Texture> GetHDRColorTexture() const { return m_HDRColorTexture; }
 		std::shared_ptr<Framebuffer> GetHDRFramebuffer() const { return m_HDRFramebuffer; }
@@ -151,6 +158,8 @@ namespace VizEngine
 		std::unique_ptr<ShadowPass> m_ShadowPass;
 		std::unique_ptr<DepthNormalPrepass> m_DepthPrepass;  // Chapter 45
 		bool m_EnableDepthPrepass = false;
+		std::unique_ptr<SSAOEffect> m_SSAO;                  // Chapter 48
+		bool m_EnableSSAO = true;
 		std::unique_ptr<PostProcessPipeline> m_PostProcess;
 
 		RenderPathType m_CurrentPathType = RenderPathType::Forward;

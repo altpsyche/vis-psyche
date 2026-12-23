@@ -2,6 +2,7 @@
 // Chapter 43: Forward rendering strategy (refactored from SandboxApp).
 // Chapter 45: Uses the depth of the prepass when one ran.
 // Chapter 47: Helpers are protected, the deferred path draws some objects forward.
+// Chapter 48: Runs SSAO and passes the result to the lighting shaders.
 
 #pragma once
 
@@ -47,7 +48,20 @@ namespace VizEngine
 		 */
 		void RenderInstancedObjects(const RenderPassData& data);
 
+		/**
+		 * Compute the ambient occlusion of this frame (Chapter 48). Call it before UploadLighting().
+		 * Without SSAO, depth or normals there is none, and ambient light is not reduced.
+		 */
+		void ComputeAmbientOcclusion(const RenderPassData& data,
+			const std::shared_ptr<Texture>& depth, const std::shared_ptr<Texture>& normals);
+
 	private:
+		/**
+		 * Give the ambient occlusion of this frame to a shader.
+		 */
+		void UploadAmbientOcclusion(Shader& shader);
+
+		std::shared_ptr<Texture> m_AmbientOcclusion;  // This frame, may be null
 
 		/**
 		 * Render opaque and instanced scene objects.

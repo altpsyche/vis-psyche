@@ -2,6 +2,7 @@
 // Chapter 43: Shared data structures for the multi-pass rendering pipeline.
 // Chapter 44: Light data replaced with LightManager pointer (SSBO-backed).
 // Chapter 47: The textures of the target framebuffer, for paths that build framebuffers of their own.
+// Chapter 48: SSAO, which each path runs as soon as it has depth and normals.
 
 #pragma once
 
@@ -21,6 +22,7 @@ namespace VizEngine
 	class Skybox;
 	class FullscreenQuad;
 	class LightManager;
+	class SSAOEffect;
 
 	/**
 	 * Output from the shadow mapping pass.
@@ -89,6 +91,9 @@ namespace VizEngine
 		// Light data — LightManager owns lights + SSBO (Chapter 44).
 		// Upload() and Bind() called by SceneRenderer before Execute().
 		LightManager* Lights = nullptr;
+
+		// Ambient occlusion (Chapter 48). Null when it is switched off
+		SSAOEffect* SSAO = nullptr;
 
 		// Lower hemisphere fallback
 		glm::vec3 LowerHemisphereColor = glm::vec3(0.15f, 0.15f, 0.2f);
