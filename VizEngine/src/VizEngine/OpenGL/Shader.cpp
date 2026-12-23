@@ -4,23 +4,23 @@
 
 namespace VizEngine
 {
-	// Reads a .shader file and outputs two strings from the Shader Program Struct
+	// Reads a .shader file and outputs one string per stage in the Shader Program Struct
 	ShaderPrograms Shader::ShaderParser(const std::string& shaderFile)
 	{
 		enum class ShaderType
 		{
-			NONE = -1, VERTEX = 0, FRAGMENT = 1
+			NONE = -1, VERTEX = 0, FRAGMENT = 1, COMPUTE = 2
 		};
 
 		std::ifstream input(shaderFile, std::ios::binary);
 		if (!input)
 		{
 			VP_CORE_ERROR("Failed to open shader file: {}", shaderFile);
-			return {"", ""};
+			return {"", "", ""};
 		}
 
 		std::string contents;
-		std::stringstream ss[2];
+		std::stringstream ss[3];
 		ShaderType shaderType = ShaderType::NONE;
 		while (getline(input, contents))
 		{
@@ -34,6 +34,10 @@ namespace VizEngine
 				{
 					shaderType = ShaderType::FRAGMENT;
 				}
+				else if (contents.find("compute") != std::string::npos)
+				{
+					shaderType = ShaderType::COMPUTE;
+				}
 			}
 			else
 			{
@@ -43,7 +47,7 @@ namespace VizEngine
 				}
 			}
 		}
-		return {ss[0].str(), ss[1].str()};
+		return {ss[0].str(), ss[1].str(), ss[2].str()};
 	}
 
 	// Constructor that builds the final Shader
@@ -52,14 +56,17 @@ namespace VizEngine
 	{
 		// Parse the shader file
 		ShaderPrograms shaders = ShaderParser(shaderFile);
-		if (shaders.VertexProgram.empty() || shaders.FragmentProgram.empty())
+		const bool isCompute = !shaders.ComputeProgram.empty();
+		if (!isCompute && (shaders.VertexProgram.empty() || shaders.FragmentProgram.empty()))
 		{
 			VP_CORE_ERROR("Failed to parse shader file: {}", shaderFile);
 			throw std::runtime_error("Failed to parse shader: " + shaderFile);
 		}
 		
 		// Compile and link
-		m_program = CreateShader(shaders.VertexProgram, shaders.FragmentProgram);
+		m_program = isCompute
+			? CreateComputeShader(shaders.ComputeProgram)
+			: CreateShader(shaders.VertexProgram, shaders.FragmentProgram);
 		if (m_program == 0)
 		{
 			VP_CORE_ERROR("Failed to compile/link shader: {}", shaderFile);
@@ -161,6 +168,29 @@ namespace VizEngine
 		// Cleanup shader objects (attached to program, no longer needed)
 		glDeleteShader(vs);
 		glDeleteShader(fs);
+
+		if (!CheckCompileErrors(program, "PROGRAM"))
+		{
+			glDeleteProgram(program);
+			return 0;
+		}
+
+		return program;
+	}
+
+	unsigned int Shader::CreateComputeShader(const std::string& comp)
+	{
+		unsigned int cs = CompileShader(GL_COMPUTE_SHADER, comp);
+		if (!CheckCompileErrors(cs, "COMPUTE"))
+		{
+			glDeleteShader(cs);
+			return 0;
+		}
+
+		unsigned int program = glCreateProgram();
+		glAttachShader(program, cs);
+		glLinkProgram(program);
+		glDeleteShader(cs);
 
 		if (!CheckCompileErrors(program, "PROGRAM"))
 		{

@@ -57,7 +57,7 @@ namespace VizEngine
 			for (const auto& pl : m_PointLights)
 			{
 				GPUPointLight g;
-				g.Position  = glm::vec4(pl.Position,  0.0f);
+				g.Position  = glm::vec4(pl.Position,  pl.GetRange());
 				g.Color     = glm::vec4(pl.Diffuse,   0.0f);  // PBR uses diffuse as radiance
 				g.Constant  = pl.Constant;
 				g.Linear    = pl.Linear;

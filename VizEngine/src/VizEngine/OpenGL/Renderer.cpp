@@ -187,4 +187,19 @@ namespace VizEngine
 
 		glDrawElementsInstanced(GL_TRIANGLES, ib.GetCount(), GL_UNSIGNED_INT, nullptr, instanceCount);
 	}
+
+	// =========================================================================
+	// Chapter 46: Compute Shaders
+	// =========================================================================
+
+	void Renderer::Dispatch(const Shader& shader, unsigned int groupsX, unsigned int groupsY, unsigned int groupsZ) const
+	{
+		shader.Bind();
+		glDispatchCompute(groupsX, groupsY, groupsZ);
+	}
+
+	void Renderer::IssueMemoryBarrier(unsigned int barriers) const
+	{
+		glMemoryBarrier(barriers);
+	}
 }

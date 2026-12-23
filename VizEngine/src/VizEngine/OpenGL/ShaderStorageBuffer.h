@@ -1,6 +1,7 @@
 // VizEngine/src/VizEngine/OpenGL/ShaderStorageBuffer.h
 // Chapter 44: Light Management & SSBOs — RAII wrapper for GL_SHADER_STORAGE_BUFFER.
 // Mirrors VertexBuffer (Chapter 9): construct, SetData, Bind to a binding point, destroy.
+// Chapter 46: Forward+ Rendering — Reserve added for buffers that a shader fills.
 
 #pragma once
 
@@ -42,6 +43,12 @@ namespace VizEngine
 		 * Otherwise reallocates with glBufferData and GL_DYNAMIC_DRAW.
 		 */
 		void SetData(const void* data, size_t size);
+
+		/**
+		 * Make room for at least `size` bytes without uploading anything (Chapter 46).
+		 * For buffers that a compute shader fills. The contents are undefined after growing.
+		 */
+		void Reserve(size_t size);
 
 		/**
 		 * Bind this SSBO to a numbered binding point.

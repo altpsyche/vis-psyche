@@ -5,6 +5,7 @@
 #include <VizEngine/Renderer/PostProcessPipeline.h>
 #include <VizEngine/Renderer/ShadowPass.h>
 #include <VizEngine/Renderer/DepthNormalPrepass.h>
+#include <VizEngine/Renderer/RenderPath.h>
 #include <VizEngine/Renderer/PBRMaterial.h>
 #include <VizEngine/OpenGL/Commons.h>
 #include <chrono>
@@ -601,7 +602,7 @@ public:
 			m_SceneRenderer->SetDirectionalLight(m_Light);
 		}
 		uiManager.Separator();
-		uiManager.Text("Point Lights (4x)");
+		uiManager.Text("Point Lights (4x + %d small)", m_SmallLightCount);
 
 		auto rebuildPointLights = [&]()
 		{
@@ -611,6 +612,20 @@ public:
 				VizEngine::PointLight pl;
 				pl.Position = m_PBRLightPositions[i];
 				pl.Diffuse  = m_PBRLightColors[i];
+				m_SceneRenderer->AddPointLight(pl);
+			}
+
+			// Chapter 46: many small lights spread over the ground in a spiral
+			for (int i = 0; i < m_SmallLightCount; ++i)
+			{
+				const float t = (i + 0.5f) / static_cast<float>(m_SmallLightCount);
+				const float angle = i * 2.39996f;  // Golden angle: even spacing
+				const float radius = 12.0f * std::sqrt(t);
+
+				VizEngine::PointLight pl;
+				pl.Position = glm::vec3(radius * std::cos(angle), -0.5f, radius * std::sin(angle));
+				pl.Diffuse  = 2.0f * (0.5f + 0.5f * glm::cos(glm::vec3(0.0f, 2.1f, 4.2f) + i * 1.7f));
+				pl.Range    = m_SmallLightRange;
 				m_SceneRenderer->AddPointLight(pl);
 			}
 		};
@@ -627,6 +642,11 @@ public:
 				m_PBRLightColors[i] = m_PBRLightColor * m_PBRLightIntensity;
 			rebuildPointLights();
 		}
+
+		bool smallLightsChanged = uiManager.SliderInt("Small Lights", &m_SmallLightCount, 0, 1024);
+		smallLightsChanged |= uiManager.SliderFloat("Small Light Range", &m_SmallLightRange, 0.5f, 10.0f);
+		if (smallLightsChanged)
+			rebuildPointLights();
 		uiManager.EndWindow();
 
 		// =========================================================================
@@ -830,7 +850,10 @@ public:
 				m_SceneRenderer->SetEnableDepthPrepass(enablePrepass);
 
 			auto* prepass = m_SceneRenderer->GetDepthPrepass();
-			if (enablePrepass && prepass && prepass->IsValid())
+			const bool pathNeedsPrepass = m_SceneRenderer->GetRenderPathType() == VizEngine::RenderPathType::ForwardPlus;
+			if (pathNeedsPrepass)
+				uiManager.Text("Always on: Forward+ needs it");
+			if ((enablePrepass || pathNeedsPrepass) && prepass && prepass->IsValid())
 			{
 				auto normals = prepass->GetNormalTexture();
 				float aspect = static_cast<float>(normals->GetWidth()) / static_cast<float>(normals->GetHeight());
@@ -844,10 +867,17 @@ public:
 		}
 
 		// =========================================================================
-		// Render Path Debug (Chapter 43)
+		// Render Path Debug (Chapter 43), path selection (Chapter 46)
 		// =========================================================================
 		if (m_SceneRenderer)
 		{
+			uiManager.StartWindow("Render Path");
+			const char* const paths[] = { "Forward", "Forward+" };
+			int path = static_cast<int>(m_SceneRenderer->GetRenderPathType());
+			if (uiManager.Combo("Path", &path, paths, 2))
+				m_SceneRenderer->SetRenderPath(static_cast<VizEngine::RenderPathType>(path));
+			uiManager.EndWindow();
+
 			m_SceneRenderer->OnImGuiDebug();
 		}
 	}
@@ -1024,6 +1054,8 @@ private:
 		glm::vec3(3.0f), glm::vec3(3.0f), glm::vec3(3.0f), glm::vec3(3.0f)
 	};
 	float m_PBRLightIntensity = 3.0f;
+	int m_SmallLightCount = 0;         // Chapter 46: stress test for Forward+
+	float m_SmallLightRange = 2.5f;
 	glm::vec3 m_PBRLightColor = glm::vec3(1.0f);
 
 	// Directional light: m_Light.Diffuse = color * intensity

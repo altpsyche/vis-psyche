@@ -1,6 +1,7 @@
 // VizEngine/src/VizEngine/OpenGL/Shader.h
 // Chapter 10: Shader and Renderer — GLSL shader loader, compiler, and uniform setter.
 // Chapter 37: PBR Implementation — SetMatrix3fv added for u_NormalMatrix upload.
+// Chapter 46: Forward+ Rendering — compute shaders (#shader compute).
 
 #pragma once
 
@@ -15,11 +16,12 @@
 
 namespace VizEngine
 {
-	// Struct to return two or more strings. For Vertex and Fragment Shader Programs from the same file.
+	// Sources from one .shader file: either vertex and fragment, or compute alone (Chapter 46).
 	struct ShaderPrograms
 	{
 		std::string VertexProgram;
 		std::string FragmentProgram;
+		std::string ComputeProgram;
 	};
 
 	// Shader Class
@@ -69,6 +71,8 @@ namespace VizEngine
 		unsigned int CompileShader(unsigned int type, const std::string& source);
 		// Creates the final shader 
 		unsigned int CreateShader(const std::string& vert, const std::string& frag);
+		// Creates a program with a single compute stage (Chapter 46)
+		unsigned int CreateComputeShader(const std::string& comp);
 		// Get uniform location for the set shader uniforms
 		int GetUniformLocation(const std::string& name);
 		// Utility function for checking shader compilation/linking errors.

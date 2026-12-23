@@ -100,7 +100,7 @@ uniform vec3 u_ViewPos;
 // ============================================================================
 struct PointLight
 {
-    vec4 Position;   // xyz = world position, w unused
+    vec4 Position;   // xyz = world position, w = range (Chapter 46)
     vec4 Color;      // xyz = diffuse radiance, w unused
     float Constant;
     float Linear;
@@ -113,6 +113,22 @@ layout(std430, binding = 0) readonly buffer LightBuffer
     PointLight lights[];
 };
 uniform int u_PointLightCount;
+
+// ============================================================================
+// Light tiles — Chapter 46: Forward+.
+// light_culling.shader writes one bit per light for every screen tile.
+// ============================================================================
+#define TILE_SIZE 16   // Must match ForwardPlusRenderPath::TileSize
+
+layout(std430, binding = 1) readonly buffer LightTileBuffer
+{
+    uint tileMasks[];
+};
+uniform bool u_UseLightTiles;     // false = plain forward, loop over all lights
+uniform int u_TileCountX;
+uniform int u_WordsPerTile;       // 32 lights per word
+uniform int u_TileListOffset;     // First word of the opaque or the transparent lists
+uniform bool u_ShowLightHeatmap;  // Show the number of lights per tile
 
 // ============================================================================
 // Directional Light (optional, for unified lighting with existing scene)
@@ -321,6 +337,76 @@ vec3 SampleIrradianceWithFallback(samplerCube irrMap, vec3 normal)
 }
 
 // ============================================================================
+// Point Light Contribution
+// Chapter 44: reads from the SSBO. Chapter 46: a function, since two loops call it
+// ============================================================================
+vec3 ShadePointLight(int i, vec3 N, vec3 V, vec3 albedo, float metallic, float roughness, vec3 F0)
+{
+    // Light direction and distance
+    vec3 lightPos = lights[i].Position.xyz;
+    float dist = length(lightPos - v_WorldPos);
+    float range = lights[i].Position.w;
+    if (dist >= range)
+        return vec3(0.0);
+
+    vec3 L = normalize(lightPos - v_WorldPos);
+    vec3 H = normalize(V + L);  // Halfway vector
+
+    // Attenuation — tri-factor model (Chapter 17) replaces inverse-square.
+    // 1 / (Kc + Kl*d + Kq*d²) gives artist-controllable falloff.
+    float attenuation = 1.0 / (lights[i].Constant
+                              + lights[i].Linear    * dist
+                              + lights[i].Quadratic * dist * dist);
+
+    // Chapter 46: the tri-factor model never reaches zero. Fade it out smoothly up to the range,
+    // so a tile that leaves the light out looks the same as one that includes it
+    float fade = 1.0 - pow(dist / range, 4.0);
+    attenuation *= fade * fade;
+    vec3 radiance = lights[i].Color.xyz * attenuation;
+
+    // ====================================================================
+    // Cook-Torrance BRDF
+    // ====================================================================
+
+    // D: Normal Distribution Function (microfacet alignment)
+    float D = DistributionGGX(N, H, roughness);
+
+    // F: Fresnel (angle-dependent reflectivity)
+    float cosTheta = max(dot(H, V), 0.0);
+    vec3 F = FresnelSchlick(cosTheta, F0);
+
+    // G: Geometry (self-shadowing/masking)
+    float G = GeometrySmith(N, V, L, roughness);
+
+    // Specular BRDF: (D * F * G) / (4 * NdotV * NdotL)
+    vec3 numerator = D * F * G;
+    float NdotV = max(dot(N, V), 0.0);
+    float NdotL = max(dot(N, L), 0.0);
+    float denominator = 4.0 * NdotV * NdotL + 0.0001;  // Avoid divide by zero
+    vec3 specular = numerator / denominator;
+
+    // ====================================================================
+    // Diffuse Component (Lambertian)
+    // ====================================================================
+
+    // kS = Fresnel (specular contribution)
+    // kD = 1 - kS (diffuse contribution, energy conservation)
+    vec3 kS = F;
+    vec3 kD = vec3(1.0) - kS;
+
+    // Metals have no diffuse (all energy goes to specular)
+    kD *= (1.0 - metallic);
+
+    // Lambertian diffuse: albedo / π
+    vec3 diffuse = kD * albedo / PI;
+
+    // ====================================================================
+    // Combine and Accumulate
+    // ====================================================================
+    return (diffuse + specular) * radiance * NdotL;
+}
+
+// ============================================================================
 // Main Fragment Shader
 // ============================================================================
 void main()
@@ -369,67 +455,33 @@ void main()
     // Accumulate radiance from all lights
     vec3 Lo = vec3(0.0);
     
-    for (int i = 0; i < u_PointLightCount; ++i)
+    // Chapter 46: with Forward+ only the lights of our tile, otherwise all of them
+    int tileLightCount = 0;
+    if (u_UseLightTiles)
     {
-        // ====================================================================
-        // Per-Light Calculations (Chapter 44: reads from SSBO, not uniform array)
-        // ====================================================================
+        ivec2 tile = ivec2(gl_FragCoord.xy) / TILE_SIZE;
+        int firstWord = u_TileListOffset + (tile.y * u_TileCountX + tile.x) * u_WordsPerTile;
 
-        // Light direction and distance
-        vec3 lightPos = lights[i].Position.xyz;
-        vec3 L = normalize(lightPos - v_WorldPos);
-        vec3 H = normalize(V + L);  // Halfway vector
-        float dist = length(lightPos - v_WorldPos);
+        for (int word = 0; word < u_WordsPerTile; ++word)
+        {
+            uint mask = tileMasks[firstWord + word];
+            tileLightCount += bitCount(mask);
 
-        // Attenuation — tri-factor model (Chapter 17) replaces inverse-square.
-        // 1 / (Kc + Kl*d + Kq*d²) gives artist-controllable falloff.
-        float attenuation = 1.0 / (lights[i].Constant
-                                  + lights[i].Linear    * dist
-                                  + lights[i].Quadratic * dist * dist);
-        vec3 radiance = lights[i].Color.xyz * attenuation;
-        
-        // ====================================================================
-        // Cook-Torrance BRDF
-        // ====================================================================
-        
-        // D: Normal Distribution Function (microfacet alignment)
-        float D = DistributionGGX(N, H, roughness);
-        
-        // F: Fresnel (angle-dependent reflectivity)
-        float cosTheta = max(dot(H, V), 0.0);
-        vec3 F = FresnelSchlick(cosTheta, F0);
-        
-        // G: Geometry (self-shadowing/masking)
-        float G = GeometrySmith(N, V, L, roughness);
-        
-        // Specular BRDF: (D * F * G) / (4 * NdotV * NdotL)
-        vec3 numerator = D * F * G;
-        float NdotV = max(dot(N, V), 0.0);
-        float NdotL = max(dot(N, L), 0.0);
-        float denominator = 4.0 * NdotV * NdotL + 0.0001;  // Avoid divide by zero
-        vec3 specular = numerator / denominator;
-        
-        // ====================================================================
-        // Diffuse Component (Lambertian)
-        // ====================================================================
-        
-        // kS = Fresnel (specular contribution)
-        // kD = 1 - kS (diffuse contribution, energy conservation)
-        vec3 kS = F;
-        vec3 kD = vec3(1.0) - kS;
-        
-        // Metals have no diffuse (all energy goes to specular)
-        kD *= (1.0 - metallic);
-        
-        // Lambertian diffuse: albedo / π
-        vec3 diffuse = kD * albedo / PI;
-        
-        // ====================================================================
-        // Combine and Accumulate
-        // ====================================================================
-        Lo += (diffuse + specular) * radiance * NdotL;
+            // Visit the set bits from low to high, clearing each one
+            while (mask != 0u)
+            {
+                int i = word * 32 + findLSB(mask);
+                mask &= mask - 1u;
+                Lo += ShadePointLight(i, N, V, albedo, metallic, roughness, F0);
+            }
+        }
     }
-    
+    else
+    {
+        for (int i = 0; i < u_PointLightCount; ++i)
+            Lo += ShadePointLight(i, N, V, albedo, metallic, roughness, F0);
+    }
+
     // ========================================================================
     // Directional Light Contribution (if enabled)
     // ========================================================================
@@ -511,6 +563,15 @@ void main()
     }
     
     vec3 color = ambient + Lo;
+
+    // Chapter 46: blue = 1 light, green = 16, red = 32 or more, black = none
+    if (u_UseLightTiles && u_ShowLightHeatmap)
+    {
+        float t = clamp(float(tileLightCount) / 32.0, 0.0, 1.0);
+        vec3 heat = t < 0.5 ? mix(vec3(0.0, 0.0, 1.0), vec3(0.0, 1.0, 0.0), t * 2.0)
+                            : mix(vec3(0.0, 1.0, 0.0), vec3(1.0, 0.0, 0.0), t * 2.0 - 1.0);
+        color = tileLightCount > 0 ? heat : vec3(0.0);
+    }
     
     // ========================================================================
     // Output HDR Color (Chapter 39: Tone mapping moved to separate pass)

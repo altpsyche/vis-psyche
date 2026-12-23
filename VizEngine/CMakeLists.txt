@@ -43,6 +43,7 @@ set(VIZENGINE_SOURCES
     src/VizEngine/Renderer/DepthNormalPrepass.cpp
     src/VizEngine/Renderer/PostProcessPipeline.cpp
     src/VizEngine/Renderer/ForwardRenderPath.cpp
+    src/VizEngine/Renderer/ForwardPlusRenderPath.cpp
     src/VizEngine/Renderer/LightManager.cpp
     src/VizEngine/Renderer/SceneRenderer.cpp
     
@@ -106,6 +107,7 @@ set(VIZENGINE_HEADERS
     src/VizEngine/Renderer/DepthNormalPrepass.h
     src/VizEngine/Renderer/PostProcessPipeline.h
     src/VizEngine/Renderer/ForwardRenderPath.h
+    src/VizEngine/Renderer/ForwardPlusRenderPath.h
     src/VizEngine/Renderer/LightManager.h
     src/VizEngine/Renderer/SceneRenderer.h
     

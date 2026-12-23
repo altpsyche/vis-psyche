@@ -1,10 +1,13 @@
 // VizEngine/src/VizEngine/Core/Light.h
 // Chapter 17: Lighting — DirectionalLight and PointLight structs for Blinn-Phong shading.
+// Chapter 46: Forward+ Rendering — PointLight has a range, beyond which it adds nothing.
 
 #pragma once
 
 #include "VizEngine/Core.h"
 #include "glm.hpp"
+#include <algorithm>
+#include <cmath>
 
 namespace VizEngine
 {
@@ -52,6 +55,10 @@ namespace VizEngine
 		float Linear    = 0.09f;
 		float Quadratic = 0.032f;
 
+		// Distance at which the light has faded to nothing (Chapter 46).
+		// 0 = derive it from the brightness and the attenuation factors
+		float Range = 0.0f;
+
 		PointLight() = default;
 
 		PointLight(const glm::vec3& position)
@@ -62,6 +69,24 @@ namespace VizEngine
 			, Ambient(color * 0.1f)
 			, Diffuse(color * 0.8f)
 			, Specular(color) {}
+
+		// Range for the shader: the explicit one, or the distance where the light drops below 0.01
+		float GetRange() const
+		{
+			if (Range > 0.0f) return Range;
+
+			const float brightness = std::max({ Diffuse.r, Diffuse.g, Diffuse.b });
+			if (brightness <= 0.0f) return 0.0f;
+
+			// Solve Constant + Linear * d + Quadratic * d^2 = brightness / 0.01 for d
+			const float c = Constant - brightness / 0.01f;
+			if (c >= 0.0f) return 0.0f;
+			if (Quadratic > 0.0f)
+				return (-Linear + std::sqrt(Linear * Linear - 4.0f * Quadratic * c)) / (2.0f * Quadratic);
+			if (Linear > 0.0f)
+				return -c / Linear;
+			return 1.0e6f;  // No falloff at all: reaches everything
+		}
 	};
 
 }

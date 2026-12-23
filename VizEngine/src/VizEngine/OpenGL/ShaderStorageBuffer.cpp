@@ -59,6 +59,17 @@ namespace VizEngine
 		glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
 	}
 
+	void ShaderStorageBuffer::Reserve(size_t size)
+	{
+		if (size <= m_allocatedSize) return;
+
+		// GL_DYNAMIC_COPY: written by the GPU, read by the GPU
+		glBindBuffer(GL_SHADER_STORAGE_BUFFER, m_ssbo);
+		glBufferData(GL_SHADER_STORAGE_BUFFER, (GLsizeiptr)size, nullptr, GL_DYNAMIC_COPY);
+		glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+		m_allocatedSize = size;
+	}
+
 	void ShaderStorageBuffer::Bind(unsigned int bindingPoint) const
 	{
 		glBindBufferBase(GL_SHADER_STORAGE_BUFFER, bindingPoint, m_ssbo);

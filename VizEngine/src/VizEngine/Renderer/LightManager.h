@@ -1,6 +1,7 @@
 // VizEngine/src/VizEngine/Renderer/LightManager.h
 // Chapter 44: Light Management & SSBOs — owns scene lights and streams point lights
 // to the GPU via a Shader Storage Buffer Object.
+// Chapter 46: Position.w carries the range of the light.
 
 #pragma once
 
@@ -25,7 +26,7 @@ namespace VizEngine
 	 */
 	struct GPUPointLight
 	{
-		glm::vec4 Position;   // xyz = world position, w unused
+		glm::vec4 Position;   // xyz = world position, w = range (Chapter 46)
 		glm::vec4 Color;      // xyz = diffuse radiance,  w unused
 		float Constant;
 		float Linear;

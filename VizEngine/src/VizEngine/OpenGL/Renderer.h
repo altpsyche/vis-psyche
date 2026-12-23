@@ -4,6 +4,7 @@
 // Chapter 33: Blending and Transparency — blending state management added.
 // Chapter 35: Instancing — DrawInstanced for hardware-instanced geometry added.
 // Chapter 45: Depth & Normal Prepass — ClearColor added.
+// Chapter 46: Forward+ Rendering — Dispatch and IssueMemoryBarrier added.
 
 #pragma once
 
@@ -76,6 +77,16 @@ namespace VizEngine
 
 		void DrawInstanced(const VertexArray& va, const IndexBuffer& ib,
 		                   const Shader& shader, int instanceCount) const;
+
+		// =====================================================================
+		// Chapter 46: Compute Shaders
+		// =====================================================================
+
+		// Run a compute shader with the given number of work groups
+		void Dispatch(const Shader& shader, unsigned int groupsX, unsigned int groupsY, unsigned int groupsZ) const;
+		// Make shader writes visible to later commands. GL_SHADER_STORAGE_BARRIER_BIT, etc.
+		// (Not "MemoryBarrier": the Windows headers define a macro of that name)
+		void IssueMemoryBarrier(unsigned int barriers) const;
 
 	private:
 		std::vector<std::array<int, 4>> m_ViewportStack;

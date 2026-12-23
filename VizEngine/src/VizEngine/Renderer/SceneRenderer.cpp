@@ -3,6 +3,7 @@
 #include "SceneRenderer.h"
 #include "RenderPath.h"
 #include "ForwardRenderPath.h"
+#include "ForwardPlusRenderPath.h"
 #include "ShadowPass.h"
 #include "DepthNormalPrepass.h"
 #include "PostProcessPipeline.h"
@@ -177,10 +178,7 @@ namespace VizEngine
 			m_ActivePath = std::make_unique<ForwardRenderPath>();
 			break;
 		case RenderPathType::ForwardPlus:
-			// TODO: Chapter 46
-			VP_CORE_WARN("Forward+ not yet implemented, falling back to Forward");
-			m_ActivePath = std::make_unique<ForwardRenderPath>();
-			type = RenderPathType::Forward;
+			m_ActivePath = std::make_unique<ForwardPlusRenderPath>();
 			break;
 		case RenderPathType::Deferred:
 			// TODO: Chapter 47
@@ -191,6 +189,16 @@ namespace VizEngine
 		}
 
 		m_ActivePath->OnAttach(m_Width, m_Height);
+
+		// A path whose shaders failed to load would draw nothing (Chapter 46)
+		if (!m_ActivePath->IsValid() && type != RenderPathType::Forward)
+		{
+			VP_CORE_WARN("{} is not available, falling back to Forward", m_ActivePath->GetName());
+			m_ActivePath = std::make_unique<ForwardRenderPath>();
+			m_ActivePath->OnAttach(m_Width, m_Height);
+			type = RenderPathType::Forward;
+		}
+
 		m_CurrentPathType = type;
 		VP_CORE_INFO("Render path switched to: {}", m_ActivePath->GetName());
 	}
