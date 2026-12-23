@@ -82,7 +82,7 @@ public:
 		// =========================================================================
 		m_Light.Direction = glm::vec3(-0.5f, -1.0f, -0.3f);
 		m_Light.Ambient = glm::vec3(0.2f, 0.2f, 0.25f);
-		m_Light.Diffuse = glm::vec3(0.8f, 0.8f, 0.75f);
+		m_Light.Diffuse = m_SunColor * m_SunIntensity;
 		m_Light.Specular = glm::vec3(1.0f, 1.0f, 0.95f);
 
 		// =========================================================================
@@ -424,7 +424,7 @@ public:
 			uiManager.StartWindow("Engine Stats");
 			uiManager.Text("FPS: %.1f", m_CurrentFPS);
 			uiManager.Text("Delta: %.2f ms", engine.GetDeltaTime() * 1000.0f);
-			uiManager.Text("Frame: %llu", m_FrameCount);
+			uiManager.Text("Frame: %llu", static_cast<unsigned long long>(m_FrameCount));
 			uiManager.Separator();
 			uiManager.Text("Window: %d x %d", m_WindowWidth, m_WindowHeight);
 			uiManager.Text("Render Path: %s", m_SceneRenderer ? m_SceneRenderer->GetRenderPathName() : "None");
@@ -592,8 +592,13 @@ public:
 		uiManager.Text("Directional Light");
 		if (uiManager.DragFloat3("Direction", &m_Light.Direction.x, 0.01f, -1.0f, 1.0f))
 			m_SceneRenderer->SetDirectionalLight(m_Light);
-		if (uiManager.ColorEdit3("Dir Color", &m_Light.Diffuse.x))
+		bool sunChanged = uiManager.SliderFloat("Sun Intensity", &m_SunIntensity, 0.0f, 20.0f);
+		sunChanged |= uiManager.ColorEdit3("Dir Color", &m_SunColor.x);
+		if (sunChanged)
+		{
+			m_Light.Diffuse = m_SunColor * m_SunIntensity;
 			m_SceneRenderer->SetDirectionalLight(m_Light);
+		}
 		uiManager.Separator();
 		uiManager.Text("Point Lights (4x)");
 
@@ -609,7 +614,7 @@ public:
 			}
 		};
 
-		if (uiManager.SliderFloat("Intensity", &m_PBRLightIntensity, 0.0f, 1000.0f))
+		if (uiManager.SliderFloat("Intensity", &m_PBRLightIntensity, 0.0f, 100.0f))
 		{
 			for (int i = 0; i < 4; ++i)
 				m_PBRLightColors[i] = m_PBRLightColor * m_PBRLightIntensity;
@@ -991,10 +996,14 @@ private:
 		glm::vec3( 10.0f, -10.0f, 10.0f)
 	};
 	glm::vec3 m_PBRLightColors[4] = {
-		glm::vec3(30.0f), glm::vec3(30.0f), glm::vec3(30.0f), glm::vec3(30.0f)
+		glm::vec3(3.0f), glm::vec3(3.0f), glm::vec3(3.0f), glm::vec3(3.0f)
 	};
-	float m_PBRLightIntensity = 30.0f;
+	float m_PBRLightIntensity = 3.0f;
 	glm::vec3 m_PBRLightColor = glm::vec3(1.0f);
+
+	// Directional light: m_Light.Diffuse = color * intensity
+	glm::vec3 m_SunColor = glm::vec3(1.0f, 1.0f, 0.94f);
+	float m_SunIntensity = 4.0f;
 
 	// Runtime state
 	float m_ClearColor[4] = { 0.1f, 0.1f, 0.15f, 1.0f };
