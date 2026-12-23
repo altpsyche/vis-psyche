@@ -33,13 +33,20 @@ namespace VizEngine
 		virtual void OnDetach() = 0;
 
 		/**
-		 * Execute the main rendering pass.
-		 * For Forward: renders all objects with full lighting.
+		 * Execute the main rendering pass (opaque objects).
+		 * For Forward: renders all opaque objects with full lighting.
 		 * For Forward+: dispatches light culling, then renders with per-tile lights.
 		 * For Deferred: fills G-buffer, then runs lighting pass.
 		 * @param data All data needed for rendering (scene, camera, lights, etc.)
 		 */
 		virtual void Execute(const RenderPassData& data) = 0;
+
+		/**
+		 * Render transparent objects over the opaque scene and the skybox.
+		 * Called after Execute() with the target framebuffer bound. Must not clear it.
+		 * @param data The same data that was passed to Execute()
+		 */
+		virtual void ExecuteTransparent(const RenderPassData& data) = 0;
 
 		/**
 		 * Whether this path requires a depth/normal prepass.

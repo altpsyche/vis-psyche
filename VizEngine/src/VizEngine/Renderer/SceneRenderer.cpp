@@ -79,11 +79,12 @@ namespace VizEngine
 		}
 
 		// =====================================================================
-		// 2. Main Render Path (polymorphic dispatch)
+		// 2. Main Render Path: opaque objects (polymorphic dispatch)
 		// =====================================================================
-		if (m_ActivePath && m_ActivePath->IsValid())
+		RenderPassData passData;
+		const bool pathReady = m_ActivePath && m_ActivePath->IsValid();
+		if (pathReady)
 		{
-			RenderPassData passData;
 			passData.ScenePtr = &scene;
 			passData.CameraPtr = &camera;
 			passData.RendererPtr = &renderer;
@@ -106,12 +107,12 @@ namespace VizEngine
 			m_ActivePath->Execute(passData);
 		}
 
-		// Re-bind HDR framebuffer to ensure skybox and outlines render to correct target
+		// Re-bind HDR framebuffer to ensure skybox, transparents and outlines render to correct target
 		// (in case Execute() unbound it or the main pass was skipped)
 		m_HDRFramebuffer->Bind();
 
 		// =====================================================================
-		// 3. Skybox (rendered into HDR framebuffer, after main pass)
+		// 3. Skybox (after opaque so hidden sky is skipped, before transparent so glass blends over it)
 		// =====================================================================
 		if (m_ShowSkybox && m_Skybox)
 		{
@@ -119,7 +120,15 @@ namespace VizEngine
 		}
 
 		// =====================================================================
-		// 4. Stencil Outlines (rendered into HDR framebuffer)
+		// 4. Transparent objects (same render path, blended over opaque + skybox)
+		// =====================================================================
+		if (pathReady)
+		{
+			m_ActivePath->ExecuteTransparent(passData);
+		}
+
+		// =====================================================================
+		// 5. Stencil Outlines (rendered into HDR framebuffer)
 		// =====================================================================
 		RenderStencilOutline(scene, camera, renderer);
 
@@ -127,7 +136,7 @@ namespace VizEngine
 		m_HDRFramebuffer->Unbind();
 
 		// =====================================================================
-		// 5. Post-Processing (Bloom -> Tone Mapping -> to screen)
+		// 6. Post-Processing (Bloom -> Tone Mapping -> to screen)
 		// =====================================================================
 		if (m_PostProcess && m_PostProcess->IsValid() && m_HDRColorTexture)
 		{

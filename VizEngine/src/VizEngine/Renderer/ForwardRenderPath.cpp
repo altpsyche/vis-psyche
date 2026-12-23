@@ -43,8 +43,7 @@ namespace VizEngine
 		// Setup per-frame lighting uniforms
 		SetupLighting(data);
 
-		// Render all objects
-		RenderSceneObjects(data);
+		RenderOpaqueObjects(data);
 	}
 
 	void ForwardRenderPath::SetupLighting(const RenderPassData& data)
@@ -110,15 +109,13 @@ namespace VizEngine
 		material.SetLowerHemisphereIntensity(data.LowerHemisphereIntensity);
 	}
 
-	void ForwardRenderPath::RenderSceneObjects(const RenderPassData& data)
+	void ForwardRenderPath::RenderOpaqueObjects(const RenderPassData& data)
 	{
 		auto& scene = *data.ScenePtr;
-		auto& renderer = *data.RendererPtr;
 
-		// Separate opaque, instanced, and transparent objects
+		// Separate opaque and instanced objects (transparent ones wait for ExecuteTransparent)
 		std::vector<size_t> opaqueIndices;
 		std::vector<size_t> instancedIndices;
-		std::vector<size_t> transparentIndices;
 
 		for (size_t i = 0; i < scene.Size(); i++)
 		{
@@ -127,9 +124,7 @@ namespace VizEngine
 
 			if (obj.InstanceCount > 0)
 				instancedIndices.push_back(i);
-			else if (obj.Color.a < 1.0f)
-				transparentIndices.push_back(i);
-			else
+			else if (obj.Color.a >= 1.0f)
 				opaqueIndices.push_back(i);
 		}
 
@@ -144,7 +139,25 @@ namespace VizEngine
 		{
 			RenderInstancedObject(scene[idx], data);
 		}
+	}
 
+	void ForwardRenderPath::ExecuteTransparent(const RenderPassData& data)
+	{
+		if (!data.ScenePtr || !data.CameraPtr || !data.RendererPtr || !data.Material) return;
+
+		auto& scene = *data.ScenePtr;
+		auto& renderer = *data.RendererPtr;
+
+		std::vector<size_t> transparentIndices;
+		for (size_t i = 0; i < scene.Size(); i++)
+		{
+			auto& obj = scene[i];
+			if (!obj.Active || !obj.MeshPtr) continue;
+			if (obj.InstanceCount <= 0 && obj.Color.a < 1.0f)
+				transparentIndices.push_back(i);
+		}
+
+		// Lighting uniforms are still set from Execute()
 		// Sort and render transparent objects back-to-front
 		if (!transparentIndices.empty())
 		{

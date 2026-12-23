@@ -23,6 +23,7 @@ namespace VizEngine
 		void OnAttach(int width, int height) override;
 		void OnDetach() override;
 		void Execute(const RenderPassData& data) override;
+		void ExecuteTransparent(const RenderPassData& data) override;
 		bool NeedsDepthPrepass() const override { return false; }
 		void OnResize(int width, int height) override;
 		const char* GetName() const override { return "Forward"; }
@@ -35,9 +36,9 @@ namespace VizEngine
 		void SetupLighting(const RenderPassData& data);
 
 		/**
-		 * Render all scene objects (opaque first, then transparent back-to-front).
+		 * Render opaque and instanced scene objects.
 		 */
-		void RenderSceneObjects(const RenderPassData& data);
+		void RenderOpaqueObjects(const RenderPassData& data);
 
 		/**
 		 * Render a single object with PBR material.
