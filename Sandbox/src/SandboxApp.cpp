@@ -324,6 +324,9 @@ public:
 		auto& engine = VizEngine::Engine::Get();
 		auto& renderer = engine.GetRenderer();
 
+		// A minimized window has no area, so there is nothing to draw
+		if (m_WindowWidth <= 0 || m_WindowHeight <= 0) return;
+
 		// =========================================================================
 		// Main Rendering Pipeline (Chapter 43: SceneRenderer)
 		// =========================================================================
