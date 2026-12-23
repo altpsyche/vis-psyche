@@ -163,10 +163,14 @@ namespace VizEngine
 			return false;
 		}
 
+		// VSync: wait for 1 screen refresh per swap, or 0 to swap immediately
+		glfwSwapInterval(config.VSync ? 1 : 0);
+
 		// OpenGL state setup
 		// Blending stays off by default: only transparent draws enable it, and they disable it again
 		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 		glEnable(GL_DEPTH_TEST);
+		glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);  // Chapter 30: filter across cubemap face edges
 
 		// Wire event callback
 		m_Window->SetEventCallback([this](Event& e) {

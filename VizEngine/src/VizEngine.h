@@ -22,7 +22,7 @@
 #include "VizEngine/Renderer/Skybox.h"
 #include "VizEngine/Renderer/Bloom.h"
 
-// Material System (Chapter 38)
+// Material System (Chapter 42)
 #include "VizEngine/Renderer/MaterialParameter.h"
 #include "VizEngine/Renderer/RenderMaterial.h"
 #include "VizEngine/Renderer/PBRMaterial.h"
