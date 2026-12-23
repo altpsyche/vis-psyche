@@ -1,0 +1,269 @@
+// VizEngine/src/VizEngine/Renderer/DeferredRenderPath.cpp
+
+#include "DeferredRenderPath.h"
+#include "PBRMaterial.h"
+#include "VizEngine/OpenGL/Commons.h"
+#include "VizEngine/OpenGL/Framebuffer.h"
+#include "VizEngine/OpenGL/FullscreenQuad.h"
+#include "VizEngine/OpenGL/Renderer.h"
+#include "VizEngine/OpenGL/Shader.h"
+#include "VizEngine/OpenGL/Texture.h"
+#include "VizEngine/Core/Camera.h"
+#include "VizEngine/Core/Mesh.h"
+#include "VizEngine/Core/Scene.h"
+#include "VizEngine/Core/SceneObject.h"
+#include "VizEngine/Log.h"
+
+#include "imgui.h"
+#include <glad/glad.h>
+#include <exception>
+#include <utility>
+
+namespace VizEngine
+{
+	DeferredRenderPath::DeferredRenderPath() = default;
+	DeferredRenderPath::~DeferredRenderPath() = default;
+
+	void DeferredRenderPath::OnAttach(int width, int height)
+	{
+		// Loads the culling shader and sets m_IsValid
+		ForwardPlusRenderPath::OnAttach(width, height);
+		if (!m_IsValid) return;
+
+		try
+		{
+			m_GeometryShader = std::make_unique<Shader>("resources/shaders/gbuffer.shader");
+			m_GeometryInstancedShader = std::make_unique<Shader>("resources/shaders/gbuffer_instanced.shader");
+			m_LightingShader = std::make_unique<Shader>("resources/shaders/deferred_lighting.shader");
+		}
+		catch (const std::exception& e)
+		{
+			VP_CORE_ERROR("DeferredRenderPath: Failed to load shaders: {}", e.what());
+			m_IsValid = false;
+			return;
+		}
+
+		VP_CORE_INFO("DeferredRenderPath attached");
+	}
+
+	void DeferredRenderPath::OnDetach()
+	{
+		m_GeometryShader.reset();
+		m_GeometryInstancedShader.reset();
+		m_LightingShader.reset();
+		m_GBuffer.reset();
+		m_LightingFramebuffer.reset();
+		m_AlbedoTexture.reset();
+		m_NormalTexture.reset();
+		m_MaterialTexture.reset();
+		m_DepthTexture.reset();
+		m_TargetColor.reset();
+
+		ForwardPlusRenderPath::OnDetach();
+	}
+
+	bool DeferredRenderPath::UpdateFramebuffers(const RenderPassData& data)
+	{
+		if (!data.TargetColor || !data.TargetDepthStencil) return false;
+		if (m_GBuffer && m_TargetColor == data.TargetColor && m_DepthTexture == data.TargetDepthStencil)
+			return true;
+
+		m_TargetColor = data.TargetColor;
+		m_DepthTexture = data.TargetDepthStencil;
+		const int width = m_TargetColor->GetWidth();
+		const int height = m_TargetColor->GetHeight();
+
+		m_AlbedoTexture = std::make_shared<Texture>(width, height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE);
+		m_NormalTexture = std::make_shared<Texture>(width, height, GL_RGBA16F, GL_RGBA, GL_FLOAT);
+		m_MaterialTexture = std::make_shared<Texture>(width, height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE);
+		// As in the prepass: a blend of two normals belongs to neither surface
+		m_NormalTexture->SetFilter(GL_NEAREST, GL_NEAREST);
+
+		m_GBuffer = std::make_unique<Framebuffer>(width, height);
+		m_GBuffer->AttachColorTexture(m_AlbedoTexture, 0);
+		m_GBuffer->AttachColorTexture(m_NormalTexture, 1);
+		m_GBuffer->AttachColorTexture(m_MaterialTexture, 2);
+		m_GBuffer->AttachDepthStencilTexture(m_DepthTexture);
+		m_GBuffer->SetDrawBuffers(3);
+
+		m_LightingFramebuffer = std::make_unique<Framebuffer>(width, height);
+		m_LightingFramebuffer->AttachColorTexture(m_TargetColor, 0);
+
+		if (!m_GBuffer->IsComplete() || !m_LightingFramebuffer->IsComplete())
+		{
+			VP_CORE_ERROR("DeferredRenderPath: Framebuffer not complete!");
+			m_GBuffer.reset();
+			m_LightingFramebuffer.reset();
+			return false;
+		}
+		return true;
+	}
+
+	void DeferredRenderPath::Execute(const RenderPassData& data)
+	{
+		if (!data.ScenePtr || !data.CameraPtr || !data.RendererPtr || !data.Material || !data.Quad) return;
+
+		if (!UpdateFramebuffers(data))
+		{
+			// Without a G-buffer the forward path still gives the right image
+			ForwardPlusRenderPath::Execute(data);
+			return;
+		}
+
+		auto& renderer = *data.RendererPtr;
+
+		GeometryPass(data);
+		m_LightsCulled = CullLights(data, m_DepthTexture);
+		LightingPass(data);
+
+		// From here on everything is drawn forward, on top of the lit image.
+		// The instanced objects are in the depth buffer already, as after a prepass (Chapter 45)
+		data.TargetFramebuffer->Bind();
+		renderer.SetDepthFunc(GL_LEQUAL);
+		renderer.SetDepthMask(false);
+		RenderInstancedObjects(data);
+		renderer.SetDepthMask(true);
+		renderer.SetDepthFunc(GL_LESS);
+
+		// ExecuteTransparent() expects these from Execute()
+		SetupLighting(data);
+		UploadTiles(*data.Material->GetShader());
+	}
+
+	void DeferredRenderPath::GeometryPass(const RenderPassData& data)
+	{
+		auto& scene = *data.ScenePtr;
+		auto& renderer = *data.RendererPtr;
+		auto& shader = *m_GeometryShader;
+
+		m_GBuffer->Bind();
+
+		// Clears all three color textures. Alpha 0 in the material texture marks the background
+		const float empty[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+		renderer.Clear(empty);
+
+		const glm::mat4& view = data.CameraPtr->GetViewMatrix();
+		const glm::mat4& projection = data.CameraPtr->GetProjectionMatrix();
+
+		shader.Bind();
+		shader.SetMatrix4fv("u_View", view);
+		shader.SetMatrix4fv("u_Projection", projection);
+		shader.SetFloat("u_AO", 1.0f);
+
+		auto bindMap = [&shader](const char* toggle, const std::shared_ptr<Texture>& texture, int slot)
+		{
+			shader.SetBool(toggle, texture != nullptr);
+			if (texture)
+				texture->Bind(slot);
+		};
+
+		for (auto& obj : scene)
+		{
+			if (!obj.Active || !obj.MeshPtr) continue;
+			if (obj.InstanceCount > 0 || obj.Color.a < 1.0f) continue;
+
+			// Same limits as PBRMaterial
+			shader.SetVec3("u_Albedo", glm::vec3(obj.Color));
+			shader.SetFloat("u_Metallic", glm::clamp(obj.Metallic, 0.0f, 1.0f));
+			shader.SetFloat("u_Roughness", glm::clamp(obj.Roughness, 0.05f, 1.0f));
+
+			bindMap("u_UseAlbedoTexture", obj.TexturePtr, TextureSlots::Albedo);
+			bindMap("u_UseNormalMap", obj.NormalTexturePtr, TextureSlots::Normal);
+			bindMap("u_UseMetallicRoughnessTexture", obj.MetallicRoughnessTexturePtr, TextureSlots::MetallicRoughness);
+			bindMap("u_UseAOTexture", obj.OcclusionTexturePtr, TextureSlots::AO);
+
+			const glm::mat4 model = obj.ObjectTransform.GetModelMatrix();
+			shader.SetMatrix4fv("u_Model", model);
+			shader.SetMatrix3fv("u_NormalMatrix", glm::transpose(glm::inverse(glm::mat3(model))));
+
+			obj.MeshPtr->Bind();
+			renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), shader);
+		}
+
+		// Without an instanced shader nobody draws their color, so they must not leave depth either
+		if (!data.InstancedShader) return;
+
+		m_GeometryInstancedShader->Bind();
+		m_GeometryInstancedShader->SetMatrix4fv("u_View", view);
+		m_GeometryInstancedShader->SetMatrix4fv("u_Projection", projection);
+
+		for (auto& obj : scene)
+		{
+			if (!obj.Active || !obj.MeshPtr || obj.InstanceCount <= 0) continue;
+
+			obj.MeshPtr->Bind();
+			renderer.DrawInstanced(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(),
+				*m_GeometryInstancedShader, obj.InstanceCount);
+		}
+	}
+
+	void DeferredRenderPath::LightingPass(const RenderPassData& data)
+	{
+		auto& renderer = *data.RendererPtr;
+		auto& shader = *m_LightingShader;
+
+		m_LightingFramebuffer->Bind();
+		renderer.ClearColor(data.ClearColor);
+		renderer.DisableDepthTest();
+
+		shader.Bind();
+		shader.SetMatrix4fv("u_InvViewProjection", glm::inverse(data.CameraPtr->GetViewProjectionMatrix()));
+		UploadLighting(shader, data);
+		UploadTiles(shader);
+
+		// What PBRMaterial does for the forward shader
+		const bool iblValid = data.UseIBL && data.IrradianceMap && data.PrefilteredMap && data.BRDFLut;
+		shader.SetBool("u_UseIBL", iblValid);
+		if (iblValid)
+		{
+			data.IrradianceMap->Bind(TextureSlots::Irradiance);
+			data.PrefilteredMap->Bind(TextureSlots::Prefiltered);
+			data.BRDFLut->Bind(TextureSlots::BRDF_LUT);
+		}
+		if (data.Shadow.Valid && data.Shadow.ShadowMap)
+			data.Shadow.ShadowMap->Bind(TextureSlots::ShadowMap);
+		shader.SetVec3("u_LowerHemisphereColor", data.LowerHemisphereColor);
+		shader.SetFloat("u_LowerHemisphereIntensity", glm::clamp(data.LowerHemisphereIntensity, 0.0f, 2.0f));
+
+		const std::pair<const Texture*, int> gBuffer[] = {
+			{ m_AlbedoTexture.get(), TextureSlots::Albedo },
+			{ m_NormalTexture.get(), TextureSlots::Normal },
+			{ m_MaterialTexture.get(), TextureSlots::MetallicRoughness },
+			{ m_DepthTexture.get(), TextureSlots::Custom0 }
+		};
+		for (const auto& [texture, slot] : gBuffer)
+			texture->Bind(slot);
+
+		data.Quad->Render();
+
+		// All four are attachments of the passes that follow, now or in the next frame
+		for (const auto& [texture, slot] : gBuffer)
+		{
+			glActiveTexture(GL_TEXTURE0 + slot);
+			texture->Unbind();
+		}
+
+		renderer.EnableDepthTest();
+	}
+
+	void DeferredRenderPath::OnImGuiDebug()
+	{
+		ForwardPlusRenderPath::OnImGuiDebug();
+		if (!m_GBuffer) return;
+
+		ImGui::Begin("G-Buffer");
+		const float width = 320.0f;
+		const float height = width * m_GBuffer->GetHeight() / m_GBuffer->GetWidth();
+		auto show = [&](const char* label, const Texture& texture)
+		{
+			ImGui::Text("%s", label);
+			// OpenGL textures start at the bottom, ImGui images at the top
+			ImGui::Image(reinterpret_cast<void*>(static_cast<uintptr_t>(texture.GetID())),
+				ImVec2(width, height), ImVec2(0, 1), ImVec2(1, 0));
+		};
+		show("Albedo", *m_AlbedoTexture);
+		show("World normals", *m_NormalTexture);
+		show("Roughness (red), AO (green), metallic (blue)", *m_MaterialTexture);
+		ImGui::End();
+	}
+}

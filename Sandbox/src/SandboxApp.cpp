@@ -853,7 +853,10 @@ public:
 			const bool pathNeedsPrepass = m_SceneRenderer->GetRenderPathType() == VizEngine::RenderPathType::ForwardPlus;
 			if (pathNeedsPrepass)
 				uiManager.Text("Always on: Forward+ needs it");
-			if ((enablePrepass || pathNeedsPrepass) && prepass && prepass->IsValid())
+			const bool pathHasGBuffer = m_SceneRenderer->GetRenderPathType() == VizEngine::RenderPathType::Deferred;
+			if (pathHasGBuffer)
+				uiManager.Text("Not used: Deferred has a G-buffer");
+			if (((enablePrepass && !pathHasGBuffer) || pathNeedsPrepass) && prepass && prepass->IsValid())
 			{
 				auto normals = prepass->GetNormalTexture();
 				float aspect = static_cast<float>(normals->GetWidth()) / static_cast<float>(normals->GetHeight());
@@ -872,9 +875,9 @@ public:
 		if (m_SceneRenderer)
 		{
 			uiManager.StartWindow("Render Path");
-			const char* const paths[] = { "Forward", "Forward+" };
+			const char* const paths[] = { "Forward", "Forward+", "Deferred" };
 			int path = static_cast<int>(m_SceneRenderer->GetRenderPathType());
-			if (uiManager.Combo("Path", &path, paths, 2))
+			if (uiManager.Combo("Path", &path, paths, 3))
 				m_SceneRenderer->SetRenderPath(static_cast<VizEngine::RenderPathType>(path));
 			uiManager.EndWindow();
 

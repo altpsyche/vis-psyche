@@ -4,6 +4,7 @@
 #include "RenderPath.h"
 #include "ForwardRenderPath.h"
 #include "ForwardPlusRenderPath.h"
+#include "DeferredRenderPath.h"
 #include "ShadowPass.h"
 #include "DepthNormalPrepass.h"
 #include "PostProcessPipeline.h"
@@ -89,7 +90,10 @@ namespace VizEngine
 		// =====================================================================
 		const bool pathReady = m_ActivePath && m_ActivePath->IsValid();
 		PrepassOutput prepassOutput;
-		if (pathReady && (m_EnableDepthPrepass || m_ActivePath->NeedsDepthPrepass())
+		// A path with a G-buffer writes its own depth and normals (Chapter 47)
+		const bool wantsPrepass = pathReady && (m_ActivePath->NeedsDepthPrepass()
+			|| (m_EnableDepthPrepass && !m_ActivePath->ProvidesGBufferDepth()));
+		if (wantsPrepass
 			&& m_DepthPrepass && m_DepthPrepass->IsValid())
 		{
 			prepassOutput = m_DepthPrepass->Process(scene, camera, renderer, drawInstanced);
@@ -107,6 +111,8 @@ namespace VizEngine
 			passData.Shadow = shadowData;
 			passData.Prepass = prepassOutput.Valid ? &prepassOutput : nullptr;
 			passData.TargetFramebuffer = m_HDRFramebuffer;
+			passData.TargetColor = m_HDRColorTexture;
+			passData.TargetDepthStencil = m_HDRDepthTexture;
 			passData.Material = m_PBRMaterial;
 			passData.DefaultLitShader = m_DefaultLitShader;
 			passData.InstancedShader = m_InstancedShader;
@@ -181,10 +187,7 @@ namespace VizEngine
 			m_ActivePath = std::make_unique<ForwardPlusRenderPath>();
 			break;
 		case RenderPathType::Deferred:
-			// TODO: Chapter 47
-			VP_CORE_WARN("Deferred not yet implemented, falling back to Forward");
-			m_ActivePath = std::make_unique<ForwardRenderPath>();
-			type = RenderPathType::Forward;
+			m_ActivePath = std::make_unique<DeferredRenderPath>();
 			break;
 		}
 

@@ -1,6 +1,7 @@
 // VizEngine/src/VizEngine/Renderer/RenderPassData.h
 // Chapter 43: Shared data structures for the multi-pass rendering pipeline.
 // Chapter 44: Light data replaced with LightManager pointer (SSBO-backed).
+// Chapter 47: The textures of the target framebuffer, for paths that build framebuffers of their own.
 
 #pragma once
 
@@ -69,6 +70,8 @@ namespace VizEngine
 
 		// Target framebuffer for HDR output
 		std::shared_ptr<Framebuffer> TargetFramebuffer;
+		std::shared_ptr<Texture> TargetColor;         // Its color attachment (Chapter 47)
+		std::shared_ptr<Texture> TargetDepthStencil;  // Its depth-stencil attachment (Chapter 47)
 
 		// Shared rendering resources
 		std::shared_ptr<PBRMaterial> Material;

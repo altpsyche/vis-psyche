@@ -1,6 +1,7 @@
 // VizEngine/src/VizEngine/Renderer/ForwardRenderPath.h
 // Chapter 43: Forward rendering strategy (refactored from SandboxApp).
 // Chapter 45: Uses the depth of the prepass when one ran.
+// Chapter 47: Helpers are protected, the deferred path draws some objects forward.
 
 #pragma once
 
@@ -30,11 +31,23 @@ namespace VizEngine
 		const char* GetName() const override { return "Forward"; }
 		RenderPathType GetType() const override { return RenderPathType::Forward; }
 
-	private:
+	protected:
 		/**
 		 * Setup the default lit shader with camera, lights, shadows, and IBL.
 		 */
 		void SetupLighting(const RenderPassData& data);
+
+		/**
+		 * Set the uniforms of pbr_lighting.glsl that do not go through a material (Chapter 47).
+		 */
+		void UploadLighting(Shader& shader, const RenderPassData& data);
+
+		/**
+		 * Render all instanced objects (Chapter 47: split from RenderOpaqueObjects).
+		 */
+		void RenderInstancedObjects(const RenderPassData& data);
+
+	private:
 
 		/**
 		 * Render opaque and instanced scene objects.

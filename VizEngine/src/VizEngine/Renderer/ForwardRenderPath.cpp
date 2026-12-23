@@ -74,53 +74,19 @@ namespace VizEngine
 		// Camera matrices — set directly on shader (not through material parameter map)
 		shader->SetMatrix4fv("u_View", data.CameraPtr->GetViewMatrix());
 		shader->SetMatrix4fv("u_Projection", data.CameraPtr->GetProjectionMatrix());
-		shader->SetVec3("u_ViewPos", data.CameraPtr->GetPosition());
+		UploadLighting(*shader, data);
 
-		// Point lights — SSBO already uploaded + bound by SceneRenderer before Execute().
-		// Just tell the shader how many entries are valid.
-		if (data.Lights)
-		{
-			shader->SetInt("u_PointLightCount", data.Lights->GetPointLightCount());
-		}
-		else
-		{
-			shader->SetInt("u_PointLightCount", 0);
-		}
-
-		// Directional light — single light, cheap to upload as uniforms.
-		if (data.Lights && data.Lights->HasDirectionalLight())
-		{
-			const auto& dl = data.Lights->GetDirectionalLight();
-			shader->SetBool("u_UseDirLight", true);
-			shader->SetVec3("u_DirLightDirection", dl.GetDirection());
-			shader->SetVec3("u_DirLightColor", dl.Diffuse);
-		}
-		else
-		{
-			shader->SetBool("u_UseDirLight", false);
-		}
-
-		// Shadow mapping — lightSpaceMatrix directly on shader, texture via material
+		// Shadow map and IBL textures go through the material (texture slots)
 		if (data.Shadow.Valid && data.Shadow.ShadowMap)
-		{
-			shader->SetMatrix4fv("u_LightSpaceMatrix", data.Shadow.LightSpaceMatrix);
 			material.SetShadowMap(data.Shadow.ShadowMap);
-		}
 
-		// IBL — textures via material (texture slots), scalar uniforms directly on shader
-		bool iblValid = data.UseIBL && data.IrradianceMap && data.PrefilteredMap && data.BRDFLut;
+		const bool iblValid = data.UseIBL && data.IrradianceMap && data.PrefilteredMap && data.BRDFLut;
 		material.SetUseIBL(iblValid);
 		if (iblValid)
 		{
 			material.SetIrradianceMap(data.IrradianceMap);
 			material.SetPrefilteredMap(data.PrefilteredMap);
 			material.SetBRDFLUT(data.BRDFLut);
-			shader->SetFloat("u_MaxReflectionLOD", 4.0f);
-			shader->SetFloat("u_IBLIntensity", data.IBLIntensity);
-		}
-		else
-		{
-			shader->SetFloat("u_IBLIntensity", 0.0f);
 		}
 
 		// Lower hemisphere fallback — via material (stored as vec3/float, no matrix risk)
@@ -128,22 +94,58 @@ namespace VizEngine
 		material.SetLowerHemisphereIntensity(data.LowerHemisphereIntensity);
 	}
 
+	void ForwardRenderPath::UploadLighting(Shader& shader, const RenderPassData& data)
+	{
+		shader.SetVec3("u_ViewPos", data.CameraPtr->GetPosition());
+
+		// Point lights — SSBO already uploaded + bound by SceneRenderer before Execute().
+		// Just tell the shader how many entries are valid.
+		if (data.Lights)
+		{
+			shader.SetInt("u_PointLightCount", data.Lights->GetPointLightCount());
+		}
+		else
+		{
+			shader.SetInt("u_PointLightCount", 0);
+		}
+
+		// Directional light — single light, cheap to upload as uniforms.
+		if (data.Lights && data.Lights->HasDirectionalLight())
+		{
+			const auto& dl = data.Lights->GetDirectionalLight();
+			shader.SetBool("u_UseDirLight", true);
+			shader.SetVec3("u_DirLightDirection", dl.GetDirection());
+			shader.SetVec3("u_DirLightColor", dl.Diffuse);
+		}
+		else
+		{
+			shader.SetBool("u_UseDirLight", false);
+		}
+
+		// Shadow mapping
+		if (data.Shadow.Valid && data.Shadow.ShadowMap)
+			shader.SetMatrix4fv("u_LightSpaceMatrix", data.Shadow.LightSpaceMatrix);
+
+		// IBL
+		const bool iblValid = data.UseIBL && data.IrradianceMap && data.PrefilteredMap && data.BRDFLut;
+		shader.SetFloat("u_IBLIntensity", iblValid ? data.IBLIntensity : 0.0f);
+		if (iblValid)
+			shader.SetFloat("u_MaxReflectionLOD", 4.0f);
+	}
+
 	void ForwardRenderPath::RenderOpaqueObjects(const RenderPassData& data)
 	{
 		auto& scene = *data.ScenePtr;
 
-		// Separate opaque and instanced objects (transparent ones wait for ExecuteTransparent)
+		// Opaque objects first (transparent ones wait for ExecuteTransparent)
 		std::vector<size_t> opaqueIndices;
-		std::vector<size_t> instancedIndices;
 
 		for (size_t i = 0; i < scene.Size(); i++)
 		{
 			auto& obj = scene[i];
 			if (!obj.Active || !obj.MeshPtr) continue;
 
-			if (obj.InstanceCount > 0)
-				instancedIndices.push_back(i);
-			else if (obj.Color.a >= 1.0f)
+			if (obj.InstanceCount <= 0 && obj.Color.a >= 1.0f)
 				opaqueIndices.push_back(i);
 		}
 
@@ -153,10 +155,15 @@ namespace VizEngine
 			RenderSingleObject(scene[idx], data);
 		}
 
-		// Render instanced objects
-		for (size_t idx : instancedIndices)
+		RenderInstancedObjects(data);
+	}
+
+	void ForwardRenderPath::RenderInstancedObjects(const RenderPassData& data)
+	{
+		for (auto& obj : *data.ScenePtr)
 		{
-			RenderInstancedObject(scene[idx], data);
+			if (obj.Active && obj.MeshPtr && obj.InstanceCount > 0)
+				RenderInstancedObject(obj, data);
 		}
 	}
 

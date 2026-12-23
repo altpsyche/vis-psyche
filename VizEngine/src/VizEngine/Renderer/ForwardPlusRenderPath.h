@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Renderer/ForwardPlusRenderPath.h
 // Chapter 46: Forward rendering with tile-based light culling in a compute shader.
+// Chapter 47: Culling takes any depth texture, so the deferred path can use it too.
 
 #pragma once
 
@@ -42,13 +43,22 @@ namespace VizEngine
 		void SetShowHeatmap(bool show) { m_ShowHeatmap = show; }
 		bool GetShowHeatmap() const { return m_ShowHeatmap; }
 
-	private:
+	protected:
 		/**
 		 * Fill the light list of every tile.
-		 * @return False when there is no prepass depth to cull against
+		 * @param depthTexture Finished depth of the opaque objects, may be null
+		 * @return False when there is no depth to cull against
 		 */
-		bool CullLights(const RenderPassData& data);
+		bool CullLights(const RenderPassData& data, const std::shared_ptr<Texture>& depthTexture);
 
+		/**
+		 * Tell a shader that includes pbr_lighting.glsl to use the lists for opaque objects.
+		 */
+		void UploadTiles(Shader& shader);
+
+		bool m_LightsCulled = false;  // This frame
+
+	private:
 		std::unique_ptr<Shader> m_CullingShader;
 		std::unique_ptr<ShaderStorageBuffer> m_TileBuffer;
 
@@ -57,7 +67,6 @@ namespace VizEngine
 		int m_TileCountX = 0;
 		int m_WordsPerTile = 0;       // 32 lights per word
 		int m_TransparentOffset = 0;  // First word of the lists for transparent objects
-		bool m_LightsCulled = false;  // This frame
 		bool m_ShowHeatmap = false;
 	};
 }

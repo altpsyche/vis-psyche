@@ -39,6 +39,26 @@ namespace VizEngine
 					shaderType = ShaderType::COMPUTE;
 				}
 			}
+			else if (contents.rfind("#include", 0) == 0)
+			{
+				// Chapter 47: #include "file", relative to this file. Not nested
+				const size_t open = contents.find('"');
+				const size_t close = contents.rfind('"');
+				const std::string name = (open < close) ? contents.substr(open + 1, close - open - 1) : "";
+				const size_t slash = shaderFile.find_last_of("/\\");
+				const std::string path = (slash == std::string::npos ? "" : shaderFile.substr(0, slash + 1)) + name;
+
+				std::ifstream included(path, std::ios::binary);
+				if (name.empty() || !included)
+				{
+					VP_CORE_ERROR("Failed to open '{}', included by {}", path, shaderFile);
+					return {"", "", ""};
+				}
+				if (shaderType != ShaderType::NONE)
+				{
+					ss[static_cast<int>(shaderType)] << included.rdbuf() << '\n';
+				}
+			}
 			else
 			{
 				if (shaderType != ShaderType::NONE)

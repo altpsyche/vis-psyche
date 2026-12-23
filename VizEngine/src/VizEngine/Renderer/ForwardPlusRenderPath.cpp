@@ -64,21 +64,27 @@ namespace VizEngine
 	{
 		if (!data.CameraPtr || !data.RendererPtr || !data.Material) return;
 
-		m_LightsCulled = CullLights(data);
+		const bool hasPrepass = data.Prepass && data.Prepass->Valid;
+		m_LightsCulled = CullLights(data, hasPrepass ? data.Prepass->DepthTexture : nullptr);
 
 		auto shader = data.Material->GetShader();
 		shader->Bind();
-		shader->SetBool("u_UseLightTiles", m_LightsCulled);
+		UploadTiles(*shader);
+
+		ForwardRenderPath::Execute(data);
+	}
+
+	void ForwardPlusRenderPath::UploadTiles(Shader& shader)
+	{
+		shader.SetBool("u_UseLightTiles", m_LightsCulled);
 		if (m_LightsCulled)
 		{
 			m_TileBuffer->Bind(kTileBufferBinding);
-			shader->SetInt("u_TileCountX", m_TileCountX);
-			shader->SetInt("u_WordsPerTile", m_WordsPerTile);
-			shader->SetInt("u_TileListOffset", 0);
-			shader->SetBool("u_ShowLightHeatmap", m_ShowHeatmap);
+			shader.SetInt("u_TileCountX", m_TileCountX);
+			shader.SetInt("u_WordsPerTile", m_WordsPerTile);
+			shader.SetInt("u_TileListOffset", 0);
+			shader.SetBool("u_ShowLightHeatmap", m_ShowHeatmap);
 		}
-
-		ForwardRenderPath::Execute(data);
 	}
 
 	void ForwardPlusRenderPath::ExecuteTransparent(const RenderPassData& data)
@@ -103,9 +109,9 @@ namespace VizEngine
 		m_LightsCulled = false;
 	}
 
-	bool ForwardPlusRenderPath::CullLights(const RenderPassData& data)
+	bool ForwardPlusRenderPath::CullLights(const RenderPassData& data, const std::shared_ptr<Texture>& depthTexture)
 	{
-		if (!data.Lights || !data.Prepass || !data.Prepass->Valid) return false;
+		if (!data.Lights || !depthTexture) return false;
 
 		const int lightCount = data.Lights->GetPointLightCount();
 		const int tileCountY = (m_Height + TileSize - 1) / TileSize;
@@ -128,7 +134,7 @@ namespace VizEngine
 
 		// The lights are still bound to binding 0 by SceneRenderer
 		m_TileBuffer->Bind(kTileBufferBinding);
-		data.Prepass->DepthTexture->Bind(TextureSlots::Custom0);
+		depthTexture->Bind(TextureSlots::Custom0);
 
 		data.RendererPtr->Dispatch(*m_CullingShader, m_TileCountX, tileCountY, 1);
 
@@ -136,7 +142,7 @@ namespace VizEngine
 		data.RendererPtr->IssueMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
 
 		// This depth texture is attached to the framebuffer of the main pass, so take it off the texture unit
-		data.Prepass->DepthTexture->Unbind();
+		depthTexture->Unbind();
 		return true;
 	}
 
