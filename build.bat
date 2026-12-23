@@ -109,7 +109,7 @@ echo Output: build\bin\!BUILD_TYPE!\
 echo   - VizEngine.dll
 echo   - Sandbox.exe
 echo.
-echo To run: build\bin\!BUILD_TYPE!\Sandbox.exe
+echo To run: cd build\bin\!BUILD_TYPE!, then .\Sandbox.exe
 echo.
 
 endlocal

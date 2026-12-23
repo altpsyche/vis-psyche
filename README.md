@@ -20,10 +20,10 @@ VizPsyche is an open-source 3D graphics engine written in modern C++20 using Ope
 
 ## Documentation
 
-The full documentation for VizPsyche is available as a submodule in `docs/vis-psyche-docs`. To clone it separately:
+The full documentation for VizPsyche is available as a submodule in `VizEngine/docs/vis-psyche-docs`. To clone it separately:
 
 ```bash
-git clone --recursive git@github.com:altpsyche/vis-psyche-docs.git
+git clone --recursive https://github.com/altpsyche/vis-psyche-docs.git
 ```
 
 ---
@@ -48,15 +48,54 @@ git clone --recursive git@github.com:altpsyche/vis-psyche-docs.git
 
 1. **Visual Studio 2019, 2022, or 2026** with the "Desktop development with C++" workload installed.
 
-2. **CMake 3.16 or later**. Either use the version bundled with Visual Studio, or download from https://cmake.org/download/.
+2. **CMake 3.21 or later**. Either use the version bundled with Visual Studio, or download from https://cmake.org/download/.
 
-3. **Git** for cloning the repository with submodules.
+3. **Git** for cloning the repository with submodules, and **Git LFS** for the textures.
+
+### Linux
+
+You need GCC 11 or Clang 14 (or later), CMake 3.21 or later, Git and Git LFS. GLFW is built from source, so it also needs the X11 and Wayland development packages:
+
+```bash
+# Debian, Ubuntu
+sudo apt install build-essential cmake git git-lfs
+sudo apt install libwayland-dev libxkbcommon-dev xorg-dev
+
+# Fedora
+sudo dnf install gcc-c++ cmake git git-lfs
+sudo dnf install wayland-devel libxkbcommon-devel libXcursor-devel libXi-devel libXinerama-devel libXrandr-devel
+
+# Arch
+sudo pacman -S base-devel cmake git git-lfs
+sudo pacman -S wayland libxkbcommon libxcursor libxi libxinerama libxrandr
+```
+
+### Git LFS
+
+The texture PNG files are stored in Git LFS. Install `git-lfs` and run this once before you clone:
+
+```bash
+git lfs install
+```
+
+Without it, the PNG files are small text files and the textures do not load. If you have already cloned, run `git lfs pull` in the repository.
 
 ---
 
 ## Building
 
-### Option 1: Build Script (Recommended)
+### Linux
+
+Run these commands in the repository root:
+
+```bash
+cmake -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build
+```
+
+For a release build, use `-DCMAKE_BUILD_TYPE=Release`.
+
+### Windows, Option 1: Build Script (Recommended)
 
 Open a terminal in the repository root and run:
 
@@ -69,7 +108,7 @@ Open a terminal in the repository root and run:
 
 The script automatically detects your installed Visual Studio version.
 
-### Option 2: Manual CMake
+### Windows, Option 2: Manual CMake
 
 ```
 mkdir build
@@ -83,7 +122,7 @@ Replace "Visual Studio 17 2022" with your installed version:
 - Visual Studio 2022: `"Visual Studio 17 2022"`
 - Visual Studio 2026: `"Visual Studio 18 2026"`
 
-### Option 3: Open in Visual Studio
+### Windows, Option 3: Open in Visual Studio
 
 After running CMake, open the generated solution:
 
@@ -97,27 +136,42 @@ Or directly open `build\VizPsyche.sln`.
 
 ## Running
 
+Run the program from its own folder, because it looks for `resources` and `assets` in the current folder.
+
+### Windows
+
 After a successful build, the output is located in:
 
 ```
 build\bin\Debug\Sandbox.exe
 build\bin\Debug\VizEngine.dll
-build\bin\Debug\src\resources\
+build\bin\Debug\resources\
+build\bin\Debug\assets\
 ```
 
 Run the application:
 
 ```
-.\build\bin\Debug\Sandbox.exe
+cd build\bin\Debug
+.\Sandbox.exe
 ```
 
 For release builds, replace `Debug` with `Release`.
+
+### Linux
+
+The program, `resources/` and `assets/` are in `build/bin/`. The engine library is `build/lib/libVizEngine.so`. There is no `Debug` or `Release` folder.
+
+```bash
+cd build/bin
+./Sandbox
+```
 
 ---
 
 ## Dependencies
 
-All dependencies are included as git submodules in `VizEngine/vendor/`.
+GLFW, GLM, Dear ImGui, spdlog and tinygltf are git submodules in `VizEngine/vendor/`. stb_image and GLAD are part of this repository. The sample models are a submodule in `VizEngine/assets/gltf-samples`.
 
 | Library | Purpose |
 |---------|---------|
@@ -155,7 +209,11 @@ git submodule update --init --recursive
 
 ### Missing DLL error when running Sandbox.exe
 
-Ensure you are running from the correct directory (`build\bin\Debug\` or `build\bin\Release\`). The build places `VizEngine.dll` alongside `Sandbox.exe`.
+The build places `VizEngine.dll` alongside `Sandbox.exe`. If you moved the program, move the DLL with it.
+
+### Shaders, textures or models are not found
+
+Start the program from its own folder: `build\bin\Debug\` or `build\bin\Release\` on Windows, `build/bin/` on Linux. If only the PNG textures fail to load, see [Git LFS](#git-lfs).
 
 ### OpenGL errors or black screen
 
@@ -165,7 +223,7 @@ Ensure you are running from the correct directory (`build\bin\Debug\` or `build\
 
 ### Linker errors (unresolved external symbols)
 
-- Clean the build directory and rebuild: `.\build.bat clean debug`
+- Clean the build directory and rebuild: `.\build.bat clean debug` on Windows. On Linux, delete `build/` and build again
 - Verify all source files are listed in `VizEngine/CMakeLists.txt`
 
 ---
@@ -173,3 +231,15 @@ Ensure you are running from the correct directory (`build\bin\Debug\` or `build\
 ## License
 
 This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+
+Third-party libraries and assets keep their own licenses. The libraries in `VizEngine/vendor/` include their license texts.
+
+The Sandbox uses these assets:
+
+| Asset | Source | License |
+|-------|--------|---------|
+| Duck | [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets), © 2006 Sony | [SCEA Shared Source License 1.0](https://spdx.org/licenses/SCEA.html) |
+| Water Bottle | [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets), by Microsoft | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/legalcode) |
+| Qwantani Dusk 2 Puresky (HDRI) | [Poly Haven](https://polyhaven.com/a/qwantani_dusk_2_puresky) | CC0 |
+
+The other models in the `gltf-samples` submodule are not used by the build. Each has a `LICENSE.md` in its folder.
