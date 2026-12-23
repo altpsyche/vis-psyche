@@ -12,6 +12,7 @@
 
 #include <glad/glad.h>
 #include <algorithm>
+#include <exception>
 
 namespace VizEngine
 {
@@ -30,11 +31,14 @@ namespace VizEngine
 			VP_CORE_ERROR("PostProcessPipeline: Failed to create Bloom processor!");
 		}
 
-		// Load tone mapping shader
-		m_ToneMappingShader = std::make_shared<Shader>("resources/shaders/tonemapping.shader");
-		if (!m_ToneMappingShader->IsValid())
+		// Load tone mapping shader (the Shader constructor throws on failure)
+		try
 		{
-			VP_CORE_ERROR("PostProcessPipeline: Failed to load tone mapping shader!");
+			m_ToneMappingShader = std::make_shared<Shader>("resources/shaders/tonemapping.shader");
+		}
+		catch (const std::exception& e)
+		{
+			VP_CORE_ERROR("PostProcessPipeline: Failed to load tone mapping shader: {}", e.what());
 			m_IsValid = false;
 			return;
 		}

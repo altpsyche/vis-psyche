@@ -8,6 +8,7 @@
 #include "VizEngine/Log.h"
 
 #include <glad/glad.h>
+#include <exception>
 
 namespace VizEngine
 {
@@ -48,15 +49,16 @@ namespace VizEngine
 		}
 
 		// ====================================================================
-		// Load Shaders
+		// Load Shaders (the Shader constructor throws on failure)
 		// ====================================================================
-		m_ExtractShader = std::make_shared<Shader>("resources/shaders/bloom_extract.shader");
-		m_BlurShader = std::make_shared<Shader>("resources/shaders/bloom_blur.shader");
-
-		// Validate shaders loaded successfully
-		if (!m_ExtractShader->IsValid() || !m_BlurShader->IsValid())
+		try
 		{
-			VP_CORE_ERROR("Bloom: Failed to load shaders!");
+			m_ExtractShader = std::make_shared<Shader>("resources/shaders/bloom_extract.shader");
+			m_BlurShader = std::make_shared<Shader>("resources/shaders/bloom_blur.shader");
+		}
+		catch (const std::exception& e)
+		{
+			VP_CORE_ERROR("Bloom: Failed to load shaders: {}", e.what());
 			m_IsValid = false;
 			return;
 		}

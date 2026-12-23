@@ -19,11 +19,6 @@ namespace VizEngine
             try
             {
                 s_DefaultPBRShader = std::make_shared<Shader>("resources/shaders/defaultlit.shader");
-                if (!s_DefaultPBRShader->IsValid())
-                {
-                    VP_CORE_ERROR("MaterialFactory: Failed to load default PBR shader");
-                    s_DefaultPBRShader = nullptr;
-                }
             }
             catch (const std::exception& e)
             {
@@ -41,11 +36,6 @@ namespace VizEngine
             try
             {
                 s_DefaultUnlitShader = std::make_shared<Shader>("resources/shaders/unlit.shader");
-                if (!s_DefaultUnlitShader->IsValid())
-                {
-                    VP_CORE_ERROR("MaterialFactory: Failed to load default unlit shader");
-                    s_DefaultUnlitShader = nullptr;
-                }
             }
             catch (const std::exception& e)
             {

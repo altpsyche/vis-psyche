@@ -12,6 +12,7 @@
 #include <glm.hpp>
 #include <gtc/matrix_transform.hpp>
 #include <cmath>
+#include <exception>
 
 namespace
 {
@@ -61,6 +62,20 @@ namespace
 		-1.0f,  1.0f, -1.0f,
 		-1.0f,  1.0f,  1.0f
 	};
+
+	// The Shader constructor throws on failure. Return null instead, so the caller can continue without IBL
+	std::shared_ptr<VizEngine::Shader> LoadShader(const char* path)
+	{
+		try
+		{
+			return std::make_shared<VizEngine::Shader>(path);
+		}
+		catch (const std::exception& e)
+		{
+			VP_CORE_ERROR("CubemapUtils: {}", e.what());
+			return nullptr;
+		}
+	}
 }
 
 namespace VizEngine
@@ -72,6 +87,13 @@ namespace VizEngine
 		if (!equirectangularMap)
 		{
 			VP_CORE_ERROR("Cubemap conversion: Input texture is null!");
+			return nullptr;
+		}
+
+		// A Texture whose file failed to load still exists, but has no OpenGL texture
+		if (equirectangularMap->GetID() == 0)
+		{
+			VP_CORE_ERROR("Cubemap conversion: Input texture failed to load!");
 			return nullptr;
 		}
 
@@ -127,8 +149,8 @@ namespace VizEngine
 		}
 
 		// Load conversion shader
-		auto shader = std::make_shared<Shader>("resources/shaders/equirect_to_cube.shader");
-		if (!shader->IsValid())
+		auto shader = LoadShader("resources/shaders/equirect_to_cube.shader");
+		if (!shader)
 		{
 			VP_CORE_ERROR("Cubemap conversion: Failed to load shader 'resources/shaders/equirect_to_cube.shader'");
 			glDeleteRenderbuffers(1, &rbo);
@@ -256,8 +278,8 @@ namespace VizEngine
 		}
 
 		// Load irradiance convolution shader
-		auto shader = std::make_shared<Shader>("resources/shaders/irradiance_convolution.shader");
-		if (!shader->IsValid())
+		auto shader = LoadShader("resources/shaders/irradiance_convolution.shader");
+		if (!shader)
 		{
 			VP_CORE_ERROR("Failed to load irradiance_convolution.shader");
 			glDeleteRenderbuffers(1, &rbo);
@@ -336,8 +358,8 @@ namespace VizEngine
 		glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
 
 		// Load prefilter shader
-		auto shader = std::make_shared<Shader>("resources/shaders/prefilter_environment.shader");
-		if (!shader->IsValid())
+		auto shader = LoadShader("resources/shaders/prefilter_environment.shader");
+		if (!shader)
 		{
 			VP_CORE_ERROR("Failed to load prefilter_environment.shader");
 			return nullptr;
@@ -443,8 +465,8 @@ namespace VizEngine
 		);
 
 		// Load BRDF integration shader
-		auto shader = std::make_shared<Shader>("resources/shaders/brdf_integration.shader");
-		if (!shader->IsValid())
+		auto shader = LoadShader("resources/shaders/brdf_integration.shader");
+		if (!shader)
 		{
 			VP_CORE_ERROR("Failed to load brdf_integration.shader");
 			return nullptr;

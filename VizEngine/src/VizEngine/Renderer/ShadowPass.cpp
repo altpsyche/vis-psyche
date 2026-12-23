@@ -43,17 +43,20 @@ namespace VizEngine
 			return;
 		}
 
-		// Load shadow depth shader
-		m_ShadowDepthShader = std::make_shared<Shader>("resources/shaders/shadow_depth.shader");
-		if (!m_ShadowDepthShader->IsValid())
+		// Load shadow depth shader. The Shader constructor throws on failure, so catch it here:
+		// without it the scene still renders, just without shadows.
+		try
 		{
-			VP_CORE_ERROR("ShadowPass: Failed to load shadow depth shader!");
+			m_ShadowDepthShader = std::make_shared<Shader>("resources/shaders/shadow_depth.shader");
+		}
+		catch (const std::exception& e)
+		{
+			VP_CORE_ERROR("ShadowPass: Failed to load shadow depth shader: {}", e.what());
 			m_IsValid = false;
 			return;
 		}
 
 		// Load instanced variant (Chapter 44). Not fatal: without it, only instanced objects lose their shadows.
-		// The Shader constructor throws on failure, so catch it here.
 		try
 		{
 			m_InstancedShadowDepthShader = std::make_shared<Shader>("resources/shaders/shadow_depth_instanced.shader");

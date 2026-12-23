@@ -160,11 +160,6 @@ public:
 		// PBR Rendering Setup (Chapter 37)
 		// =========================================================================
 		m_DefaultLitShader = std::make_shared<VizEngine::Shader>("resources/shaders/defaultlit.shader");
-		if (!m_DefaultLitShader->IsValid())
-		{
-			VP_ERROR("Failed to load defaultlit shader!");
-			return;
-		}
 
 		m_PBRMaterial = std::make_shared<VizEngine::PBRMaterial>(m_DefaultLitShader, "Scene PBR Material");
 
