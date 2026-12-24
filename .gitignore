@@ -1,5 +1,6 @@
-# Claude Code session data (user-specific)
-.claude/
+# Claude Code session data (user-specific). The project skills are shared
+.claude/*
+!.claude/skills/
 
 ### C++ ###
 # Prerequisites

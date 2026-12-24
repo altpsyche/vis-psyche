@@ -1,0 +1,57 @@
+---
+name: check-chapter
+description: Verify that a VizPsyche chapter, the engine and the roadmap agree - replay the book into a buildable tree, compare it with the engine, and check forward references, links, images and reference tables. Use after any edit to a chapter or to engine code that a chapter teaches, before committing or publishing, or when the user asks to validate, check or audit the book.
+---
+
+# Check a chapter
+
+Read-only until the report is done. Then fix what the user wants fixed. `BOOK` is `VizEngine/docs/vis-psyche-docs`, NN the chapter.
+
+## 1. Replay and build
+
+```bash
+python BOOK/build/replay.py --out <scratch>/replay --at NN --build
+```
+
+Required: 0 failed, 0 worked around, build ok. "Worked around" means a reader gets stuck there. Fix the chapter, not the tool. "Exact, but in more than one place" is acceptable only for the entries that were there before.
+
+If the edit is in an early chapter, later diffs can lose their context lines. Then build every boundary from that chapter on, for example `--at 43-48 --build` for an edit in Chapter 43 when 48 is the last chapter.
+
+## 2. Compare with the engine
+
+```bash
+git diff --no-index -w <scratch>/replay/chNN/VizEngine/src/<file> VizEngine/src/<file>
+git diff --no-index -w <scratch>/replay/chNN/Sandbox/src/SandboxApp.cpp Sandbox/src/SandboxApp.cpp
+```
+
+This works only for the last written chapter, because the engine holds the state after it. Compare the files that the chapter touches. Many files differ on purpose in comments, include paths, function order and log lines. Report only differences in behavior, values or public API, and the `// Chapter N:` notes in the headers.
+
+## 3. Forward references
+
+The build finds them in code, but not in prose. In the changed chapter:
+
+- Search for chapter numbers above NN. They are allowed only in "What's Next" and in the Next link.
+- For each class, method, uniform and file that the prose names, check that it exists in the replayed tree of NN.
+- Statements about earlier chapters must be true. Open the chapter and look.
+
+## 4. Text against code
+
+- Every value in the text (defaults, slider limits, formats, texture units) matches the code.
+- Each step under "Check it" was carried out in the running program.
+- Numbers for cost were measured, and name the GPU.
+
+## 5. Everything around the chapter
+
+- All relative links and image paths exist. Every image of the chapter is used, and each has alt text.
+- At least one real capture. Pictures still show the current behavior.
+- `INDEX.md`, `build/chapters.yaml`, `A_Reference.md` and the links of the previous chapter include the chapter.
+- `ROADMAP.md`: status, "Current State", and no planned entry that is done or no longer true.
+- `CLAUDE.md`: the range of written chapters.
+
+## 6. Report
+
+List each finding with file and line, the defect, and what a reader would experience, worst first. Say which checks passed and which you did not run, such as the build on Windows.
+
+## Commit, only when asked
+
+The book is a submodule. Commit there first, then commit the engine change together with the new submodule pointer. Never push without being asked.
