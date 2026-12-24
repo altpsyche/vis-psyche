@@ -20,7 +20,7 @@ Path shorthand:
 | Images | Every chapter gets at least one real capture from the Sandbox, the engine or the tools in use. No drawn image files. The 16 old images are deleted. See Step 7. |
 | Flowcharts | Mermaid blocks inside the Markdown. See 7.2. |
 | Book output | Only the Markdown files matter for now. Pandoc, PDF, HTML and EPUB are parked. See "Parked". |
-| Git LFS | No repository change for now. The budget problem is handled separately in a few days. |
+| Git LFS | The two unused PNG files are deleted. See 6.4. |
 | UI window cleanup, F2 preview removal | Stay in Ch50, as `ROADMAP.md:151` says. |
 
 ## Rules for every step
@@ -341,9 +341,7 @@ Add `Texture3D.h` to the CMake header list. Update the notes for emissive as wel
 
 ### 6.4 Git LFS
 
-No change now. `*.png` files are in LFS and the GitHub budget is used up, so a new clone gets pointer files instead of images, and `git lfs pull` fails.
-
-Until this is fixed, work from the current checkout, where `uvchecker.png` and `hellotexture.png` are real images. Do not commit new PNG files to the engine repository. The book repository has no LFS rule, so the images from Step 7 are not affected. Once it is fixed, document LFS in the README and the book's setup chapter.
+Done. The two PNG files in LFS were not used any more and are deleted, so a new clone needs no LFS files. Old commits still refer to them. `.gitattributes` still sends new PNG files to LFS, so do not commit new PNG files to the engine repository while the GitHub budget is used up.
 
 ---
 
@@ -476,7 +474,6 @@ For each step, change the book and the engine together. Commit the docs submodul
 |---|---|
 | Install RenderDoc | Before Step 7 |
 | Approve the Ch17, Ch29 and Ch34 samples | During Step 7 |
-| Fix GitHub billing and the LFS budget | Any time. Nothing in Steps 0 to 7 waits for it. |
 
 ## Parked
 
@@ -484,4 +481,3 @@ Not part of this plan. Do not start without asking.
 
 - **Book site and PDF.** Pandoc is to be replaced later. Astro Starlight is the current candidate, because it can color C++ inside `diff` blocks. Leave `build/` alone until then. Its output will not show the new images or flowcharts correctly.
 - **GitHub workflow.** `build-book.yml` has not succeeded since 2026-04-14. The last run did not start, because the account is locked over billing.
-- **Git LFS.** See 6.4.

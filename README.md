@@ -50,37 +50,25 @@ git clone --recursive https://github.com/altpsyche/vis-psyche-docs.git
 
 2. **CMake 3.21 or later**. Either use the version bundled with Visual Studio, or download from https://cmake.org/download/.
 
-3. **Git** for cloning the repository with submodules, and **Git LFS** for the textures.
+3. **Git** for cloning the repository with submodules.
 
 ### Linux
 
-You need GCC 11 or Clang 14 (or later), CMake 3.21 or later, Git and Git LFS. GLFW is built from source, so it also needs the X11 and Wayland development packages:
+You need GCC 11 or Clang 14 (or later), CMake 3.21 or later, and Git. GLFW is built from source, so it also needs the X11 and Wayland development packages:
 
 ```bash
 # Debian, Ubuntu
-sudo apt install build-essential cmake git git-lfs
+sudo apt install build-essential cmake git
 sudo apt install libwayland-dev libxkbcommon-dev xorg-dev
 
 # Fedora
-sudo dnf install gcc-c++ cmake git git-lfs
+sudo dnf install gcc-c++ cmake git
 sudo dnf install wayland-devel libxkbcommon-devel libXcursor-devel libXi-devel libXinerama-devel libXrandr-devel
 
 # Arch
-sudo pacman -S base-devel cmake git git-lfs
+sudo pacman -S base-devel cmake git
 sudo pacman -S wayland libxkbcommon libxcursor libxi libxinerama libxrandr
 ```
-
-### Git LFS
-
-The texture PNG files are stored in Git LFS. Install `git-lfs` and run this once before you clone:
-
-```bash
-git lfs install
-```
-
-Without it, the PNG files are small text files and the textures do not load. If you have already cloned, run `git lfs pull` in the repository.
-
----
 
 ## Building
 
@@ -213,7 +201,7 @@ The build places `VizEngine.dll` alongside `Sandbox.exe`. If you moved the progr
 
 ### Shaders, textures or models are not found
 
-Start the program from its own folder: `build\bin\Debug\` or `build\bin\Release\` on Windows, `build/bin/` on Linux. If only the PNG textures fail to load, see [Git LFS](#git-lfs).
+Start the program from its own folder: `build\bin\Debug\` or `build\bin\Release\` on Windows, `build/bin/` on Linux.
 
 ### OpenGL errors or black screen
 
