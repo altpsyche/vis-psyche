@@ -395,7 +395,7 @@ public:
 			}
 		};
 
-		uiManager.SetNextWindowPlace(10.0f, 10.0f, 340.0f, 700.0f);
+		uiManager.SetNextWindowPlace(10.0f, 10.0f, 380.0f, 700.0f);
 		uiManager.StartWindow("Settings");
 		uiManager.Text("F1 stats, F2 compare, F3 debug views");
 		section("Render Path", &Sandbox::DrawRenderPath, true);
@@ -406,7 +406,6 @@ public:
 		section("IBL", &Sandbox::DrawIBL);
 		section("HDR & Tone Mapping", &Sandbox::DrawToneMapping);
 		section("Post-Processing", &Sandbox::DrawPostProcessing);
-		section("OpenGL Essentials", &Sandbox::DrawOpenGLEssentials);
 		section("Depth Prepass", &Sandbox::DrawDepthPrepass);
 		section("SSAO", &Sandbox::DrawSSAO);
 		section("SSR", &Sandbox::DrawSSR);
@@ -414,7 +413,7 @@ public:
 
 		if (m_ShowDebugViews)
 		{
-			uiManager.SetNextWindowPlace(360.0f, 10.0f, 370.0f, 700.0f);
+			uiManager.SetNextWindowPlace(400.0f, 10.0f, 370.0f, 700.0f);
 			uiManager.StartWindow("Debug Views");
 			DrawDebugViews(uiManager);
 			uiManager.EndWindow();
@@ -580,6 +579,12 @@ public:
 			newObj.Metallic = 0.5f;
 			newObj.Roughness = 0.3f;
 		}
+		uiManager.Separator();
+
+		uiManager.Text("Outline of the selected object (F5)");
+		uiManager.Checkbox("Enable Outlines", &m_EnableOutlines);
+		uiManager.ColorEdit4("Outline Color", &m_OutlineColor.x);
+		uiManager.SliderFloat("Outline Scale", &m_OutlineScale, 1.01f, 1.3f);
 	}
 
 	void DrawLighting(VizEngine::UIManager& uiManager)
@@ -657,6 +662,32 @@ public:
 		if (uiManager.DragFloat3("Camera Pos", &camPos.x, 0.1f))
 		{
 			m_Camera.SetPosition(camPos);
+		}
+		uiManager.Separator();
+
+		uiManager.Text("Normal Mapping");
+		if (uiManager.Checkbox("Enable Normal Maps", &m_EnableNormalMaps))
+		{
+			// The renderer draws what the scene says, so change the scene
+			for (auto& obj : m_Scene)
+			{
+				for (const auto* material : { &m_Marble, &m_Damask, &m_Wicker, &m_Gold })
+				{
+					if (obj.TexturePtr == material->BaseColorTexture)
+						obj.NormalTexturePtr = m_EnableNormalMaps ? material->NormalTexture : nullptr;
+				}
+			}
+		}
+
+		// No controls after the instanced object was deleted
+		if (m_InstancedSceneIndex >= 0)
+		{
+			uiManager.Separator();
+			uiManager.Text("Instancing");
+			uiManager.Checkbox("Show Instancing Demo", &m_ShowInstancingDemo);
+			uiManager.ColorEdit3("Instance Color", &m_InstanceColor.x);
+			if (m_ShowInstancingDemo)
+				uiManager.Text("%d cubes, drawn in 1 draw call", m_InstanceCount);
 		}
 	}
 
@@ -788,55 +819,6 @@ public:
 					postProcess->SetContrast(contrast);
 				if (uiManager.SliderFloat("Brightness", &brightness, -0.5f, 0.5f))
 					postProcess->SetBrightness(brightness);
-			}
-		}
-	}
-
-	void DrawOpenGLEssentials(VizEngine::UIManager& uiManager)
-	{
-		if (uiManager.CollapsingHeader("Stencil Outlines (Ch 32)"))
-		{
-			uiManager.Checkbox("Enable Outlines", &m_EnableOutlines);
-			uiManager.ColorEdit4("Outline Color", &m_OutlineColor.x);
-			uiManager.SliderFloat("Outline Scale", &m_OutlineScale, 1.01f, 1.3f);
-			uiManager.Text("Outline drawn on: %s",
-				(m_SelectedObject >= 0 && m_SelectedObject < static_cast<int>(m_Scene.Size()))
-					? m_Scene[static_cast<size_t>(m_SelectedObject)].Name.c_str()
-					: "None");
-			uiManager.Text("Toggle: F5");
-		}
-
-		if (uiManager.CollapsingHeader("Transparency (Ch 33)"))
-		{
-			uiManager.Text("Set alpha < 1.0 via Color in Scene Objects.");
-			uiManager.Text("Transparent objects are sorted back-to-front.");
-		}
-
-		if (uiManager.CollapsingHeader("Normal Mapping (Ch 34)"))
-		{
-			if (uiManager.Checkbox("Enable Normal Maps", &m_EnableNormalMaps))
-			{
-				// The renderer draws what the scene says, so change the scene
-				for (auto& obj : m_Scene)
-				{
-					for (const auto* material : { &m_Marble, &m_Damask, &m_Wicker, &m_Gold })
-					{
-						if (obj.TexturePtr == material->BaseColorTexture)
-							obj.NormalTexturePtr = m_EnableNormalMaps ? material->NormalTexture : nullptr;
-					}
-				}
-			}
-		}
-
-		// No section after the instanced object was deleted
-		if (m_InstancedSceneIndex >= 0 && uiManager.CollapsingHeader("Instancing (Ch 35)"))
-		{
-			uiManager.Checkbox("Show Instancing Demo", &m_ShowInstancingDemo);
-			uiManager.ColorEdit3("Instance Color", &m_InstanceColor.x);
-			if (m_ShowInstancingDemo)
-			{
-				uiManager.Text("Instances: %d cubes", m_InstanceCount);
-				uiManager.Text("Drawn in 1 draw call");
 			}
 		}
 	}
