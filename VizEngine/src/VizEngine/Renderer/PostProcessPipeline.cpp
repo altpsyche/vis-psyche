@@ -121,6 +121,12 @@ namespace VizEngine
 		renderer.EnableDepthTest();
 	}
 
+	void PostProcessPipeline::SetColorGradingLUT(std::unique_ptr<Texture3D> lut)
+	{
+		if (lut)
+			m_ColorGradingLUT = std::move(lut);
+	}
+
 	void PostProcessPipeline::OnResize(int width, int height)
 	{
 		m_Width = width;

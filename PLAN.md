@@ -44,6 +44,7 @@ Path shorthand:
 | 6 | Housekeeping | 2, 3, 4 |
 | 7 | Real images in every chapter | 2, 3, 4, 5 |
 | 8 | Final check | all |
+| 9 | Teaching review of every chapter and picture | 8 |
 
 Steps 0 and 1 come first because every later step is checked by replaying the book.
 
@@ -477,6 +478,21 @@ The checks were:
 Not covered: Windows with MSVC, and how GitHub shows the pages.
 
 For each step, change the book and the engine together. Commit the docs submodule first, then the submodule pointer together with the engine change. Commit and push only when asked.
+
+---
+
+## Step 9. Teaching review
+
+A review of every chapter and every picture gave 54 findings. All were handled on 2026-12-24. The code changes, in book and engine:
+
+- Transparent objects are drawn with face culling (Ch33, Ch43). Before, front and back of the glass blended over each other, and a pane with alpha 0.4 covered 64% of the background.
+- Color grading uses a real LUT, made in code (Ch41). The neutral LUT changed nothing. `PostProcessPipeline::SetColorGradingLUT()` is new (Ch43).
+- **Add Pyramid** and **Add Cube** set normal maps (Ch34). The instancing controls disappear when their object is deleted (Ch35).
+- `PBRMaterial` clears the texture slot when a map is removed (Ch42).
+- The model loader skips textures that do not have 8 bits per channel (Ch20).
+- Removed without use: `SceneRenderer::SetInstancingEnabled()` and `RenderPassData::DefaultLitShader`.
+
+The book downloads the Khronos files at the commit of our submodule. All 15 asset files that the chapters download are byte for byte the files that the engine uses, and the replay tool reports a different version. When you update the submodule, change the commit in Ch11, 15, 18, 34 and 42b too.
 
 ---
 

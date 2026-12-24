@@ -2,6 +2,7 @@
 
 #include <VizEngine.h>
 #include <VizEngine/OpenGL/Commons.h>
+#include <VizEngine/OpenGL/Texture3D.h>
 #include <VizEngine/Renderer/SceneRenderer.h>
 #include <VizEngine/Renderer/PostProcessPipeline.h>
 #include <VizEngine/Renderer/ShadowPass.h>
@@ -302,6 +303,10 @@ public:
 		m_SceneRenderer->SetSelectedObject(m_SelectedObject);
 		m_SceneRenderer->SetInstancedShader(m_InstancedShader);
 
+		// Color grading LUT (Chapter 41)
+		if (auto* postProcess = m_SceneRenderer->GetPostProcess())
+			postProcess->SetColorGradingLUT(CreateTealOrangeLUT());
+
 		VP_INFO("Scene Renderer initialized: {}", m_SceneRenderer->GetRenderPathName());
 
 		// =========================================================================
@@ -475,7 +480,9 @@ public:
 			renderer.EnableBlending();
 			renderer.SetBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 			renderer.SetDepthMask(false);
+			renderer.EnableFaceCulling();
 			drawObjects(true);
+			renderer.DisableFaceCulling();
 			renderer.SetDepthMask(true);
 			renderer.DisableBlending();
 
@@ -936,7 +943,8 @@ public:
 			}
 		}
 
-		if (uiManager.CollapsingHeader("Instancing (Ch 35)"))
+		// No section after the instanced object was deleted
+		if (m_InstancedSceneIndex >= 0 && uiManager.CollapsingHeader("Instancing (Ch 35)"))
 		{
 			uiManager.Checkbox("Show Instancing Demo", &m_ShowInstancingDemo);
 			uiManager.ColorEdit3("Instance Color", &m_InstanceColor.x);
@@ -1144,6 +1152,40 @@ private:
 		obj.OcclusionTexturePtr = material.OcclusionTexture;
 		obj.EmissiveTexturePtr = material.EmissiveTexture;
 		obj.EmissiveFactor = material.EmissiveFactor;
+	}
+
+	// A small color grading LUT: dark colors turn toward teal, bright colors toward orange
+	static std::unique_ptr<VizEngine::Texture3D> CreateTealOrangeLUT()
+	{
+		const int size = 16;
+		const glm::vec3 shadowTint(0.50f, 1.05f, 1.25f);
+		const glm::vec3 lightTint(1.20f, 1.00f, 0.75f);
+
+		std::vector<float> data;
+		data.reserve(size * size * size * 3);
+
+		// Same order as CreateNeutralLUT(): red changes fastest, then green, then blue
+		for (int b = 0; b < size; ++b)
+		{
+			for (int g = 0; g < size; ++g)
+			{
+				for (int r = 0; r < size; ++r)
+				{
+					glm::vec3 color = glm::vec3(r, g, b) / static_cast<float>(size - 1);
+					float luminance = glm::dot(color, glm::vec3(0.2126f, 0.7152f, 0.0722f));
+
+					// sqrt: the LUT works on linear colors, where most of the picture is below 0.3
+					color *= glm::mix(shadowTint, lightTint, std::sqrt(luminance));
+					color = glm::clamp(color, 0.0f, 1.0f);
+
+					data.push_back(color.r);
+					data.push_back(color.g);
+					data.push_back(color.b);
+				}
+			}
+		}
+
+		return std::make_unique<VizEngine::Texture3D>(size, size, size, data.data());
 	}
 
 	// Create a grid of instanced cubes

@@ -229,12 +229,14 @@ namespace VizEngine
 			renderer.EnableBlending();
 			renderer.SetBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 			renderer.SetDepthMask(false);
+			renderer.EnableFaceCulling();  // One layer per object (Chapter 33)
 
 			for (size_t idx : transparentIndices)
 			{
 				RenderSingleObject(scene[idx], data);
 			}
 
+			renderer.DisableFaceCulling();
 			renderer.SetDepthMask(true);
 			renderer.DisableBlending();
 		}

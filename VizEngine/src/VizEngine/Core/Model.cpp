@@ -749,6 +749,13 @@ namespace VizEngine
 
 		if (!image.image.empty())
 		{
+			// Pixel data already decoded by tinygltf. Texture expects 8 bits per channel
+			if (image.bits != 8)
+			{
+				VP_CORE_WARN("Skipping a glTF texture with {} bits per channel", image.bits);
+				return nullptr;
+			}
+
 			tex = std::make_shared<Texture>(
 				image.image.data(),
 				image.width,

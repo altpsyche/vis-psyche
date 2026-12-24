@@ -120,7 +120,6 @@ namespace VizEngine
 
 		// Instancing (Chapter 35)
 		void SetInstancedShader(std::shared_ptr<Shader> shader) { m_InstancedShader = shader; }
-		void SetInstancingEnabled(bool enable) { m_ShowInstancingDemo = enable; }
 
 		// Clear color
 		void SetClearColor(const float color[4]);
@@ -202,7 +201,6 @@ namespace VizEngine
 
 		// Instancing
 		std::shared_ptr<Shader> m_InstancedShader;
-		bool m_ShowInstancingDemo = false;
 
 		// Clear color
 		float m_ClearColor[4] = { 0.1f, 0.1f, 0.15f, 1.0f };

@@ -110,6 +110,8 @@ namespace VizEngine
         }
         else
         {
+            // Clear the slot too, so the old texture is not bound and kept alive
+            SetTexture("u_AlbedoTexture", nullptr, TextureSlots::Albedo);
             m_HasAlbedoTexture = false;
             SetBool("u_UseAlbedoTexture", false);
         }
@@ -125,6 +127,7 @@ namespace VizEngine
         }
         else
         {
+            SetTexture("u_NormalTexture", nullptr, TextureSlots::Normal);
             m_HasNormalTexture = false;
             SetBool("u_UseNormalMap", false);
         }
@@ -139,6 +142,7 @@ namespace VizEngine
         }
         else
         {
+            SetTexture("u_MetallicRoughnessTexture", nullptr, TextureSlots::MetallicRoughness);
             SetBool("u_UseMetallicRoughnessTexture", false);
         }
     }
@@ -152,6 +156,7 @@ namespace VizEngine
         }
         else
         {
+            SetTexture("u_AOTexture", nullptr, TextureSlots::AO);
             SetBool("u_UseAOTexture", false);
         }
     }
@@ -165,6 +170,7 @@ namespace VizEngine
         }
         else
         {
+            SetTexture("u_EmissiveTexture", nullptr, TextureSlots::Emissive);
             SetBool("u_UseEmissiveTexture", false);
         }
     }

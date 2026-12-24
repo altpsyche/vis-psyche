@@ -105,7 +105,7 @@ namespace VizEngine
 		int m_Height = 0;
 
 		// Store references to attached textures to keep them alive
-		std::shared_ptr<Texture> m_ColorAttachments[8];  // Up to 8 MRT
+		std::shared_ptr<Texture> m_ColorAttachments[8];  // Slots 0-7; only slot 0 is drawn to until glDrawBuffers selects more
 		std::shared_ptr<Texture> m_DepthAttachment;
 	};
 }

@@ -73,6 +73,11 @@ namespace VizEngine
 		void SetContrast(float contrast) { m_Contrast = contrast; }
 		void SetBrightness(float brightness) { m_Brightness = brightness; }
 
+		/**
+		 * Replace the neutral LUT. Null is ignored.
+		 */
+		void SetColorGradingLUT(std::unique_ptr<Texture3D> lut);
+
 		bool GetEnableColorGrading() const { return m_EnableColorGrading; }
 		float GetLUTContribution() const { return m_LUTContribution; }
 		float GetSaturation() const { return m_Saturation; }
