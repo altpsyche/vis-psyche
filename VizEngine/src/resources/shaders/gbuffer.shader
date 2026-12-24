@@ -4,12 +4,14 @@
 // Chapter 47: writes the material of opaque objects into the G-buffer
 layout(location = 0) in vec4 aPos;
 layout(location = 1) in vec3 aNormal;
+layout(location = 2) in vec4 aColor;
 layout(location = 3) in vec2 aTexCoords;
 layout(location = 4) in vec3 aTangent;
 layout(location = 5) in vec3 aBitangent;
 
 out vec3 v_Normal;
 out vec2 v_TexCoords;
+out vec3 v_Color;
 out mat3 v_TBN;
 
 uniform mat4 u_Model;
@@ -27,6 +29,7 @@ void main()
 
     v_Normal = u_NormalMatrix * aNormal;
     v_TexCoords = aTexCoords;
+    v_Color = aColor.rgb;
 
     // Same TBN as defaultlit.shader (Chapter 34)
     vec3 T = normalize(mat3(u_Model) * aTangent);
@@ -49,6 +52,7 @@ layout(location = 3) out vec4 EmissiveOut;  // rgb = emissive (linear), a = 1
 
 in vec3 v_Normal;
 in vec2 v_TexCoords;
+in vec3 v_Color;
 in mat3 v_TBN;
 
 // Same uniforms and texture units as defaultlit.shader
@@ -58,8 +62,7 @@ uniform float u_Roughness;
 uniform float u_AO;
 uniform vec3 u_EmissiveFactor;
 
-layout(binding = 0) uniform sampler2D u_AlbedoTexture;
-uniform bool u_UseAlbedoTexture;
+#include "alpha_test.glsl"  // Also has the albedo texture
 layout(binding = 1) uniform sampler2D u_NormalTexture;
 uniform bool u_UseNormalMap;
 layout(binding = 2) uniform sampler2D u_MetallicRoughnessTexture;
@@ -71,14 +74,18 @@ uniform bool u_UseEmissiveTexture;
 
 void main()
 {
+    TestAlpha(v_TexCoords);
+
     vec3 N = normalize(v_Normal);
     if (u_UseNormalMap)
     {
         vec3 normalMap = texture(u_NormalTexture, v_TexCoords).rgb * 2.0 - 1.0;
         N = normalize(v_TBN * normalMap);
     }
+    if (!gl_FrontFacing)
+        N = -N;
 
-    vec3 albedo = u_Albedo;
+    vec3 albedo = u_Albedo * v_Color;
     if (u_UseAlbedoTexture)
         albedo *= pow(texture(u_AlbedoTexture, v_TexCoords).rgb, vec3(2.2));
 

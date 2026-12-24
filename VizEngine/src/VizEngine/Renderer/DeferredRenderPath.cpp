@@ -155,7 +155,6 @@ namespace VizEngine
 		shader.Bind();
 		shader.SetMatrix4fv("u_View", view);
 		shader.SetMatrix4fv("u_Projection", projection);
-		shader.SetFloat("u_AO", 1.0f);
 
 		auto bindMap = [&shader](const char* toggle, const std::shared_ptr<Texture>& texture, int slot)
 		{
@@ -168,15 +167,16 @@ namespace VizEngine
 			scene.GetRegistry().view<Transform, MeshRenderer>(entt::exclude<Instances, Disabled>).each())
 		{
 			const Material& material = object.Surface;
-			if (!object.MeshPtr || material.BaseColor.a < 1.0f) continue;
+			if (!object.MeshPtr || material.IsTransparent()) continue;
 
 			// Same limits as PBRMaterial
 			shader.SetVec3("u_Albedo", glm::vec3(material.BaseColor));
 			shader.SetFloat("u_Metallic", glm::clamp(material.Metallic, 0.0f, 1.0f));
 			shader.SetFloat("u_Roughness", glm::clamp(material.Roughness, 0.05f, 1.0f));
+			shader.SetFloat("u_AO", glm::clamp(material.AO, 0.0f, 1.0f));
 			shader.SetVec3("u_EmissiveFactor", glm::max(material.EmissiveFactor, glm::vec3(0.0f)));
 
-			bindMap("u_UseAlbedoTexture", material.BaseColorTexture, TextureSlots::Albedo);
+			material.BindAlpha(shader);  // Also binds the albedo texture (Chapter 52b)
 			bindMap("u_UseNormalMap", material.NormalTexture, TextureSlots::Normal);
 			bindMap("u_UseMetallicRoughnessTexture", material.MetallicRoughnessTexture, TextureSlots::MetallicRoughness);
 			bindMap("u_UseAOTexture", material.OcclusionTexture, TextureSlots::AO);
@@ -186,9 +186,11 @@ namespace VizEngine
 			shader.SetMatrix4fv("u_Model", model);
 			shader.SetMatrix3fv("u_NormalMatrix", glm::transpose(glm::inverse(glm::mat3(model))));
 
+			material.DoubleSided ? renderer.DisableFaceCulling() : renderer.EnableFaceCulling();
 			object.MeshPtr->Bind();
 			renderer.Draw(object.MeshPtr->GetVertexArray(), object.MeshPtr->GetIndexBuffer(), shader);
 		}
+		renderer.DisableFaceCulling();
 
 		// Without an instanced shader nobody draws their color, so they must not leave depth either
 		if (!data.InstancedShader) return;

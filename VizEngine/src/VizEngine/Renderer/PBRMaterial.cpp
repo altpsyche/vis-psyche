@@ -18,6 +18,7 @@ namespace VizEngine
         SetBool("u_UseAlbedoTexture", false);
         SetBool("u_UseNormalMap", false);
         SetFloat("u_Alpha", m_Alpha);
+        SetFloat("u_AlphaCutoff", m_AlphaCutoff);
         SetVec3("u_EmissiveFactor", m_EmissiveFactor);
         SetBool("u_UseIBL", false);
 
@@ -83,6 +84,17 @@ namespace VizEngine
     float PBRMaterial::GetAlpha() const
     {
         return m_Alpha;
+    }
+
+    void PBRMaterial::SetAlphaCutoff(float cutoff)
+    {
+        m_AlphaCutoff = glm::clamp(cutoff, 0.0f, 1.0f);
+        SetFloat("u_AlphaCutoff", m_AlphaCutoff);
+    }
+
+    float PBRMaterial::GetAlphaCutoff() const
+    {
+        return m_AlphaCutoff;
     }
 
     void PBRMaterial::SetEmissiveFactor(const glm::vec3& factor)

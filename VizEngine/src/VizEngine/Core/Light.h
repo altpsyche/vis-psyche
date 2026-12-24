@@ -3,6 +3,7 @@
 // Chapter 44: Light Management & SSBOs — PointLight constructor from position and color added.
 // Chapter 46: Forward+ Rendering — PointLight has a range, beyond which it adds nothing.
 // Chapter 52: Core Components — both are components. PointLight takes its position from a Transform.
+// Chapter 52b: Finishing the Material — Ambient and Specular removed. No shader reads them since Chapter 37.
 
 #pragma once
 
@@ -21,9 +22,7 @@ namespace VizEngine
 	{
 		glm::vec3 Direction = glm::vec3(-0.2f, -1.0f, -0.3f);  // Direction light is traveling
 		
-		glm::vec3 Ambient  = glm::vec3(0.2f, 0.2f, 0.2f);      // Base illumination
 		glm::vec3 Diffuse  = glm::vec3(0.8f, 0.8f, 0.8f);      // Main light color
-		glm::vec3 Specular = glm::vec3(1.0f, 1.0f, 1.0f);      // Highlight color
 
 		DirectionalLight() = default;
 
@@ -32,9 +31,7 @@ namespace VizEngine
 
 		DirectionalLight(const glm::vec3& direction, const glm::vec3& color)
 			: Direction(glm::normalize(direction))
-			, Ambient(color * 0.2f)
-			, Diffuse(color * 0.8f)
-			, Specular(color) {}
+			, Diffuse(color) {}
 
 		// Get normalized direction (for shader)
 		glm::vec3 GetDirection() const { return glm::normalize(Direction); }
@@ -47,9 +44,7 @@ namespace VizEngine
 	 */
 	struct PointLight
 	{
-		glm::vec3 Ambient  = glm::vec3(0.1f, 0.1f, 0.1f);
 		glm::vec3 Diffuse  = glm::vec3(0.8f, 0.8f, 0.8f);
-		glm::vec3 Specular = glm::vec3(1.0f, 1.0f, 1.0f);
 
 		// Attenuation factors (how light falls off with distance)
 		float Constant  = 1.0f;

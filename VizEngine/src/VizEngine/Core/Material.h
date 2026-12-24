@@ -3,6 +3,7 @@
 // Chapter 34: Normal Mapping — NormalTexture added.
 // Chapter 37: PBR Implementation — Metallic added.
 // Chapter 42b: glTF Material Maps — the remaining maps, emissive, alpha mode and Bind() added.
+// Chapter 52b: Finishing the Material — the render passes read all fields. BindAlpha() replaces Bind().
 
 #pragma once
 
@@ -61,8 +62,19 @@ namespace VizEngine
 		Material(const glm::vec4& baseColor, float metallic, float roughness)
 			: BaseColor(baseColor), Metallic(metallic), Roughness(roughness) {}
 
-		// Upload material uniforms to PBR shader
-		void Bind(Shader& shader) const;
+		// Upload what decides about the shape: opacity, cutoff and the texture with the alpha channel.
+		// For the passes that need no other part of the material (Chapter 52b)
+		void BindAlpha(Shader& shader) const;
+
+		// Blended over the picture, after all opaque objects. An alpha below 1 is enough,
+		// except for a mask, where it only moves the cutoff
+		bool IsTransparent() const
+		{
+			return Alpha == AlphaMode::Blend || (Alpha == AlphaMode::Opaque && BaseColor.a < 1.0f);
+		}
+
+		// Opacity below which there is no surface. 0 = keep everything
+		float GetCutoff() const { return Alpha == AlphaMode::Mask ? AlphaCutoff : 0.0f; }
 
 		// Helper methods
 		bool HasBaseColorTexture() const { return BaseColorTexture != nullptr; }

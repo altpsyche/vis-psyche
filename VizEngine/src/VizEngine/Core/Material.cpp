@@ -1,16 +1,16 @@
 #include "VizEngine/Core/Material.h"
+#include "VizEngine/OpenGL/Commons.h"
 #include "VizEngine/OpenGL/Shader.h"
 
 namespace VizEngine
 {
-	void Material::Bind(Shader& shader) const
+	void Material::BindAlpha(Shader& shader) const
 	{
-		// Upload PBR material uniforms to shader
-		shader.SetVec3("u_Albedo", glm::vec3(BaseColor));
-		shader.SetFloat("u_Metallic", Metallic);
-		shader.SetFloat("u_Roughness", Roughness);
-		shader.SetFloat("u_AO", AO);
-		shader.SetVec3("u_EmissiveFactor", EmissiveFactor);
+		shader.SetFloat("u_Alpha", BaseColor.a);
+		shader.SetFloat("u_AlphaCutoff", GetCutoff());
+		shader.SetBool("u_UseAlbedoTexture", BaseColorTexture != nullptr);
+		if (BaseColorTexture)
+			BaseColorTexture->Bind(TextureSlots::Albedo);
 	}
 }
 

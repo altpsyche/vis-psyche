@@ -3,6 +3,7 @@
 // Chapter 37: PBR uniforms (u_Roughness, u_Metallic, u_AO, u_NormalMatrix) introduced here.
 // Chapter 38: IBL bindings (u_IrradianceMap, u_PrefilteredMap, u_BRDF_LUT, u_UseIBL) introduced here.
 // Chapter 42b: glTF Material Maps — emissive factor added.
+// Chapter 52b: Finishing the Material — alpha cutoff added.
 
 #pragma once
 
@@ -54,6 +55,10 @@ namespace VizEngine
         void SetAlpha(float alpha);
         float GetAlpha() const;
 
+        // Fragments with a lower opacity are not drawn. 0 = draw all
+        void SetAlphaCutoff(float cutoff);
+        float GetAlphaCutoff() const;
+
         // Light the surface gives off itself, in linear color. No upper limit, black = none
         void SetEmissiveFactor(const glm::vec3& factor);
         glm::vec3 GetEmissiveFactor() const;
@@ -99,6 +104,7 @@ namespace VizEngine
         float m_Roughness = 0.5f;
         float m_AO = 1.0f;
         float m_Alpha = 1.0f;
+        float m_AlphaCutoff = 0.0f;
         glm::vec3 m_EmissiveFactor = glm::vec3(0.0f);
 
         bool m_UseIBL = false;

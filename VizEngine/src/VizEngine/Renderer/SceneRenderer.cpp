@@ -468,7 +468,11 @@ namespace VizEngine
 
 		const glm::mat4 model = registry.get<Transform>(m_SelectedObject).GetModelMatrix();
 		const auto& mesh = registry.get<MeshRenderer>(m_SelectedObject).MeshPtr;
+		const Material& surface = registry.get<MeshRenderer>(m_SelectedObject).Surface;
 		if (!mesh) return;
+
+		// The same faces and fragments as in the main pass (Chapter 52b)
+		surface.DoubleSided ? renderer.DisableFaceCulling() : renderer.EnableFaceCulling();
 
 		// Pass 1: Fill stencil buffer only. The object is already on screen, so color and depth stay untouched
 		renderer.ClearStencil();
@@ -481,7 +485,7 @@ namespace VizEngine
 		renderer.SetDepthMask(false);
 
 		// Same shader as the main pass, so the depth values match exactly and GL_LEQUAL passes.
-		// Only the matrices matter: the color it computes is masked out
+		// Only the matrices and the alpha matter: the color it computes is masked out
 		if (m_PBRMaterial)
 		{
 			auto shader = m_PBRMaterial->GetShader();
@@ -489,6 +493,7 @@ namespace VizEngine
 			shader->SetMatrix4fv("u_View", camera.GetViewMatrix());
 			shader->SetMatrix4fv("u_Projection", camera.GetProjectionMatrix());
 			shader->SetMatrix4fv("u_Model", model);
+			surface.BindAlpha(*shader);
 
 			mesh->Bind();
 			renderer.Draw(mesh->GetVertexArray(), mesh->GetIndexBuffer(), *shader);
@@ -507,6 +512,7 @@ namespace VizEngine
 		m_OutlineShader->SetMatrix4fv("u_View", camera.GetViewMatrix());
 		m_OutlineShader->SetMatrix4fv("u_Projection", camera.GetProjectionMatrix());
 		m_OutlineShader->SetVec4("u_OutlineColor", m_OutlineColor);
+		surface.BindAlpha(*m_OutlineShader);
 
 		glm::mat4 scaledModel = glm::scale(model, glm::vec3(m_OutlineScale));
 		m_OutlineShader->SetMatrix4fv("u_Model", scaledModel);
@@ -515,6 +521,7 @@ namespace VizEngine
 		renderer.Draw(mesh->GetVertexArray(), mesh->GetIndexBuffer(), *m_OutlineShader);
 
 		// Restore state
+		renderer.DisableFaceCulling();
 		renderer.DisableBlending();
 		renderer.SetDepthMask(true);
 		renderer.SetStencilMask(0xFF);

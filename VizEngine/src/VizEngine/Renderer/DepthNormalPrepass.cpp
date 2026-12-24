@@ -91,7 +91,7 @@ namespace VizEngine
 		for (auto [entity, transform, object] :
 			scene.GetRegistry().view<Transform, MeshRenderer>(entt::exclude<Instances, Disabled>).each())
 		{
-			if (!object.MeshPtr || object.Surface.BaseColor.a < 1.0f) continue;
+			if (!object.MeshPtr || object.Surface.IsTransparent()) continue;
 
 			const glm::mat4 model = transform.GetModelMatrix();
 			m_Shader->SetMatrix4fv("u_Model", model);
@@ -101,9 +101,14 @@ namespace VizEngine
 			if (object.Surface.NormalTexture)
 				object.Surface.NormalTexture->Bind(TextureSlots::Normal);
 
+			// The main pass draws the same fragments and faces (Chapter 52b)
+			object.Surface.BindAlpha(*m_Shader);
+			object.Surface.DoubleSided ? renderer.DisableFaceCulling() : renderer.EnableFaceCulling();
+
 			object.MeshPtr->Bind();
 			renderer.Draw(object.MeshPtr->GetVertexArray(), object.MeshPtr->GetIndexBuffer(), *m_Shader);
 		}
+		renderer.DisableFaceCulling();
 
 		if (drawInstanced)
 		{

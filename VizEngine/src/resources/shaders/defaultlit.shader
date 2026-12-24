@@ -4,7 +4,7 @@
 // Match existing Mesh vertex layout (see Mesh.cpp)
 layout(location = 0) in vec4 aPos;       // Position (vec4)
 layout(location = 1) in vec3 aNormal;    // Normal (vec3)
-layout(location = 2) in vec4 aColor;     // Color (vec4) - unused in PBR but must be declared
+layout(location = 2) in vec4 aColor;     // Color (vec4) - tints the albedo (Chapter 52b)
 layout(location = 3) in vec2 aTexCoords; // TexCoords (vec2)
 layout(location = 4) in vec3 aTangent;   // Tangent (vec3) - Chapter 34: Normal Mapping
 layout(location = 5) in vec3 aBitangent; // Bitangent (vec3) - Chapter 34: Normal Mapping
@@ -12,6 +12,7 @@ layout(location = 5) in vec3 aBitangent; // Bitangent (vec3) - Chapter 34: Norma
 out vec3 v_WorldPos;
 out vec3 v_Normal;
 out vec2 v_TexCoords;
+out vec3 v_Color;
 out vec4 v_FragPosLightSpace;  // Position in light space for shadow mapping
 out mat3 v_TBN;                // Tangent-Bitangent-Normal matrix (Chapter 34)
 
@@ -35,6 +36,7 @@ void main()
 
     // Pass through texture coordinates
     v_TexCoords = aTexCoords;
+    v_Color = aColor.rgb;
 
     // Transform position to light space for shadow mapping
     v_FragPosLightSpace = u_LightSpaceMatrix * worldPos;
@@ -58,6 +60,7 @@ out vec4 FragColor;
 in vec3 v_WorldPos;
 in vec3 v_Normal;
 in vec2 v_TexCoords;
+in vec3 v_Color;
 in vec4 v_FragPosLightSpace;
 in mat3 v_TBN;  // Tangent-Bitangent-Normal matrix (Chapter 34)
 
@@ -68,14 +71,12 @@ uniform vec3 u_Albedo;           // Base color (or tint if using texture)
 uniform float u_Metallic;        // 0 = dielectric, 1 = metal
 uniform float u_Roughness;       // 0 = smooth, 1 = rough
 uniform float u_AO;              // Ambient occlusion
-uniform float u_Alpha;           // Opacity (Chapter 33: Blending)
 
 // Every sampler gets its own fixed texture unit (same numbers as TextureSlots in Commons.h).
 // Without this they all default to unit 0, and a samplerCube and a sampler2D on one unit is a GL error at draw time.
 
-// Albedo/Base color texture
-layout(binding = 0) uniform sampler2D u_AlbedoTexture;
-uniform bool u_UseAlbedoTexture;
+// Albedo/Base color texture, opacity and cutoff (Chapter 52b)
+#include "alpha_test.glsl"
 
 // Normal map (Chapter 34: Normal Mapping)
 layout(binding = 1) uniform sampler2D u_NormalTexture;
@@ -100,6 +101,8 @@ uniform vec3 u_EmissiveFactor;   // Linear, can be brighter than 1
 // ============================================================================
 void main()
 {
+    float alpha = TestAlpha(v_TexCoords);
+
     // Normalize interpolated vectors
     vec3 N = normalize(v_Normal);
 
@@ -111,13 +114,17 @@ void main()
         N = normalize(v_TBN * normalMap);    // Transform to world space via TBN
     }
 
+    // The normal points away from the front. Seen from behind, it has to point the other way (Chapter 52b)
+    if (!gl_FrontFacing)
+        N = -N;
+
     // Get albedo from texture or uniform
-    vec3 albedo = u_Albedo;
+    vec3 albedo = u_Albedo * v_Color;
     if (u_UseAlbedoTexture)
     {
-        vec4 texColor = texture(u_AlbedoTexture, v_TexCoords);
+        vec3 texColor = texture(u_AlbedoTexture, v_TexCoords).rgb;
         // sRGB decode: colour textures are stored gamma-encoded and uploaded as GL_RGBA8, and the tone-mapping pass gamma-encodes again
-        albedo = pow(texColor.rgb, vec3(2.2)) * u_Albedo;
+        albedo *= pow(texColor, vec3(2.2));
     }
     
     // Metallic-roughness: glTF packs roughness in G and metalness in B, each a multiplier on the scalar factor
@@ -156,6 +163,6 @@ void main()
 
     // Output raw linear HDR values (no tone mapping, no gamma correction)
     // These will be processed by the tone mapping shader
-    // Alpha from u_Alpha uniform (Chapter 33: Blending & Transparency)
-    FragColor = vec4(color, u_Alpha);
+    // Alpha only matters while blending is on (Chapter 33: Blending & Transparency)
+    FragColor = vec4(color, alpha);
 }

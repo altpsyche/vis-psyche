@@ -106,6 +106,11 @@ namespace VizEngine
 			glm::mat4 model = transform.GetModelMatrix();
 			m_ShadowDepthShader->SetMatrix4fv("u_Model", model);
 
+			// Depth is all or nothing, so a blended surface casts a shadow from half opacity on (Chapter 52b)
+			object.Surface.BindAlpha(*m_ShadowDepthShader);
+			if (object.Surface.IsTransparent())
+				m_ShadowDepthShader->SetFloat("u_AlphaCutoff", 0.5f);
+
 			object.MeshPtr->Bind();
 			renderer.Draw(object.MeshPtr->GetVertexArray(), object.MeshPtr->GetIndexBuffer(), *m_ShadowDepthShader);
 		}

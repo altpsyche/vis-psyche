@@ -186,9 +186,10 @@ namespace VizEngine
 		for (auto [entity, transform, object] :
 			data.ScenePtr->GetRegistry().view<Transform, MeshRenderer>(entt::exclude<Instances, Disabled>).each())
 		{
-			if (object.MeshPtr && object.Surface.BaseColor.a >= 1.0f)
+			if (object.MeshPtr && !object.Surface.IsTransparent())
 				RenderSingleObject(transform, object, data);
 		}
+		data.RendererPtr->DisableFaceCulling();  // RenderSingleObject() may leave it on (Chapter 52b)
 
 		RenderInstancedObjects(data);
 	}
@@ -221,7 +222,7 @@ namespace VizEngine
 		for (auto [entity, transform, object] :
 			registry.view<Transform, MeshRenderer>(entt::exclude<Instances, Disabled>).each())
 		{
-			if (object.MeshPtr && object.Surface.BaseColor.a < 1.0f)
+			if (object.MeshPtr && object.Surface.IsTransparent())
 				transparentObjects.push_back(entity);
 		}
 
@@ -240,7 +241,6 @@ namespace VizEngine
 			renderer.EnableBlending();
 			renderer.SetBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 			renderer.SetDepthMask(false);
-			renderer.EnableFaceCulling();  // One layer per object (Chapter 33)
 
 			for (entt::entity entity : transparentObjects)
 			{
@@ -264,9 +264,10 @@ namespace VizEngine
 		// Set PBR properties via material (uploaded during material.Bind())
 		material.SetAlbedo(glm::vec3(surface.BaseColor));
 		material.SetAlpha(surface.BaseColor.a);
+		material.SetAlphaCutoff(surface.GetCutoff());
 		material.SetMetallic(surface.Metallic);
 		material.SetRoughness(surface.Roughness);
-		material.SetAO(1.0f);
+		material.SetAO(surface.AO);
 
 		// Shared material: every map is set or cleared per object, or the previous object's map would leak onto this one
 		material.SetAlbedoTexture(surface.BaseColorTexture);
@@ -284,6 +285,9 @@ namespace VizEngine
 		glm::mat3 normalMatrix = glm::transpose(glm::inverse(glm::mat3(model)));
 		shader->SetMatrix4fv("u_Model", model);
 		shader->SetMatrix3fv("u_NormalMatrix", normalMatrix);
+
+		// Without the back faces, glass has one layer per object (Chapter 33)
+		surface.DoubleSided ? renderer.DisableFaceCulling() : renderer.EnableFaceCulling();
 
 		object.MeshPtr->Bind();
 		renderer.Draw(object.MeshPtr->GetVertexArray(), object.MeshPtr->GetIndexBuffer(), *shader);

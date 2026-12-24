@@ -330,6 +330,11 @@ public:
 		// Chapter 52: An object that is also a light
 		// =========================================================================
 		CreateLamp();
+
+		// =========================================================================
+		// Chapter 52b: Cut-out leaves in a glass vase
+		// =========================================================================
+		CreateVase();
 	}
 
 	void OnUpdate(float deltaTime) override
@@ -648,10 +653,22 @@ public:
 		{
 			uiManager.Separator();
 			uiManager.Text("Material");
+			DrawPresets(uiManager, object->Surface);
 			uiManager.ColorEdit4("Color", &object->Surface.BaseColor.x);
 			uiManager.SliderFloat("Roughness", &object->Surface.Roughness, 0.05f, 1.0f);
 			uiManager.SliderFloat("Metallic", &object->Surface.Metallic, 0.0f, 1.0f);
+			uiManager.SliderFloat("AO", &object->Surface.AO, 0.0f, 1.0f);
 			uiManager.DragFloat3("Emissive", &object->Surface.EmissiveFactor.x, 0.05f, 0.0f, 100.0f);
+
+			// How the alpha is used, and the back of the surface (Chapter 52b)
+			using AlphaMode = VizEngine::Material::AlphaMode;
+			const char* const alphaModes[] = { "Opaque", "Mask", "Blend" };
+			int alphaMode = static_cast<int>(object->Surface.Alpha);
+			if (uiManager.Combo("Alpha Mode", &alphaMode, alphaModes, 3))
+				object->Surface.Alpha = static_cast<AlphaMode>(alphaMode);
+			if (object->Surface.Alpha == AlphaMode::Mask)
+				uiManager.SliderFloat("Alpha Cutoff", &object->Surface.AlphaCutoff, 0.0f, 1.0f);
+			uiManager.Checkbox("Double-Sided", &object->Surface.DoubleSided);
 		}
 
 		if (auto* light = registry.try_get<VizEngine::PointLight>(entity))
@@ -692,6 +709,24 @@ public:
 			m_Scene.Remove(entity);
 			m_SelectedObject = entt::null;
 		}
+	}
+
+	// Copies a preset of the factory (Chapter 42) into the material of an object (Chapter 52b)
+	void DrawPresets(VizEngine::UIManager& uiManager, VizEngine::Material& surface)
+	{
+		const char* const presets[] = { "Choose...", "Gold", "Chrome", "Copper", "Plastic" };
+		int choice = 0;
+		if (!uiManager.Combo("Preset", &choice, presets, 5) || choice == 0) return;
+
+		std::shared_ptr<VizEngine::PBRMaterial> preset;
+		if (choice == 1) preset = VizEngine::MaterialFactory::CreateGold();
+		if (choice == 2) preset = VizEngine::MaterialFactory::CreateChrome();
+		if (choice == 3) preset = VizEngine::MaterialFactory::CreateCopper();
+		if (choice == 4) preset = VizEngine::MaterialFactory::CreatePlastic();
+		if (!preset) return;
+
+		// A new material, because the old maps would change the values of the preset
+		surface = VizEngine::Material(glm::vec4(preset->GetAlbedo(), 1.0f), preset->GetMetallic(), preset->GetRoughness());
 	}
 
 	// Add, change and remove the components of the Sandbox (Chapter 51)
@@ -1244,6 +1279,35 @@ private:
 		light.Range = 8.0f;
 
 		registry.emplace<Hover>(lamp).Height = 1.5f;
+	}
+
+	// Chapter 52b: one model with both kinds of alpha. The leaves are cut out, the glass is blended
+	void CreateVase()
+	{
+		auto model = VizEngine::Model::LoadFromFile("assets/gltf-samples/Models/GlassVaseFlowers/glTF-Binary/GlassVaseFlowers.glb");
+		if (!model || model->GetMeshCount() < 2)
+		{
+			VP_ERROR("Failed to load Glass Vase model!");
+			return;
+		}
+
+		auto& registry = m_Scene.GetRegistry();
+		const glm::vec3 position(4.2f, -1.0f, -5.5f);
+		const float scale = 16.0f;
+
+		// The file places its meshes with nodes, which our loader does not read. These are their values
+		const entt::entity flowers = m_Scene.Add(model->GetMeshes()[0], "Flowers");
+		auto& flowersTransform = registry.get<VizEngine::Transform>(flowers);
+		flowersTransform.Position = position + scale * glm::vec3(0.0016f, 0.0380f, -0.0022f);
+		flowersTransform.Scale = glm::vec3(scale);
+		registry.get<VizEngine::MeshRenderer>(flowers).Surface = model->GetMaterialForMesh(0);
+
+		const entt::entity vase = m_Scene.Add(model->GetMeshes()[1], "Vase");
+		auto& vaseTransform = registry.get<VizEngine::Transform>(vase);
+		vaseTransform.Position = position;
+		vaseTransform.Rotation.x = glm::radians(90.0f);
+		vaseTransform.Scale = glm::vec3(scale);
+		registry.get<VizEngine::MeshRenderer>(vase).Surface = model->GetMaterialForMesh(1);
 	}
 
 	// Create a grid of instanced cubes

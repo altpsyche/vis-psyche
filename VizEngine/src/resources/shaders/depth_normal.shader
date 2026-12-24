@@ -52,8 +52,12 @@ in mat3 v_TBN;
 layout(binding = 1) uniform sampler2D u_NormalTexture;
 uniform bool u_UseNormalMap;
 
+#include "alpha_test.glsl"
+
 void main()
 {
+    TestAlpha(v_TexCoords);
+
     vec3 N = normalize(v_Normal);
 
     if (u_UseNormalMap)
@@ -61,6 +65,8 @@ void main()
         vec3 normalMap = texture(u_NormalTexture, v_TexCoords).rgb * 2.0 - 1.0;
         N = normalize(v_TBN * normalMap);
     }
+    if (!gl_FrontFacing)
+        N = -N;
 
     NormalOut = vec4(N, 1.0);
 }
