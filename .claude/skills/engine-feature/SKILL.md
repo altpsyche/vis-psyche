@@ -43,7 +43,9 @@ Run it and look at it. A build that passes proves little here. Check:
 2. Resize, including 1x1 and 0x0, and switching paths while the effect runs.
 3. No OpenGL errors in the log.
 4. No new warnings with `-Wall -Wextra` in a separate build folder. Known ones come from `glad.c`.
-5. The special objects: instanced cubes, glass pane, the outline of the selected object.
+5. Window sizes from about 240x180 to 4K. A constant that should follow the size of a pixel shows itself there.
+6. Each guard, offset and test in a shader: remove it in a scratch copy and look. If the picture stays the same, the reader should not have to type it.
+7. The special objects: instanced cubes, glass pane, the outline of the selected object.
 
 Record GPU times and anything surprising in `plans/chNN.md`. The chapter needs both. State what you could not test, such as Windows.
 

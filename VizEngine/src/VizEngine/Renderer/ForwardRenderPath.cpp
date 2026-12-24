@@ -3,6 +3,7 @@
 #include "ForwardRenderPath.h"
 #include "LightManager.h"
 #include "SSAOEffect.h"
+#include "SSREffect.h"
 #include "VizEngine/OpenGL/Commons.h"
 #include "VizEngine/OpenGL/Renderer.h"
 #include "VizEngine/OpenGL/Shader.h"
@@ -30,6 +31,7 @@ namespace VizEngine
 	void ForwardRenderPath::OnDetach()
 	{
 		m_AmbientOcclusion.reset();
+		m_Reflections.reset();
 		m_IsValid = false;
 		VP_CORE_INFO("ForwardRenderPath detached");
 	}
@@ -39,11 +41,12 @@ namespace VizEngine
 		if (!data.ScenePtr || !data.CameraPtr || !data.RendererPtr || !data.Material) return;
 		if (!data.TargetFramebuffer) return;
 
-		// SSAO draws into framebuffers of its own, so it comes before we bind ours (Chapter 48)
+		// SSAO and SSR draw into framebuffers of their own, so they come before we bind ours (Chapters 48, 49)
 		const bool hasPrepass = data.Prepass && data.Prepass->Valid;
-		ComputeAmbientOcclusion(data,
-			hasPrepass ? data.Prepass->DepthTexture : nullptr,
-			hasPrepass ? data.Prepass->NormalTexture : nullptr);
+		const std::shared_ptr<Texture> depth = hasPrepass ? data.Prepass->DepthTexture : nullptr;
+		const std::shared_ptr<Texture> normals = hasPrepass ? data.Prepass->NormalTexture : nullptr;
+		ComputeAmbientOcclusion(data, depth, normals);
+		ComputeReflections(data, depth, normals);
 
 		// Bind HDR framebuffer
 		data.TargetFramebuffer->Bind();
@@ -141,6 +144,11 @@ namespace VizEngine
 			shader.SetFloat("u_MaxReflectionLOD", 4.0f);
 
 		UploadAmbientOcclusion(shader);
+
+		// Chapter 49
+		shader.SetBool("u_UseSSR", m_Reflections != nullptr);
+		if (m_Reflections)
+			m_Reflections->Bind(TextureSlots::Custom2);
 	}
 
 	void ForwardRenderPath::ComputeAmbientOcclusion(const RenderPassData& data,
@@ -149,6 +157,14 @@ namespace VizEngine
 		m_AmbientOcclusion = nullptr;
 		if (data.SSAO && data.Quad && depth && normals)
 			m_AmbientOcclusion = data.SSAO->Process(*data.CameraPtr, *data.RendererPtr, *data.Quad, depth, normals);
+	}
+
+	void ForwardRenderPath::ComputeReflections(const RenderPassData& data,
+		const std::shared_ptr<Texture>& depth, const std::shared_ptr<Texture>& normals)
+	{
+		m_Reflections = nullptr;
+		if (data.SSR && data.Quad && depth && normals)
+			m_Reflections = data.SSR->Process(*data.CameraPtr, *data.RendererPtr, *data.Quad, depth, normals);
 	}
 
 	void ForwardRenderPath::UploadAmbientOcclusion(Shader& shader)
@@ -199,11 +215,12 @@ namespace VizEngine
 		auto& scene = *data.ScenePtr;
 		auto& renderer = *data.RendererPtr;
 
-		// The occlusion belongs to the opaque surface behind the glass, not to the glass (Chapter 48).
-		// This also leaves the shared shader without SSAO for whoever uses it next
+		// Occlusion and reflections belong to the opaque surface behind the glass, not to the glass
+		// (Chapters 48, 49). This also leaves the shared shader without them for whoever uses it next
 		auto shader = data.Material->GetShader();
 		shader->Bind();
 		shader->SetBool("u_UseSSAO", false);
+		shader->SetBool("u_UseSSR", false);
 
 		std::vector<size_t> transparentIndices;
 		for (size_t i = 0; i < scene.Size(); i++)

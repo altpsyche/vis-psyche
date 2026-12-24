@@ -3,6 +3,7 @@
 // Chapter 45: Uses the depth of the prepass when one ran.
 // Chapter 47: Helpers are protected, the deferred path draws some objects forward.
 // Chapter 48: Runs SSAO and passes the result to the lighting shaders.
+// Chapter 49: The same for SSR.
 
 #pragma once
 
@@ -55,6 +56,13 @@ namespace VizEngine
 		void ComputeAmbientOcclusion(const RenderPassData& data,
 			const std::shared_ptr<Texture>& depth, const std::shared_ptr<Texture>& normals);
 
+		/**
+		 * Compute the screen-space reflections of this frame (Chapter 49). Call it before UploadLighting().
+		 * Without them, surfaces reflect only the environment map.
+		 */
+		void ComputeReflections(const RenderPassData& data,
+			const std::shared_ptr<Texture>& depth, const std::shared_ptr<Texture>& normals);
+
 	private:
 		/**
 		 * Give the ambient occlusion of this frame to a shader.
@@ -62,6 +70,7 @@ namespace VizEngine
 		void UploadAmbientOcclusion(Shader& shader);
 
 		std::shared_ptr<Texture> m_AmbientOcclusion;  // This frame, may be null
+		std::shared_ptr<Texture> m_Reflections;       // The same
 
 		/**
 		 * Render opaque and instanced scene objects.

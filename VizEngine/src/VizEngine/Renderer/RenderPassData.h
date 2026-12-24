@@ -3,6 +3,7 @@
 // Chapter 44: Light data replaced with LightManager pointer (SSBO-backed).
 // Chapter 47: The textures of the target framebuffer, for paths that build framebuffers of their own.
 // Chapter 48: SSAO, which each path runs as soon as it has depth and normals.
+// Chapter 49: SSR, at the same moment.
 
 #pragma once
 
@@ -23,6 +24,7 @@ namespace VizEngine
 	class FullscreenQuad;
 	class LightManager;
 	class SSAOEffect;
+	class SSREffect;
 
 	/**
 	 * Output from the shadow mapping pass.
@@ -93,6 +95,9 @@ namespace VizEngine
 
 		// Ambient occlusion (Chapter 48). Null when it is switched off
 		SSAOEffect* SSAO = nullptr;
+
+		// Screen-space reflections (Chapter 49). Null when they are switched off
+		SSREffect* SSR = nullptr;
 
 		// Lower hemisphere fallback
 		glm::vec3 LowerHemisphereColor = glm::vec3(0.15f, 0.15f, 0.2f);

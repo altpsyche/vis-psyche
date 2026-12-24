@@ -1,5 +1,5 @@
 // Chapter 48: view-space position and normal of a pixel, for screen-space effects.
-// Included by ssao.shader and ssao_blur.shader. The includer brings the #version line.
+// Included by ssao.shader, ssao_blur.shader and ssr.shader (Chapter 49). The includer brings the #version line.
 
 layout(binding = 1) uniform sampler2D u_NormalTexture;   // World space, w = 0 for the background
 layout(binding = 12) uniform sampler2D u_DepthTexture;

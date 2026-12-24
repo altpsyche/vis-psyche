@@ -117,6 +117,7 @@ namespace VizEngine
 
 		GeometryPass(data);
 		ComputeAmbientOcclusion(data, m_DepthTexture, m_NormalTexture);  // Chapter 48
+		ComputeReflections(data, m_DepthTexture, m_NormalTexture);       // Chapter 49
 		m_LightsCulled = CullLights(data, m_DepthTexture);
 		LightingPass(data);
 

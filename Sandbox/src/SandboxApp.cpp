@@ -8,6 +8,7 @@
 #include <VizEngine/Renderer/ShadowPass.h>
 #include <VizEngine/Renderer/DepthNormalPrepass.h>
 #include <VizEngine/Renderer/SSAOEffect.h>
+#include <VizEngine/Renderer/SSREffect.h>
 #include <VizEngine/Renderer/RenderPath.h>
 
 #include <algorithm>
@@ -58,6 +59,7 @@ public:
 		auto& ground = m_Scene.Add(m_PlaneMesh, "Ground");
 		ground.ObjectTransform.Position = glm::vec3(0.0f, -1.0f, 0.0f);
 		ApplyMaterial(ground, m_Marble);
+		ground.Roughness = 0.3f;  // Polished, so that it reflects the objects (Chapter 49)
 
 		// Add a pyramid
 		auto& pyramid = m_Scene.Add(m_PyramidMesh, "Pyramid");
@@ -977,7 +979,10 @@ public:
 			const bool ssaoNeedsPrepass = m_SceneRenderer->GetEnableSSAO() && !pathHasGBuffer;
 			if (ssaoNeedsPrepass && !pathNeedsPrepass)
 				uiManager.Text("On: SSAO needs it");
-			if (((enablePrepass && !pathHasGBuffer) || pathNeedsPrepass || ssaoNeedsPrepass) && prepass && prepass->IsValid())
+			const bool ssrNeedsPrepass = m_SceneRenderer->GetEnableSSR() && m_UseIBL && !pathHasGBuffer;
+			if (ssrNeedsPrepass && !pathNeedsPrepass)
+				uiManager.Text("On: SSR needs it");
+			if (((enablePrepass && !pathHasGBuffer) || pathNeedsPrepass || ssaoNeedsPrepass || ssrNeedsPrepass) && prepass && prepass->IsValid())
 			{
 				auto normals = prepass->GetNormalTexture();
 				float aspect = static_cast<float>(normals->GetWidth()) / static_cast<float>(normals->GetHeight());
@@ -1028,6 +1033,46 @@ public:
 					320.0f, 320.0f / aspect
 				);
 				uiManager.Text("Red: open, black: occluded (one channel)");
+			}
+			uiManager.EndWindow();
+		}
+
+		// =========================================================================
+		// Screen-Space Reflections Panel (Chapter 49)
+		// =========================================================================
+		if (m_SceneRenderer && m_SceneRenderer->GetSSR())
+		{
+			auto* ssr = m_SceneRenderer->GetSSR();
+			uiManager.StartWindow("SSR");
+
+			bool enableSSR = m_SceneRenderer->GetEnableSSR();
+			if (uiManager.Checkbox("Enable SSR", &enableSSR))
+				m_SceneRenderer->SetEnableSSR(enableSSR);
+
+			int steps = ssr->GetStepCount();
+			float maxDistance = ssr->GetMaxDistance();
+			float thickness = ssr->GetThickness();
+
+			if (uiManager.SliderInt("Steps", &steps, 8, 256))
+				ssr->SetStepCount(steps);
+			if (uiManager.SliderFloat("Max Distance", &maxDistance, 1.0f, 50.0f))
+				ssr->SetMaxDistance(maxDistance);
+			if (uiManager.SliderFloat("Thickness", &thickness, 0.01f, 2.0f))
+				ssr->SetThickness(thickness);
+
+			if (!m_UseIBL)
+			{
+				uiManager.Text("Off: SSR replaces a part of the IBL");
+			}
+			else if (enableSSR && ssr->IsValid())
+			{
+				auto reflections = ssr->GetTexture();
+				float aspect = static_cast<float>(reflections->GetWidth()) / static_cast<float>(reflections->GetHeight());
+				uiManager.Image(
+					reinterpret_cast<void*>(static_cast<uintptr_t>(reflections->GetID())),
+					320.0f, 320.0f / aspect
+				);
+				uiManager.Text("What a mirror at each pixel would show");
 			}
 			uiManager.EndWindow();
 		}

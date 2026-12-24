@@ -4,6 +4,7 @@
 // Chapter 44: Light ownership moved to LightManager (SSBO-backed, no fixed light cap).
 // Chapter 45: Optional depth/normal prepass before the main render path.
 // Chapter 48: Owns the SSAO effect. The render paths run it when their depth and normals are ready.
+// Chapter 49: Owns the SSR effect too, and stores the lit scene for its next frame.
 
 #pragma once
 
@@ -17,6 +18,7 @@ namespace VizEngine
 	class ShadowPass;
 	class DepthNormalPrepass;
 	class SSAOEffect;
+	class SSREffect;
 	class PostProcessPipeline;
 	class LightManager;
 	class Scene;
@@ -35,8 +37,8 @@ namespace VizEngine
 	 * SceneRenderer orchestrates the full rendering pipeline:
 	 *   1. Shadow pass (shared)
 	 *   2. Depth/normal prepass (when the path or the application asks for it)
-	 *   3. Main render path (Forward / Forward+ / Deferred), including SSAO before the lighting
-	 *   4. Skybox
+	 *   3. Main render path (Forward / Forward+ / Deferred), including SSAO and SSR before the lighting
+	 *   4. Skybox, then store the color for the SSR of the next frame
 	 *   5. Transparent objects
 	 *   6. Stencil outlines
 	 *   7. Post-processing (Bloom -> Tone Mapping -> Color Grading)
@@ -142,6 +144,12 @@ namespace VizEngine
 		bool GetEnableSSAO() const { return m_EnableSSAO; }
 		SSAOEffect* GetSSAO() { return m_SSAO.get(); }
 
+		// Screen-space reflections (Chapter 49). They replace a part of the IBL, so they need IBL,
+		// and depth and normals like SSAO
+		void SetEnableSSR(bool enable) { m_EnableSSR = enable; }
+		bool GetEnableSSR() const { return m_EnableSSR; }
+		SSREffect* GetSSR() { return m_SSR.get(); }
+
 		// HDR state
 		std::shared_ptr<Texture> GetHDRColorTexture() const { return m_HDRColorTexture; }
 		std::shared_ptr<Framebuffer> GetHDRFramebuffer() const { return m_HDRFramebuffer; }
@@ -159,6 +167,8 @@ namespace VizEngine
 		bool m_EnableDepthPrepass = false;
 		std::unique_ptr<SSAOEffect> m_SSAO;                  // Chapter 48
 		bool m_EnableSSAO = true;
+		std::unique_ptr<SSREffect> m_SSR;                    // Chapter 49
+		bool m_EnableSSR = true;
 		std::unique_ptr<PostProcessPipeline> m_PostProcess;
 
 		RenderPathType m_CurrentPathType = RenderPathType::Forward;

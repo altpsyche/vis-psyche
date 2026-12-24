@@ -1,6 +1,7 @@
 // VizEngine/src/VizEngine/Renderer/DeferredRenderPath.h
 // Chapter 47: Deferred rendering. Materials go into a G-buffer, lighting happens in screen space.
 // Chapter 48: SSAO between the geometry pass and the lighting pass.
+// Chapter 49: SSR at the same place.
 
 #pragma once
 

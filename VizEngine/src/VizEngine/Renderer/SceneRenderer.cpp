@@ -8,6 +8,7 @@
 #include "ShadowPass.h"
 #include "DepthNormalPrepass.h"
 #include "SSAOEffect.h"
+#include "SSREffect.h"
 #include "PostProcessPipeline.h"
 #include "PBRMaterial.h"
 #include "LightManager.h"
@@ -45,6 +46,9 @@ namespace VizEngine
 
 		// Create ambient occlusion (Chapter 48)
 		m_SSAO = std::make_unique<SSAOEffect>(width, height);
+
+		// Create screen-space reflections (Chapter 49)
+		m_SSR = std::make_unique<SSREffect>(width, height);
 
 		// Create post-processing pipeline
 		m_PostProcess = std::make_unique<PostProcessPipeline>(width, height);
@@ -95,10 +99,12 @@ namespace VizEngine
 		const bool pathReady = m_ActivePath && m_ActivePath->IsValid();
 		PrepassOutput prepassOutput;
 		// A path with a G-buffer writes its own depth and normals (Chapter 47)
-		// SSAO needs depth and normals from one of the two (Chapter 48)
+		// SSAO and SSR need depth and normals from one of the two (Chapters 48, 49)
 		const bool useSSAO = m_EnableSSAO && m_SSAO && m_SSAO->IsValid();
+		const bool useIBL = m_UseIBL && m_IrradianceMap && m_PrefilteredMap && m_BRDFLut;
+		const bool useSSR = m_EnableSSR && useIBL && m_SSR && m_SSR->IsValid();
 		const bool wantsPrepass = pathReady && (m_ActivePath->NeedsDepthPrepass()
-			|| ((m_EnableDepthPrepass || useSSAO) && !m_ActivePath->ProvidesGBufferDepth()));
+			|| ((m_EnableDepthPrepass || useSSAO || useSSR) && !m_ActivePath->ProvidesGBufferDepth()));
 		if (wantsPrepass
 			&& m_DepthPrepass && m_DepthPrepass->IsValid())
 		{
@@ -125,10 +131,11 @@ namespace VizEngine
 			passData.IrradianceMap = m_IrradianceMap;
 			passData.PrefilteredMap = m_PrefilteredMap;
 			passData.BRDFLut = m_BRDFLut;
-			passData.UseIBL = m_UseIBL && m_IrradianceMap && m_PrefilteredMap && m_BRDFLut;
+			passData.UseIBL = useIBL;
 			passData.IBLIntensity = m_IBLIntensity;
 			passData.Lights = m_LightManager.get();
 			passData.SSAO = useSSAO ? m_SSAO.get() : nullptr;
+			passData.SSR = useSSR ? m_SSR.get() : nullptr;
 			passData.LowerHemisphereColor = m_LowerHemisphereColor;
 			passData.LowerHemisphereIntensity = m_LowerHemisphereIntensity;
 			std::copy(std::begin(m_ClearColor), std::end(m_ClearColor), std::begin(passData.ClearColor));
@@ -147,6 +154,13 @@ namespace VizEngine
 		{
 			m_Skybox->Render(camera);
 		}
+
+		// Keep this picture for the reflections of the next frame (Chapter 49). Glass and outlines are not
+		// in the depth buffer, so their color would stick to the surfaces behind them
+		if (useSSR && pathReady)
+			m_SSR->StoreFrame(*m_HDRColorTexture, camera);
+		else if (m_SSR)
+			m_SSR->ForgetFrame();
 
 		// =====================================================================
 		// 5. Transparent objects (same render path, blended over opaque + skybox)
@@ -253,6 +267,10 @@ namespace VizEngine
 		// Resize ambient occlusion (Chapter 48)
 		if (m_SSAO)
 			m_SSAO->OnResize(width, height);
+
+		// Resize screen-space reflections (Chapter 49)
+		if (m_SSR)
+			m_SSR->OnResize(width, height);
 
 		// Resize render path
 		if (m_ActivePath)

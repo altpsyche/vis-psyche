@@ -77,6 +77,28 @@ layout(binding = 13) uniform sampler2D u_SSAOTexture;  // Same size as the scree
 uniform bool u_UseSSAO;
 
 // ============================================================================
+// Screen-Space Reflections (Chapter 49)
+// ============================================================================
+layout(binding = 14) uniform sampler2D u_SSRTexture;  // rgb = color * a, a = confidence, blurred in the mipmaps
+uniform bool u_UseSSR;
+
+// What the screen shows in the mirror direction. Alpha 0 where the environment map must answer
+vec4 SampleScreenReflection(float roughness)
+{
+    if (!u_UseSSR)
+        return vec4(0.0);
+
+    // A rough surface spreads the reflection over an angle that grows with roughness * roughness.
+    // An angle covers more pixels on a larger screen, so the height belongs to the blur
+    vec2 size = vec2(textureSize(u_SSRTexture, 0));
+    float lod = log2(1.0 + 0.1 * size.y * roughness * roughness);
+
+    // One ray per pixel says little about a very rough surface
+    float fade = 1.0 - smoothstep(0.3, 0.6, roughness);
+    return textureLod(u_SSRTexture, gl_FragCoord.xy / size, lod) * fade;
+}
+
+// ============================================================================
 // Constants
 // ============================================================================
 const float PI = 3.14159265359;
@@ -467,7 +489,12 @@ vec3 ComputeLighting(Surface s)
         specularIBL = max(specularIBL, minReflection);
 
         // ----- Combine -----
+        // Chapter 49: where the screen has an answer, it replaces the environment map. It is light from the
+        // scene, so u_IBLIntensity does not scale it, and what the ray found needs no SSAO estimate
+        vec4 screen = SampleScreenReflection(roughness);
+        specularIBL *= 1.0 - screen.a;
         ambient = (kD_IBL * diffuseIBL + specularIBL) * ao * u_IBLIntensity;
+        ambient += screen.rgb * (F0 * envBRDF.x + envBRDF.y) * s.AO;
     }
     else
     {
