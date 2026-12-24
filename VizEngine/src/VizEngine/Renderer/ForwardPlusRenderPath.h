@@ -1,6 +1,7 @@
 // VizEngine/src/VizEngine/Renderer/ForwardPlusRenderPath.h
 // Chapter 46: Forward rendering with tile-based light culling in a compute shader.
 // Chapter 47: Culling takes any depth texture, so the deferred path can use it too.
+// Chapter 50: The debug UI draws into the window of the caller.
 
 #pragma once
 

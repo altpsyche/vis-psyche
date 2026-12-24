@@ -65,6 +65,39 @@ namespace VizEngine
 		ImGui::End();
 	}
 
+	void UIManager::SetNextWindowPlace(float x, float y, float width, float height)
+	{
+		ImGui::SetNextWindowPos(ImVec2(x, y), ImGuiCond_FirstUseEver);
+		ImGui::SetNextWindowSize(ImVec2(width, height), ImGuiCond_FirstUseEver);
+	}
+
+	void UIManager::StartOverlay(const std::string& windowName)
+	{
+		// The last argument says which point of the window is at this position: its top right corner
+		const float right = ImGui::GetIO().DisplaySize.x;
+		ImGui::SetNextWindowPos(ImVec2(right - 10.0f, 10.0f), ImGuiCond_Always, ImVec2(1.0f, 0.0f));
+		ImGui::SetNextWindowBgAlpha(0.6f);
+		ImGui::Begin(windowName.c_str(), nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs
+			| ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings);
+	}
+
+	bool UIManager::StartSection(const char* label, bool openAtFirst)
+	{
+		// Unlike CollapsingHeader(), a tree node makes its label a part of the ID of every widget inside
+		const bool open = ImGui::TreeNodeEx(label, ImGuiTreeNodeFlags_Framed
+			| (openAtFirst ? ImGuiTreeNodeFlags_DefaultOpen : ImGuiTreeNodeFlags_None));
+		// Keep room for the labels to the right of the widgets, however narrow the window is
+		if (open)
+			ImGui::PushItemWidth(-10.0f * ImGui::GetFontSize());
+		return open;
+	}
+
+	void UIManager::EndSection()
+	{
+		ImGui::PopItemWidth();
+		ImGui::TreePop();
+	}
+
 	// =========================================================================
 	// ImGui Widget Wrappers
 	// =========================================================================

@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Renderer/PostProcessPipeline.h
 // Chapter 43: Composes Bloom + Tone Mapping + Color Grading (extracted from SandboxApp).
+// Chapter 50: Can write to a part of the window only, and measures its passes.
 
 #pragma once
 
@@ -14,6 +15,16 @@ namespace VizEngine
 	class Bloom;
 	class FullscreenQuad;
 	class Renderer;
+	class GPUTimer;
+
+	/**
+	 * A part of the window, from its bottom to its top (Chapter 50).
+	 */
+	struct ScreenRegion
+	{
+		int X = 0;
+		int Width = 0;
+	};
 
 	/**
 	 * Post-processing pipeline: Bloom -> Tone Mapping -> Color Grading.
@@ -31,9 +42,12 @@ namespace VizEngine
 		 * @param renderer The renderer for state management
 		 * @param windowWidth Window width for viewport
 		 * @param windowHeight Window height for viewport
+		 * @param region The part of the window to write, or null for all of it (Chapter 50)
+		 * @param timer Measures bloom and tone mapping, may be null (Chapter 50)
 		 */
 		void Process(std::shared_ptr<Texture> hdrColorTexture, Renderer& renderer,
-		             int windowWidth, int windowHeight);
+		             int windowWidth, int windowHeight,
+		             const ScreenRegion* region = nullptr, GPUTimer* timer = nullptr);
 
 		/**
 		 * Recreate internal resources on resize.

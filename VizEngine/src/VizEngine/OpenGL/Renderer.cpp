@@ -202,4 +202,19 @@ namespace VizEngine
 	{
 		glMemoryBarrier(barriers);
 	}
+
+	// =========================================================================
+	// Chapter 50: Scissor Test
+	// =========================================================================
+
+	void Renderer::EnableScissorTest(int x, int y, int width, int height)
+	{
+		glEnable(GL_SCISSOR_TEST);
+		glScissor(x, y, width, height);
+	}
+
+	void Renderer::DisableScissorTest()
+	{
+		glDisable(GL_SCISSOR_TEST);
+	}
 }

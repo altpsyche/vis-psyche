@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Renderer/RenderPath.h
 // Chapter 43: Abstract base class for rendering strategies (Forward, Forward+, Deferred).
+// Chapter 50: OnImGuiDebug() draws into the window of the caller.
 
 #pragma once
 
@@ -88,7 +89,8 @@ namespace VizEngine
 		virtual void OnResize(int width, int height) = 0;
 
 		/**
-		 * Render path-specific debug UI (e.g., G-buffer visualization, tile heatmap).
+		 * Render path-specific debug UI (e.g., G-buffer visualization, tile heatmap)
+		 * into the current ImGui window (Chapter 50).
 		 */
 		virtual void OnImGuiDebug() {}
 

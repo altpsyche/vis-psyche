@@ -31,6 +31,7 @@ set(VIZENGINE_SOURCES
     src/VizEngine/OpenGL/CubemapUtils.cpp
     src/VizEngine/OpenGL/FullscreenQuad.cpp
     src/VizEngine/OpenGL/ShaderStorageBuffer.cpp
+    src/VizEngine/OpenGL/GPUTimer.cpp
 
     # Renderer
     src/VizEngine/Renderer/Skybox.cpp
@@ -96,6 +97,7 @@ set(VIZENGINE_HEADERS
     src/VizEngine/OpenGL/CubemapUtils.h
     src/VizEngine/OpenGL/FullscreenQuad.h
     src/VizEngine/OpenGL/ShaderStorageBuffer.h
+    src/VizEngine/OpenGL/GPUTimer.h
     
     # Renderer headers
     src/VizEngine/Renderer/Skybox.h

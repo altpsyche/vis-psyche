@@ -4,6 +4,7 @@
 // Chapter 47: The textures of the target framebuffer, for paths that build framebuffers of their own.
 // Chapter 48: SSAO, which each path runs as soon as it has depth and normals.
 // Chapter 49: SSR, at the same moment.
+// Chapter 50: A timer, so that the paths can measure their passes.
 
 #pragma once
 
@@ -25,6 +26,7 @@ namespace VizEngine
 	class LightManager;
 	class SSAOEffect;
 	class SSREffect;
+	class GPUTimer;
 
 	/**
 	 * Output from the shadow mapping pass.
@@ -98,6 +100,9 @@ namespace VizEngine
 
 		// Screen-space reflections (Chapter 49). Null when they are switched off
 		SSREffect* SSR = nullptr;
+
+		// Measures the passes (Chapter 50). May be null
+		GPUTimer* Timer = nullptr;
 
 		// Lower hemisphere fallback
 		glm::vec3 LowerHemisphereColor = glm::vec3(0.15f, 0.15f, 0.2f);

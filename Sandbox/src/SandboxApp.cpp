@@ -3,6 +3,7 @@
 #include <VizEngine.h>
 #include <VizEngine/OpenGL/Commons.h>
 #include <VizEngine/OpenGL/Texture3D.h>
+#include <VizEngine/OpenGL/GPUTimer.h>
 #include <VizEngine/Renderer/SceneRenderer.h>
 #include <VizEngine/Renderer/PostProcessPipeline.h>
 #include <VizEngine/Renderer/ShadowPass.h>
@@ -145,7 +146,7 @@ public:
 		// =========================================================================
 		// Camera
 		// =========================================================================
-		m_Camera = VizEngine::Camera(45.0f, 800.0f / 800.0f, 0.1f, 100.0f);
+		m_Camera = VizEngine::Camera(45.0f, 1280.0f / 720.0f, 0.1f, 100.0f);
 		m_Camera.SetPosition(glm::vec3(0.0f, 6.0f, -15.0f));
 		m_Camera.SetRotation(-0.3f, 0.0f);  // Look slightly down, in radians
 
@@ -163,45 +164,6 @@ public:
 			{
 				m_Scene[i].TexturePtr = m_DefaultTexture;
 			}
-		}
-
-		// =========================================================================
-		// Create Framebuffer for offscreen rendering
-		// =========================================================================
-		int fbWidth = 800;
-		int fbHeight = 800;
-
-		// Create color attachment (RGBA8)
-		m_FramebufferColor = std::make_shared<VizEngine::Texture>(
-			fbWidth, fbHeight,
-			GL_RGBA8,           // Internal format
-			GL_RGBA,            // Format
-			GL_UNSIGNED_BYTE    // Data type
-		);
-
-		// Create depth-stencil attachment (depth + stencil for outlines)
-		m_FramebufferDepth = std::make_shared<VizEngine::Texture>(
-			fbWidth, fbHeight,
-			GL_DEPTH24_STENCIL8,    // Internal format: 24-bit depth + 8-bit stencil
-			GL_DEPTH_STENCIL,       // Format
-			GL_UNSIGNED_INT_24_8    // Data type: packed 24+8
-		);
-
-		// Create framebuffer and attach textures
-		m_Framebuffer = std::make_shared<VizEngine::Framebuffer>(fbWidth, fbHeight);
-		m_Framebuffer->AttachColorTexture(m_FramebufferColor, 0);
-		m_Framebuffer->AttachDepthStencilTexture(m_FramebufferDepth);
-
-		// Verify framebuffer is complete
-		if (!m_Framebuffer->IsComplete())
-		{
-			VP_ERROR("Framebuffer is not complete!");
-			m_Framebuffer.reset();
-			m_ShowFramebufferTexture = false;
-		}
-		else
-		{
-			VP_INFO("Framebuffer created successfully: {}x{}", fbWidth, fbHeight);
 		}
 
 		// =========================================================================
@@ -322,11 +284,12 @@ public:
 		// =========================================================================
 		// Engine Stats
 		// =========================================================================
-		m_FrameCount++;
+		m_FpsFrameCount++;
 		m_FpsUpdateTimer += deltaTime;
-		if (m_FpsUpdateTimer >= 0.5f)  // Update every 0.5 seconds
+		if (m_FpsUpdateTimer >= 0.5f)  // Average of 0.5 seconds, as in GPUTimer (Chapter 50)
 		{
-			m_CurrentFPS = 1.0f / deltaTime;
+			m_CurrentFPS = m_FpsFrameCount / m_FpsUpdateTimer;
+			m_FpsFrameCount = 0;
 			m_FpsUpdateTimer = 0.0f;
 		}
 
@@ -415,174 +378,117 @@ public:
 		{
 			m_SceneRenderer->Render(m_Scene, m_Camera, renderer);
 		}
-
-		// =========================================================================
-		// Offscreen Preview Framebuffer (F2)
-		// =========================================================================
-		if (m_Framebuffer && m_ShowFramebufferTexture && m_PBRMaterial)
-		{
-			float windowAspect = static_cast<float>(m_WindowWidth) / static_cast<float>(m_WindowHeight);
-			m_Camera.SetAspectRatio(1.0f);
-
-			m_Framebuffer->Bind();
-			renderer.SetViewport(0, 0, m_Framebuffer->GetWidth(), m_Framebuffer->GetHeight());
-			renderer.Clear(m_ClearColor);
-
-			// Set per-frame uniforms directly on shader (post-processing clobbers texture state)
-			auto shader = m_PBRMaterial->GetShader();
-			shader->Bind();
-			shader->SetMatrix4fv("u_View", m_Camera.GetViewMatrix());
-			shader->SetMatrix4fv("u_Projection", m_Camera.GetProjectionMatrix());
-			shader->SetFloat("u_IBLIntensity", m_UseIBL ? m_IBLIntensity : 0.0f);
-
-			auto drawObjects = [&](bool transparent)
-			{
-				for (auto& obj : m_Scene)
-				{
-					if (!obj.Active || !obj.MeshPtr) continue;
-					if (obj.InstanceCount > 0) continue; // Instanced objects use a different shader
-					if ((obj.Color.a < 1.0f) != transparent) continue;
-
-					// Set PBR properties + rebind textures via material
-					m_PBRMaterial->SetAlbedo(glm::vec3(obj.Color));
-					m_PBRMaterial->SetAlpha(obj.Color.a);
-					m_PBRMaterial->SetMetallic(obj.Metallic);
-					m_PBRMaterial->SetRoughness(obj.Roughness);
-					m_PBRMaterial->SetAO(1.0f);
-
-					if (obj.TexturePtr)
-						m_PBRMaterial->SetAlbedoTexture(obj.TexturePtr);
-					else
-						m_PBRMaterial->SetAlbedoTexture(nullptr);
-
-					m_PBRMaterial->SetNormalTexture(obj.NormalTexturePtr);
-					m_PBRMaterial->SetMetallicRoughnessTexture(obj.MetallicRoughnessTexturePtr);
-					m_PBRMaterial->SetAOTexture(obj.OcclusionTexturePtr);
-					m_PBRMaterial->SetEmissiveTexture(obj.EmissiveTexturePtr);
-					m_PBRMaterial->SetEmissiveFactor(obj.EmissiveFactor);
-
-					m_PBRMaterial->Bind();
-
-					glm::mat4 model = obj.ObjectTransform.GetModelMatrix();
-					glm::mat3 normalMatrix = glm::transpose(glm::inverse(glm::mat3(model)));
-					shader->SetMatrix4fv("u_Model", model);
-					shader->SetMatrix3fv("u_NormalMatrix", normalMatrix);
-
-					obj.MeshPtr->Bind();
-					renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *shader);
-				}
-			};
-
-			// Same order as SceneRenderer: opaque, skybox, transparent (not sorted, this is only a preview)
-			drawObjects(false);
-
-			if (m_ShowSkybox && m_Skybox)
-				m_Skybox->Render(m_Camera);
-
-			renderer.EnableBlending();
-			renderer.SetBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-			renderer.SetDepthMask(false);
-			renderer.EnableFaceCulling();
-			drawObjects(true);
-			renderer.DisableFaceCulling();
-			renderer.SetDepthMask(true);
-			renderer.DisableBlending();
-
-			m_Framebuffer->Unbind();
-
-			m_Camera.SetAspectRatio(windowAspect);
-			renderer.SetViewport(0, 0, m_WindowWidth, m_WindowHeight);
-		}
 	}
 
 	void OnImGuiRender() override
 	{
-		auto& engine = VizEngine::Engine::Get();
-		auto& uiManager = engine.GetUIManager();
-		auto* postProcess = m_SceneRenderer ? m_SceneRenderer->GetPostProcess() : nullptr;
+		if (!m_SceneRenderer) return;
+		auto& uiManager = VizEngine::Engine::Get().GetUIManager();
 
-		// =========================================================================
-		// Engine Stats Panel (toggle with F1)
-		// =========================================================================
+		// One window with a section for each topic (Chapter 50)
+		auto section = [&](const char* label, void (Sandbox::*draw)(VizEngine::UIManager&), bool openAtFirst = false)
+		{
+			if (uiManager.StartSection(label, openAtFirst))
+			{
+				(this->*draw)(uiManager);
+				uiManager.EndSection();
+			}
+		};
+
+		uiManager.SetNextWindowPlace(10.0f, 10.0f, 340.0f, 700.0f);
+		uiManager.StartWindow("Settings");
+		uiManager.Text("F1 stats, F2 compare, F3 debug views");
+		section("Render Path", &Sandbox::DrawRenderPath, true);
+		section("Scene Objects", &Sandbox::DrawSceneObjects);
+		section("Lighting", &Sandbox::DrawLighting);
+		section("Scene Controls", &Sandbox::DrawSceneControls);
+		section("Skybox", &Sandbox::DrawSkybox);
+		section("IBL", &Sandbox::DrawIBL);
+		section("HDR & Tone Mapping", &Sandbox::DrawToneMapping);
+		section("Post-Processing", &Sandbox::DrawPostProcessing);
+		section("OpenGL Essentials", &Sandbox::DrawOpenGLEssentials);
+		section("Depth Prepass", &Sandbox::DrawDepthPrepass);
+		section("SSAO", &Sandbox::DrawSSAO);
+		section("SSR", &Sandbox::DrawSSR);
+		uiManager.EndWindow();
+
+		if (m_ShowDebugViews)
+		{
+			uiManager.SetNextWindowPlace(360.0f, 10.0f, 370.0f, 700.0f);
+			uiManager.StartWindow("Debug Views");
+			DrawDebugViews(uiManager);
+			uiManager.EndWindow();
+		}
+
 		if (m_ShowEngineStats)
 		{
-			uiManager.StartWindow("Engine Stats");
-
-			uiManager.Text("FPS: %.1f", m_CurrentFPS);
-			uiManager.Text("Delta: %.2f ms", engine.GetDeltaTime() * 1000.0f);
-			uiManager.Text("Frame: %llu", static_cast<unsigned long long>(m_FrameCount));
-			uiManager.Separator();
-			uiManager.Text("Window: %d x %d", m_WindowWidth, m_WindowHeight);
-			uiManager.Text("Render Path: %s", m_SceneRenderer ? m_SceneRenderer->GetRenderPathName() : "None");
-			uiManager.Separator();
-			uiManager.Text("Press F1 to toggle");
-
+			uiManager.StartOverlay("Stats");
+			DrawStats(uiManager);
 			uiManager.EndWindow();
 		}
+	}
 
-		// =========================================================================
-		// Framebuffer Texture Preview (toggle with F2)
-		// =========================================================================
-		if (m_ShowFramebufferTexture)
+	// Frame rate, and the GPU time of each pass (Chapter 50)
+	void DrawStats(VizEngine::UIManager& uiManager)
+	{
+		uiManager.Text("%.0f FPS, %d x %d", m_CurrentFPS, m_WindowWidth, m_WindowHeight);
+		uiManager.Separator();
+
+		const auto* timer = m_SceneRenderer->GetTimer();
+		const auto* compareTimer = m_SceneRenderer->GetCompareTimer();  // Null without a comparison
+
+		auto row = [&](const char* name, float time, float compareTime)
 		{
-			uiManager.StartFixedWindow("Offscreen Render", 360.0f, 420.0f);
-
-			if (m_FramebufferColor && m_Framebuffer)
-			{
-				// Image() takes the texture ID and the display size
-				unsigned int texID = m_FramebufferColor->GetID();
-
-				// Display at fixed size (framebuffer is 800x800, preview is 320x320)
-				float displaySize = 320.0f;
-				uiManager.Image(
-					reinterpret_cast<void*>(static_cast<uintptr_t>(texID)),
-					displaySize,
-					displaySize  // 1:1 aspect for square framebuffer
-				);
-
-				uiManager.Separator();
-				uiManager.Text("Framebuffer: %dx%d", m_Framebuffer->GetWidth(), m_Framebuffer->GetHeight());
-			}
-
-			uiManager.Checkbox("Show Preview", &m_ShowFramebufferTexture);
-			uiManager.EndWindow();
-		}
-
-		// =========================================================================
-		// Shadow Map Preview (toggle with F3)
-		// =========================================================================
-		if (m_ShowShadowMap && m_SceneRenderer)
-		{
-			uiManager.StartFixedWindow("Shadow Map Debug", 360.0f, 420.0f);
-
-			auto* shadowPass = m_SceneRenderer->GetShadowPass();
-			if (shadowPass && shadowPass->IsValid())
-			{
-				unsigned int shadowTexID = shadowPass->GetShadowMap()->GetID();
-				float displaySize = 320.0f;
-				uiManager.Image(
-					reinterpret_cast<void*>(static_cast<uintptr_t>(shadowTexID)),
-					displaySize,
-					displaySize
-				);
-
-				uiManager.Separator();
-				uiManager.Text("Shadow Map: %dx%d", shadowPass->GetResolution(), shadowPass->GetResolution());
-			}
+			if (compareTimer)
+				uiManager.Text("%-13s %8.3f %8.3f", name, time, compareTime);
 			else
-			{
-				uiManager.Text("Shadow map not available");
-			}
-			uiManager.Checkbox("Show Shadow Map", &m_ShowShadowMap);
+				uiManager.Text("%-13s %8.3f", name, time);
+		};
 
-			uiManager.EndWindow();
+		if (compareTimer)
+			uiManager.Text("%-13s %8s %8s", "GPU ms", m_SceneRenderer->GetRenderPathName(), m_SceneRenderer->GetComparePathName());
+		else
+			uiManager.Text("%-13s %8s", "GPU ms", m_SceneRenderer->GetRenderPathName());
+
+		// The names that the engine gives to its passes, in the order of a frame
+		for (const char* name : { "Shadow", "Prepass", "G-buffer", "Light culling", "SSAO", "SSR", "Lighting",
+			"Sky", "Transparent", "Outline", "Bloom", "Tone mapping" })
+		{
+			row(name, timer->GetMilliseconds(name), compareTimer ? compareTimer->GetMilliseconds(name) : 0.0f);
 		}
+		uiManager.Separator();
+		row("Total", timer->GetTotalMilliseconds(), compareTimer ? compareTimer->GetTotalMilliseconds() : 0.0f);
+	}
 
-		// =========================================================================
-		// Scene Objects Panel
-		// =========================================================================
-		uiManager.StartWindow("Scene Objects");
+	// The textures between the passes (Chapter 50). With a comparison they belong to side A
+	void DrawDebugViews(VizEngine::UIManager& uiManager)
+	{
+		auto show = [&](const char* label, const std::shared_ptr<VizEngine::Texture>& texture)
+		{
+			if (!texture || !uiManager.StartSection(label)) return;
 
+			const float width = 320.0f;
+			uiManager.Image(reinterpret_cast<void*>(static_cast<uintptr_t>(texture->GetID())),
+				width, width * texture->GetHeight() / texture->GetWidth());
+			uiManager.Text("%d x %d", texture->GetWidth(), texture->GetHeight());
+			uiManager.EndSection();
+		};
+
+		show("Shadow map", m_SceneRenderer->GetShadowPass()->GetShadowMap());
+		// Negative components show black. Deferred has its own normals, see below
+		if (m_SceneRenderer->GetRenderPathType() != VizEngine::RenderPathType::Deferred)
+			show("World normals", m_SceneRenderer->GetDepthPrepass()->GetNormalTexture());
+		if (m_SceneRenderer->GetEnableSSAO())
+			show("SSAO (red: open, black: occluded)", m_SceneRenderer->GetSSAO()->GetTexture());
+		if (m_SceneRenderer->GetEnableSSR() && m_UseIBL)
+			show("SSR (what a mirror would show)", m_SceneRenderer->GetSSR()->GetTexture());
+
+		// Tiles, heatmap and G-buffer
+		m_SceneRenderer->OnImGuiDebug();
+	}
+
+	void DrawSceneObjects(VizEngine::UIManager& uiManager)
+	{
 		uiManager.Text("Objects (%zu)", m_Scene.Size());
 		uiManager.Separator();
 
@@ -674,14 +580,10 @@ public:
 			newObj.Metallic = 0.5f;
 			newObj.Roughness = 0.3f;
 		}
+	}
 
-		uiManager.EndWindow();
-
-		// =========================================================================
-		// Lighting Panel
-		// =========================================================================
-		uiManager.StartWindow("Lighting");
-
+	void DrawLighting(VizEngine::UIManager& uiManager)
+	{
 		uiManager.Text("Directional Light");
 		if (uiManager.DragFloat3("Direction", &m_Light.Direction.x, 0.01f, -1.0f, 1.0f))
 			m_SceneRenderer->SetDirectionalLight(m_Light);
@@ -738,13 +640,10 @@ public:
 		smallLightsChanged |= uiManager.SliderFloat("Small Light Range", &m_SmallLightRange, 0.5f, 10.0f);
 		if (smallLightsChanged)
 			rebuildPointLights();
-		uiManager.EndWindow();
+	}
 
-		// =========================================================================
-		// Scene Controls Panel
-		// =========================================================================
-		uiManager.StartWindow("Scene Controls");
-
+	void DrawSceneControls(VizEngine::UIManager& uiManager)
+	{
 		uiManager.Text("Background");
 		uiManager.ColorEdit4("Clear Color", m_ClearColor);
 		uiManager.Separator();
@@ -759,13 +658,10 @@ public:
 		{
 			m_Camera.SetPosition(camPos);
 		}
+	}
 
-		uiManager.EndWindow();
-
-		// =========================================================================
-		// Skybox Panel (toggle skybox with F4)
-		// =========================================================================
-		uiManager.StartWindow("Skybox");
+	void DrawSkybox(VizEngine::UIManager& uiManager)
+	{
 		uiManager.Checkbox("Show Skybox", &m_ShowSkybox);
 
 		if (m_SkyboxCubemap)
@@ -776,13 +672,10 @@ public:
 		{
 			uiManager.Text("Cubemap: Not loaded");
 		}
+	}
 
-		uiManager.EndWindow();
-
-		// =========================================================================
-		// IBL Panel
-		// =========================================================================
-		uiManager.StartWindow("IBL");
+	void DrawIBL(VizEngine::UIManager& uiManager)
+	{
 		uiManager.Checkbox("Use IBL", &m_UseIBL);
 		uiManager.SliderFloat("IBL Intensity", &m_IBLIntensity, 0.0f, 2.0f);
 
@@ -801,14 +694,11 @@ public:
 		uiManager.Text("Lower Hemisphere");
 		uiManager.ColorEdit3("Ground Color", &m_LowerHemisphereColor.x);
 		uiManager.SliderFloat("Ground Intensity", &m_LowerHemisphereIntensity, 0.0f, 1.0f);
+	}
 
-		uiManager.EndWindow();
-
-		// =========================================================================
-		// HDR & Tone Mapping Panel
-		// =========================================================================
-		uiManager.StartWindow("HDR & Tone Mapping");
-
+	void DrawToneMapping(VizEngine::UIManager& uiManager)
+	{
+		auto* postProcess = m_SceneRenderer->GetPostProcess();
 		if (postProcess)
 		{
 			int toneMode = postProcess->GetToneMappingMode();
@@ -851,14 +741,11 @@ public:
 					(hdrFB->GetWidth() * hdrFB->GetHeight() * 6) / (1024.0f * 1024.0f));
 			}
 		}
+	}
 
-		uiManager.EndWindow();
-
-		// =========================================================================
-		// Post-Processing Panel
-		// =========================================================================
-		uiManager.StartWindow("Post-Processing");
-
+	void DrawPostProcessing(VizEngine::UIManager& uiManager)
+	{
+		auto* postProcess = m_SceneRenderer->GetPostProcess();
 		if (postProcess)
 		{
 			if (uiManager.CollapsingHeader("Bloom"))
@@ -903,14 +790,10 @@ public:
 					postProcess->SetBrightness(brightness);
 			}
 		}
+	}
 
-		uiManager.EndWindow();
-
-		// =========================================================================
-		// OpenGL Essentials Panel
-		// =========================================================================
-		uiManager.StartWindow("OpenGL Essentials");
-
+	void DrawOpenGLEssentials(VizEngine::UIManager& uiManager)
+	{
 		if (uiManager.CollapsingHeader("Stencil Outlines (Ch 32)"))
 		{
 			uiManager.Checkbox("Enable Outlines", &m_EnableOutlines);
@@ -956,141 +839,100 @@ public:
 				uiManager.Text("Drawn in 1 draw call");
 			}
 		}
+	}
 
-		uiManager.EndWindow();
+	void DrawDepthPrepass(VizEngine::UIManager& uiManager)
+	{
+		bool enablePrepass = m_SceneRenderer->GetEnableDepthPrepass();
+		if (uiManager.Checkbox("Enable Depth Prepass", &enablePrepass))
+			m_SceneRenderer->SetEnableDepthPrepass(enablePrepass);
 
-		// =========================================================================
-		// Depth & Normal Prepass Panel (Chapter 45)
-		// =========================================================================
-		if (m_SceneRenderer)
-		{
-			uiManager.StartWindow("Depth Prepass");
-			bool enablePrepass = m_SceneRenderer->GetEnableDepthPrepass();
-			if (uiManager.Checkbox("Enable Depth Prepass", &enablePrepass))
-				m_SceneRenderer->SetEnableDepthPrepass(enablePrepass);
+		const auto path = m_SceneRenderer->GetRenderPathType();
+		if (path == VizEngine::RenderPathType::ForwardPlus)
+			uiManager.Text("Always on: Forward+ needs it");
+		else if (path == VizEngine::RenderPathType::Deferred)
+			uiManager.Text("Not used: Deferred has a G-buffer");
+		else if (m_SceneRenderer->GetEnableSSAO() || (m_SceneRenderer->GetEnableSSR() && m_UseIBL))
+			uiManager.Text("On: SSAO or SSR needs it");
+	}
 
-			auto* prepass = m_SceneRenderer->GetDepthPrepass();
-			const bool pathNeedsPrepass = m_SceneRenderer->GetRenderPathType() == VizEngine::RenderPathType::ForwardPlus;
-			if (pathNeedsPrepass)
-				uiManager.Text("Always on: Forward+ needs it");
-			const bool pathHasGBuffer = m_SceneRenderer->GetRenderPathType() == VizEngine::RenderPathType::Deferred;
-			if (pathHasGBuffer)
-				uiManager.Text("Not used: Deferred has a G-buffer");
-			const bool ssaoNeedsPrepass = m_SceneRenderer->GetEnableSSAO() && !pathHasGBuffer;
-			if (ssaoNeedsPrepass && !pathNeedsPrepass)
-				uiManager.Text("On: SSAO needs it");
-			const bool ssrNeedsPrepass = m_SceneRenderer->GetEnableSSR() && m_UseIBL && !pathHasGBuffer;
-			if (ssrNeedsPrepass && !pathNeedsPrepass)
-				uiManager.Text("On: SSR needs it");
-			if (((enablePrepass && !pathHasGBuffer) || pathNeedsPrepass || ssaoNeedsPrepass || ssrNeedsPrepass) && prepass && prepass->IsValid())
-			{
-				auto normals = prepass->GetNormalTexture();
-				float aspect = static_cast<float>(normals->GetWidth()) / static_cast<float>(normals->GetHeight());
-				uiManager.Image(
-					reinterpret_cast<void*>(static_cast<uintptr_t>(normals->GetID())),
-					320.0f, 320.0f / aspect
-				);
-				uiManager.Text("World normals (negative components show black)");
-			}
-			uiManager.EndWindow();
-		}
+	void DrawSSAO(VizEngine::UIManager& uiManager)
+	{
+		auto* ssao = m_SceneRenderer->GetSSAO();
 
-		// =========================================================================
-		// Ambient Occlusion Panel (Chapter 48)
-		// =========================================================================
-		if (m_SceneRenderer && m_SceneRenderer->GetSSAO())
-		{
-			auto* ssao = m_SceneRenderer->GetSSAO();
-			uiManager.StartWindow("SSAO");
+		bool enableSSAO = m_SceneRenderer->GetEnableSSAO();
+		if (uiManager.Checkbox("Enable SSAO", &enableSSAO))
+			m_SceneRenderer->SetEnableSSAO(enableSSAO);
 
-			bool enableSSAO = m_SceneRenderer->GetEnableSSAO();
-			if (uiManager.Checkbox("Enable SSAO", &enableSSAO))
-				m_SceneRenderer->SetEnableSSAO(enableSSAO);
+		float radius = ssao->GetRadius();
+		float bias = ssao->GetBias();
+		float power = ssao->GetPower();
+		int samples = ssao->GetSampleCount();
+		bool blur = ssao->GetEnableBlur();
 
-			float radius = ssao->GetRadius();
-			float bias = ssao->GetBias();
-			float power = ssao->GetPower();
-			int samples = ssao->GetSampleCount();
-			bool blur = ssao->GetEnableBlur();
+		if (uiManager.SliderFloat("Radius", &radius, 0.1f, 5.0f))
+			ssao->SetRadius(radius);
+		if (uiManager.SliderFloat("Bias", &bias, 0.0f, 0.2f))
+			ssao->SetBias(bias);
+		if (uiManager.SliderFloat("Power", &power, 0.5f, 4.0f))
+			ssao->SetPower(power);
+		if (uiManager.SliderInt("Samples", &samples, 1, VizEngine::SSAOEffect::MaxSamples))
+			ssao->SetSampleCount(samples);
+		if (uiManager.Checkbox("Blur", &blur))
+			ssao->SetEnableBlur(blur);
+	}
 
-			if (uiManager.SliderFloat("Radius", &radius, 0.1f, 5.0f))
-				ssao->SetRadius(radius);
-			if (uiManager.SliderFloat("Bias", &bias, 0.0f, 0.2f))
-				ssao->SetBias(bias);
-			if (uiManager.SliderFloat("Power", &power, 0.5f, 4.0f))
-				ssao->SetPower(power);
-			if (uiManager.SliderInt("Samples", &samples, 1, VizEngine::SSAOEffect::MaxSamples))
-				ssao->SetSampleCount(samples);
-			if (uiManager.Checkbox("Blur", &blur))
-				ssao->SetEnableBlur(blur);
+	void DrawSSR(VizEngine::UIManager& uiManager)
+	{
+		auto* ssr = m_SceneRenderer->GetSSR();
 
-			if (enableSSAO && ssao->IsValid())
-			{
-				auto occlusion = ssao->GetTexture();
-				float aspect = static_cast<float>(occlusion->GetWidth()) / static_cast<float>(occlusion->GetHeight());
-				uiManager.Image(
-					reinterpret_cast<void*>(static_cast<uintptr_t>(occlusion->GetID())),
-					320.0f, 320.0f / aspect
-				);
-				uiManager.Text("Red: open, black: occluded (one channel)");
-			}
-			uiManager.EndWindow();
-		}
+		bool enableSSR = m_SceneRenderer->GetEnableSSR();
+		if (uiManager.Checkbox("Enable SSR", &enableSSR))
+			m_SceneRenderer->SetEnableSSR(enableSSR);
+		if (!m_UseIBL)
+			uiManager.Text("Off: SSR replaces a part of the IBL");
 
-		// =========================================================================
-		// Screen-Space Reflections Panel (Chapter 49)
-		// =========================================================================
-		if (m_SceneRenderer && m_SceneRenderer->GetSSR())
-		{
-			auto* ssr = m_SceneRenderer->GetSSR();
-			uiManager.StartWindow("SSR");
+		int steps = ssr->GetStepCount();
+		float maxDistance = ssr->GetMaxDistance();
+		float thickness = ssr->GetThickness();
 
-			bool enableSSR = m_SceneRenderer->GetEnableSSR();
-			if (uiManager.Checkbox("Enable SSR", &enableSSR))
-				m_SceneRenderer->SetEnableSSR(enableSSR);
+		if (uiManager.SliderInt("Steps", &steps, 8, 256))
+			ssr->SetStepCount(steps);
+		if (uiManager.SliderFloat("Max Distance", &maxDistance, 1.0f, 50.0f))
+			ssr->SetMaxDistance(maxDistance);
+		if (uiManager.SliderFloat("Thickness", &thickness, 0.01f, 2.0f))
+			ssr->SetThickness(thickness);
+	}
 
-			int steps = ssr->GetStepCount();
-			float maxDistance = ssr->GetMaxDistance();
-			float thickness = ssr->GetThickness();
+	// Path selection (Chapter 46) and comparison (Chapter 50)
+	void DrawRenderPath(VizEngine::UIManager& uiManager)
+	{
+		const char* const paths[] = { "Forward", "Forward+", "Deferred" };
+		int path = static_cast<int>(m_SceneRenderer->GetRenderPathType());
+		if (uiManager.Combo("Path", &path, paths, 3))
+			m_SceneRenderer->SetRenderPath(static_cast<VizEngine::RenderPathType>(path));
 
-			if (uiManager.SliderInt("Steps", &steps, 8, 256))
-				ssr->SetStepCount(steps);
-			if (uiManager.SliderFloat("Max Distance", &maxDistance, 1.0f, 50.0f))
-				ssr->SetMaxDistance(maxDistance);
-			if (uiManager.SliderFloat("Thickness", &thickness, 0.01f, 2.0f))
-				ssr->SetThickness(thickness);
+		bool compare = m_SceneRenderer->GetEnableComparison();
+		if (uiManager.Checkbox("Compare", &compare))
+			m_SceneRenderer->SetEnableComparison(compare);
+		if (!compare) return;
 
-			if (!m_UseIBL)
-			{
-				uiManager.Text("Off: SSR replaces a part of the IBL");
-			}
-			else if (enableSSR && ssr->IsValid())
-			{
-				auto reflections = ssr->GetTexture();
-				float aspect = static_cast<float>(reflections->GetWidth()) / static_cast<float>(reflections->GetHeight());
-				uiManager.Image(
-					reinterpret_cast<void*>(static_cast<uintptr_t>(reflections->GetID())),
-					320.0f, 320.0f / aspect
-				);
-				uiManager.Text("What a mirror at each pixel would show");
-			}
-			uiManager.EndWindow();
-		}
+		float seam = m_SceneRenderer->GetSeam();
+		if (uiManager.SliderFloat("Seam", &seam, 0.0f, 1.0f))
+			m_SceneRenderer->SetSeam(seam);
 
-		// =========================================================================
-		// Render Path Debug (Chapter 43), path selection (Chapter 46)
-		// =========================================================================
-		if (m_SceneRenderer)
-		{
-			uiManager.StartWindow("Render Path");
-			const char* const paths[] = { "Forward", "Forward+", "Deferred" };
-			int path = static_cast<int>(m_SceneRenderer->GetRenderPathType());
-			if (uiManager.Combo("Path", &path, paths, 3))
-				m_SceneRenderer->SetRenderPath(static_cast<VizEngine::RenderPathType>(path));
-			uiManager.EndWindow();
+		uiManager.Text("Side B, right of the seam:");
+		int comparePath = static_cast<int>(m_SceneRenderer->GetComparePathType());
+		if (uiManager.Combo("Path B", &comparePath, paths, 3))
+			m_SceneRenderer->SetComparePath(static_cast<VizEngine::RenderPathType>(comparePath));
 
-			m_SceneRenderer->OnImGuiDebug();
-		}
+		bool compareSSAO = m_SceneRenderer->GetCompareSSAO();
+		if (uiManager.Checkbox("SSAO B", &compareSSAO))
+			m_SceneRenderer->SetCompareSSAO(compareSSAO);
+
+		bool compareSSR = m_SceneRenderer->GetCompareSSR();
+		if (uiManager.Checkbox("SSR B", &compareSSR))
+			m_SceneRenderer->SetCompareSSR(compareSSR);
 	}
 
 	void OnEvent(VizEngine::Event& e) override
@@ -1126,18 +968,18 @@ public:
 					VP_INFO("Engine Stats: {}", m_ShowEngineStats ? "ON" : "OFF");
 					return true;  // Consumed
 				}
-				// F2 toggles Framebuffer Preview
-				if (event.GetKeyCode() == VizEngine::KeyCode::F2 && !event.IsRepeat())
+				// F2 toggles the comparison of two render paths
+				if (event.GetKeyCode() == VizEngine::KeyCode::F2 && !event.IsRepeat() && m_SceneRenderer)
 				{
-					m_ShowFramebufferTexture = !m_ShowFramebufferTexture;
-					VP_INFO("Framebuffer Preview: {}", m_ShowFramebufferTexture ? "ON" : "OFF");
+					m_SceneRenderer->SetEnableComparison(!m_SceneRenderer->GetEnableComparison());
+					VP_INFO("Comparison: {}", m_SceneRenderer->GetEnableComparison() ? "ON" : "OFF");
 					return true;  // Consumed
 				}
-				// F3 toggles Shadow Map Preview
+				// F3 toggles the debug views
 				if (event.GetKeyCode() == VizEngine::KeyCode::F3 && !event.IsRepeat())
 				{
-					m_ShowShadowMap = !m_ShowShadowMap;
-					VP_INFO("Shadow Map Preview: {}", m_ShowShadowMap ? "ON" : "OFF");
+					m_ShowDebugViews = !m_ShowDebugViews;
+					VP_INFO("Debug Views: {}", m_ShowDebugViews ? "ON" : "OFF");
 					return true;  // Consumed
 				}
 				// F4 toggles Skybox
@@ -1326,14 +1168,8 @@ private:
 	std::shared_ptr<VizEngine::Mesh> m_CubeMesh;
 	std::shared_ptr<VizEngine::Mesh> m_PlaneMesh;
 
-	// Framebuffer for offscreen rendering
-	std::shared_ptr<VizEngine::Framebuffer> m_Framebuffer;
-	std::shared_ptr<VizEngine::Texture> m_FramebufferColor;
-	std::shared_ptr<VizEngine::Texture> m_FramebufferDepth;
-	bool m_ShowFramebufferTexture = true;
-
-	// Shadow map preview
-	bool m_ShowShadowMap = false;
+	// Shadow map, normals, occlusion and other textures (Chapter 50)
+	bool m_ShowDebugViews = false;
 
 	// Skybox
 	std::shared_ptr<VizEngine::Texture> m_SkyboxCubemap;
@@ -1384,11 +1220,11 @@ private:
 
 	// Engine stats
 	bool m_ShowEngineStats = true;
-	uint64_t m_FrameCount = 0;
 	float m_FpsUpdateTimer = 0.0f;
+	int m_FpsFrameCount = 0;
 	float m_CurrentFPS = 0.0f;
-	int m_WindowWidth = 800;
-	int m_WindowHeight = 800;
+	int m_WindowWidth = 1280;
+	int m_WindowHeight = 720;
 
 	// Camera controller settings
 	float m_MoveSpeed = 5.0f;
@@ -1399,7 +1235,7 @@ private:
 std::unique_ptr<VizEngine::Application> VizEngine::CreateApplication(VizEngine::EngineConfig& config)
 {
 	config.Title = "Sandbox - VizPsyche";
-	config.Width = 800;
-	config.Height = 800;
+	config.Width = 1280;
+	config.Height = 720;
 	return std::make_unique<Sandbox>();
 }

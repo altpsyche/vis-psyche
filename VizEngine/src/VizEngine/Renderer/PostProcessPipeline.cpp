@@ -8,6 +8,7 @@
 #include "VizEngine/OpenGL/FullscreenQuad.h"
 #include "VizEngine/OpenGL/Renderer.h"
 #include "VizEngine/OpenGL/Commons.h"
+#include "VizEngine/OpenGL/GPUTimer.h"
 #include "VizEngine/Log.h"
 
 #include <glad/glad.h>
@@ -59,7 +60,8 @@ namespace VizEngine
 
 	void PostProcessPipeline::Process(std::shared_ptr<Texture> hdrColorTexture,
 	                                  Renderer& renderer,
-	                                  int windowWidth, int windowHeight)
+	                                  int windowWidth, int windowHeight,
+	                                  const ScreenRegion* region, GPUTimer* timer)
 	{
 		if (!m_IsValid || !hdrColorTexture) return;
 
@@ -71,10 +73,17 @@ namespace VizEngine
 			m_Bloom->SetKnee(m_BloomKnee);
 			m_Bloom->SetBlurPasses(m_BloomBlurPasses);
 
+			GPUTimer::Scope scope(timer, "Bloom");  // Chapter 50
 			bloomTexture = m_Bloom->Process(hdrColorTexture);
 		}
 
 		// Pass 2: Tone mapping + compositing to screen
+		GPUTimer::Scope scope(timer, "Tone mapping");  // Chapter 50
+
+		// Not earlier: the scissor test would also cut the framebuffers of the bloom
+		if (region)
+			renderer.EnableScissorTest(region->X, 0, region->Width, windowHeight);
+
 		renderer.SetViewport(0, 0, windowWidth, windowHeight);
 		float clearColor[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
 		renderer.Clear(clearColor);
@@ -117,6 +126,9 @@ namespace VizEngine
 		}
 
 		m_FullscreenQuad->Render();
+
+		if (region)
+			renderer.DisableScissorTest();
 
 		renderer.EnableDepthTest();
 	}

@@ -5,6 +5,7 @@
 #include "VizEngine/OpenGL/Commons.h"
 #include "VizEngine/OpenGL/Framebuffer.h"
 #include "VizEngine/OpenGL/FullscreenQuad.h"
+#include "VizEngine/OpenGL/GPUTimer.h"
 #include "VizEngine/OpenGL/Renderer.h"
 #include "VizEngine/OpenGL/Shader.h"
 #include "VizEngine/OpenGL/Texture.h"
@@ -119,6 +120,7 @@ namespace VizEngine
 		ComputeAmbientOcclusion(data, m_DepthTexture, m_NormalTexture);  // Chapter 48
 		ComputeReflections(data, m_DepthTexture, m_NormalTexture);       // Chapter 49
 		m_LightsCulled = CullLights(data, m_DepthTexture);
+		GPUTimer::Scope scope(data.Timer, "Lighting");  // Chapter 50
 		LightingPass(data);
 
 		// From here on everything is drawn forward, on top of the lit image.
@@ -140,6 +142,7 @@ namespace VizEngine
 		auto& scene = *data.ScenePtr;
 		auto& renderer = *data.RendererPtr;
 		auto& shader = *m_GeometryShader;
+		GPUTimer::Scope scope(data.Timer, "G-buffer");  // Chapter 50
 
 		m_GBuffer->Bind();
 
@@ -259,7 +262,6 @@ namespace VizEngine
 		ForwardPlusRenderPath::OnImGuiDebug();
 		if (!m_GBuffer) return;
 
-		ImGui::Begin("G-Buffer");
 		const float width = 320.0f;
 		const float height = width * m_GBuffer->GetHeight() / m_GBuffer->GetWidth();
 		auto show = [&](const char* label, const Texture& texture)
@@ -273,6 +275,5 @@ namespace VizEngine
 		show("World normals", *m_NormalTexture);
 		show("Roughness (red), AO (green), metallic (blue)", *m_MaterialTexture);
 		show("Emissive", *m_EmissiveTexture);
-		ImGui::End();
 	}
 }

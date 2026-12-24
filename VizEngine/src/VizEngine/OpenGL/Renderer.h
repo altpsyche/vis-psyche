@@ -8,6 +8,7 @@
 // Chapter 43: Scene Renderer — clearing all attachments with one color added.
 // Chapter 45: Depth & Normal Prepass — ClearColor added.
 // Chapter 46: Forward+ Rendering — Dispatch and IssueMemoryBarrier added.
+// Chapter 50: Render Path Comparison — scissor test added.
 
 #pragma once
 
@@ -90,6 +91,14 @@ namespace VizEngine
 		// Make shader writes visible to later commands. GL_SHADER_STORAGE_BARRIER_BIT, etc.
 		// (Not "MemoryBarrier": the Windows headers define a macro of that name)
 		void IssueMemoryBarrier(unsigned int barriers) const;
+
+		// =====================================================================
+		// Chapter 50: Scissor Test
+		// =====================================================================
+
+		// Only pixels inside the rectangle change. Holds for every framebuffer, and for clears too
+		void EnableScissorTest(int x, int y, int width, int height);
+		void DisableScissorTest();
 
 	private:
 		std::vector<std::array<int, 4>> m_ViewportStack;

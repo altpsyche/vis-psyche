@@ -5,6 +5,7 @@
 #include "SSAOEffect.h"
 #include "SSREffect.h"
 #include "VizEngine/OpenGL/Commons.h"
+#include "VizEngine/OpenGL/GPUTimer.h"
 #include "VizEngine/OpenGL/Renderer.h"
 #include "VizEngine/OpenGL/Shader.h"
 #include "VizEngine/OpenGL/Texture.h"
@@ -47,6 +48,8 @@ namespace VizEngine
 		const std::shared_ptr<Texture> normals = hasPrepass ? data.Prepass->NormalTexture : nullptr;
 		ComputeAmbientOcclusion(data, depth, normals);
 		ComputeReflections(data, depth, normals);
+
+		GPUTimer::Scope scope(data.Timer, "Lighting");  // Chapter 50
 
 		// Bind HDR framebuffer
 		data.TargetFramebuffer->Bind();
@@ -155,16 +158,20 @@ namespace VizEngine
 		const std::shared_ptr<Texture>& depth, const std::shared_ptr<Texture>& normals)
 	{
 		m_AmbientOcclusion = nullptr;
-		if (data.SSAO && data.Quad && depth && normals)
-			m_AmbientOcclusion = data.SSAO->Process(*data.CameraPtr, *data.RendererPtr, *data.Quad, depth, normals);
+		if (!data.SSAO || !data.Quad || !depth || !normals) return;
+
+		GPUTimer::Scope scope(data.Timer, "SSAO");
+		m_AmbientOcclusion = data.SSAO->Process(*data.CameraPtr, *data.RendererPtr, *data.Quad, depth, normals);
 	}
 
 	void ForwardRenderPath::ComputeReflections(const RenderPassData& data,
 		const std::shared_ptr<Texture>& depth, const std::shared_ptr<Texture>& normals)
 	{
 		m_Reflections = nullptr;
-		if (data.SSR && data.Quad && depth && normals)
-			m_Reflections = data.SSR->Process(*data.CameraPtr, *data.RendererPtr, *data.Quad, depth, normals);
+		if (!data.SSR || !data.Quad || !depth || !normals) return;
+
+		GPUTimer::Scope scope(data.Timer, "SSR");
+		m_Reflections = data.SSR->Process(*data.CameraPtr, *data.RendererPtr, *data.Quad, depth, normals);
 	}
 
 	void ForwardRenderPath::UploadAmbientOcclusion(Shader& shader)

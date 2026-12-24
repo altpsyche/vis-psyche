@@ -3,6 +3,7 @@
 // Chapter 23: Engine and Game Loop — widget wrappers added, so that applications do not need ImGui.
 // Chapter 26: Advanced Lifecycle — OnEvent marks events that ImGui uses as handled.
 // Chapters 27, 32, 39, 40: Image, CollapsingHeader, Combo and SliderInt added.
+// Chapter 50: Render Path Comparison — default window places, overlay and sections added.
 
 #pragma once
 
@@ -43,6 +44,16 @@ namespace VizEngine
 		void StartWindow(const std::string& windowName);
 		void StartFixedWindow(const std::string& windowName, float width, float height);
 		void EndWindow();
+
+		// Chapter 50
+		// Place and size of the next window at its first start. After that, imgui.ini remembers them
+		void SetNextWindowPlace(float x, float y, float width, float height);
+		// Text over the scene, in the top right corner. Ignores the mouse. Close it with EndWindow()
+		void StartOverlay(const std::string& windowName);
+		// A collapsible part of a window. Call EndSection() only if this returns true.
+		// Widgets in different sections may have the same label
+		bool StartSection(const char* label, bool openAtFirst = false);
+		void EndSection();
 
 		// =========================================================================
 		// ImGui Widget Wrappers

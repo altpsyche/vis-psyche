@@ -4,6 +4,7 @@
 #include "LightManager.h"
 #include "PBRMaterial.h"
 #include "VizEngine/OpenGL/Commons.h"
+#include "VizEngine/OpenGL/GPUTimer.h"
 #include "VizEngine/OpenGL/Renderer.h"
 #include "VizEngine/OpenGL/Shader.h"
 #include "VizEngine/OpenGL/ShaderStorageBuffer.h"
@@ -113,6 +114,8 @@ namespace VizEngine
 	{
 		if (!data.Lights || !depthTexture) return false;
 
+		GPUTimer::Scope scope(data.Timer, "Light culling");  // Chapter 50
+
 		const int lightCount = data.Lights->GetPointLightCount();
 		const int tileCountY = (m_Height + TileSize - 1) / TileSize;
 		m_TileCountX = (m_Width + TileSize - 1) / TileSize;
@@ -148,12 +151,10 @@ namespace VizEngine
 
 	void ForwardPlusRenderPath::OnImGuiDebug()
 	{
-		ImGui::Begin("Forward+");
 		ImGui::Text("Tiles: %d x %d", m_TileCountX, (m_Height + TileSize - 1) / TileSize);
 		ImGui::Text("Tile lists: %.1f KB", m_TransparentOffset * 2 * sizeof(unsigned int) / 1024.0f);
 		ImGui::Checkbox("Light Heatmap", &m_ShowHeatmap);
 		if (m_ShowHeatmap)
 			ImGui::Text("Blue: 1 light, green: 16, red: 32 or more");
-		ImGui::End();
 	}
 }

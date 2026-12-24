@@ -5,6 +5,7 @@
 // Chapter 45: Optional depth/normal prepass before the main render path.
 // Chapter 48: Owns the SSAO effect. The render paths run it when their depth and normals are ready.
 // Chapter 49: Owns the SSR effect too, and stores the lit scene for its next frame.
+// Chapter 50: Can draw two render paths next to each other, and measures the passes of both.
 
 #pragma once
 
@@ -21,6 +22,8 @@ namespace VizEngine
 	class SSREffect;
 	class PostProcessPipeline;
 	class LightManager;
+	class GPUTimer;
+	struct ScreenRegion;
 	class Scene;
 	class Camera;
 	class Renderer;
@@ -150,6 +153,32 @@ namespace VizEngine
 		bool GetEnableSSR() const { return m_EnableSSR; }
 		SSREffect* GetSSR() { return m_SSR.get(); }
 
+		// =====================================================================
+		// Comparison (Chapter 50): one picture, side A left of the seam and side B right of it.
+		// Everything above controls side A. Side B has its own path and its own switches for SSAO and SSR,
+		// and shares all other settings. The whole frame is drawn once per side
+		// =====================================================================
+
+		void SetEnableComparison(bool enable);
+		bool GetEnableComparison() const { return m_ComparePath != nullptr; }
+
+		void SetComparePath(RenderPathType type);
+		RenderPathType GetComparePathType() const { return m_ComparePathType; }
+		const char* GetComparePathName() const;
+
+		void SetCompareSSAO(bool enable) { m_CompareEnableSSAO = enable; }
+		void SetCompareSSR(bool enable) { m_CompareEnableSSR = enable; }
+		bool GetCompareSSAO() const { return m_CompareEnableSSAO; }
+		bool GetCompareSSR() const { return m_CompareEnableSSR; }
+
+		// 0 is the left edge of the window, 1 the right one
+		void SetSeam(float seam) { m_Seam = glm::clamp(seam, 0.0f, 1.0f); }
+		float GetSeam() const { return m_Seam; }
+
+		// GPU times of each side. Side B has none while the comparison is off
+		const GPUTimer* GetTimer() const { return m_Timer.get(); }
+		const GPUTimer* GetCompareTimer() const { return m_CompareTimer.get(); }
+
 		// HDR state
 		std::shared_ptr<Texture> GetHDRColorTexture() const { return m_HDRColorTexture; }
 		std::shared_ptr<Framebuffer> GetHDRFramebuffer() const { return m_HDRFramebuffer; }
@@ -157,6 +186,29 @@ namespace VizEngine
 
 	private:
 		void CreateHDRFramebuffer(int width, int height);
+
+		/**
+		 * What differs between the two sides of a comparison (Chapter 50).
+		 */
+		struct Side
+		{
+			RenderPath* Path = nullptr;
+			SSREffect* SSR = nullptr;
+			bool EnableSSAO = true;
+			bool EnableSSR = true;
+			GPUTimer* Timer = nullptr;
+			const ScreenRegion* Region = nullptr;  // Null for the whole window
+		};
+
+		/**
+		 * Everything in a frame after the shadow pass, for one side.
+		 */
+		void RenderSide(const Side& side, Scene& scene, Camera& camera, Renderer& renderer, const ShadowData& shadowData);
+
+		/**
+		 * Create a path that works. Changes the type to Forward if the wanted path does not load.
+		 */
+		std::unique_ptr<RenderPath> CreatePath(RenderPathType& type) const;
 
 		void RenderStencilOutline(Scene& scene, Camera& camera, Renderer& renderer);
 
@@ -171,7 +223,17 @@ namespace VizEngine
 		bool m_EnableSSR = true;
 		std::unique_ptr<PostProcessPipeline> m_PostProcess;
 
-		RenderPathType m_CurrentPathType = RenderPathType::Forward;
+		RenderPathType m_CurrentPathType = RenderPathType::ForwardPlus;  // Chapter 50
+		std::unique_ptr<GPUTimer> m_Timer;                             // Chapter 50
+
+		// Side B of the comparison (Chapter 50). The pointers are null while it is off
+		std::unique_ptr<RenderPath> m_ComparePath;
+		std::unique_ptr<SSREffect> m_CompareSSR;  // Its own, because it keeps the last frame
+		std::unique_ptr<GPUTimer> m_CompareTimer;
+		RenderPathType m_ComparePathType = RenderPathType::Forward;
+		bool m_CompareEnableSSAO = true;
+		bool m_CompareEnableSSR = true;
+		float m_Seam = 0.5f;
 
 		// HDR framebuffer (shared across all paths)
 		std::shared_ptr<Framebuffer> m_HDRFramebuffer;
