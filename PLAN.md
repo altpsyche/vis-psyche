@@ -1,6 +1,6 @@
 # Fix plan: engine and book, chapters 0 to 48
 
-Result of the review on 2026-12-24. Steps 0 to 7 are done, except the RenderDoc pictures. Step 8 is open.
+Result of the review on 2026-12-24. Steps 0 to 7 are done. Step 8 is open.
 
 Reviewed at engine commit `fd8a58d`. Line numbers refer to that state and will move as fixes land, so search for the quoted name if a line does not match.
 
@@ -437,7 +437,7 @@ This is the minimum for each chapter. "Sandbox" means the program at that chapte
 | 48 | Sandbox: SSAO off and on, occlusion before and after blur |
 | A | Sandbox: finished scene with its panels open |
 
-RenderDoc is not installed on this machine. Install it and confirm it works with the engine before relying on it. This desktop runs Wayland, which RenderDoc may not be able to capture, so start the Sandbox under X11 or XWayland. If that fails, use another OpenGL frame debugger.
+RenderDoc 1.47 works with the engine under XWayland. The portable build from renderdoc.org is enough. `build/frames.py` in the book repository takes the pictures. Where the list above names RenderDoc but a temporary change shows the same data in full size, the book uses that.
 
 ### 7.5 Order of work
 
@@ -472,7 +472,6 @@ For each step, change the book and the engine together. Commit the docs submodul
 
 | What | When |
 |---|---|
-| Install RenderDoc | Before Step 7 |
 | Approve the Ch17, Ch29 and Ch34 samples | During Step 7 |
 
 ## Parked
