@@ -11,7 +11,6 @@
 #include "VizEngine/OpenGL/Texture.h"
 #include "VizEngine/OpenGL/Framebuffer.h"
 #include "VizEngine/Core/Scene.h"
-#include "VizEngine/Core/SceneObject.h"
 #include "VizEngine/Core/Camera.h"
 #include "VizEngine/Core/Light.h"
 #include "VizEngine/Core/Mesh.h"
@@ -184,21 +183,11 @@ namespace VizEngine
 	void ForwardRenderPath::RenderOpaqueObjects(const RenderPassData& data)
 	{
 		// Opaque objects first (transparent ones wait for ExecuteTransparent)
-		// Nothing is added or removed during a pass, so pointers to components are safe here
-		std::vector<SceneObject*> opaqueObjects;
-
-		for (auto [entity, obj] : data.ScenePtr->GetRegistry().view<SceneObject>().each())
+		for (auto [entity, transform, object] :
+			data.ScenePtr->GetRegistry().view<Transform, MeshRenderer>(entt::exclude<Instances, Disabled>).each())
 		{
-			if (!obj.Active || !obj.MeshPtr) continue;
-
-			if (obj.InstanceCount <= 0 && obj.Color.a >= 1.0f)
-				opaqueObjects.push_back(&obj);
-		}
-
-		// Render opaque objects
-		for (SceneObject* obj : opaqueObjects)
-		{
-			RenderSingleObject(*obj, data);
+			if (object.MeshPtr && object.Surface.BaseColor.a >= 1.0f)
+				RenderSingleObject(transform, object, data);
 		}
 
 		RenderInstancedObjects(data);
@@ -206,10 +195,11 @@ namespace VizEngine
 
 	void ForwardRenderPath::RenderInstancedObjects(const RenderPassData& data)
 	{
-		for (auto [entity, obj] : data.ScenePtr->GetRegistry().view<SceneObject>().each())
+		for (auto [entity, object, instances] :
+			data.ScenePtr->GetRegistry().view<MeshRenderer, Instances>(entt::exclude<Disabled>).each())
 		{
-			if (obj.Active && obj.MeshPtr && obj.InstanceCount > 0)
-				RenderInstancedObject(obj, data);
+			if (object.MeshPtr)
+				RenderInstancedObject(object, instances.Count, data);
 		}
 	}
 
@@ -226,12 +216,13 @@ namespace VizEngine
 		shader->SetBool("u_UseSSAO", false);
 		shader->SetBool("u_UseSSR", false);
 
-		std::vector<SceneObject*> transparentObjects;
-		for (auto [entity, obj] : data.ScenePtr->GetRegistry().view<SceneObject>().each())
+		auto& registry = data.ScenePtr->GetRegistry();
+		std::vector<entt::entity> transparentObjects;
+		for (auto [entity, transform, object] :
+			registry.view<Transform, MeshRenderer>(entt::exclude<Instances, Disabled>).each())
 		{
-			if (!obj.Active || !obj.MeshPtr) continue;
-			if (obj.InstanceCount <= 0 && obj.Color.a < 1.0f)
-				transparentObjects.push_back(&obj);
+			if (object.MeshPtr && object.Surface.BaseColor.a < 1.0f)
+				transparentObjects.push_back(entity);
 		}
 
 		// The other lighting uniforms are still set from Execute()
@@ -240,9 +231,9 @@ namespace VizEngine
 		{
 			glm::vec3 camPos = data.CameraPtr->GetPosition();
 			std::sort(transparentObjects.begin(), transparentObjects.end(),
-				[&camPos](const SceneObject* a, const SceneObject* b) {
-					float distA = glm::length(a->ObjectTransform.Position - camPos);
-					float distB = glm::length(b->ObjectTransform.Position - camPos);
+				[&](entt::entity a, entt::entity b) {
+					float distA = glm::length(registry.get<Transform>(a).Position - camPos);
+					float distB = glm::length(registry.get<Transform>(b).Position - camPos);
 					return distA > distB;
 				});
 
@@ -251,9 +242,9 @@ namespace VizEngine
 			renderer.SetDepthMask(false);
 			renderer.EnableFaceCulling();  // One layer per object (Chapter 33)
 
-			for (SceneObject* obj : transparentObjects)
+			for (entt::entity entity : transparentObjects)
 			{
-				RenderSingleObject(*obj, data);
+				RenderSingleObject(registry.get<Transform>(entity), registry.get<MeshRenderer>(entity), data);
 			}
 
 			renderer.DisableFaceCulling();
@@ -262,45 +253,43 @@ namespace VizEngine
 		}
 	}
 
-	void ForwardRenderPath::RenderSingleObject(SceneObject& obj, const RenderPassData& data)
+	void ForwardRenderPath::RenderSingleObject(const Transform& transform, const MeshRenderer& object,
+		const RenderPassData& data)
 	{
+		const Material& surface = object.Surface;
 		auto& material = *data.Material;
 		auto shader = material.GetShader();
 		auto& renderer = *data.RendererPtr;
 
 		// Set PBR properties via material (uploaded during material.Bind())
-		material.SetAlbedo(glm::vec3(obj.Color));
-		material.SetAlpha(obj.Color.a);
-		material.SetMetallic(obj.Metallic);
-		material.SetRoughness(obj.Roughness);
+		material.SetAlbedo(glm::vec3(surface.BaseColor));
+		material.SetAlpha(surface.BaseColor.a);
+		material.SetMetallic(surface.Metallic);
+		material.SetRoughness(surface.Roughness);
 		material.SetAO(1.0f);
 
-		if (obj.TexturePtr)
-			material.SetAlbedoTexture(obj.TexturePtr);
-		else
-			material.SetAlbedoTexture(nullptr);
-
 		// Shared material: every map is set or cleared per object, or the previous object's map would leak onto this one
-		material.SetNormalTexture(obj.NormalTexturePtr);
-		material.SetMetallicRoughnessTexture(obj.MetallicRoughnessTexturePtr);
-		material.SetAOTexture(obj.OcclusionTexturePtr);
-		material.SetEmissiveTexture(obj.EmissiveTexturePtr);
-		material.SetEmissiveFactor(obj.EmissiveFactor);
+		material.SetAlbedoTexture(surface.BaseColorTexture);
+		material.SetNormalTexture(surface.NormalTexture);
+		material.SetMetallicRoughnessTexture(surface.MetallicRoughnessTexture);
+		material.SetAOTexture(surface.OcclusionTexture);
+		material.SetEmissiveTexture(surface.EmissiveTexture);
+		material.SetEmissiveFactor(surface.EmissiveFactor);
 
 		// Bind material: shader + textures + PBR uniform upload
 		material.Bind();
 
 		// Set per-object matrices directly on shader (after Bind ensures shader is active)
-		glm::mat4 model = obj.ObjectTransform.GetModelMatrix();
+		glm::mat4 model = transform.GetModelMatrix();
 		glm::mat3 normalMatrix = glm::transpose(glm::inverse(glm::mat3(model)));
 		shader->SetMatrix4fv("u_Model", model);
 		shader->SetMatrix3fv("u_NormalMatrix", normalMatrix);
 
-		obj.MeshPtr->Bind();
-		renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *shader);
+		object.MeshPtr->Bind();
+		renderer.Draw(object.MeshPtr->GetVertexArray(), object.MeshPtr->GetIndexBuffer(), *shader);
 	}
 
-	void ForwardRenderPath::RenderInstancedObject(SceneObject& obj, const RenderPassData& data)
+	void ForwardRenderPath::RenderInstancedObject(const MeshRenderer& object, int count, const RenderPassData& data)
 	{
 		if (!data.InstancedShader) return;
 
@@ -323,15 +312,15 @@ namespace VizEngine
 			shader.SetVec3("u_DirLightColor", glm::vec3(0.0f));
 		}
 
-		shader.SetVec3("u_ObjectColor", glm::vec3(obj.Color));
+		shader.SetVec3("u_ObjectColor", glm::vec3(object.Surface.BaseColor));
 		UploadAmbientOcclusion(shader);
 
-		obj.MeshPtr->Bind();
+		object.MeshPtr->Bind();
 		renderer.DrawInstanced(
-			obj.MeshPtr->GetVertexArray(),
-			obj.MeshPtr->GetIndexBuffer(),
+			object.MeshPtr->GetVertexArray(),
+			object.MeshPtr->GetIndexBuffer(),
 			shader,
-			obj.InstanceCount
+			count
 		);
 
 		// Re-bind the PBR material shader so subsequent objects use the correct program

@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Core/Transform.h
 // Chapter 13: Transform and Mesh — Position/Rotation/Scale struct with GetModelMatrix().
+// Chapter 52: Core Components — turns around y last, like a camera.
 
 #pragma once
 
@@ -32,9 +33,10 @@ namespace VizEngine
 			glm::mat4 model = glm::mat4(1.0f);
 			
 			// Apply transformations: Scale -> Rotate -> Translate
+			// The last rotation in the code comes first: roll (z), then pitch (x), then yaw (y)
 			model = glm::translate(model, Position);
-			model = glm::rotate(model, Rotation.x, glm::vec3(1.0f, 0.0f, 0.0f));
 			model = glm::rotate(model, Rotation.y, glm::vec3(0.0f, 1.0f, 0.0f));
+			model = glm::rotate(model, Rotation.x, glm::vec3(1.0f, 0.0f, 0.0f));
 			model = glm::rotate(model, Rotation.z, glm::vec3(0.0f, 0.0f, 1.0f));
 			model = glm::scale(model, Scale);
 			

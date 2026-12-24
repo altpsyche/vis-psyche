@@ -12,7 +12,6 @@
 #include "VizEngine/Core/Camera.h"
 #include "VizEngine/Core/Mesh.h"
 #include "VizEngine/Core/Scene.h"
-#include "VizEngine/Core/SceneObject.h"
 #include "VizEngine/Log.h"
 
 #include "imgui.h"
@@ -165,29 +164,30 @@ namespace VizEngine
 				texture->Bind(slot);
 		};
 
-		for (auto [entity, obj] : scene.GetRegistry().view<SceneObject>().each())
+		for (auto [entity, transform, object] :
+			scene.GetRegistry().view<Transform, MeshRenderer>(entt::exclude<Instances, Disabled>).each())
 		{
-			if (!obj.Active || !obj.MeshPtr) continue;
-			if (obj.InstanceCount > 0 || obj.Color.a < 1.0f) continue;
+			const Material& material = object.Surface;
+			if (!object.MeshPtr || material.BaseColor.a < 1.0f) continue;
 
 			// Same limits as PBRMaterial
-			shader.SetVec3("u_Albedo", glm::vec3(obj.Color));
-			shader.SetFloat("u_Metallic", glm::clamp(obj.Metallic, 0.0f, 1.0f));
-			shader.SetFloat("u_Roughness", glm::clamp(obj.Roughness, 0.05f, 1.0f));
-			shader.SetVec3("u_EmissiveFactor", glm::max(obj.EmissiveFactor, glm::vec3(0.0f)));
+			shader.SetVec3("u_Albedo", glm::vec3(material.BaseColor));
+			shader.SetFloat("u_Metallic", glm::clamp(material.Metallic, 0.0f, 1.0f));
+			shader.SetFloat("u_Roughness", glm::clamp(material.Roughness, 0.05f, 1.0f));
+			shader.SetVec3("u_EmissiveFactor", glm::max(material.EmissiveFactor, glm::vec3(0.0f)));
 
-			bindMap("u_UseAlbedoTexture", obj.TexturePtr, TextureSlots::Albedo);
-			bindMap("u_UseNormalMap", obj.NormalTexturePtr, TextureSlots::Normal);
-			bindMap("u_UseMetallicRoughnessTexture", obj.MetallicRoughnessTexturePtr, TextureSlots::MetallicRoughness);
-			bindMap("u_UseAOTexture", obj.OcclusionTexturePtr, TextureSlots::AO);
-			bindMap("u_UseEmissiveTexture", obj.EmissiveTexturePtr, TextureSlots::Emissive);
+			bindMap("u_UseAlbedoTexture", material.BaseColorTexture, TextureSlots::Albedo);
+			bindMap("u_UseNormalMap", material.NormalTexture, TextureSlots::Normal);
+			bindMap("u_UseMetallicRoughnessTexture", material.MetallicRoughnessTexture, TextureSlots::MetallicRoughness);
+			bindMap("u_UseAOTexture", material.OcclusionTexture, TextureSlots::AO);
+			bindMap("u_UseEmissiveTexture", material.EmissiveTexture, TextureSlots::Emissive);
 
-			const glm::mat4 model = obj.ObjectTransform.GetModelMatrix();
+			const glm::mat4 model = transform.GetModelMatrix();
 			shader.SetMatrix4fv("u_Model", model);
 			shader.SetMatrix3fv("u_NormalMatrix", glm::transpose(glm::inverse(glm::mat3(model))));
 
-			obj.MeshPtr->Bind();
-			renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), shader);
+			object.MeshPtr->Bind();
+			renderer.Draw(object.MeshPtr->GetVertexArray(), object.MeshPtr->GetIndexBuffer(), shader);
 		}
 
 		// Without an instanced shader nobody draws their color, so they must not leave depth either
@@ -197,13 +197,14 @@ namespace VizEngine
 		m_GeometryInstancedShader->SetMatrix4fv("u_View", view);
 		m_GeometryInstancedShader->SetMatrix4fv("u_Projection", projection);
 
-		for (auto [entity, obj] : scene.GetRegistry().view<SceneObject>().each())
+		for (auto [entity, object, instances] :
+			scene.GetRegistry().view<MeshRenderer, Instances>(entt::exclude<Disabled>).each())
 		{
-			if (!obj.Active || !obj.MeshPtr || obj.InstanceCount <= 0) continue;
+			if (!object.MeshPtr) continue;
 
-			obj.MeshPtr->Bind();
-			renderer.DrawInstanced(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(),
-				*m_GeometryInstancedShader, obj.InstanceCount);
+			object.MeshPtr->Bind();
+			renderer.DrawInstanced(object.MeshPtr->GetVertexArray(), object.MeshPtr->GetIndexBuffer(),
+				*m_GeometryInstancedShader, instances.Count);
 		}
 	}
 

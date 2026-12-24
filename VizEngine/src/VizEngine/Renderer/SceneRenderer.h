@@ -7,6 +7,7 @@
 // Chapter 49: Owns the SSR effect too, and stores the lit scene for its next frame.
 // Chapter 50: Can draw two render paths next to each other, and measures the passes of both.
 // Chapter 51: The selected object is an entity instead of an index.
+// Chapter 52: The lights come from the scene.
 
 #pragma once
 
@@ -35,8 +36,6 @@ namespace VizEngine
 	class FullscreenQuad;
 	class PBRMaterial;
 	class Skybox;
-	struct DirectionalLight;
-	struct PointLight;
 
 	/**
 	 * SceneRenderer orchestrates the full rendering pipeline:
@@ -96,10 +95,7 @@ namespace VizEngine
 		bool GetUseIBL() const { return m_UseIBL; }
 		float GetIBLIntensity() const { return m_IBLIntensity; }
 
-		// Lights (Chapter 44: owned by LightManager, no raw pointers)
-		void SetDirectionalLight(const DirectionalLight& light);
-		void AddPointLight(const PointLight& light);
-		void ClearPointLights();
+		// Lights of the last frame. To change a light, change its components in the scene (Chapter 52)
 		LightManager* GetLightManager() { return m_LightManager.get(); }
 
 		// Lower hemisphere

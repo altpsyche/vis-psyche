@@ -19,7 +19,6 @@
 #include "VizEngine/OpenGL/FullscreenQuad.h"
 #include "VizEngine/OpenGL/GPUTimer.h"
 #include "VizEngine/Core/Scene.h"
-#include "VizEngine/Core/SceneObject.h"
 #include "VizEngine/Core/Camera.h"
 #include "VizEngine/Core/Light.h"
 #include "VizEngine/Core/Mesh.h"
@@ -82,8 +81,9 @@ namespace VizEngine
 			return;
 
 		// =====================================================================
-		// 0. Light upload (Chapter 44) — convert + stream to SSBO before any pass
+		// 0. Collect the lights of the scene (Chapter 52), upload them before any pass (Chapter 44)
 		// =====================================================================
+		m_LightManager->Collect(scene);
 		m_LightManager->Upload();
 		m_LightManager->Bind(0);
 
@@ -423,21 +423,6 @@ namespace VizEngine
 		m_BRDFLut = brdfLut;
 	}
 
-	void SceneRenderer::SetDirectionalLight(const DirectionalLight& light)
-	{
-		m_LightManager->SetDirectionalLight(light);
-	}
-
-	void SceneRenderer::AddPointLight(const PointLight& light)
-	{
-		m_LightManager->AddPointLight(light);
-	}
-
-	void SceneRenderer::ClearPointLights()
-	{
-		m_LightManager->ClearPointLights();
-	}
-
 	void SceneRenderer::SetClearColor(const float color[4])
 	{
 		std::copy(color, color + 4, m_ClearColor);
@@ -473,14 +458,17 @@ namespace VizEngine
 
 		// The object may be gone since it was selected (Chapter 51)
 		auto& registry = scene.GetRegistry();
-		if (!registry.valid(m_SelectedObject) || !registry.all_of<SceneObject>(m_SelectedObject)) return;
+		if (!registry.valid(m_SelectedObject)) return;
 
-		auto& obj = registry.get<SceneObject>(m_SelectedObject);
-		if (!obj.Active || !obj.MeshPtr) return;
-
+		// Lights and cameras have no mesh to outline (Chapter 52).
 		// Instanced objects get no outline: both passes place the mesh with u_Model, but an instanced
 		// object's transforms live in its instance buffer, so we would outline a mesh that is not there
-		if (obj.InstanceCount > 0) return;
+		if (!registry.all_of<Transform, MeshRenderer>(m_SelectedObject)) return;
+		if (registry.any_of<Instances, Disabled>(m_SelectedObject)) return;
+
+		const glm::mat4 model = registry.get<Transform>(m_SelectedObject).GetModelMatrix();
+		const auto& mesh = registry.get<MeshRenderer>(m_SelectedObject).MeshPtr;
+		if (!mesh) return;
 
 		// Pass 1: Fill stencil buffer only. The object is already on screen, so color and depth stay untouched
 		renderer.ClearStencil();
@@ -500,10 +488,10 @@ namespace VizEngine
 			shader->Bind();
 			shader->SetMatrix4fv("u_View", camera.GetViewMatrix());
 			shader->SetMatrix4fv("u_Projection", camera.GetProjectionMatrix());
-			shader->SetMatrix4fv("u_Model", obj.ObjectTransform.GetModelMatrix());
+			shader->SetMatrix4fv("u_Model", model);
 
-			obj.MeshPtr->Bind();
-			renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *shader);
+			mesh->Bind();
+			renderer.Draw(mesh->GetVertexArray(), mesh->GetIndexBuffer(), *shader);
 		}
 
 		renderer.SetColorMask(true);
@@ -520,14 +508,11 @@ namespace VizEngine
 		m_OutlineShader->SetMatrix4fv("u_Projection", camera.GetProjectionMatrix());
 		m_OutlineShader->SetVec4("u_OutlineColor", m_OutlineColor);
 
-		glm::mat4 scaledModel = glm::scale(
-			obj.ObjectTransform.GetModelMatrix(),
-			glm::vec3(m_OutlineScale)
-		);
+		glm::mat4 scaledModel = glm::scale(model, glm::vec3(m_OutlineScale));
 		m_OutlineShader->SetMatrix4fv("u_Model", scaledModel);
 
-		obj.MeshPtr->Bind();
-		renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *m_OutlineShader);
+		mesh->Bind();
+		renderer.Draw(mesh->GetVertexArray(), mesh->GetIndexBuffer(), *m_OutlineShader);
 
 		// Restore state
 		renderer.DisableBlending();

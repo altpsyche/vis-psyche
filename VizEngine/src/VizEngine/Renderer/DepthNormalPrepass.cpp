@@ -9,7 +9,6 @@
 #include "VizEngine/Core/Camera.h"
 #include "VizEngine/Core/Mesh.h"
 #include "VizEngine/Core/Scene.h"
-#include "VizEngine/Core/SceneObject.h"
 #include "VizEngine/Log.h"
 
 #include <glad/glad.h>
@@ -89,21 +88,21 @@ namespace VizEngine
 		m_Shader->SetMatrix4fv("u_Projection", projection);
 
 		// Transparent objects are left out: they would hide the opaque objects behind them
-		for (auto [entity, obj] : scene.GetRegistry().view<SceneObject>().each())
+		for (auto [entity, transform, object] :
+			scene.GetRegistry().view<Transform, MeshRenderer>(entt::exclude<Instances, Disabled>).each())
 		{
-			if (!obj.Active || !obj.MeshPtr) continue;
-			if (obj.InstanceCount > 0 || obj.Color.a < 1.0f) continue;
+			if (!object.MeshPtr || object.Surface.BaseColor.a < 1.0f) continue;
 
-			const glm::mat4 model = obj.ObjectTransform.GetModelMatrix();
+			const glm::mat4 model = transform.GetModelMatrix();
 			m_Shader->SetMatrix4fv("u_Model", model);
 			m_Shader->SetMatrix3fv("u_NormalMatrix", glm::transpose(glm::inverse(glm::mat3(model))));
 
-			m_Shader->SetBool("u_UseNormalMap", obj.NormalTexturePtr != nullptr);
-			if (obj.NormalTexturePtr)
-				obj.NormalTexturePtr->Bind(TextureSlots::Normal);
+			m_Shader->SetBool("u_UseNormalMap", object.Surface.NormalTexture != nullptr);
+			if (object.Surface.NormalTexture)
+				object.Surface.NormalTexture->Bind(TextureSlots::Normal);
 
-			obj.MeshPtr->Bind();
-			renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *m_Shader);
+			object.MeshPtr->Bind();
+			renderer.Draw(object.MeshPtr->GetVertexArray(), object.MeshPtr->GetIndexBuffer(), *m_Shader);
 		}
 
 		if (drawInstanced)
@@ -112,17 +111,17 @@ namespace VizEngine
 			m_InstancedShader->SetMatrix4fv("u_View", view);
 			m_InstancedShader->SetMatrix4fv("u_Projection", projection);
 
-			for (auto [entity, obj] : scene.GetRegistry().view<SceneObject>().each())
+			for (auto [entity, object, instances] :
+				scene.GetRegistry().view<MeshRenderer, Instances>(entt::exclude<Disabled>).each())
 			{
-				if (!obj.Active || !obj.MeshPtr) continue;
-				if (obj.InstanceCount <= 0) continue;
+				if (!object.MeshPtr) continue;
 
-				obj.MeshPtr->Bind();
+				object.MeshPtr->Bind();
 				renderer.DrawInstanced(
-					obj.MeshPtr->GetVertexArray(),
-					obj.MeshPtr->GetIndexBuffer(),
+					object.MeshPtr->GetVertexArray(),
+					object.MeshPtr->GetIndexBuffer(),
 					*m_InstancedShader,
-					obj.InstanceCount
+					instances.Count
 				);
 			}
 		}

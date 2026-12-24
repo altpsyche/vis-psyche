@@ -4,6 +4,7 @@
 // Chapter 47: Helpers are protected, the deferred path draws some objects forward.
 // Chapter 48: Runs SSAO and passes the result to the lighting shaders.
 // Chapter 49: The same for SSR.
+// Chapter 52: Draws a Transform and a MeshRenderer instead of a SceneObject.
 
 #pragma once
 
@@ -12,7 +13,9 @@
 
 namespace VizEngine
 {
-	struct SceneObject;
+	struct Transform;
+	struct MeshRenderer;
+
 	/**
 	 * Traditional forward rendering path.
 	 * Each object is fully shaded in a single pass with all lights.
@@ -80,11 +83,11 @@ namespace VizEngine
 		/**
 		 * Render a single object with PBR material.
 		 */
-		void RenderSingleObject(SceneObject& obj, const RenderPassData& data);
+		void RenderSingleObject(const Transform& transform, const MeshRenderer& object, const RenderPassData& data);
 
 		/**
 		 * Render an instanced object with the instanced shader.
 		 */
-		void RenderInstancedObject(SceneObject& obj, const RenderPassData& data);
+		void RenderInstancedObject(const MeshRenderer& object, int count, const RenderPassData& data);
 	};
 }

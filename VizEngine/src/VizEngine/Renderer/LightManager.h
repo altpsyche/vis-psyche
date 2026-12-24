@@ -2,6 +2,7 @@
 // Chapter 44: Light Management & SSBOs — owns scene lights and streams point lights
 // to the GPU via a Shader Storage Buffer Object.
 // Chapter 46: Position.w carries the range of the light.
+// Chapter 52: Collects the lights of a scene.
 
 #pragma once
 
@@ -14,6 +15,8 @@
 
 namespace VizEngine
 {
+	class Scene;
+
 	/**
 	 * GPU-side point light struct matching GLSL std430 layout.
 	 *
@@ -36,15 +39,16 @@ namespace VizEngine
 	static_assert(sizeof(GPUPointLight) == 48, "GPUPointLight must be 48 bytes for std430 compatibility");
 
 	/**
-	 * LightManager owns the scene's lights and handles GPU upload.
+	 * LightManager gathers the lights of a frame and handles GPU upload.
 	 *
 	 * Responsibilities:
 	 *   - Stores DirectionalLight (value, not pointer — no dangling risk)
 	 *   - Stores an arbitrary number of PointLights (vector, no fixed cap)
 	 *   - Converts PointLight → GPUPointLight and uploads to SSBO on demand
+	 *   - Collects the lights of a scene (Chapter 52)
 	 *   - Dirty flag: skips re-upload when lights haven't changed
 	 *
-	 * SceneRenderer owns one LightManager and calls Upload() + Bind() each frame
+	 * SceneRenderer owns one LightManager and calls Collect(), Upload() and Bind() each frame
 	 * before dispatching to the active render path.
 	 */
 	class VizEngine_API LightManager
@@ -56,7 +60,16 @@ namespace VizEngine
 		// Mutation (each sets m_Dirty = true)
 		// =====================================================================
 
-		void AddPointLight(const PointLight& light);
+		/**
+		 * Replace all lights by those of the scene that are not disabled (Chapter 52).
+		 * There is one shadow map, so only the first directional light counts.
+		 *
+		 * SceneRenderer calls this every frame. The functions below are for code that uses
+		 * a LightManager without a SceneRenderer.
+		 */
+		void Collect(const Scene& scene);
+
+		void AddPointLight(const glm::vec3& position, const PointLight& light);
 		void ClearPointLights();
 		void SetDirectionalLight(const DirectionalLight& light);
 		void ClearDirectionalLight();
@@ -74,7 +87,7 @@ namespace VizEngine
 		// =====================================================================
 
 		/**
-		 * Convert PointLights to GPUPointLight array and upload to SSBO.
+		 * Upload the point lights to the SSBO.
 		 * No-op if nothing changed since last Upload().
 		 */
 		void Upload();
@@ -90,7 +103,7 @@ namespace VizEngine
 		DirectionalLight         m_DirLight;
 		bool                     m_HasDirLight = false;
 
-		std::vector<PointLight>  m_PointLights;
+		std::vector<GPUPointLight> m_PointLights;
 
 		std::unique_ptr<ShaderStorageBuffer> m_SSBO;
 		bool m_Dirty = true;

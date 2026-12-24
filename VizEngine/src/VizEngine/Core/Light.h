@@ -2,6 +2,7 @@
 // Chapter 17: Lighting — DirectionalLight and PointLight structs for Blinn-Phong shading.
 // Chapter 44: Light Management & SSBOs — PointLight constructor from position and color added.
 // Chapter 46: Forward+ Rendering — PointLight has a range, beyond which it adds nothing.
+// Chapter 52: Core Components — both are components. PointLight takes its position from a Transform.
 
 #pragma once
 
@@ -40,13 +41,12 @@ namespace VizEngine
 	};
 
 	/**
-	 * PointLight represents a light source at a specific position that radiates in all directions.
+	 * PointLight represents a light source that radiates in all directions.
 	 * Intensity falls off with distance (attenuation).
+	 * Its position is the Transform of the same entity (Chapter 52).
 	 */
 	struct PointLight
 	{
-		glm::vec3 Position = glm::vec3(0.0f, 5.0f, 0.0f);
-		
 		glm::vec3 Ambient  = glm::vec3(0.1f, 0.1f, 0.1f);
 		glm::vec3 Diffuse  = glm::vec3(0.8f, 0.8f, 0.8f);
 		glm::vec3 Specular = glm::vec3(1.0f, 1.0f, 1.0f);
@@ -59,17 +59,6 @@ namespace VizEngine
 		// Distance at which the light has faded to nothing (Chapter 46).
 		// 0 = derive it from the brightness and the attenuation factors
 		float Range = 0.0f;
-
-		PointLight() = default;
-
-		PointLight(const glm::vec3& position)
-			: Position(position) {}
-
-		PointLight(const glm::vec3& position, const glm::vec3& color)
-			: Position(position)
-			, Ambient(color * 0.1f)
-			, Diffuse(color * 0.8f)
-			, Specular(color) {}
 
 		// Range for the shader: the explicit one, or the distance where the light drops below 0.01
 		float GetRange() const

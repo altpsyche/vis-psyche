@@ -2,6 +2,7 @@
 // Chapter 44: Light Management & SSBOs
 
 #include "LightManager.h"
+#include "VizEngine/Core/Scene.h"
 
 namespace VizEngine
 {
@@ -10,9 +11,35 @@ namespace VizEngine
 	{
 	}
 
-	void LightManager::AddPointLight(const PointLight& light)
+	void LightManager::Collect(const Scene& scene)
 	{
-		m_PointLights.push_back(light);
+		const auto& registry = scene.GetRegistry();
+
+		ClearDirectionalLight();
+		for (auto [entity, light] : registry.view<const DirectionalLight>(entt::exclude<Disabled>).each())
+		{
+			SetDirectionalLight(light);
+			break;
+		}
+
+		ClearPointLights();
+		for (auto [entity, transform, light] :
+			registry.view<const Transform, const PointLight>(entt::exclude<Disabled>).each())
+		{
+			AddPointLight(transform.Position, light);
+		}
+	}
+
+	void LightManager::AddPointLight(const glm::vec3& position, const PointLight& light)
+	{
+		// Convert PointLight (Blinn-Phong layout) → GPUPointLight (std430).
+		GPUPointLight gpu;
+		gpu.Position  = glm::vec4(position, light.GetRange());
+		gpu.Color     = glm::vec4(light.Diffuse, 0.0f);  // PBR uses diffuse as radiance
+		gpu.Constant  = light.Constant;
+		gpu.Linear    = light.Linear;
+		gpu.Quadratic = light.Quadratic;
+		m_PointLights.push_back(gpu);
 		m_Dirty = true;
 	}
 
@@ -50,23 +77,7 @@ namespace VizEngine
 		}
 		else
 		{
-			// Convert PointLight (Blinn-Phong layout) → GPUPointLight (std430).
-			std::vector<GPUPointLight> gpu;
-			gpu.reserve(m_PointLights.size());
-
-			for (const auto& pl : m_PointLights)
-			{
-				GPUPointLight g;
-				g.Position  = glm::vec4(pl.Position,  pl.GetRange());
-				g.Color     = glm::vec4(pl.Diffuse,   0.0f);  // PBR uses diffuse as radiance
-				g.Constant  = pl.Constant;
-				g.Linear    = pl.Linear;
-				g.Quadratic = pl.Quadratic;
-				g._pad      = 0.0f;
-				gpu.push_back(g);
-			}
-
-			m_SSBO->SetData(gpu.data(), gpu.size() * sizeof(GPUPointLight));
+			m_SSBO->SetData(m_PointLights.data(), m_PointLights.size() * sizeof(GPUPointLight));
 		}
 
 		m_Dirty = false;

@@ -69,7 +69,7 @@ set(VIZENGINE_HEADERS
     src/VizEngine/Core/Mesh.h
     src/VizEngine/Core/Transform.h
     src/VizEngine/Core/Scene.h
-    src/VizEngine/Core/SceneObject.h
+    src/VizEngine/Core/Components.h
     src/VizEngine/Core/Light.h
     src/VizEngine/Core/Material.h
     src/VizEngine/Core/Model.h

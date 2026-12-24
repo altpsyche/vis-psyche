@@ -6,7 +6,6 @@
 #include "VizEngine/OpenGL/Texture.h"
 #include "VizEngine/OpenGL/Renderer.h"
 #include "VizEngine/Core/Scene.h"
-#include "VizEngine/Core/SceneObject.h"
 #include "VizEngine/Core/Light.h"
 #include "VizEngine/Core/Mesh.h"
 #include "VizEngine/Log.h"
@@ -99,16 +98,16 @@ namespace VizEngine
 		m_ShadowDepthShader->SetMatrix4fv("u_LightSpaceMatrix", lightSpaceMatrix);
 
 		// Regular objects: one u_Model per draw
-		for (auto [entity, obj] : scene.GetRegistry().view<SceneObject>().each())
+		for (auto [entity, transform, object] :
+			scene.GetRegistry().view<Transform, MeshRenderer>(entt::exclude<Instances, Disabled>).each())
 		{
-			if (!obj.Active || !obj.MeshPtr) continue;
-			if (obj.InstanceCount > 0) continue;
+			if (!object.MeshPtr) continue;
 
-			glm::mat4 model = obj.ObjectTransform.GetModelMatrix();
+			glm::mat4 model = transform.GetModelMatrix();
 			m_ShadowDepthShader->SetMatrix4fv("u_Model", model);
 
-			obj.MeshPtr->Bind();
-			renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *m_ShadowDepthShader);
+			object.MeshPtr->Bind();
+			renderer.Draw(object.MeshPtr->GetVertexArray(), object.MeshPtr->GetIndexBuffer(), *m_ShadowDepthShader);
 		}
 
 		// Instanced objects (Chapter 44): model matrices come from vertex attributes, not u_Model
@@ -117,17 +116,17 @@ namespace VizEngine
 			m_InstancedShadowDepthShader->Bind();
 			m_InstancedShadowDepthShader->SetMatrix4fv("u_LightSpaceMatrix", lightSpaceMatrix);
 
-			for (auto [entity, obj] : scene.GetRegistry().view<SceneObject>().each())
+			for (auto [entity, object, instances] :
+				scene.GetRegistry().view<MeshRenderer, Instances>(entt::exclude<Disabled>).each())
 			{
-				if (!obj.Active || !obj.MeshPtr) continue;
-				if (obj.InstanceCount <= 0) continue;
+				if (!object.MeshPtr) continue;
 
-				obj.MeshPtr->Bind();
+				object.MeshPtr->Bind();
 				renderer.DrawInstanced(
-					obj.MeshPtr->GetVertexArray(),
-					obj.MeshPtr->GetIndexBuffer(),
+					object.MeshPtr->GetVertexArray(),
+					object.MeshPtr->GetIndexBuffer(),
 					*m_InstancedShadowDepthShader,
-					obj.InstanceCount
+					instances.Count
 				);
 			}
 		}
