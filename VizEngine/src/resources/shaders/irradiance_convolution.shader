@@ -62,7 +62,8 @@ void main()
             // Sample environment and weight by cos(theta) * sin(theta)
             // cos(theta) = Lambert's law
             // sin(theta) = solid angle correction (more area near equator)
-            irradiance += texture(u_EnvironmentMap, sampleVec).rgb * 
+            // Mip 0: texture() would pick a blurry mip where the basis turns quickly
+            irradiance += textureLod(u_EnvironmentMap, sampleVec, 0.0).rgb * 
                           cos(theta) * sin(theta);
             nrSamples++;
         }

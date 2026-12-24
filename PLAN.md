@@ -1,6 +1,6 @@
 # Fix plan: engine and book, chapters 0 to 48
 
-Result of the review on 2026-12-24. Nothing in this plan has been implemented yet.
+Result of the review on 2026-12-24. Steps 0 to 7 are done, except the RenderDoc pictures. Step 8 is open.
 
 Reviewed at engine commit `fd8a58d`. Line numbers refer to that state and will move as fixes land, so search for the quoted name if a line does not match.
 

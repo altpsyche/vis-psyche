@@ -103,7 +103,8 @@ void main()
         if (NdotL > 0.0)
         {
             // Sample environment at reflected direction
-            prefilteredColor += texture(u_EnvironmentMap, L).rgb * NdotL;
+            // Mip 0: texture() would pick a blurry mip where the basis turns quickly
+            prefilteredColor += textureLod(u_EnvironmentMap, L, 0.0).rgb * NdotL;
             totalWeight += NdotL;
         }
     }
