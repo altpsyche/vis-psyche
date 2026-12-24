@@ -67,7 +67,19 @@ add_custom_target(SandboxResources
     COMMAND ${CMAKE_COMMAND} -E copy_directory 
         "${CMAKE_SOURCE_DIR}/VizEngine/src/resources" 
         "${SANDBOX_OUTPUT_DIR}/resources"
-    # Copy glTF sample assets (only the models we use, to save space)
+    # Copy glTF sample assets (only the ones we use, to save space)
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_SOURCE_DIR}/VizEngine/assets/gltf-samples/Models/ClearcoatWicker/glTF"
+        "${SANDBOX_OUTPUT_DIR}/assets/gltf-samples/Models/ClearcoatWicker/glTF"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_SOURCE_DIR}/VizEngine/assets/gltf-samples/Models/AlphaBlendModeTest/glTF"
+        "${SANDBOX_OUTPUT_DIR}/assets/gltf-samples/Models/AlphaBlendModeTest/glTF"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_SOURCE_DIR}/VizEngine/assets/gltf-samples/Models/ChairDamaskPurplegold/glTF"
+        "${SANDBOX_OUTPUT_DIR}/assets/gltf-samples/Models/ChairDamaskPurplegold/glTF"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_SOURCE_DIR}/VizEngine/assets/gltf-samples/Models/IridescentDishWithOlives/glTF"
+        "${SANDBOX_OUTPUT_DIR}/assets/gltf-samples/Models/IridescentDishWithOlives/glTF"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${SANDBOX_OUTPUT_DIR}/assets/gltf-samples/Models/Duck/glTF-Binary"
     COMMAND ${CMAKE_COMMAND} -E copy
         "${CMAKE_SOURCE_DIR}/VizEngine/assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb"

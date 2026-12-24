@@ -263,7 +263,7 @@ namespace VizEngine
 		return std::make_unique<Mesh>(vertices, indices);
 	}
 
-	std::unique_ptr<Mesh> Mesh::CreatePlane(float size)
+	std::unique_ptr<Mesh> Mesh::CreatePlane(float size, float uvRepeat)
 	{
 		float half = size / 2.0f;
 		glm::vec4 white(1.0f, 1.0f, 1.0f, 1.0f);
@@ -271,10 +271,10 @@ namespace VizEngine
 
 		// U grows towards -X. Seen from above, with +Z at the top, that is left to right
 		std::vector<Vertex> vertices = {
-			Vertex(glm::vec4(-half, 0.0f, -half, 1.0f), normUp, white, glm::vec2(1.0f, 0.0f)),
+			Vertex(glm::vec4(-half, 0.0f, -half, 1.0f), normUp, white, glm::vec2(uvRepeat, 0.0f)),
 			Vertex(glm::vec4( half, 0.0f, -half, 1.0f), normUp, white, glm::vec2(0.0f, 0.0f)),
-			Vertex(glm::vec4( half, 0.0f,  half, 1.0f), normUp, white, glm::vec2(0.0f, 1.0f)),
-			Vertex(glm::vec4(-half, 0.0f,  half, 1.0f), normUp, white, glm::vec2(1.0f, 1.0f)),
+			Vertex(glm::vec4( half, 0.0f,  half, 1.0f), normUp, white, glm::vec2(0.0f, uvRepeat)),
+			Vertex(glm::vec4(-half, 0.0f,  half, 1.0f), normUp, white, glm::vec2(uvRepeat, uvRepeat)),
 		};
 
 		// Counter-clockwise when seen from above

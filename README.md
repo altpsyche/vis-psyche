@@ -240,6 +240,10 @@ The Sandbox uses these assets:
 |-------|--------|---------|
 | Duck | [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets), © 2006 Sony | [SCEA Shared Source License 1.0](https://spdx.org/licenses/SCEA.html) |
 | Water Bottle | [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets), by Microsoft | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/legalcode) |
+| Wicker | [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets), textures of Clearcoat Wicker, by Eric Chadwick | CC0 |
+| Damask | glTF Sample Assets, textures of Chair Damask Purplegold, © 2021 Wayfair | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode) |
+| Marble | glTF Sample Assets, textures of Alpha Blend Mode Test, © 2018 Analytical Graphics, Inc. | CC BY 4.0 |
+| Gold leaf | glTF Sample Assets, textures of Iridescent Dish with Olives, © 2020 Wayfair, LLC | CC BY 4.0 |
 | Qwantani Dusk 2 Puresky (HDRI) | [Poly Haven](https://polyhaven.com/a/qwantani_dusk_2_puresky) | CC0 |
 
 The other models in the `gltf-samples` submodule are not used by the build. Each has a `LICENSE.md` in its folder.

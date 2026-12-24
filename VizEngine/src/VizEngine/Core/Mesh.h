@@ -66,7 +66,7 @@ namespace VizEngine
 		// Factory methods for common shapes
 		static std::unique_ptr<Mesh> CreatePyramid();
 		static std::unique_ptr<Mesh> CreateCube();
-		static std::unique_ptr<Mesh> CreatePlane(float size = 1.0f);
+		static std::unique_ptr<Mesh> CreatePlane(float size = 1.0f, float uvRepeat = 1.0f);
 		static std::unique_ptr<Mesh> CreateSphere(float radius = 1.0f, int segments = 32);
 
 	private:

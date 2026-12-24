@@ -373,7 +373,7 @@ Use Mermaid blocks inside the Markdown. GitHub draws them, and changes show up i
 
 - Capture from the reader's build at that chapter, using the replay from Step 0. The current engine shows features the reader does not have yet.
 - An image must not show anything from a later chapter. The only exception is the finished scene in Ch0.
-- Use one fixed capture size, and compress each PNG. Aim for less than 500 KB each. There will be over 100 images, and the book repository does not use LFS.
+- Use one fixed capture size, and compress each PNG. Stay below 900 KB each, in full color: a 256-color palette shows bands. There will be over 100 images, and the book repository does not use LFS.
 - Do not edit a capture beyond cropping and placing two captures side by side.
 - Fix the camera, window size and object rotation, so that before and after captures line up.
 - Name files `NN-short-name.png`, with the chapter number in front. Ch42b uses `42b-`.

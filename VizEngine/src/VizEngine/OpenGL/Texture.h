@@ -2,7 +2,7 @@
 // Chapter 11: Textures — 2D texture loading from a file.
 // Chapter 20: Model Loader Materials — constructor for raw pixel data added.
 // Chapter 27: Framebuffers — empty texture constructor for attachments added.
-// Chapter 28: Texture Parameters — SetFilter, SetWrap and SetBorderColor added.
+// Chapter 28: Texture Parameters — SetFilter, SetWrap and SetBorderColor added, anisotropic filtering turned on.
 // Chapter 30: Cubemaps and HDR — HDR equirectangular and empty cubemap constructors added.
 
 #pragma once

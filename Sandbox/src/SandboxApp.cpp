@@ -27,10 +27,28 @@ public:
 		// =========================================================================
 		m_PyramidMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreatePyramid().release());
 		m_CubeMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreateCube().release());
-		m_PlaneMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreatePlane(20.0f).release());
+		m_PlaneMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreatePlane(20.0f, 5.0f).release());
 		m_SphereMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreateSphere(1.0f, 32).release());
-		m_BumpNormalMap = CreateBumpNormalMap(1024, 16);
-		m_FlatNormalMap = CreateBumpNormalMap(1, 0);  // One pixel, no bumps
+
+		// =========================================================================
+		// Load Texture Sets
+		// =========================================================================
+		// The maps of a set belong together: every bump is where its color is.
+		// The last file of a set holds roughness in G, metalness in B and, for some sets, occlusion in R
+		m_Marble = LoadTextureSet("AlphaBlendModeTest/glTF/MatBed_baseColor.jpg",
+			"AlphaBlendModeTest/glTF/MatBed_normal.jpg",
+			"AlphaBlendModeTest/glTF/MatBed_occlusionRoughnessMetallic.jpg");
+		m_Damask = LoadTextureSet("ChairDamaskPurplegold/glTF/chair_damask_basecolor.jpg",
+			"ChairDamaskPurplegold/glTF/chair_damask_normal.jpg",
+			"ChairDamaskPurplegold/glTF/chair_damask_roughmetal.jpg");
+		m_Damask.OcclusionTexture = nullptr;  // The red channel of this file is empty
+		m_Wicker = LoadTextureSet("ClearcoatWicker/glTF/wicker_basecolor.png",
+			"ClearcoatWicker/glTF/wicker_normal.png",
+			"ClearcoatWicker/glTF/wicker_occlusion-rough-metal.png");
+		m_Gold = LoadTextureSet("IridescentDishWithOlives/glTF/goldleaf_col.png",
+			"IridescentDishWithOlives/glTF/goldleaf_nrm.png",
+			"IridescentDishWithOlives/glTF/goldleaf_orm.png");
+		m_Gold.OcclusionTexture = nullptr;  // Holds the shadows of the olives in that model
 
 		// =========================================================================
 		// Build Scene
@@ -38,21 +56,19 @@ public:
 		// Add a ground plane
 		auto& ground = m_Scene.Add(m_PlaneMesh, "Ground");
 		ground.ObjectTransform.Position = glm::vec3(0.0f, -1.0f, 0.0f);
-		ground.Color = glm::vec4(0.3f, 0.3f, 0.35f, 1.0f);
-		ground.NormalTexturePtr = m_BumpNormalMap;
+		ApplyMaterial(ground, m_Marble);
 
 		// Add a pyramid
 		auto& pyramid = m_Scene.Add(m_PyramidMesh, "Pyramid");
-		pyramid.ObjectTransform.Position = glm::vec3(-3.0f, 0.0f, 0.0f);
+		pyramid.ObjectTransform.Position = glm::vec3(-3.0f, -1.0f, 0.0f);
 		pyramid.ObjectTransform.Scale = glm::vec3(2.0f, 4.0f, 2.0f);
-		pyramid.Color = glm::vec4(0.3f, 0.5f, 0.9f, 1.0f);
+		ApplyMaterial(pyramid, m_Damask);
 
 		// Add a cube
 		auto& cube = m_Scene.Add(m_CubeMesh, "Cube");
 		cube.ObjectTransform.Position = glm::vec3(3.0f, 0.0f, 0.0f);
 		cube.ObjectTransform.Scale = glm::vec3(2.0f);
-		cube.Color = glm::vec4(0.9f, 0.5f, 0.3f, 1.0f);
-		cube.NormalTexturePtr = m_BumpNormalMap;
+		ApplyMaterial(cube, m_Wicker);
 
 		// =========================================================================
 		// Load glTF Model
@@ -102,9 +118,8 @@ public:
 
 		// Add a sphere
 		auto& sphere = m_Scene.Add(m_SphereMesh, "Sphere");
-		sphere.ObjectTransform.Position = glm::vec3(-1.5f, 0.2f, -4.0f);
-		sphere.Color = glm::vec4(0.8f, 0.8f, 0.8f, 1.0f);
-		sphere.NormalTexturePtr = m_BumpNormalMap;
+		sphere.ObjectTransform.Position = glm::vec3(-1.5f, 0.0f, -4.0f);
+		ApplyMaterial(sphere, m_Gold);
 
 		// Add a transparent glass pane
 		auto& glass = m_Scene.Add(m_CubeMesh, "Glass Pane");
@@ -136,7 +151,7 @@ public:
 		// =========================================================================
 		m_DefaultLitShader = std::make_shared<VizEngine::Shader>("resources/shaders/defaultlit.shader");
 		m_InstancedShader = std::make_shared<VizEngine::Shader>("resources/shaders/instanced.shader");
-		m_DefaultTexture = std::make_shared<VizEngine::Texture>("resources/textures/uvchecker.png");
+		m_DefaultTexture = m_Marble.BaseColorTexture;
 
 		// Assign default texture to basic objects (created before this point)
 		for (size_t i = 0; i < m_Scene.Size(); i++)
@@ -623,16 +638,14 @@ public:
 		{
 			auto& newObj = m_Scene.Add(m_PyramidMesh, "Pyramid " + std::to_string(m_NextObjectID++));
 			newObj.ObjectTransform.Scale = glm::vec3(2.0f, 4.0f, 2.0f);
-			newObj.Color = glm::vec4(0.5f, 0.5f, 0.9f, 1.0f);
-			newObj.TexturePtr = m_DefaultTexture;
+			ApplyMaterial(newObj, m_Damask);
 		}
 		uiManager.SameLine();
 		if (uiManager.Button("Add Cube"))
 		{
 			auto& newObj = m_Scene.Add(m_CubeMesh, "Cube " + std::to_string(m_NextObjectID++));
 			newObj.ObjectTransform.Scale = glm::vec3(2.0f);
-			newObj.Color = glm::vec4(0.9f, 0.5f, 0.3f, 1.0f);
-			newObj.TexturePtr = m_DefaultTexture;
+			ApplyMaterial(newObj, m_Wicker);
 		}
 		if (m_DuckMesh)
 		{
@@ -911,12 +924,14 @@ public:
 		{
 			if (uiManager.Checkbox("Enable Normal Maps", &m_EnableNormalMaps))
 			{
-				// The renderer draws what the scene says, so swap the maps in the scene
-				auto from = m_EnableNormalMaps ? m_FlatNormalMap : m_BumpNormalMap;
-				auto to = m_EnableNormalMaps ? m_BumpNormalMap : m_FlatNormalMap;
+				// The renderer draws what the scene says, so change the scene
 				for (auto& obj : m_Scene)
 				{
-					if (obj.NormalTexturePtr == from) obj.NormalTexturePtr = to;
+					for (const auto* material : { &m_Marble, &m_Damask, &m_Wicker, &m_Gold })
+					{
+						if (obj.TexturePtr == material->BaseColorTexture)
+							obj.NormalTexturePtr = m_EnableNormalMaps ? material->NormalTexture : nullptr;
+					}
 				}
 			}
 		}
@@ -1100,6 +1115,23 @@ private:
 	// =========================================================================
 	// Helpers
 	// =========================================================================
+	// Load a set of maps from the glTF sample models
+	static VizEngine::Material LoadTextureSet(const std::string& color, const std::string& normal, const std::string& orm)
+	{
+		const std::string folder = "assets/gltf-samples/Models/";
+
+		VizEngine::Material material;
+		material.BaseColorTexture = std::make_shared<VizEngine::Texture>(folder + color);
+		material.NormalTexture = std::make_shared<VizEngine::Texture>(folder + normal);
+		material.MetallicRoughnessTexture = std::make_shared<VizEngine::Texture>(folder + orm);
+		material.OcclusionTexture = material.MetallicRoughnessTexture;
+
+		// The maps scale these factors, so 1 keeps the values of the maps
+		material.Roughness = 1.0f;
+		material.Metallic = 1.0f;
+		return material;
+	}
+
 	// Copy everything a glTF material holds to an object
 	static void ApplyMaterial(VizEngine::SceneObject& obj, const VizEngine::Material& material)
 	{
@@ -1169,42 +1201,6 @@ private:
 		VP_INFO("Instancing demo ready: {} instances ({}x{} grid)", m_InstanceCount, gridSize, gridSize);
 	}
 
-	// Generate a normal map: a grid of round bumps
-	std::shared_ptr<VizEngine::Texture> CreateBumpNormalMap(int size, int bumps)
-	{
-		std::vector<unsigned char> pixels(static_cast<size_t>(size) * size * 4);
-
-		for (int y = 0; y < size; y++)
-		{
-			for (int x = 0; x < size; x++)
-			{
-				// Position inside the bump cell, from -1 to 1
-				float u = (static_cast<float>(x) + 0.5f) / static_cast<float>(size) * static_cast<float>(bumps);
-				float v = (static_cast<float>(y) + 0.5f) / static_cast<float>(size) * static_cast<float>(bumps);
-				float cx = (u - std::floor(u)) * 2.0f - 1.0f;
-				float cy = (v - std::floor(v)) * 2.0f - 1.0f;
-
-				// Flat between the bumps, tilted away from the center on a bump
-				glm::vec3 normal(0.0f, 0.0f, 1.0f);
-				float r2 = (cx * cx + cy * cy) / (0.8f * 0.8f);
-				if (r2 < 1.0f)
-				{
-					float tilt = 4.0f * (1.0f - r2);  // Fades out at the edge of the bump
-					normal = glm::normalize(glm::vec3(cx * tilt, cy * tilt, 1.0f));
-				}
-
-				// [-1,1] -> [0,1] -> byte
-				size_t i = (static_cast<size_t>(y) * size + x) * 4;
-				pixels[i + 0] = static_cast<unsigned char>((normal.x * 0.5f + 0.5f) * 255.0f + 0.5f);
-				pixels[i + 1] = static_cast<unsigned char>((normal.y * 0.5f + 0.5f) * 255.0f + 0.5f);
-				pixels[i + 2] = static_cast<unsigned char>((normal.z * 0.5f + 0.5f) * 255.0f + 0.5f);
-				pixels[i + 3] = 255;
-			}
-		}
-
-		return std::make_shared<VizEngine::Texture>(pixels.data(), size, size, 4);
-	}
-
 	// Scene Renderer (Chapter 43)
 	std::unique_ptr<VizEngine::SceneRenderer> m_SceneRenderer;
 
@@ -1235,6 +1231,10 @@ private:
 	// Assets
 	std::shared_ptr<VizEngine::Shader> m_DefaultLitShader;
 	std::shared_ptr<VizEngine::Texture> m_DefaultTexture;
+	VizEngine::Material m_Marble;
+	VizEngine::Material m_Damask;
+	VizEngine::Material m_Wicker;
+	VizEngine::Material m_Gold;
 	std::shared_ptr<VizEngine::Mesh> m_PyramidMesh;
 	std::shared_ptr<VizEngine::Mesh> m_CubeMesh;
 	std::shared_ptr<VizEngine::Mesh> m_PlaneMesh;
@@ -1274,8 +1274,6 @@ private:
 
 	// Normal mapping
 	bool m_EnableNormalMaps = true;
-	std::shared_ptr<VizEngine::Texture> m_BumpNormalMap;
-	std::shared_ptr<VizEngine::Texture> m_FlatNormalMap;
 	std::shared_ptr<VizEngine::Mesh> m_SphereMesh;
 
 	// Chapter 35: Instancing
