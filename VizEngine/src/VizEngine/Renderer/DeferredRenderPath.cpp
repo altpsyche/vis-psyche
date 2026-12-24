@@ -176,7 +176,7 @@ namespace VizEngine
 			shader.SetFloat("u_AO", glm::clamp(material.AO, 0.0f, 1.0f));
 			shader.SetVec3("u_EmissiveFactor", glm::max(material.EmissiveFactor, glm::vec3(0.0f)));
 
-			material.BindAlpha(shader);  // Also binds the albedo texture (Chapter 52b)
+			material.BindAlpha(shader);  // Also binds the albedo texture (Chapter 42c)
 			bindMap("u_UseNormalMap", material.NormalTexture, TextureSlots::Normal);
 			bindMap("u_UseMetallicRoughnessTexture", material.MetallicRoughnessTexture, TextureSlots::MetallicRoughness);
 			bindMap("u_UseAOTexture", material.OcclusionTexture, TextureSlots::AO);

@@ -19,7 +19,6 @@ namespace VizEngine
 		void SetRotation(float pitch, float yaw);
 		void SetFOV(float fov);
 		void SetAspectRatio(float aspectRatio);
-		void SetClipPlanes(float nearPlane, float farPlane);
 
 		// Getters
 		const glm::vec3& GetPosition() const { return m_Position; }

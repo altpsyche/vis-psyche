@@ -2,8 +2,9 @@
 // Chapter 20: Model Loader Materials — material struct for glTF models.
 // Chapter 34: Normal Mapping — NormalTexture added.
 // Chapter 37: PBR Implementation — Metallic added.
-// Chapter 42b: glTF Material Maps — the remaining maps, emissive, alpha mode and Bind() added.
-// Chapter 52b: Finishing the Material — the render passes read all fields. BindAlpha() replaces Bind().
+// Chapter 42b: glTF Material Maps — the remaining maps, emissive and AO added.
+// Chapter 42c: Alpha and Double-Sided Surfaces — alpha mode, cutoff and double-sided added.
+// Chapter 52: Core Components — part of MeshRenderer. BindAlpha(), IsTransparent() and GetCutoff() come from SceneObject.
 
 #pragma once
 
@@ -21,7 +22,6 @@ namespace VizEngine
 	/**
 	 * PBR Material using the metallic-roughness workflow (glTF standard).
 	 * 
-	 * This is separate from the Phong Material in Light.h.
 	 * Use this for models loaded from glTF files.
 	 */
 	struct VizEngine_API Material
@@ -63,7 +63,7 @@ namespace VizEngine
 			: BaseColor(baseColor), Metallic(metallic), Roughness(roughness) {}
 
 		// Upload what decides about the shape: opacity, cutoff and the texture with the alpha channel.
-		// For the passes that need no other part of the material (Chapter 52b)
+		// For the passes that need no other part of the material (Chapter 42c)
 		void BindAlpha(Shader& shader) const;
 
 		// Blended over the picture, after all opaque objects. An alpha below 1 is enough,
@@ -75,18 +75,6 @@ namespace VizEngine
 
 		// Opacity below which there is no surface. 0 = keep everything
 		float GetCutoff() const { return Alpha == AlphaMode::Mask ? AlphaCutoff : 0.0f; }
-
-		// Helper methods
-		bool HasBaseColorTexture() const { return BaseColorTexture != nullptr; }
-		bool HasMetallicRoughnessTexture() const { return MetallicRoughnessTexture != nullptr; }
-		bool HasNormalTexture() const { return NormalTexture != nullptr; }
-		bool HasOcclusionTexture() const { return OcclusionTexture != nullptr; }
-		bool HasEmissiveTexture() const { return EmissiveTexture != nullptr; }
-		bool HasAnyTexture() const 
-		{ 
-			return HasBaseColorTexture() || HasMetallicRoughnessTexture() || 
-			       HasNormalTexture() || HasOcclusionTexture() || HasEmissiveTexture(); 
-		}
 	};
 }
 

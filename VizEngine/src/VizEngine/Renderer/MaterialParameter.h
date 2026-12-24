@@ -30,17 +30,16 @@ namespace VizEngine
     >;
 
     /**
-     * Texture slot binding information.
+     * Texture slot binding information, for 2D textures and cubemaps.
      */
     struct VizEngine_API TextureSlot
     {
         std::string UniformName;            // e.g., "u_AlbedoTexture"
         std::shared_ptr<Texture> TextureRef;
         int Slot = 0;                       // Texture unit (0-15)
-        bool IsCubemap = false;             // True if texture is a cubemap
 
         TextureSlot() = default;
-        TextureSlot(const std::string& name, std::shared_ptr<Texture> tex, int slot, bool isCube = false)
-            : UniformName(name), TextureRef(tex), Slot(slot), IsCubemap(isCube) {}
+        TextureSlot(const std::string& name, std::shared_ptr<Texture> tex, int slot)
+            : UniformName(name), TextureRef(tex), Slot(slot) {}
     };
 }

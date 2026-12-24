@@ -64,24 +64,6 @@ namespace VizEngine
 		virtual bool ProvidesGBufferDepth() const { return false; }
 
 		/**
-		 * Whether this path provides G-buffer normals (avoiding redundant prepass).
-		 * Only Deferred returns true.
-		 */
-		virtual bool ProvidesGBufferNormals() const { return false; }
-
-		/**
-		 * Get the depth texture produced by this path (if any).
-		 * Used by screen-space effects when no separate prepass is run.
-		 */
-		virtual std::shared_ptr<Texture> GetDepthTexture() const { return nullptr; }
-
-		/**
-		 * Get the normal texture produced by this path (if any).
-		 * Used by screen-space effects when no separate prepass is run.
-		 */
-		virtual std::shared_ptr<Texture> GetNormalTexture() const { return nullptr; }
-
-		/**
 		 * Handle framebuffer resize.
 		 * @param width New width
 		 * @param height New height

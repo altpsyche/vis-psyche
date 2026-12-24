@@ -1,13 +1,11 @@
 // VizEngine/src/VizEngine/Core/Transform.h
 // Chapter 13: Transform and Mesh — Position/Rotation/Scale struct with GetModelMatrix().
-// Chapter 52: Core Components — turns around y last, like a camera.
 
 #pragma once
 
 #include "VizEngine/Core.h"
 #include "glm.hpp"
 #include "gtc/matrix_transform.hpp"
-#include "gtc/quaternion.hpp"
 
 namespace VizEngine
 {

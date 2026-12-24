@@ -2,8 +2,8 @@
 // Chapter 42: Material System — PBR material binding IBL maps, shadow maps, and per-material uniforms.
 // Chapter 37: PBR uniforms (u_Roughness, u_Metallic, u_AO, u_NormalMatrix) introduced here.
 // Chapter 38: IBL bindings (u_IrradianceMap, u_PrefilteredMap, u_BRDF_LUT, u_UseIBL) introduced here.
-// Chapter 42b: glTF Material Maps — emissive factor added.
-// Chapter 52b: Finishing the Material — alpha cutoff added.
+// Chapter 42b: glTF Material Maps — metallic-roughness, occlusion and emissive maps and the emissive factor added.
+// Chapter 42c: Alpha and Double-Sided Surfaces — alpha cutoff added.
 
 #pragma once
 
@@ -94,9 +94,6 @@ namespace VizEngine
 
         void SetShadowMap(std::shared_ptr<Texture> shadowMap);
 
-    protected:
-        void UploadParameters() override;
-
     private:
         // Cached values for convenience getters
         glm::vec3 m_Albedo = glm::vec3(1.0f);
@@ -106,10 +103,6 @@ namespace VizEngine
         float m_Alpha = 1.0f;
         float m_AlphaCutoff = 0.0f;
         glm::vec3 m_EmissiveFactor = glm::vec3(0.0f);
-
-        bool m_UseIBL = false;
-        bool m_HasAlbedoTexture = false;
-        bool m_HasNormalTexture = false;
 
         // Lower hemisphere fallback
         glm::vec3 m_LowerHemisphereColor = glm::vec3(0.1f, 0.1f, 0.15f);

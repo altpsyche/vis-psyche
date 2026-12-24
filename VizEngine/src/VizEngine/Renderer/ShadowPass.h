@@ -1,6 +1,5 @@
 // VizEngine/src/VizEngine/Renderer/ShadowPass.h
 // Chapter 43: Encapsulates shadow map generation (extracted from SandboxApp).
-// Chapter 44: Instanced objects cast shadows (separate instanced depth shader).
 
 #pragma once
 
@@ -36,7 +35,7 @@ namespace VizEngine
 		 * @param scene The scene to render
 		 * @param light The directional light to cast shadows from
 		 * @param renderer The renderer for draw calls
-		 * @param drawInstanced False when instanced objects are not drawn, so they cast no shadow (Chapter 44)
+		 * @param drawInstanced False when instanced objects are not drawn, so they cast no shadow
 		 * @return ShadowData with the depth texture and light-space matrix
 		 */
 		ShadowData Process(Scene& scene, const DirectionalLight& light, Renderer& renderer,
@@ -52,7 +51,7 @@ namespace VizEngine
 		std::shared_ptr<Framebuffer> m_ShadowMapFramebuffer;
 		std::shared_ptr<Texture> m_ShadowMapDepth;
 		std::shared_ptr<Shader> m_ShadowDepthShader;
-		std::shared_ptr<Shader> m_InstancedShadowDepthShader;  // Chapter 44
+		std::shared_ptr<Shader> m_InstancedShadowDepthShader;  // Chapter 35
 
 		int m_Resolution;
 		bool m_IsValid = false;

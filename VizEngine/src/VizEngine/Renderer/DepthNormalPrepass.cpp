@@ -101,7 +101,7 @@ namespace VizEngine
 			if (object.Surface.NormalTexture)
 				object.Surface.NormalTexture->Bind(TextureSlots::Normal);
 
-			// The main pass draws the same fragments and faces (Chapter 52b)
+			// The main pass draws the same fragments and faces (Chapter 42c)
 			object.Surface.BindAlpha(*m_Shader);
 			object.Surface.DoubleSided ? renderer.DisableFaceCulling() : renderer.EnableFaceCulling();
 

@@ -9,7 +9,6 @@
 #include <string>
 #include <fstream>
 #include <sstream>
-#include <iostream>
 #include <unordered_map>
 #include "glm.hpp"
 #include "VizEngine/Core.h"
@@ -46,16 +45,12 @@ namespace VizEngine
 		// Unbinds the Shader Program
 		void Unbind() const;
 
-		// Validation
-		bool IsValid() const { return m_program != 0; }
-
 		// Utility uniform functions
 		void SetBool(const std::string& name, bool value);
 		void SetInt(const std::string& name, int value);
 		void SetFloat(const std::string& name, float value);
 		void SetVec3(const std::string& name, const glm::vec3& value);
 		void SetVec4(const std::string& name, const glm::vec4& value);
-		void SetColor(const std::string& name, const glm::vec4& value);
 		void SetMatrix4fv(const std::string& name, const glm::mat4& matrix);
 		void SetMatrix3fv(const std::string& name, const glm::mat3& matrix);
 		void SetVec2(const std::string& name, const glm::vec2& value);

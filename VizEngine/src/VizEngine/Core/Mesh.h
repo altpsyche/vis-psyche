@@ -1,7 +1,6 @@
 // VizEngine/src/VizEngine/Core/Mesh.h
 // Chapter 13: Transform and Mesh — Vertex struct, Mesh class, factory shapes (Pyramid, Cube, Plane).
 // Chapter 34: Normal Mapping — Tangent and Bitangent added to Vertex for TBN matrix, CreateSphere added.
-// Chapter 43: Scene Renderer — constructor for raw vertex data and SetupMesh added.
 
 #pragma once
 
@@ -35,17 +34,12 @@ namespace VizEngine
 		// Convenience: vec3 position (w defaults to 1)
 		Vertex(const glm::vec3& pos, const glm::vec3& norm, const glm::vec4& col, const glm::vec2& tex)
 			: Position(glm::vec4(pos, 1.0f)), Normal(norm), Color(col), TexCoords(tex) {}
-
-		// Legacy constructor (defaults normal to up)
-		Vertex(const glm::vec4& pos, const glm::vec4& col, const glm::vec2& tex)
-			: Position(pos), Normal(0.0f, 1.0f, 0.0f), Color(col), TexCoords(tex) {}
 	};
 
 	class VizEngine_API Mesh
 	{
 	public:
 		Mesh(const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices);
-		Mesh(const float* vertexData, size_t vertexDataSize, const unsigned int* indices, size_t indexCount);
 		~Mesh() = default;
 
 		// Prevent copying
@@ -59,7 +53,6 @@ namespace VizEngine
 		void Bind() const;
 		void Unbind() const;
 
-		unsigned int GetIndexCount() const { return m_IndexBuffer->GetCount(); }
 		const VertexArray& GetVertexArray() const { return *m_VertexArray; }
 		const IndexBuffer& GetIndexBuffer() const { return *m_IndexBuffer; }
 
@@ -70,8 +63,6 @@ namespace VizEngine
 		static std::unique_ptr<Mesh> CreateSphere(float radius = 1.0f, int segments = 32);
 
 	private:
-		void SetupMesh(const float* vertexData, size_t vertexDataSize, const unsigned int* indices, size_t indexCount);
-
 		std::unique_ptr<VertexArray> m_VertexArray;
 		std::unique_ptr<VertexBuffer> m_VertexBuffer;
 		std::unique_ptr<IndexBuffer> m_IndexBuffer;

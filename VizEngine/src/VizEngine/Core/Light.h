@@ -1,9 +1,9 @@
 // VizEngine/src/VizEngine/Core/Light.h
-// Chapter 17: Lighting — DirectionalLight and PointLight structs for Blinn-Phong shading.
-// Chapter 44: Light Management & SSBOs — PointLight constructor from position and color added.
+// Chapter 17: Lighting — DirectionalLight struct for Blinn-Phong shading.
+// Chapter 37: PBR Implementation — one color for the sun. Ambient and Specular removed.
+// Chapter 44: Light Management & SSBOs — PointLight struct with a position, a color and attenuation factors.
 // Chapter 46: Forward+ Rendering — PointLight has a range, beyond which it adds nothing.
 // Chapter 52: Core Components — both are components. PointLight takes its position from a Transform.
-// Chapter 52b: Finishing the Material — Ambient and Specular removed. No shader reads them since Chapter 37.
 
 #pragma once
 

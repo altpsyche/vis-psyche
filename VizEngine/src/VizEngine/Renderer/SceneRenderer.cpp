@@ -77,7 +77,7 @@ namespace VizEngine
 
 	void SceneRenderer::Render(Scene& scene, Camera& camera, Renderer& renderer)
 	{
-		if (!m_HDREnabled || !m_HDRFramebuffer || !m_PBRMaterial || !m_DefaultLitShader)
+		if (!m_HDREnabled || !m_HDRFramebuffer || !m_PBRMaterial)
 			return;
 
 		// =====================================================================
@@ -471,7 +471,7 @@ namespace VizEngine
 		const Material& surface = registry.get<MeshRenderer>(m_SelectedObject).Surface;
 		if (!mesh) return;
 
-		// The same faces and fragments as in the main pass (Chapter 52b)
+		// The same faces and fragments as in the main pass (Chapter 42c)
 		surface.DoubleSided ? renderer.DisableFaceCulling() : renderer.EnableFaceCulling();
 
 		// Pass 1: Fill stencil buffer only. The object is already on screen, so color and depth stay untouched

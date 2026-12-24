@@ -1,4 +1,4 @@
-// Chapter 52b: the opacity of a surface, for every pass that must agree on its shape
+// Chapter 47: the opacity of a surface, for every pass that must agree on its shape
 
 layout(binding = 0) uniform sampler2D u_AlbedoTexture;  // Its alpha channel is the opacity
 uniform bool u_UseAlbedoTexture;

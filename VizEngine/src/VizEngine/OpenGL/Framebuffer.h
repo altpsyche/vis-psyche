@@ -1,7 +1,7 @@
 // VizEngine/src/VizEngine/OpenGL/Framebuffer.h
 // Chapter 27: Framebuffers — RAII FBO wrapper for off-screen rendering and texture attachment.
 // Chapter 32: Depth and Stencil Testing — AttachDepthStencilTexture added.
-// Chapter 43: Scene Renderer — SetDrawBuffers added for multiple color attachments.
+// Chapter 47: Deferred Rendering — SetDrawBuffers added for multiple color attachments.
 
 #pragma once
 

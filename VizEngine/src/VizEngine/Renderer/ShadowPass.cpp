@@ -55,7 +55,7 @@ namespace VizEngine
 			return;
 		}
 
-		// Load instanced variant (Chapter 44). Not fatal: without it, only instanced objects lose their shadows.
+		// Load instanced variant (Chapter 35). Not fatal: without it, only instanced objects lose their shadows.
 		try
 		{
 			m_InstancedShadowDepthShader = std::make_shared<Shader>("resources/shaders/shadow_depth_instanced.shader");
@@ -91,8 +91,8 @@ namespace VizEngine
 		// Enable polygon offset to reduce shadow acne
 		renderer.EnablePolygonOffset(2.0f, 4.0f);
 
-		// Clamp casters behind the light's near plane to it instead of clipping them (Chapter 44)
-		glEnable(GL_DEPTH_CLAMP);
+		// Casters behind the light's near plane move onto it instead of being clipped (Chapter 35)
+		renderer.EnableDepthClamp();
 
 		m_ShadowDepthShader->Bind();
 		m_ShadowDepthShader->SetMatrix4fv("u_LightSpaceMatrix", lightSpaceMatrix);
@@ -106,7 +106,7 @@ namespace VizEngine
 			glm::mat4 model = transform.GetModelMatrix();
 			m_ShadowDepthShader->SetMatrix4fv("u_Model", model);
 
-			// Depth is all or nothing, so a blended surface casts a shadow from half opacity on (Chapter 52b)
+			// Depth is all or nothing, so a blended surface casts a shadow from half opacity on (Chapter 42c)
 			object.Surface.BindAlpha(*m_ShadowDepthShader);
 			if (object.Surface.IsTransparent())
 				m_ShadowDepthShader->SetFloat("u_AlphaCutoff", 0.5f);
@@ -115,7 +115,7 @@ namespace VizEngine
 			renderer.Draw(object.MeshPtr->GetVertexArray(), object.MeshPtr->GetIndexBuffer(), *m_ShadowDepthShader);
 		}
 
-		// Instanced objects (Chapter 44): model matrices come from vertex attributes, not u_Model
+		// Instanced objects (Chapter 35): model matrices come from vertex attributes, not u_Model
 		if (drawInstanced && m_InstancedShadowDepthShader)
 		{
 			m_InstancedShadowDepthShader->Bind();
@@ -136,7 +136,7 @@ namespace VizEngine
 			}
 		}
 
-		glDisable(GL_DEPTH_CLAMP);
+		renderer.DisableDepthClamp();
 		renderer.DisablePolygonOffset();
 		m_ShadowMapFramebuffer->Unbind();
 		renderer.PopViewport();

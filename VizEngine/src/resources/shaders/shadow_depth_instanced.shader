@@ -1,10 +1,10 @@
 #shader vertex
 #version 460 core
 
-// Chapter 44: shadow_depth.shader for instanced draws
+// Chapter 35: shadow_depth.shader for instanced draws
 layout(location = 0) in vec4 aPos;
 
-// Per-instance model matrix, same locations as instanced.shader (Chapter 35)
+// Per-instance model matrix, same locations as instanced.shader
 layout(location = 6) in vec4 aInstanceModel0;
 layout(location = 7) in vec4 aInstanceModel1;
 layout(location = 8) in vec4 aInstanceModel2;

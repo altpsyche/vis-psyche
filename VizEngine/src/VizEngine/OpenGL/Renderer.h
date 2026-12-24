@@ -1,9 +1,9 @@
 // VizEngine/src/VizEngine/OpenGL/Renderer.h
 // Chapter 12: Renderer — draw calls, viewport, clear.
-// Chapter 29: Shadow Mapping — polygon offset helpers added.
+// Chapter 29: Shadow Mapping — viewport stack and polygon offset helpers added.
 // Chapter 32: Depth and Stencil Testing — depth func, stencil test, face culling added.
 // Chapter 33: Blending and Transparency — blending state management added.
-// Chapter 35: Instancing — DrawInstanced for hardware-instanced geometry added.
+// Chapter 35: Instancing — DrawInstanced for hardware-instanced geometry and depth clamping added.
 // Chapter 39: HDR Pipeline — EnableDepthTest and DisableDepthTest added.
 // Chapter 43: Scene Renderer — clearing all attachments with one color added.
 // Chapter 45: Depth & Normal Prepass — ClearColor added.
@@ -17,8 +17,8 @@
 #include "VertexBuffer.h"
 #include "IndexBuffer.h"
 #include "VizEngine/Core.h"
-#include <vector>
 #include <array>
+#include <vector>
 
 namespace VizEngine
 {
@@ -34,11 +34,12 @@ namespace VizEngine
 		// Viewport stack for safe state management
 		void PushViewport();
 		void PopViewport();
-		void GetViewport(int& x, int& y, int& width, int& height) const;
 
 		// Shadow mapping helpers
 		void EnablePolygonOffset(float factor, float units);
 		void DisablePolygonOffset();
+		void EnableDepthClamp();   // Chapter 35: Keep geometry outside the near and far planes
+		void DisableDepthClamp();
 
 		// Depth test control (for post-processing)
 		void EnableDepthTest();
@@ -64,7 +65,6 @@ namespace VizEngine
 		// Face culling
 		void EnableFaceCulling();
 		void DisableFaceCulling();
-		void SetCullFace(unsigned int face);   // GL_BACK, GL_FRONT
 
 		// =====================================================================
 		// Chapter 33: Blending & Transparency
@@ -73,7 +73,6 @@ namespace VizEngine
 		void EnableBlending();
 		void DisableBlending();
 		void SetBlendFunc(unsigned int src, unsigned int dst);
-		void SetBlendEquation(unsigned int mode);
 
 		// =====================================================================
 		// Chapter 35: Instancing

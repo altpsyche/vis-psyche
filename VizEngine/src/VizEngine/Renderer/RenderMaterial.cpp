@@ -85,7 +85,7 @@ namespace VizEngine
     // Texture Binding
     // =========================================================================
 
-    void RenderMaterial::SetTexture(const std::string& name, std::shared_ptr<Texture> texture, int slot, bool isCubemap)
+    void RenderMaterial::SetTexture(const std::string& name, std::shared_ptr<Texture> texture, int slot)
     {
         // Check if slot already exists, update it
         for (auto& texSlot : m_TextureSlots)
@@ -94,13 +94,12 @@ namespace VizEngine
             {
                 texSlot.TextureRef = texture;
                 texSlot.Slot = slot;
-                texSlot.IsCubemap = isCubemap;
                 return;
             }
         }
 
         // Add new slot
-        m_TextureSlots.emplace_back(name, texture, slot, isCubemap);
+        m_TextureSlots.emplace_back(name, texture, slot);
     }
 
     // =========================================================================

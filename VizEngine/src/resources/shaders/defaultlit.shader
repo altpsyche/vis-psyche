@@ -4,7 +4,7 @@
 // Match existing Mesh vertex layout (see Mesh.cpp)
 layout(location = 0) in vec4 aPos;       // Position (vec4)
 layout(location = 1) in vec3 aNormal;    // Normal (vec3)
-layout(location = 2) in vec4 aColor;     // Color (vec4) - tints the albedo (Chapter 52b)
+layout(location = 2) in vec4 aColor;     // Color (vec4) - tints the albedo (Chapter 37)
 layout(location = 3) in vec2 aTexCoords; // TexCoords (vec2)
 layout(location = 4) in vec3 aTangent;   // Tangent (vec3) - Chapter 34: Normal Mapping
 layout(location = 5) in vec3 aBitangent; // Bitangent (vec3) - Chapter 34: Normal Mapping
@@ -75,7 +75,7 @@ uniform float u_AO;              // Ambient occlusion
 // Every sampler gets its own fixed texture unit (same numbers as TextureSlots in Commons.h).
 // Without this they all default to unit 0, and a samplerCube and a sampler2D on one unit is a GL error at draw time.
 
-// Albedo/Base color texture, opacity and cutoff (Chapter 52b)
+// Albedo/Base color texture, opacity and cutoff (Chapter 42c)
 #include "alpha_test.glsl"
 
 // Normal map (Chapter 34: Normal Mapping)
@@ -114,7 +114,7 @@ void main()
         N = normalize(v_TBN * normalMap);    // Transform to world space via TBN
     }
 
-    // The normal points away from the front. Seen from behind, it has to point the other way (Chapter 52b)
+    // The normal points away from the front. Seen from behind, it has to point the other way (Chapter 42c)
     if (!gl_FrontFacing)
         N = -N;
 
@@ -123,7 +123,7 @@ void main()
     if (u_UseAlbedoTexture)
     {
         vec3 texColor = texture(u_AlbedoTexture, v_TexCoords).rgb;
-        // sRGB decode: colour textures are stored gamma-encoded and uploaded as GL_RGBA8, and the tone-mapping pass gamma-encodes again
+        // sRGB decode: color textures are stored gamma-encoded, but lighting needs linear values
         albedo *= pow(texColor, vec3(2.2));
     }
     

@@ -82,7 +82,6 @@ namespace VizEngine
 		// External resource setters (called by SandboxApp during OnCreate)
 		// =====================================================================
 
-		void SetDefaultLitShader(std::shared_ptr<Shader> shader) { m_DefaultLitShader = shader; }
 		void SetPBRMaterial(std::shared_ptr<PBRMaterial> material) { m_PBRMaterial = material; }
 
 		// IBL
@@ -240,7 +239,6 @@ namespace VizEngine
 		bool m_HDREnabled = true;
 
 		// Shared rendering resources (set externally)
-		std::shared_ptr<Shader> m_DefaultLitShader;
 		std::shared_ptr<PBRMaterial> m_PBRMaterial;
 		std::shared_ptr<FullscreenQuad> m_FullscreenQuad;
 

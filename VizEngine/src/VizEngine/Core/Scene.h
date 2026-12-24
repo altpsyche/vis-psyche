@@ -1,5 +1,5 @@
 // VizEngine/src/VizEngine/Core/Scene.h
-// Chapter 15: Scene Management — Scene container for SceneObjects with Render() integration.
+// Chapter 15: Scene Management — Scene container for the objects of the scene.
 // Chapter 51: ECS with EnTT — an entt::registry replaces the vector, handles replace indices.
 // Chapter 52: Core Components — entities are built from small components. The scene has cameras.
 
@@ -9,8 +9,6 @@
 #include "VizEngine/Core/Components.h"
 #include "VizEngine/Core/Transform.h"
 #include "VizEngine/Core/Camera.h"
-#include "VizEngine/OpenGL/Renderer.h"
-#include "VizEngine/OpenGL/Shader.h"
 #include <entt/entity/registry.hpp>
 #include <memory>
 #include <string>
@@ -85,30 +83,6 @@ namespace VizEngine
 		 * Without one of them it is a default camera. A camera has no roll and no scale.
 		 */
 		Camera GetCamera(entt::entity entity, float aspectRatio) const;
-
-		/** Number of entities with a MeshRenderer. Lights and cameras do not count. */
-		size_t Size() const { return m_Registry.view<const MeshRenderer>().size(); }
-
-		/** Check if the scene has nothing to draw. It can still have lights and cameras. */
-		bool Empty() const { return Size() == 0; }
-
-		// =====================================================================
-		// Scene Operations
-		// =====================================================================
-
-		/**
-		 * Update all objects (placeholder for future animation/physics).
-		 * @param deltaTime Time since last frame in seconds
-		 */
-		void Update(float deltaTime);
-
-		/**
-		 * Render all enabled objects in the scene.
-		 * @param renderer The renderer to use for draw calls
-		 * @param shader The shader program to use
-		 * @param camera The camera for view/projection matrices
-		 */
-		void Render(Renderer& renderer, Shader& shader, const Camera& camera);
 
 	private:
 		entt::registry m_Registry;

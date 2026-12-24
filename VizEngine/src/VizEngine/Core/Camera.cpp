@@ -42,13 +42,6 @@ namespace VizEngine
 		RecalculateProjectionMatrix();
 	}
 
-	void Camera::SetClipPlanes(float nearPlane, float farPlane)
-	{
-		m_NearPlane = nearPlane;
-		m_FarPlane = farPlane;
-		RecalculateProjectionMatrix();
-	}
-
 	void Camera::Move(const glm::vec3& offset)
 	{
 		m_Position += offset;

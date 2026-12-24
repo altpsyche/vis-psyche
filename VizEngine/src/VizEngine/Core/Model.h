@@ -13,7 +13,6 @@
 #include <vector>
 #include <memory>
 #include <string>
-#include <unordered_map>
 
 namespace VizEngine
 {
@@ -53,17 +52,12 @@ namespace VizEngine
 		const std::vector<std::shared_ptr<Mesh>>& GetMeshes() const { return m_Meshes; }
 		const std::vector<Material>& GetMaterials() const { return m_Materials; }
 
-		// Get the material index for a specific mesh (SIZE_MAX if it has no material)
-		size_t GetMaterialIndexForMesh(size_t meshIndex) const;
-		
 		// Get the material for a specific mesh (convenience)
 		const Material& GetMaterialForMesh(size_t meshIndex) const;
 
 		// Model info
 		const std::string& GetName() const { return m_Name; }
-		const std::string& GetFilePath() const { return m_FilePath; }
 		size_t GetMeshCount() const { return m_Meshes.size(); }
-		size_t GetMaterialCount() const { return m_Materials.size(); }
 
 		// Check if model loaded successfully
 		bool IsValid() const { return !m_Meshes.empty(); }
@@ -78,15 +72,10 @@ namespace VizEngine
 		friend class ModelLoader;
 
 		std::string m_Name;
-		std::string m_FilePath;
-		std::string m_Directory;  // For resolving relative texture paths
 
 		std::vector<std::shared_ptr<Mesh>> m_Meshes;
 		std::vector<Material> m_Materials;
 		std::vector<size_t> m_MeshMaterialIndices;  // Material index for each mesh
-
-		// Texture cache to avoid reloading same texture
-		std::unordered_map<int, std::shared_ptr<Texture>> m_TextureCache;
 
 		// Default material for meshes without one
 		static Material s_DefaultMaterial;

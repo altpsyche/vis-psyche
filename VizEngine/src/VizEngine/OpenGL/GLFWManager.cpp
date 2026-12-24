@@ -10,7 +10,7 @@
 namespace VizEngine
 {
 	GLFWManager::GLFWManager(unsigned int width, unsigned int height, const std::string& title)
-		: m_Window(nullptr), m_Width(0), m_Height(0)
+		: m_Window(nullptr)
 	{
 		Init(width, height, title);
 	}
@@ -43,9 +43,6 @@ namespace VizEngine
 			glfwTerminate();
 			throw std::runtime_error("Failed to create GLFW window");
 		}
-
-		m_Width = static_cast<int>(width);
-		m_Height = static_cast<int>(height);
 
 		glfwMakeContextCurrent(m_Window);
 
@@ -96,16 +93,10 @@ namespace VizEngine
 		glViewport(0, 0, width, height);
 
 		auto* manager = static_cast<GLFWManager*>(glfwGetWindowUserPointer(window));
-		if (manager)
+		if (manager && manager->m_EventCallback)
 		{
-			manager->m_Width = width;
-			manager->m_Height = height;
-
-			if (manager->m_EventCallback)
-			{
-				WindowResizeEvent event(width, height);
-				manager->m_EventCallback(event);
-			}
+			WindowResizeEvent event(width, height);
+			manager->m_EventCallback(event);
 		}
 	}
 

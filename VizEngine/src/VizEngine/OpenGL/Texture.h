@@ -3,11 +3,11 @@
 // Chapter 20: Model Loader Materials — constructor for raw pixel data added.
 // Chapter 27: Framebuffers — empty texture constructor for attachments added.
 // Chapter 28: Texture Parameters — SetFilter, SetWrap and SetBorderColor added, anisotropic filtering turned on.
-// Chapter 30: Cubemaps and HDR — HDR equirectangular and empty cubemap constructors added.
+// Chapter 30: Cubemaps and HDR — LoadHDR and empty cubemap constructor added.
 
 #pragma once
 
-#include <iostream>
+#include <memory>
 #include <string>
 #include <glad/glad.h>
 #include "VizEngine/Core.h"
@@ -34,12 +34,12 @@ namespace VizEngine
 	Texture(int width, int height, unsigned int internalFormat, unsigned int format, unsigned int dataType);
 
 	/**
-	 * Load HDR equirectangular image (for environment maps).
-	 * Uses stbi_loadf for floating-point data.
+	 * Load an HDR image, such as an equirectangular environment map (GL_RGB16F).
+	 * Unlike Texture(path): floating-point values, no mipmaps, clamped at the edges.
 	 * @param filepath Path to .hdr file
-	 * @param isHDR Set to true to load as HDR (GL_RGB16F)
+	 * @return The texture, or nullptr if the file cannot be loaded
 	 */
-	Texture(const std::string& filepath, bool isHDR);
+	static std::shared_ptr<Texture> LoadHDR(const std::string& filepath);
 
 	/**
 	 * Create an empty cubemap texture.
@@ -75,7 +75,6 @@ namespace VizEngine
 	private:
 		unsigned int m_texture;
 		std::string m_FilePath;
-		unsigned char* m_LocalBuffer;
 		int m_Width, m_Height, m_BPP;
 		bool m_IsCubemap = false;
 		bool m_IsHDR = false;

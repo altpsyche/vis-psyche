@@ -295,7 +295,7 @@ vec3 ShadePointLight(int i, vec3 worldPos, vec3 N, vec3 V, vec3 albedo, float me
     vec3 L = normalize(lightPos - worldPos);
     vec3 H = normalize(V + L);  // Halfway vector
 
-    // Attenuation — tri-factor model (Chapter 17) replaces inverse-square.
+    // Attenuation — tri-factor model (Chapter 44) replaces inverse-square.
     // 1 / (Kc + Kl*d + Kq*d²) gives artist-controllable falloff.
     float attenuation = 1.0 / (lights[i].Constant
                               + lights[i].Linear    * dist

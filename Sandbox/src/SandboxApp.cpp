@@ -171,10 +171,6 @@ public:
 		auto& glass = registry.get<VizEngine::MeshRenderer>(glassEntity);
 		glass.Surface.BaseColor = glm::vec4(0.3f, 0.6f, 0.9f, 0.4f);  // Blue tint, 40% opacity
 
-		// One white pixel, so that only the color above is visible
-		const unsigned char white[4] = { 255, 255, 255, 255 };
-		glass.Surface.BaseColorTexture = std::make_shared<VizEngine::Texture>(white, 1, 1, 4);
-
 		// =========================================================================
 		// Lighting
 		// =========================================================================
@@ -211,16 +207,6 @@ public:
 		// =========================================================================
 		m_DefaultLitShader = std::make_shared<VizEngine::Shader>("resources/shaders/defaultlit.shader");
 		m_InstancedShader = std::make_shared<VizEngine::Shader>("resources/shaders/instanced.shader");
-		m_DefaultTexture = m_Marble.BaseColorTexture;
-
-		// Assign default texture to basic objects (created before this point)
-		for (auto [entity, object] : registry.view<VizEngine::MeshRenderer>().each())
-		{
-			if (!object.Surface.BaseColorTexture)
-			{
-				object.Surface.BaseColorTexture = m_DefaultTexture;
-			}
-		}
 
 		// =========================================================================
 		// Create Skybox from HDRI
@@ -228,9 +214,8 @@ public:
 		VP_INFO("Loading environment HDRI...");
 
 		// Load HDR equirectangular map
-		auto environmentHDRI = std::make_shared<VizEngine::Texture>(
-			"resources/textures/environments/qwantani_dusk_2_puresky_2k.hdr",
-			true  // isHDR
+		auto environmentHDRI = VizEngine::Texture::LoadHDR(
+			"resources/textures/environments/qwantani_dusk_2_puresky_2k.hdr"
 		);
 
 		// Convert to cubemap (one-time operation)
@@ -297,7 +282,6 @@ public:
 		m_SceneRenderer = std::make_unique<VizEngine::SceneRenderer>(m_WindowWidth, m_WindowHeight);
 
 		// Wire up external resources
-		m_SceneRenderer->SetDefaultLitShader(m_DefaultLitShader);
 		m_SceneRenderer->SetPBRMaterial(m_PBRMaterial);
 		m_SceneRenderer->SetIBLMaps(m_IrradianceMap, m_PrefilteredMap, m_BRDFLut);
 		m_SceneRenderer->SetUseIBL(m_UseIBL);
@@ -327,14 +311,14 @@ public:
 		SetupInstancingDemo();
 
 		// =========================================================================
+		// Chapter 42c: Cut-out leaves in a glass vase
+		// =========================================================================
+		CreateVase();
+
+		// =========================================================================
 		// Chapter 52: An object that is also a light
 		// =========================================================================
 		CreateLamp();
-
-		// =========================================================================
-		// Chapter 52b: Cut-out leaves in a glass vase
-		// =========================================================================
-		CreateVase();
 	}
 
 	void OnUpdate(float deltaTime) override
@@ -344,7 +328,7 @@ public:
 		// =========================================================================
 		m_FpsFrameCount++;
 		m_FpsUpdateTimer += deltaTime;
-		if (m_FpsUpdateTimer >= 0.5f)  // Average of 0.5 seconds, as in GPUTimer (Chapter 50)
+		if (m_FpsUpdateTimer >= 0.5f)  // Average of 0.5 seconds
 		{
 			m_CurrentFPS = m_FpsFrameCount / m_FpsUpdateTimer;
 			m_FpsFrameCount = 0;
@@ -660,7 +644,7 @@ public:
 			uiManager.SliderFloat("AO", &object->Surface.AO, 0.0f, 1.0f);
 			uiManager.DragFloat3("Emissive", &object->Surface.EmissiveFactor.x, 0.05f, 0.0f, 100.0f);
 
-			// How the alpha is used, and the back of the surface (Chapter 52b)
+			// How the alpha is used, and the back of the surface (Chapter 42c)
 			using AlphaMode = VizEngine::Material::AlphaMode;
 			const char* const alphaModes[] = { "Opaque", "Mask", "Blend" };
 			int alphaMode = static_cast<int>(object->Surface.Alpha);
@@ -709,24 +693,6 @@ public:
 			m_Scene.Remove(entity);
 			m_SelectedObject = entt::null;
 		}
-	}
-
-	// Copies a preset of the factory (Chapter 42) into the material of an object (Chapter 52b)
-	void DrawPresets(VizEngine::UIManager& uiManager, VizEngine::Material& surface)
-	{
-		const char* const presets[] = { "Choose...", "Gold", "Chrome", "Copper", "Plastic" };
-		int choice = 0;
-		if (!uiManager.Combo("Preset", &choice, presets, 5) || choice == 0) return;
-
-		std::shared_ptr<VizEngine::PBRMaterial> preset;
-		if (choice == 1) preset = VizEngine::MaterialFactory::CreateGold();
-		if (choice == 2) preset = VizEngine::MaterialFactory::CreateChrome();
-		if (choice == 3) preset = VizEngine::MaterialFactory::CreateCopper();
-		if (choice == 4) preset = VizEngine::MaterialFactory::CreatePlastic();
-		if (!preset) return;
-
-		// A new material, because the old maps would change the values of the preset
-		surface = VizEngine::Material(glm::vec4(preset->GetAlbedo(), 1.0f), preset->GetMetallic(), preset->GetRoughness());
 	}
 
 	// Add, change and remove the components of the Sandbox (Chapter 51)
@@ -1070,6 +1036,24 @@ public:
 			m_SceneRenderer->SetCompareSSR(compareSSR);
 	}
 
+	// Copies a preset of the factory into the surface of an object (Chapter 42)
+	void DrawPresets(VizEngine::UIManager& uiManager, VizEngine::Material& surface)
+	{
+		const char* const presets[] = { "Choose...", "Gold", "Chrome", "Copper", "Plastic" };
+		int choice = 0;
+		if (!uiManager.Combo("Preset", &choice, presets, 5) || choice == 0) return;
+
+		std::shared_ptr<VizEngine::PBRMaterial> preset;
+		if (choice == 1) preset = VizEngine::MaterialFactory::CreateGold();
+		if (choice == 2) preset = VizEngine::MaterialFactory::CreateChrome();
+		if (choice == 3) preset = VizEngine::MaterialFactory::CreateCopper();
+		if (choice == 4) preset = VizEngine::MaterialFactory::CreatePlastic();
+		if (!preset) return;
+
+		// A new material, because the old maps would change the values of the preset
+		surface = VizEngine::Material(glm::vec4(preset->GetAlbedo(), 1.0f), preset->GetMetallic(), preset->GetRoughness());
+	}
+
 	void OnEvent(VizEngine::Event& e) override
 	{
 		VizEngine::EventDispatcher dispatcher(e);
@@ -1257,6 +1241,35 @@ private:
 		}
 	}
 
+	// Chapter 42c: one model with both kinds of alpha. The leaves are cut out, the glass is blended
+	void CreateVase()
+	{
+		auto model = VizEngine::Model::LoadFromFile("assets/gltf-samples/Models/GlassVaseFlowers/glTF-Binary/GlassVaseFlowers.glb");
+		if (!model || model->GetMeshCount() < 2)
+		{
+			VP_ERROR("Failed to load Glass Vase model!");
+			return;
+		}
+
+		auto& registry = m_Scene.GetRegistry();
+		const glm::vec3 position(4.2f, -1.0f, -5.5f);
+		const float scale = 16.0f;
+
+		// The file places its meshes with nodes, which our loader does not read. These are their values
+		const entt::entity flowersEntity = m_Scene.Add(model->GetMeshes()[0], "Flowers");
+		auto& flowers = registry.get<VizEngine::Transform>(flowersEntity);
+		flowers.Position = position + scale * glm::vec3(0.0016f, 0.0380f, -0.0022f);
+		flowers.Scale = glm::vec3(scale);
+		registry.get<VizEngine::MeshRenderer>(flowersEntity).Surface = model->GetMaterialForMesh(0);
+
+		const entt::entity vaseEntity = m_Scene.Add(model->GetMeshes()[1], "Vase");
+		auto& vase = registry.get<VizEngine::Transform>(vaseEntity);
+		vase.Position = position;
+		vase.Rotation.x = glm::radians(90.0f);
+		vase.Scale = glm::vec3(scale);
+		registry.get<VizEngine::MeshRenderer>(vaseEntity).Surface = model->GetMaterialForMesh(1);
+	}
+
 	// Chapter 52: a sphere that glows, lights its surroundings and hovers, all on one entity
 	void CreateLamp()
 	{
@@ -1279,35 +1292,6 @@ private:
 		light.Range = 8.0f;
 
 		registry.emplace<Hover>(lamp).Height = 1.5f;
-	}
-
-	// Chapter 52b: one model with both kinds of alpha. The leaves are cut out, the glass is blended
-	void CreateVase()
-	{
-		auto model = VizEngine::Model::LoadFromFile("assets/gltf-samples/Models/GlassVaseFlowers/glTF-Binary/GlassVaseFlowers.glb");
-		if (!model || model->GetMeshCount() < 2)
-		{
-			VP_ERROR("Failed to load Glass Vase model!");
-			return;
-		}
-
-		auto& registry = m_Scene.GetRegistry();
-		const glm::vec3 position(4.2f, -1.0f, -5.5f);
-		const float scale = 16.0f;
-
-		// The file places its meshes with nodes, which our loader does not read. These are their values
-		const entt::entity flowers = m_Scene.Add(model->GetMeshes()[0], "Flowers");
-		auto& flowersTransform = registry.get<VizEngine::Transform>(flowers);
-		flowersTransform.Position = position + scale * glm::vec3(0.0016f, 0.0380f, -0.0022f);
-		flowersTransform.Scale = glm::vec3(scale);
-		registry.get<VizEngine::MeshRenderer>(flowers).Surface = model->GetMaterialForMesh(0);
-
-		const entt::entity vase = m_Scene.Add(model->GetMeshes()[1], "Vase");
-		auto& vaseTransform = registry.get<VizEngine::Transform>(vase);
-		vaseTransform.Position = position;
-		vaseTransform.Rotation.x = glm::radians(90.0f);
-		vaseTransform.Scale = glm::vec3(scale);
-		registry.get<VizEngine::MeshRenderer>(vase).Surface = model->GetMaterialForMesh(1);
 	}
 
 	// Create a grid of instanced cubes
@@ -1386,7 +1370,6 @@ private:
 
 	// Assets
 	std::shared_ptr<VizEngine::Shader> m_DefaultLitShader;
-	std::shared_ptr<VizEngine::Texture> m_DefaultTexture;
 	VizEngine::Material m_Marble;
 	VizEngine::Material m_Damask;
 	VizEngine::Material m_Wicker;

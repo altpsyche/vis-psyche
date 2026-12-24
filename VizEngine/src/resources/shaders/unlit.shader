@@ -28,10 +28,11 @@ in vec2 v_TexCoord;
 
 uniform vec4 u_ObjectColor;
 uniform sampler2D u_MainTex;
-uniform bool u_UseTexture = true;  // UnlitMaterial turns this off when it has no texture (Chapter 42)
+uniform bool u_UseTexture;
 
 void main()
 {
+	// White stands for "no texture"
 	vec4 texColor = u_UseTexture ? texture(u_MainTex, v_TexCoord) : vec4(1.0);
 	vec3 combinedColor = v_Color.rgb * u_ObjectColor.rgb * texColor.rgb;
 	FragColor = vec4(combinedColor, texColor.a * u_ObjectColor.a);

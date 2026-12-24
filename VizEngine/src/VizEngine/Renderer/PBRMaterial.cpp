@@ -117,14 +117,12 @@ namespace VizEngine
         if (texture)
         {
             SetTexture("u_AlbedoTexture", texture, TextureSlots::Albedo);
-            m_HasAlbedoTexture = true;
             SetBool("u_UseAlbedoTexture", true);
         }
         else
         {
             // Clear the slot too, so the old texture is not bound and kept alive
             SetTexture("u_AlbedoTexture", nullptr, TextureSlots::Albedo);
-            m_HasAlbedoTexture = false;
             SetBool("u_UseAlbedoTexture", false);
         }
     }
@@ -134,13 +132,11 @@ namespace VizEngine
         if (texture)
         {
             SetTexture("u_NormalTexture", texture, TextureSlots::Normal);
-            m_HasNormalTexture = true;
             SetBool("u_UseNormalMap", true);
         }
         else
         {
             SetTexture("u_NormalTexture", nullptr, TextureSlots::Normal);
-            m_HasNormalTexture = false;
             SetBool("u_UseNormalMap", false);
         }
     }
@@ -195,7 +191,7 @@ namespace VizEngine
     {
         if (irradianceMap)
         {
-            SetTexture("u_IrradianceMap", irradianceMap, TextureSlots::Irradiance, true);  // true = cubemap
+            SetTexture("u_IrradianceMap", irradianceMap, TextureSlots::Irradiance);
         }
     }
 
@@ -203,7 +199,7 @@ namespace VizEngine
     {
         if (prefilteredMap)
         {
-            SetTexture("u_PrefilteredMap", prefilteredMap, TextureSlots::Prefiltered, true);  // true = cubemap
+            SetTexture("u_PrefilteredMap", prefilteredMap, TextureSlots::Prefiltered);
         }
     }
 
@@ -217,7 +213,6 @@ namespace VizEngine
 
     void PBRMaterial::SetUseIBL(bool useIBL)
     {
-        m_UseIBL = useIBL;
         SetBool("u_UseIBL", useIBL);
     }
 
@@ -253,15 +248,5 @@ namespace VizEngine
         {
             SetTexture("u_ShadowMap", shadowMap, TextureSlots::ShadowMap);
         }
-    }
-
-    // =========================================================================
-    // Upload Override
-    // =========================================================================
-
-    void PBRMaterial::UploadParameters()
-    {
-        // Call base implementation to upload all stored parameters
-        RenderMaterial::UploadParameters();
     }
 }

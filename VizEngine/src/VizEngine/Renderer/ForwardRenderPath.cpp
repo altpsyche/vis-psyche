@@ -189,7 +189,7 @@ namespace VizEngine
 			if (object.MeshPtr && !object.Surface.IsTransparent())
 				RenderSingleObject(transform, object, data);
 		}
-		data.RendererPtr->DisableFaceCulling();  // RenderSingleObject() may leave it on (Chapter 52b)
+		data.RendererPtr->DisableFaceCulling();  // RenderSingleObject() may leave it on (Chapter 42c)
 
 		RenderInstancedObjects(data);
 	}

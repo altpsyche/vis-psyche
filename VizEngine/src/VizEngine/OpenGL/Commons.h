@@ -1,13 +1,10 @@
 // VizEngine/src/VizEngine/OpenGL/Commons.h
-// Chapter 6: Window and Context — shared header for OpenGL code.
 // Chapter 42: Material System — standard texture slot constants (albedo=0, IBL=5-7, shadow=8, post=9-11).
 
 #pragma once
 
 namespace VizEngine
 {
-	// Common OpenGL types and utilities
-
 	/**
 	 * Standard texture slot assignments for PBR rendering.
 	 * Use these constants to avoid slot collisions between materials and manual binding.

@@ -5,15 +5,15 @@
 namespace VizEngine
 {
 	Texture::Texture(const std::string& path)
-		: m_texture(0), m_FilePath(path), m_LocalBuffer(nullptr),
+		: m_texture(0), m_FilePath(path),
 		  m_Width(0), m_Height(0), m_BPP(0)
 	{
 		// The flip flag is global in stb_image: reset it after the load, or later glTF images would be flipped too
 		stbi_set_flip_vertically_on_load(1);
-		m_LocalBuffer = stbi_load(path.c_str(), &m_Width, &m_Height, &m_BPP, 4);
+		unsigned char* pixels = stbi_load(path.c_str(), &m_Width, &m_Height, &m_BPP, 4);
 		stbi_set_flip_vertically_on_load(0);
 
-		if (!m_LocalBuffer)
+		if (!pixels)
 		{
 			VP_CORE_ERROR("Failed to load texture: {}", path);
 			return;
@@ -28,16 +28,16 @@ namespace VizEngine
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
 		glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY, 8.0f);
 
-		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, m_Width, m_Height, 0, GL_RGBA, GL_UNSIGNED_BYTE, m_LocalBuffer);
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, m_Width, m_Height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
 		glGenerateMipmap(GL_TEXTURE_2D);
 		glBindTexture(GL_TEXTURE_2D, 0);
 
-		stbi_image_free(m_LocalBuffer);
-		m_LocalBuffer = nullptr;
+		// The GPU has its own copy now
+		stbi_image_free(pixels);
 	}
 
 	Texture::Texture(const unsigned char* data, int width, int height, int channels)
-		: m_texture(0), m_FilePath("embedded"), m_LocalBuffer(nullptr),
+		: m_texture(0), m_FilePath("embedded"),
 		  m_Width(width), m_Height(height), m_BPP(channels)
 	{
 		if (!data || width <= 0 || height <= 0 || channels <= 0)
@@ -89,7 +89,7 @@ namespace VizEngine
 	}
 
 	Texture::Texture(int width, int height, unsigned int internalFormat, unsigned int format, unsigned int dataType)
-		: m_texture(0), m_FilePath("framebuffer"), m_LocalBuffer(nullptr),
+		: m_texture(0), m_FilePath("framebuffer"),
 		  m_Width(width), m_Height(height), m_BPP(4)
 	{
 		glGenTextures(1, &m_texture);
@@ -119,83 +119,39 @@ namespace VizEngine
 		VP_CORE_INFO("Empty texture created: ID={}, Size={}x{}", m_texture, m_Width, m_Height);
 	}
 
-	Texture::Texture(const std::string& filepath, bool isHDR)
-		: m_texture(0), m_FilePath(filepath), m_LocalBuffer(nullptr),
-		  m_Width(0), m_Height(0), m_BPP(0), m_IsHDR(isHDR)
+	std::shared_ptr<Texture> Texture::LoadHDR(const std::string& filepath)
 	{
-		// stb_image loads the top row first, OpenGL expects the bottom row first (flag reset at the end)
+		int width = 0, height = 0, channels = 0;
+
+		// stb_image loads the top row first, OpenGL expects the bottom row first
 		stbi_set_flip_vertically_on_load(1);
-
-		if (m_IsHDR)
-		{
-			// Load HDR image (floating-point data)
-			float* hdrData = stbi_loadf(filepath.c_str(), &m_Width, &m_Height, &m_BPP, 0);
-
-			if (hdrData)
-			{
-				glGenTextures(1, &m_texture);
-				glBindTexture(GL_TEXTURE_2D, m_texture);
-
-				// Upload as 16-bit float texture (GL_RGB16F)
-				glTexImage2D(
-					GL_TEXTURE_2D,
-					0,                  // Mipmap level
-					GL_RGB16F,          // Internal format (HDR)
-					m_Width,
-					m_Height,
-					0,                  // Border
-					GL_RGB,             // Format
-					GL_FLOAT,           // Data type
-					hdrData
-				);
-
-				// Set texture parameters
-				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-
-				VP_CORE_INFO("HDR Texture loaded: {} ({}x{}, {} channels)", filepath, m_Width, m_Height, m_BPP);
-
-				stbi_image_free(hdrData);
-			}
-			else
-			{
-				VP_CORE_ERROR("Failed to load HDR texture: {}", filepath);
-			}
-		}
-		else
-		{
-			// Regular LDR loading (delegate to existing logic)
-			unsigned char* data = stbi_load(filepath.c_str(), &m_Width, &m_Height, &m_BPP, 4);
-
-			if (data)
-			{
-				glGenTextures(1, &m_texture);
-				glBindTexture(GL_TEXTURE_2D, m_texture);
-
-				glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, m_Width, m_Height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
-				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-
-				VP_CORE_INFO("LDR Texture loaded: {} ({}x{}, {} channels)", filepath, m_Width, m_Height, m_BPP);
-
-				stbi_image_free(data);
-			}
-			else
-			{
-				VP_CORE_ERROR("Failed to load LDR texture: {}", filepath);
-			}
-		}
-
+		float* data = stbi_loadf(filepath.c_str(), &width, &height, &channels, 3);  // Floating-point data, always RGB
 		stbi_set_flip_vertically_on_load(0);
+
+		if (!data)
+		{
+			VP_CORE_ERROR("Failed to load HDR texture: {}", filepath);
+			return nullptr;
+		}
+
+		// An empty 16-bit float texture, linear filtering, clamped at the edges (Chapter 27)
+		auto texture = std::make_shared<Texture>(width, height, GL_RGB16F, GL_RGB, GL_FLOAT);
+		texture->m_FilePath = filepath;
+		texture->m_BPP = channels;
+		texture->m_IsHDR = true;
+
+		// Fill it with the image
+		glBindTexture(GL_TEXTURE_2D, texture->m_texture);
+		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGB, GL_FLOAT, data);
 		glBindTexture(GL_TEXTURE_2D, 0);
+		stbi_image_free(data);
+
+		VP_CORE_INFO("HDR Texture loaded: {} ({}x{}, {} channels)", filepath, width, height, channels);
+		return texture;
 	}
 
 	Texture::Texture(int resolution, bool isHDR)
-		: m_texture(0), m_FilePath("cubemap"), m_LocalBuffer(nullptr),
+		: m_texture(0), m_FilePath("cubemap"),
 		  m_Width(resolution), m_Height(resolution), m_BPP(3),
 		  m_IsCubemap(true), m_IsHDR(isHDR)
 	{
@@ -247,7 +203,6 @@ namespace VizEngine
 	Texture::Texture(Texture&& other) noexcept
 		: m_texture(other.m_texture),
 		  m_FilePath(std::move(other.m_FilePath)),
-		  m_LocalBuffer(other.m_LocalBuffer),
 		  m_Width(other.m_Width),
 		  m_Height(other.m_Height),
 		  m_BPP(other.m_BPP),
@@ -255,7 +210,6 @@ namespace VizEngine
 		  m_IsHDR(other.m_IsHDR)
 	{
 		other.m_texture = 0;
-		other.m_LocalBuffer = nullptr;
 		other.m_IsCubemap = false;
 		other.m_IsHDR = false;
 	}
@@ -271,14 +225,12 @@ namespace VizEngine
 			}
 			m_texture = other.m_texture;
 			m_FilePath = std::move(other.m_FilePath);
-			m_LocalBuffer = other.m_LocalBuffer;
 			m_Width = other.m_Width;
 			m_Height = other.m_Height;
 			m_BPP = other.m_BPP;
 			m_IsCubemap = other.m_IsCubemap;
 			m_IsHDR = other.m_IsHDR;
 			other.m_texture = 0;
-			other.m_LocalBuffer = nullptr;
 			other.m_IsCubemap = false;
 			other.m_IsHDR = false;
 		}

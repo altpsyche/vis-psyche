@@ -85,23 +85,8 @@ namespace VizEngine
 
 	Mesh::Mesh(const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices)
 	{
-		SetupMesh(
-			reinterpret_cast<const float*>(vertices.data()),
-			vertices.size() * sizeof(Vertex),
-			indices.data(),
-			indices.size()
-		);
-	}
-
-	Mesh::Mesh(const float* vertexData, size_t vertexDataSize, const unsigned int* indices, size_t indexCount)
-	{
-		SetupMesh(vertexData, vertexDataSize, indices, indexCount);
-	}
-
-	void Mesh::SetupMesh(const float* vertexData, size_t vertexDataSize, const unsigned int* indices, size_t indexCount)
-	{
 		m_VertexArray = std::make_unique<VertexArray>();
-		m_VertexBuffer = std::make_unique<VertexBuffer>(vertexData, vertexDataSize);
+		m_VertexBuffer = std::make_unique<VertexBuffer>(vertices.data(), vertices.size() * sizeof(Vertex));
 
 		VertexBufferLayout layout;
 		layout.Push<float>(4); // Position (vec4)
@@ -115,7 +100,7 @@ namespace VizEngine
 
 		// The index buffer comes last, because the bound VAO remembers it.
 		// Created earlier, it would replace the index buffer of another mesh's VAO
-		m_IndexBuffer = std::make_unique<IndexBuffer>(indices, static_cast<unsigned int>(indexCount));
+		m_IndexBuffer = std::make_unique<IndexBuffer>(indices.data(), static_cast<unsigned int>(indices.size()));
 	}
 
 	void Mesh::Bind() const

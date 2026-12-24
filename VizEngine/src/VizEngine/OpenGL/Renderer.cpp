@@ -45,16 +45,6 @@ namespace VizEngine
 		m_ViewportStack.pop_back();
 	}
 
-	void Renderer::GetViewport(int& x, int& y, int& width, int& height) const
-	{
-		GLint viewport[4];
-		glGetIntegerv(GL_VIEWPORT, viewport);
-		x = viewport[0];
-		y = viewport[1];
-		width = viewport[2];
-		height = viewport[3];
-	}
-
 	void Renderer::Draw(const VertexArray& va, const IndexBuffer& ib, const Shader& shader) const
 	{
 		shader.Bind();
@@ -73,6 +63,16 @@ namespace VizEngine
 	void Renderer::DisablePolygonOffset()
 	{
 		glDisable(GL_POLYGON_OFFSET_FILL);
+	}
+
+	void Renderer::EnableDepthClamp()
+	{
+		glEnable(GL_DEPTH_CLAMP);
+	}
+
+	void Renderer::DisableDepthClamp()
+	{
+		glDisable(GL_DEPTH_CLAMP);
 	}
 
 	void Renderer::EnableDepthTest()
@@ -145,11 +145,6 @@ namespace VizEngine
 		glDisable(GL_CULL_FACE);
 	}
 
-	void Renderer::SetCullFace(unsigned int face)
-	{
-		glCullFace(face);
-	}
-
 	// =========================================================================
 	// Chapter 33: Blending & Transparency
 	// =========================================================================
@@ -167,11 +162,6 @@ namespace VizEngine
 	void Renderer::SetBlendFunc(unsigned int src, unsigned int dst)
 	{
 		glBlendFunc(src, dst);
-	}
-
-	void Renderer::SetBlendEquation(unsigned int mode)
-	{
-		glBlendEquation(mode);
 	}
 
 	// =========================================================================

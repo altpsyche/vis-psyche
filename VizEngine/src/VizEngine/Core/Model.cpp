@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <type_traits>
+#include <unordered_map>
 #include <cmath>
 
 namespace VizEngine
@@ -191,21 +192,14 @@ namespace VizEngine
 		return ModelLoader::Load(filepath);
 	}
 
-	size_t Model::GetMaterialIndexForMesh(size_t meshIndex) const
+	const Material& Model::GetMaterialForMesh(size_t meshIndex) const
 	{
 		if (meshIndex < m_MeshMaterialIndices.size())
 		{
-			return m_MeshMaterialIndices[meshIndex];
-		}
-		return SIZE_MAX;  // No material
-	}
-
-	const Material& Model::GetMaterialForMesh(size_t meshIndex) const
-	{
-		size_t matIndex = GetMaterialIndexForMesh(meshIndex);
-		if (matIndex < m_Materials.size())
-		{
-			return m_Materials[matIndex];
+			// SIZE_MAX if the mesh has no material
+			size_t matIndex = m_MeshMaterialIndices[meshIndex];
+			if (matIndex < m_Materials.size())
+				return m_Materials[matIndex];
 		}
 		return s_DefaultMaterial;
 	}
@@ -268,9 +262,7 @@ namespace VizEngine
 
 		// Create model instance
 		auto model = std::unique_ptr<Model>(new Model());
-		model->m_FilePath = filepath;
 		model->m_Name = GetFilename(filepath);
-		model->m_Directory = GetDirectory(filepath);
 
 		// Use ModelLoader to do the actual loading
 		ModelLoader modelLoader(model.get(), filepath);
@@ -574,7 +566,7 @@ namespace VizEngine
 				// Chapter 34: Compute tangents if not provided by glTF
 				if (!tangents && !vertices.empty() && !indices.empty())
 				{
-					// Use the same tangent computation algorithm as Mesh factory methods
+					// Same edge/deltaUV method as in the Mesh factory methods, but without the handedness test
 					for (auto& v : vertices)
 					{
 						v.Tangent = glm::vec3(0.0f);

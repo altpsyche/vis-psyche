@@ -79,9 +79,8 @@ namespace VizEngine
          * @param name Uniform name (e.g., "u_AlbedoTexture")
          * @param texture Texture to bind
          * @param slot Texture unit (0-15)
-         * @param isCubemap True if texture is a cubemap
          */
-        void SetTexture(const std::string& name, std::shared_ptr<Texture> texture, int slot, bool isCubemap = false);
+        void SetTexture(const std::string& name, std::shared_ptr<Texture> texture, int slot);
 
         // =====================================================================
         // Parameter Query

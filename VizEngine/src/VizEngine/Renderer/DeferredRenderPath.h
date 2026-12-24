@@ -32,9 +32,6 @@ namespace VizEngine
 		void Execute(const RenderPassData& data) override;
 		bool NeedsDepthPrepass() const override { return false; }
 		bool ProvidesGBufferDepth() const override { return true; }
-		bool ProvidesGBufferNormals() const override { return true; }
-		std::shared_ptr<Texture> GetDepthTexture() const override { return m_DepthTexture; }
-		std::shared_ptr<Texture> GetNormalTexture() const override { return m_NormalTexture; }
 		void OnImGuiDebug() override;
 		const char* GetName() const override { return "Deferred"; }
 		RenderPathType GetType() const override { return RenderPathType::Deferred; }

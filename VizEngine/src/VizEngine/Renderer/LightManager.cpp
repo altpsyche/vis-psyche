@@ -32,7 +32,7 @@ namespace VizEngine
 
 	void LightManager::AddPointLight(const glm::vec3& position, const PointLight& light)
 	{
-		// Convert PointLight (Blinn-Phong layout) → GPUPointLight (std430).
+		// Convert PointLight → GPUPointLight (std430).
 		GPUPointLight gpu;
 		gpu.Position  = glm::vec4(position, light.GetRange());
 		gpu.Color     = glm::vec4(light.Diffuse, 0.0f);  // PBR uses diffuse as radiance

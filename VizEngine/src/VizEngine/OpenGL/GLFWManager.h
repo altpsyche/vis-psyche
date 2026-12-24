@@ -5,7 +5,6 @@
 
 #pragma once
 
-#include <iostream>
 #include <string>
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
@@ -28,12 +27,8 @@ namespace VizEngine
 
 		void SetEventCallback(const EventCallbackFn& callback) { m_EventCallback = callback; }
 
-		int GetWidth() const { return m_Width; }
-		int GetHeight() const { return m_Height; }
-
 	private:
 		GLFWwindow* m_Window;
-		int m_Width, m_Height;
 		EventCallbackFn m_EventCallback;
 
 		void Init(unsigned int width, unsigned int height, const std::string& title);

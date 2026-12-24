@@ -40,10 +40,6 @@ namespace VizEngine
 		const char* GetName() const override { return "Forward+"; }
 		RenderPathType GetType() const override { return RenderPathType::ForwardPlus; }
 
-		// Color each pixel by the number of lights in its tile
-		void SetShowHeatmap(bool show) { m_ShowHeatmap = show; }
-		bool GetShowHeatmap() const { return m_ShowHeatmap; }
-
 	protected:
 		/**
 		 * Fill the light list of every tile.
@@ -68,6 +64,6 @@ namespace VizEngine
 		int m_TileCountX = 0;
 		int m_WordsPerTile = 0;       // 32 lights per word
 		int m_TransparentOffset = 0;  // First word of the lists for transparent objects
-		bool m_ShowHeatmap = false;
+		bool m_ShowHeatmap = false;   // Color each pixel by the number of lights in its tile
 	};
 }
