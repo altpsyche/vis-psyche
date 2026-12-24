@@ -12,13 +12,30 @@
 #include <VizEngine/Renderer/SSREffect.h>
 #include <VizEngine/Renderer/RenderPath.h>
 
-#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
+
+// Components of the Sandbox (Chapter 51). The engine does not know them, and does not need to
+
+// Turns an object around its vertical axis
+struct Spin
+{
+	float Speed = 0.5f;  // Radians per second
+};
+
+// Moves an object up and down
+struct Hover
+{
+	float Height = 0.5f;
+	float Speed = 2.0f;  // Radians per second, one up and down is 2 * pi
+
+	float Time = 0.0f;    // Starts when the component is added, so the object does not jump
+	float Offset = 0.0f;  // What Hover has added to the height of the object so far
+};
 
 class Sandbox : public VizEngine::Application
 {
@@ -56,20 +73,29 @@ public:
 		// =========================================================================
 		// Build Scene
 		// =========================================================================
+		auto& registry = m_Scene.GetRegistry();
+
 		// Add a ground plane
-		auto& ground = m_Scene.Add(m_PlaneMesh, "Ground");
+		const entt::entity groundEntity = m_Scene.Add(m_PlaneMesh, "Ground");
+		auto& ground = registry.get<VizEngine::SceneObject>(groundEntity);
 		ground.ObjectTransform.Position = glm::vec3(0.0f, -1.0f, 0.0f);
 		ApplyMaterial(ground, m_Marble);
 		ground.Roughness = 0.3f;  // Polished, so that it reflects the objects (Chapter 49)
 
+		m_SelectedObject = groundEntity;
+
 		// Add a pyramid
-		auto& pyramid = m_Scene.Add(m_PyramidMesh, "Pyramid");
+		const entt::entity pyramidEntity = m_Scene.Add(m_PyramidMesh, "Pyramid");
+		auto& pyramid = registry.get<VizEngine::SceneObject>(pyramidEntity);
+		registry.emplace<Spin>(pyramidEntity);
 		pyramid.ObjectTransform.Position = glm::vec3(-3.0f, -1.0f, 0.0f);
 		pyramid.ObjectTransform.Scale = glm::vec3(2.0f, 4.0f, 2.0f);
 		ApplyMaterial(pyramid, m_Damask);
 
 		// Add a cube
-		auto& cube = m_Scene.Add(m_CubeMesh, "Cube");
+		const entt::entity cubeEntity = m_Scene.Add(m_CubeMesh, "Cube");
+		auto& cube = registry.get<VizEngine::SceneObject>(cubeEntity);
+		registry.emplace<Spin>(cubeEntity);
 		cube.ObjectTransform.Position = glm::vec3(3.0f, 0.0f, 0.0f);
 		cube.ObjectTransform.Scale = glm::vec3(2.0f);
 		ApplyMaterial(cube, m_Wicker);
@@ -92,7 +118,9 @@ public:
 			// Add initial duck to scene
 			for (size_t i = 0; i < duckModel->GetMeshCount(); i++)
 			{
-				auto& duckObj = m_Scene.Add(duckModel->GetMeshes()[i], "Duck");
+				const entt::entity duckEntity = m_Scene.Add(duckModel->GetMeshes()[i], "Duck");
+				auto& duckObj = registry.get<VizEngine::SceneObject>(duckEntity);
+				registry.emplace<Spin>(duckEntity);
 				duckObj.ObjectTransform.Position = glm::vec3(0.0f, -1.2f, 3.0f);  // Its lowest point is 0.2 above its origin
 				duckObj.ObjectTransform.Scale = glm::vec3(0.02f);
 
@@ -109,7 +137,9 @@ public:
 		auto bottleModel = VizEngine::Model::LoadFromFile("assets/gltf-samples/Models/WaterBottle/glTF-Binary/WaterBottle.glb");
 		if (bottleModel && bottleModel->GetMeshCount() > 0)
 		{
-			auto& bottle = m_Scene.Add(bottleModel->GetMeshes()[0], "Water Bottle");
+			const entt::entity bottleEntity = m_Scene.Add(bottleModel->GetMeshes()[0], "Water Bottle");
+			auto& bottle = registry.get<VizEngine::SceneObject>(bottleEntity);
+			registry.emplace<Spin>(bottleEntity);
 			bottle.ObjectTransform.Position = glm::vec3(1.5f, 0.042f, -5.0f);
 			bottle.ObjectTransform.Scale = glm::vec3(8.0f);
 			bottle.ObjectTransform.Rotation.y = glm::radians(-80.0f);  // Logo and display towards the camera
@@ -121,12 +151,15 @@ public:
 		}
 
 		// Add a sphere
-		auto& sphere = m_Scene.Add(m_SphereMesh, "Sphere");
+		const entt::entity sphereEntity = m_Scene.Add(m_SphereMesh, "Sphere");
+		auto& sphere = registry.get<VizEngine::SceneObject>(sphereEntity);
+		registry.emplace<Spin>(sphereEntity);
 		sphere.ObjectTransform.Position = glm::vec3(-1.5f, 0.0f, -4.0f);
 		ApplyMaterial(sphere, m_Gold);
 
 		// Add a transparent glass pane
-		auto& glass = m_Scene.Add(m_CubeMesh, "Glass Pane");
+		const entt::entity glassEntity = m_Scene.Add(m_CubeMesh, "Glass Pane");
+		auto& glass = registry.get<VizEngine::SceneObject>(glassEntity);
 		glass.ObjectTransform.Position = glm::vec3(0.0f, 3.0f, -2.0f);
 		glass.ObjectTransform.Scale = glm::vec3(4.0f, 4.0f, 0.1f);
 		glass.Color = glm::vec4(0.3f, 0.6f, 0.9f, 0.4f);  // Blue tint, 40% opacity
@@ -158,11 +191,11 @@ public:
 		m_DefaultTexture = m_Marble.BaseColorTexture;
 
 		// Assign default texture to basic objects (created before this point)
-		for (size_t i = 0; i < m_Scene.Size(); i++)
+		for (auto [entity, obj] : registry.view<VizEngine::SceneObject>().each())
 		{
-			if (!m_Scene[i].TexturePtr)
+			if (!obj.TexturePtr)
 			{
-				m_Scene[i].TexturePtr = m_DefaultTexture;
+				obj.TexturePtr = m_DefaultTexture;
 			}
 		}
 
@@ -327,13 +360,10 @@ public:
 		}
 
 		// =========================================================================
-		// Object Rotation
+		// Systems (Chapter 51)
 		// =========================================================================
-		for (auto& obj : m_Scene)
-		{
-			if (obj.Name == "Ground" || obj.Name == "Glass Pane") continue;
-			obj.ObjectTransform.Rotation.y += m_RotationSpeed * deltaTime;
-		}
+		UpdateSpin(deltaTime * m_AnimationSpeed);
+		UpdateHover(deltaTime * m_AnimationSpeed);
 
 		// =========================================================================
 		// Sync settings to SceneRenderer (in case ImGui changed them)
@@ -355,9 +385,10 @@ public:
 		// =========================================================================
 		// Sync the instancing controls to the scene object
 		// =========================================================================
-		if (m_InstancedSceneIndex >= 0 && m_InstancedSceneIndex < static_cast<int>(m_Scene.Size()))
+		auto& registry = m_Scene.GetRegistry();
+		if (registry.valid(m_InstancedObject))
 		{
-			auto& instancedObj = m_Scene[static_cast<size_t>(m_InstancedSceneIndex)];
+			auto& instancedObj = registry.get<VizEngine::SceneObject>(m_InstancedObject);
 			instancedObj.Active = m_ShowInstancingDemo;
 			instancedObj.Color = glm::vec4(m_InstanceColor, 1.0f);
 		}
@@ -488,24 +519,28 @@ public:
 
 	void DrawSceneObjects(VizEngine::UIManager& uiManager)
 	{
+		auto& registry = m_Scene.GetRegistry();
+
 		uiManager.Text("Objects (%zu)", m_Scene.Size());
 		uiManager.Separator();
 
-		for (size_t i = 0; i < m_Scene.Size(); i++)
+		// A view starts with the newest entity, so go backwards to see the oldest first
+		auto objects = registry.view<VizEngine::SceneObject>();
+		for (auto it = objects.rbegin(); it != objects.rend(); ++it)
 		{
-			bool isSelected = (m_SelectedObject == static_cast<int>(i));
-			if (uiManager.Selectable(m_Scene[i].Name.c_str(), isSelected))
+			const entt::entity entity = *it;
+			if (uiManager.Selectable(objects.get<VizEngine::SceneObject>(entity).Name.c_str(), entity == m_SelectedObject))
 			{
-				m_SelectedObject = static_cast<int>(i);
+				m_SelectedObject = entity;
 			}
 		}
 
 		uiManager.Separator();
 
 		// Edit selected object
-		if (m_SelectedObject >= 0 && m_SelectedObject < static_cast<int>(m_Scene.Size()))
+		if (registry.valid(m_SelectedObject))
 		{
-			auto& obj = m_Scene[static_cast<size_t>(m_SelectedObject)];
+			auto& obj = registry.get<VizEngine::SceneObject>(m_SelectedObject);
 
 			uiManager.Text("Selected: %s", obj.Name.c_str());
 			uiManager.Checkbox("Active", &obj.Active);
@@ -529,19 +564,18 @@ public:
 			uiManager.SliderFloat("Metallic", &obj.Metallic, 0.0f, 1.0f);
 			uiManager.DragFloat3("Emissive", &obj.EmissiveFactor.x, 0.05f, 0.0f, 100.0f);
 
+			// Instances take their transforms from the instance buffer, so these would do nothing there
+			if (obj.InstanceCount == 0)
+			{
+				uiManager.Separator();
+				DrawComponents(uiManager, m_SelectedObject);
+			}
+
 			uiManager.Separator();
 			if (uiManager.Button("Delete Object"))
 			{
-				m_Scene.Remove(static_cast<size_t>(m_SelectedObject));
-
-				// Objects after the removed one moved down by one, so keep our stored index on the same object
-				if (m_InstancedSceneIndex == m_SelectedObject)
-					m_InstancedSceneIndex = -1;
-				else if (m_InstancedSceneIndex > m_SelectedObject)
-					m_InstancedSceneIndex--;
-
-				m_SelectedObject = std::min(m_SelectedObject, static_cast<int>(m_Scene.Size()) - 1);
-				if (m_SelectedObject < 0) m_SelectedObject = 0;
+				m_Scene.Remove(m_SelectedObject);
+				m_SelectedObject = entt::null;
 			}
 		}
 
@@ -550,14 +584,18 @@ public:
 		// Add new objects
 		if (uiManager.Button("Add Pyramid"))
 		{
-			auto& newObj = m_Scene.Add(m_PyramidMesh, "Pyramid " + std::to_string(m_NextObjectID++));
+			const entt::entity newEntity = m_Scene.Add(m_PyramidMesh, "Pyramid " + std::to_string(m_NextObjectID++));
+			auto& newObj = registry.get<VizEngine::SceneObject>(newEntity);
+			registry.emplace<Spin>(newEntity);
 			newObj.ObjectTransform.Scale = glm::vec3(2.0f, 4.0f, 2.0f);
 			ApplyMaterial(newObj, m_Damask);
 		}
 		uiManager.SameLine();
 		if (uiManager.Button("Add Cube"))
 		{
-			auto& newObj = m_Scene.Add(m_CubeMesh, "Cube " + std::to_string(m_NextObjectID++));
+			const entt::entity newEntity = m_Scene.Add(m_CubeMesh, "Cube " + std::to_string(m_NextObjectID++));
+			auto& newObj = registry.get<VizEngine::SceneObject>(newEntity);
+			registry.emplace<Spin>(newEntity);
 			newObj.ObjectTransform.Scale = glm::vec3(2.0f);
 			ApplyMaterial(newObj, m_Wicker);
 		}
@@ -566,7 +604,9 @@ public:
 			uiManager.SameLine();
 			if (uiManager.Button("Add Duck"))
 			{
-				auto& newObj = m_Scene.Add(m_DuckMesh, "Duck " + std::to_string(m_NextObjectID++));
+				const entt::entity newEntity = m_Scene.Add(m_DuckMesh, "Duck " + std::to_string(m_NextObjectID++));
+				auto& newObj = registry.get<VizEngine::SceneObject>(newEntity);
+				registry.emplace<Spin>(newEntity);
 				newObj.ObjectTransform.Scale = glm::vec3(0.02f);
 				ApplyMaterial(newObj, m_DuckMaterial);
 			}
@@ -574,7 +614,9 @@ public:
 		uiManager.SameLine();
 		if (uiManager.Button("Add Sphere"))
 		{
-			auto& newObj = m_Scene.Add(m_SphereMesh, "Sphere " + std::to_string(m_NextObjectID++));
+			const entt::entity newEntity = m_Scene.Add(m_SphereMesh, "Sphere " + std::to_string(m_NextObjectID++));
+			auto& newObj = registry.get<VizEngine::SceneObject>(newEntity);
+			registry.emplace<Spin>(newEntity);
 			newObj.Color = glm::vec4(0.8f, 0.2f, 0.2f, 1.0f);
 			newObj.Metallic = 0.5f;
 			newObj.Roughness = 0.3f;
@@ -585,6 +627,44 @@ public:
 		uiManager.Checkbox("Enable Outlines", &m_EnableOutlines);
 		uiManager.ColorEdit4("Outline Color", &m_OutlineColor.x);
 		uiManager.SliderFloat("Outline Scale", &m_OutlineScale, 1.01f, 1.3f);
+	}
+
+	// Add, change and remove the components of the Sandbox (Chapter 51)
+	void DrawComponents(VizEngine::UIManager& uiManager, entt::entity entity)
+	{
+		auto& registry = m_Scene.GetRegistry();
+		uiManager.Text("Components");
+
+		bool spins = registry.all_of<Spin>(entity);
+		if (uiManager.Checkbox("Spin", &spins))
+		{
+			if (spins)
+				registry.emplace<Spin>(entity);
+			else
+				registry.remove<Spin>(entity);
+		}
+		if (auto* spin = registry.try_get<Spin>(entity))
+			uiManager.SliderFloat("Spin Speed", &spin->Speed, 0.0f, 5.0f);
+
+		bool hovers = registry.all_of<Hover>(entity);
+		if (uiManager.Checkbox("Hover", &hovers))
+		{
+			if (hovers)
+			{
+				registry.emplace<Hover>(entity);
+			}
+			else
+			{
+				// Put the object back to the height it has without Hover
+				registry.get<VizEngine::SceneObject>(entity).ObjectTransform.Position.y -= registry.get<Hover>(entity).Offset;
+				registry.remove<Hover>(entity);
+			}
+		}
+		if (auto* hover = registry.try_get<Hover>(entity))
+		{
+			uiManager.SliderFloat("Hover Height", &hover->Height, 0.0f, 2.0f);
+			uiManager.SliderFloat("Hover Speed", &hover->Speed, 0.0f, 5.0f);
+		}
 	}
 
 	void DrawLighting(VizEngine::UIManager& uiManager)
@@ -654,7 +734,7 @@ public:
 		uiManager.Separator();
 
 		uiManager.Text("Animation");
-		uiManager.SliderFloat("Rotation Speed", &m_RotationSpeed, 0.0f, 5.0f);
+		uiManager.SliderFloat("Animation Speed", &m_AnimationSpeed, 0.0f, 5.0f);
 		uiManager.Separator();
 
 		uiManager.Text("Camera");
@@ -669,7 +749,7 @@ public:
 		if (uiManager.Checkbox("Enable Normal Maps", &m_EnableNormalMaps))
 		{
 			// The renderer draws what the scene says, so change the scene
-			for (auto& obj : m_Scene)
+			for (auto [entity, obj] : m_Scene.GetRegistry().view<VizEngine::SceneObject>().each())
 			{
 				for (const auto* material : { &m_Marble, &m_Damask, &m_Wicker, &m_Gold })
 				{
@@ -680,7 +760,7 @@ public:
 		}
 
 		// No controls after the instanced object was deleted
-		if (m_InstancedSceneIndex >= 0)
+		if (m_Scene.GetRegistry().valid(m_InstancedObject))
 		{
 			uiManager.Separator();
 			uiManager.Text("Instancing");
@@ -990,6 +1070,31 @@ public:
 
 private:
 	// =========================================================================
+	// Systems (Chapter 51)
+	// =========================================================================
+	// Each one visits the entities that have all the components in its view, in no special order
+	void UpdateSpin(float deltaTime)
+	{
+		for (auto [entity, obj, spin] : m_Scene.GetRegistry().view<VizEngine::SceneObject, Spin>().each())
+			obj.ObjectTransform.Rotation.y += spin.Speed * deltaTime;
+	}
+
+	void UpdateHover(float deltaTime)
+	{
+		for (auto [entity, obj, hover] : m_Scene.GetRegistry().view<VizEngine::SceneObject, Hover>().each())
+		{
+			hover.Time += hover.Speed * deltaTime;
+
+			// From 0 up to Height and back, never below the start
+			const float offset = hover.Height * (0.5f - 0.5f * std::cos(hover.Time));
+
+			// Add only the change, so that the panel can still move the object
+			obj.ObjectTransform.Position.y += offset - hover.Offset;
+			hover.Offset = offset;
+		}
+	}
+
+	// =========================================================================
 	// Helpers
 	// =========================================================================
 	// Load a set of maps from the glTF sample models
@@ -1103,11 +1208,11 @@ private:
 		m_InstancedCubeMesh->GetVertexArray().LinkInstanceBuffer(*m_InstanceVBO, instanceLayout, 6);
 
 		// Add instanced mesh to the scene so it renders through the main pipeline
-		auto& instancedObj = m_Scene.Add(m_InstancedCubeMesh, "Instanced Cubes");
+		m_InstancedObject = m_Scene.Add(m_InstancedCubeMesh, "Instanced Cubes");
+		auto& instancedObj = m_Scene.GetRegistry().get<VizEngine::SceneObject>(m_InstancedObject);
 		instancedObj.InstanceCount = m_InstanceCount;
 		instancedObj.Color = glm::vec4(m_InstanceColor, 1.0f);
 		instancedObj.Active = m_ShowInstancingDemo;
-		m_InstancedSceneIndex = static_cast<int>(m_Scene.Size()) - 1;
 
 		VP_INFO("Instancing demo ready: {} instances ({}x{} grid)", m_InstanceCount, gridSize, gridSize);
 	}
@@ -1186,7 +1291,7 @@ private:
 	std::shared_ptr<VizEngine::Mesh> m_InstancedCubeMesh;
 	std::unique_ptr<VizEngine::VertexBuffer> m_InstanceVBO;
 	int m_InstanceCount = 0;
-	int m_InstancedSceneIndex = -1;  // Index into m_Scene for the instanced object
+	entt::entity m_InstancedObject = entt::null;
 	bool m_ShowInstancingDemo = false;
 	glm::vec3 m_InstanceColor = glm::vec3(0.4f, 0.7f, 0.9f);  // Light blue
 
@@ -1196,8 +1301,8 @@ private:
 
 	// Runtime state
 	float m_ClearColor[4] = { 0.1f, 0.1f, 0.15f, 1.0f };
-	float m_RotationSpeed = 0.5f;
-	int m_SelectedObject = 0;
+	float m_AnimationSpeed = 1.0f;  // Factor for the time of all systems
+	entt::entity m_SelectedObject = entt::null;
 	int m_NextObjectID = 1;  // Numbers new objects, so every name in the list stays unique
 
 	// Engine stats

@@ -170,6 +170,7 @@ target_include_directories(VizEngine
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/vendor/spdlog/include>
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/vendor/glm/glm>  # GLM used in public headers
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/vendor/entt/src>  # EnTT too (Chapter 51)
     PRIVATE
         # Internal only — not exposed to consumers
         ${CMAKE_CURRENT_SOURCE_DIR}/vendor/glfw/include

@@ -99,7 +99,7 @@ namespace VizEngine
 		m_ShadowDepthShader->SetMatrix4fv("u_LightSpaceMatrix", lightSpaceMatrix);
 
 		// Regular objects: one u_Model per draw
-		for (auto& obj : scene)
+		for (auto [entity, obj] : scene.GetRegistry().view<SceneObject>().each())
 		{
 			if (!obj.Active || !obj.MeshPtr) continue;
 			if (obj.InstanceCount > 0) continue;
@@ -117,7 +117,7 @@ namespace VizEngine
 			m_InstancedShadowDepthShader->Bind();
 			m_InstancedShadowDepthShader->SetMatrix4fv("u_LightSpaceMatrix", lightSpaceMatrix);
 
-			for (auto& obj : scene)
+			for (auto [entity, obj] : scene.GetRegistry().view<SceneObject>().each())
 			{
 				if (!obj.Active || !obj.MeshPtr) continue;
 				if (obj.InstanceCount <= 0) continue;

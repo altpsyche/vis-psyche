@@ -183,24 +183,22 @@ namespace VizEngine
 
 	void ForwardRenderPath::RenderOpaqueObjects(const RenderPassData& data)
 	{
-		auto& scene = *data.ScenePtr;
-
 		// Opaque objects first (transparent ones wait for ExecuteTransparent)
-		std::vector<size_t> opaqueIndices;
+		// Nothing is added or removed during a pass, so pointers to components are safe here
+		std::vector<SceneObject*> opaqueObjects;
 
-		for (size_t i = 0; i < scene.Size(); i++)
+		for (auto [entity, obj] : data.ScenePtr->GetRegistry().view<SceneObject>().each())
 		{
-			auto& obj = scene[i];
 			if (!obj.Active || !obj.MeshPtr) continue;
 
 			if (obj.InstanceCount <= 0 && obj.Color.a >= 1.0f)
-				opaqueIndices.push_back(i);
+				opaqueObjects.push_back(&obj);
 		}
 
 		// Render opaque objects
-		for (size_t idx : opaqueIndices)
+		for (SceneObject* obj : opaqueObjects)
 		{
-			RenderSingleObject(scene[idx], data);
+			RenderSingleObject(*obj, data);
 		}
 
 		RenderInstancedObjects(data);
@@ -208,7 +206,7 @@ namespace VizEngine
 
 	void ForwardRenderPath::RenderInstancedObjects(const RenderPassData& data)
 	{
-		for (auto& obj : *data.ScenePtr)
+		for (auto [entity, obj] : data.ScenePtr->GetRegistry().view<SceneObject>().each())
 		{
 			if (obj.Active && obj.MeshPtr && obj.InstanceCount > 0)
 				RenderInstancedObject(obj, data);
@@ -219,7 +217,6 @@ namespace VizEngine
 	{
 		if (!data.ScenePtr || !data.CameraPtr || !data.RendererPtr || !data.Material) return;
 
-		auto& scene = *data.ScenePtr;
 		auto& renderer = *data.RendererPtr;
 
 		// Occlusion and reflections belong to the opaque surface behind the glass, not to the glass
@@ -229,24 +226,23 @@ namespace VizEngine
 		shader->SetBool("u_UseSSAO", false);
 		shader->SetBool("u_UseSSR", false);
 
-		std::vector<size_t> transparentIndices;
-		for (size_t i = 0; i < scene.Size(); i++)
+		std::vector<SceneObject*> transparentObjects;
+		for (auto [entity, obj] : data.ScenePtr->GetRegistry().view<SceneObject>().each())
 		{
-			auto& obj = scene[i];
 			if (!obj.Active || !obj.MeshPtr) continue;
 			if (obj.InstanceCount <= 0 && obj.Color.a < 1.0f)
-				transparentIndices.push_back(i);
+				transparentObjects.push_back(&obj);
 		}
 
 		// The other lighting uniforms are still set from Execute()
 		// Sort and render transparent objects back-to-front
-		if (!transparentIndices.empty())
+		if (!transparentObjects.empty())
 		{
 			glm::vec3 camPos = data.CameraPtr->GetPosition();
-			std::sort(transparentIndices.begin(), transparentIndices.end(),
-				[&scene, &camPos](size_t a, size_t b) {
-					float distA = glm::length(scene[a].ObjectTransform.Position - camPos);
-					float distB = glm::length(scene[b].ObjectTransform.Position - camPos);
+			std::sort(transparentObjects.begin(), transparentObjects.end(),
+				[&camPos](const SceneObject* a, const SceneObject* b) {
+					float distA = glm::length(a->ObjectTransform.Position - camPos);
+					float distB = glm::length(b->ObjectTransform.Position - camPos);
 					return distA > distB;
 				});
 
@@ -255,9 +251,9 @@ namespace VizEngine
 			renderer.SetDepthMask(false);
 			renderer.EnableFaceCulling();  // One layer per object (Chapter 33)
 
-			for (size_t idx : transparentIndices)
+			for (SceneObject* obj : transparentObjects)
 			{
-				RenderSingleObject(scene[idx], data);
+				RenderSingleObject(*obj, data);
 			}
 
 			renderer.DisableFaceCulling();

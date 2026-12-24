@@ -89,7 +89,7 @@ namespace VizEngine
 		m_Shader->SetMatrix4fv("u_Projection", projection);
 
 		// Transparent objects are left out: they would hide the opaque objects behind them
-		for (auto& obj : scene)
+		for (auto [entity, obj] : scene.GetRegistry().view<SceneObject>().each())
 		{
 			if (!obj.Active || !obj.MeshPtr) continue;
 			if (obj.InstanceCount > 0 || obj.Color.a < 1.0f) continue;
@@ -112,7 +112,7 @@ namespace VizEngine
 			m_InstancedShader->SetMatrix4fv("u_View", view);
 			m_InstancedShader->SetMatrix4fv("u_Projection", projection);
 
-			for (auto& obj : scene)
+			for (auto [entity, obj] : scene.GetRegistry().view<SceneObject>().each())
 			{
 				if (!obj.Active || !obj.MeshPtr) continue;
 				if (obj.InstanceCount <= 0) continue;

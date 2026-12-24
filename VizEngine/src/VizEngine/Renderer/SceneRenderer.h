@@ -6,11 +6,13 @@
 // Chapter 48: Owns the SSAO effect. The render paths run it when their depth and normals are ready.
 // Chapter 49: Owns the SSR effect too, and stores the lit scene for its next frame.
 // Chapter 50: Can draw two render paths next to each other, and measures the passes of both.
+// Chapter 51: The selected object is an entity instead of an index.
 
 #pragma once
 
 #include "VizEngine/Core.h"
 #include "RenderPassData.h"
+#include <entt/entity/entity.hpp>
 #include <memory>
 
 namespace VizEngine
@@ -117,7 +119,7 @@ namespace VizEngine
 		void SetEnableOutlines(bool enable) { m_EnableOutlines = enable; }
 		void SetOutlineColor(const glm::vec4& color) { m_OutlineColor = color; }
 		void SetOutlineScale(float scale) { m_OutlineScale = scale; }
-		void SetSelectedObject(int index) { m_SelectedObject = index; }
+		void SetSelectedObject(entt::entity entity) { m_SelectedObject = entity; }  // entt::null = none
 
 		bool GetEnableOutlines() const { return m_EnableOutlines; }
 		glm::vec4 GetOutlineColor() const { return m_OutlineColor; }
@@ -269,7 +271,7 @@ namespace VizEngine
 		bool m_EnableOutlines = true;
 		glm::vec4 m_OutlineColor = glm::vec4(1.0f, 0.6f, 0.0f, 1.0f);
 		float m_OutlineScale = 1.05f;
-		int m_SelectedObject = 0;
+		entt::entity m_SelectedObject = entt::null;  // Chapter 51
 
 		// Instancing
 		std::shared_ptr<Shader> m_InstancedShader;

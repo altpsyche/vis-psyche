@@ -470,9 +470,12 @@ namespace VizEngine
 	void SceneRenderer::RenderStencilOutline(Scene& scene, Camera& camera, Renderer& renderer)
 	{
 		if (!m_EnableOutlines || !m_OutlineShader) return;
-		if (m_SelectedObject < 0 || m_SelectedObject >= static_cast<int>(scene.Size())) return;
 
-		auto& obj = scene[static_cast<size_t>(m_SelectedObject)];
+		// The object may be gone since it was selected (Chapter 51)
+		auto& registry = scene.GetRegistry();
+		if (!registry.valid(m_SelectedObject) || !registry.all_of<SceneObject>(m_SelectedObject)) return;
+
+		auto& obj = registry.get<SceneObject>(m_SelectedObject);
 		if (!obj.Active || !obj.MeshPtr) return;
 
 		// Instanced objects get no outline: both passes place the mesh with u_Model, but an instanced

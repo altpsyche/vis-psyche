@@ -165,7 +165,7 @@ namespace VizEngine
 				texture->Bind(slot);
 		};
 
-		for (auto& obj : scene)
+		for (auto [entity, obj] : scene.GetRegistry().view<SceneObject>().each())
 		{
 			if (!obj.Active || !obj.MeshPtr) continue;
 			if (obj.InstanceCount > 0 || obj.Color.a < 1.0f) continue;
@@ -197,7 +197,7 @@ namespace VizEngine
 		m_GeometryInstancedShader->SetMatrix4fv("u_View", view);
 		m_GeometryInstancedShader->SetMatrix4fv("u_Projection", projection);
 
-		for (auto& obj : scene)
+		for (auto [entity, obj] : scene.GetRegistry().view<SceneObject>().each())
 		{
 			if (!obj.Active || !obj.MeshPtr || obj.InstanceCount <= 0) continue;
 

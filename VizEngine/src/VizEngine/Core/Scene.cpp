@@ -3,30 +3,24 @@
 
 namespace VizEngine
 {
-	SceneObject& Scene::Add(std::shared_ptr<Mesh> mesh, const std::string& name)
+	entt::entity Scene::Add(std::shared_ptr<Mesh> mesh, const std::string& name)
 	{
-		SceneObject obj;
-		obj.MeshPtr = mesh;
-		obj.ObjectTransform = Transform{};
-		obj.Color = glm::vec4(1.0f);
-		obj.Active = true;
+		const entt::entity entity = m_Registry.create();
+		auto& obj = m_Registry.emplace<SceneObject>(entity, mesh);
 		obj.Name = name;
-
-		m_Objects.push_back(std::move(obj));
-		return m_Objects.back();
+		return entity;
 	}
 
-	void Scene::Remove(size_t index)
+	void Scene::Remove(entt::entity entity)
 	{
-		if (index < m_Objects.size())
-		{
-			m_Objects.erase(m_Objects.begin() + static_cast<std::ptrdiff_t>(index));
-		}
+		if (m_Registry.valid(entity))
+			m_Registry.destroy(entity);
 	}
 
 	void Scene::Clear()
 	{
-		m_Objects.clear();
+		// Not m_Registry = {}: a new registry would count from the start, and old handles would seem valid again
+		m_Registry.clear();
 	}
 
 	void Scene::Update(float deltaTime)
@@ -43,7 +37,7 @@ namespace VizEngine
 		// Explicitly set the main texture to slot 0 (prevents issues if textures bound to other slots)
 		shader.SetInt("u_MainTex", 0);
 
-		for (auto& obj : m_Objects)
+		for (auto [entity, obj] : m_Registry.view<SceneObject>().each())
 		{
 			// Skip inactive or invalid objects
 			if (!obj.Active) continue;

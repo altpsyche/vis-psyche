@@ -5,6 +5,7 @@
 // Chapter 37: PBR Implementation — Metallic added.
 // Chapter 42: Material System — MaterialRef field for the production material pipeline.
 // Chapter 42b: glTF Material Maps — metallic-roughness, occlusion and emissive maps added.
+// Chapter 51: ECS with EnTT — a component of an entity instead of an element of a vector.
 
 #pragma once
 
@@ -30,8 +31,7 @@ namespace VizEngine
 	 * The SceneRenderer draws with the direct properties and does not read MaterialRef yet.
 	 * Code that draws objects itself can use it.
 	 *
-	 * Note: Production engines typically use Entity Component Systems (ECS) for better
-	 * flexibility and performance. Part XIII (Chapter 51) introduces one.
+	 * Since Chapter 51 this is a component: an entity with a SceneObject is drawn.
 	 */
 	struct VizEngine_API SceneObject
 	{
