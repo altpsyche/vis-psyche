@@ -1,6 +1,6 @@
 # Fix plan: engine and book, chapters 0 to 48
 
-Result of the review on 2026-12-24. Steps 0 to 7 are done. Step 8 is open.
+Result of the review on 2026-12-24. All steps are done. Windows with MSVC is not tested, and nobody has looked at the pages on GitHub yet.
 
 Reviewed at engine commit `fd8a58d`. Line numbers refer to that state and will move as fixes land, so search for the quoted name if a line does not match.
 
@@ -452,6 +452,18 @@ RenderDoc 1.47 works with the engine under XWayland. The portable build from ren
 
 ## Step 8. Final check
 
+Result on 2026-12-24, on Linux:
+
+- Every chapter from Ch2 to Ch48 builds, except Ch3, which has no program yet. 788 instructions fit exactly.
+- GCC warns only in `glad.c`. Clang builds too, and warns in addition about the unused parameter `count` in `VertexBufferLayout.h`.
+- The reader's tree and the engine differ in the order of functions, in names, include paths and some log lines. `SandboxApp.cpp` has the same code. Two pixels of the picture differ.
+- All three render paths work with SSAO on and off and with all sizes, without OpenGL errors. Forward and Forward+ are equal except for at most one pixel, and Deferred differs in about 60 pixels.
+- 318 of the 334 Khronos files load. The other 16 use compression that the engine does not support, and give an error message. No crashes.
+- All links work. Every chapter has an image, and all 13 flowcharts render.
+- The controls of point 9 work with real mouse clicks. The scroll wheel also zooms the camera while the cursor is over a panel, as Ch26 says.
+
+The checks were:
+
 1. Replay every Create, Update and Replace block from Ch1 to Ch48 into an empty tree. Build at each chapter boundary.
 2. Build the engine with `-Wall -Wextra`. The only warnings should come from `glad.c`.
 3. Diff the reader's tree against the engine. Explain or fix each difference.
@@ -462,7 +474,7 @@ RenderDoc 1.47 works with the engine under XWayland. The portable build from ren
 8. Check that every chapter has an image, every image file is used, and GitHub shows every image and flowchart.
 9. Test the interface by hand: normal map checkbox, render path switch, IBL slider, Add Duck, F2 preview.
 
-Not covered by the review: Windows with MSVC, clang, and using the interface by hand.
+Not covered: Windows with MSVC, and how GitHub shows the pages.
 
 For each step, change the book and the engine together. Commit the docs submodule first, then the submodule pointer together with the engine change. Commit and push only when asked.
 
