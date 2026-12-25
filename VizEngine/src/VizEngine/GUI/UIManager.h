@@ -1,7 +1,7 @@
 // VizEngine/src/VizEngine/GUI/UIManager.h
 // Chapter 16: Dear ImGui — ImGui integration wrapper (context, frames, widget helpers).
 // Chapter 23: Engine and Game Loop — widget wrappers added, so that applications do not need ImGui.
-// Chapter 26: Advanced Lifecycle — OnEvent marks events that ImGui uses as handled.
+// Chapter 26: Advanced Lifecycle — OnEvent marks events that ImGui uses as handled. WantsKeyboard and WantsMouse for polled input.
 // Chapters 27, 32, 39, 40: Image, CollapsingHeader, Combo and SliderInt added.
 // Chapter 50: Render Path Comparison — default window places, overlay and sections added.
 
@@ -35,6 +35,10 @@ namespace VizEngine
 
 		// Event handling - marks events as Handled if ImGui wants them
 		void OnEvent(Event& e);
+
+		// For code that polls Input: true while ImGui uses the keyboard or the mouse
+		bool WantsKeyboard() const;
+		bool WantsMouse() const;
 
 		// Frame lifecycle
 		void BeginFrame();

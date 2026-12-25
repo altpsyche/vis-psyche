@@ -1127,9 +1127,14 @@ private:
 		auto& transform = registry.get<VizEngine::Transform>(m_CameraEntity);
 		auto& lens = registry.get<VizEngine::CameraLens>(m_CameraEntity);
 
+		// Input is polled, so ask whether ImGui uses it (Chapter 26)
+		auto& uiManager = VizEngine::Engine::Get().GetUIManager();
+
 		float speed = m_MoveSpeed * deltaTime;
 		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::LeftShift))
 			speed *= m_SprintMultiplier;
+		if (uiManager.WantsKeyboard())
+			speed = 0.0f;  // The keys belong to a panel
 
 		// The camera looks along its Z axis, and its right side is -X (Chapter 53).
 		// Relative to the parent, like everything in a Transform
@@ -1147,7 +1152,7 @@ private:
 		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::Q)) transform.Position -= up * speed;
 
 		// Mouse look (hold right mouse button)
-		if (VizEngine::Input::IsMouseButtonHeld(VizEngine::MouseCode::Right))
+		if (!uiManager.WantsMouse() && VizEngine::Input::IsMouseButtonHeld(VizEngine::MouseCode::Right))
 		{
 			glm::vec2 delta = VizEngine::Input::GetMouseDelta();
 			transform.Rotation.y -= delta.x * m_LookSensitivity;
@@ -1156,7 +1161,7 @@ private:
 		}
 
 		// Scroll zoom
-		float scroll = VizEngine::Input::GetScrollDelta();
+		float scroll = uiManager.WantsMouse() ? 0.0f : VizEngine::Input::GetScrollDelta();
 		if (scroll != 0.0f)
 			lens.FOV = glm::clamp(lens.FOV - scroll * 2.0f, 10.0f, 90.0f);
 	}

@@ -49,6 +49,16 @@ namespace VizEngine
 		}
 	}
 
+	bool UIManager::WantsKeyboard() const
+	{
+		return ImGui::GetIO().WantCaptureKeyboard;
+	}
+
+	bool UIManager::WantsMouse() const
+	{
+		return ImGui::GetIO().WantCaptureMouse;
+	}
+
 	void UIManager::StartWindow(const std::string& windowName)
 	{
 		ImGui::Begin(windowName.c_str());
