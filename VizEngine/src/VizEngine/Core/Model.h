@@ -2,12 +2,14 @@
 // Chapter 19: Model Loader Geometry — glTF/GLB model loader for meshes.
 // Chapter 20: Model Loader Materials — materials and textures added.
 // Chapter 42b: glTF Material Maps — material count and index accessors added.
+// Chapter 53: Systems Architecture — nodes: which mesh belongs where.
 
 #pragma once
 
 #include "VizEngine/Core.h"
 #include "VizEngine/Core/Mesh.h"
 #include "VizEngine/Core/Material.h"
+#include "VizEngine/Core/Transform.h"
 #include "VizEngine/OpenGL/Texture.h"
 #include "glm.hpp"
 #include <vector>
@@ -24,13 +26,21 @@ namespace VizEngine
 	 * 
 	 * Example:
 	 *   auto model = Model::LoadFromFile("assets/helmet.glb");
-	 *   for (size_t i = 0; i < model->GetMeshCount(); i++) {
-	 *       scene.Add(model->GetMeshes()[i], "Helmet_" + std::to_string(i));
-	 *   }
+	 *   if (model) scene.Add(*model, "Helmet");
 	 */
 	class VizEngine_API Model
 	{
 	public:
+		// A place in the model. It can hold meshes and be the parent of other nodes (Chapter 53)
+		struct Node
+		{
+			std::string Name;
+			int Parent = -1;       // Index of a node, -1 for none
+			Transform Local;       // Relative to the parent
+			size_t FirstMesh = 0;  // The meshes from FirstMesh on belong to the node
+			size_t MeshCount = 0;
+		};
+
 		/**
 		 * Load a model from a glTF or GLB file.
 		 * Returns nullptr if the file is missing or cannot be parsed.
@@ -51,6 +61,7 @@ namespace VizEngine
 		// Access loaded data
 		const std::vector<std::shared_ptr<Mesh>>& GetMeshes() const { return m_Meshes; }
 		const std::vector<Material>& GetMaterials() const { return m_Materials; }
+		const std::vector<Node>& GetNodes() const { return m_Nodes; }
 
 		// Get the material for a specific mesh (convenience)
 		const Material& GetMaterialForMesh(size_t meshIndex) const;
@@ -75,6 +86,7 @@ namespace VizEngine
 
 		std::vector<std::shared_ptr<Mesh>> m_Meshes;
 		std::vector<Material> m_Materials;
+		std::vector<Node> m_Nodes;
 		std::vector<size_t> m_MeshMaterialIndices;  // Material index for each mesh
 
 		// Default material for meshes without one

@@ -163,8 +163,8 @@ namespace VizEngine
 				texture->Bind(slot);
 		};
 
-		for (auto [entity, transform, object] :
-			scene.GetRegistry().view<Transform, MeshRenderer>(entt::exclude<Instances, Disabled>).each())
+		for (auto [entity, world, object] :
+			scene.GetRegistry().view<WorldTransform, MeshRenderer>(entt::exclude<Instances, Inactive>).each())
 		{
 			const Material& material = object.Surface;
 			if (!object.MeshPtr || material.IsTransparent()) continue;
@@ -182,7 +182,7 @@ namespace VizEngine
 			bindMap("u_UseAOTexture", material.OcclusionTexture, TextureSlots::AO);
 			bindMap("u_UseEmissiveTexture", material.EmissiveTexture, TextureSlots::Emissive);
 
-			const glm::mat4 model = transform.GetModelMatrix();
+			const glm::mat4& model = world.Matrix;
 			shader.SetMatrix4fv("u_Model", model);
 			shader.SetMatrix3fv("u_NormalMatrix", glm::transpose(glm::inverse(glm::mat3(model))));
 
@@ -200,7 +200,7 @@ namespace VizEngine
 		m_GeometryInstancedShader->SetMatrix4fv("u_Projection", projection);
 
 		for (auto [entity, object, instances] :
-			scene.GetRegistry().view<MeshRenderer, Instances>(entt::exclude<Disabled>).each())
+			scene.GetRegistry().view<MeshRenderer, Instances>(entt::exclude<Inactive>).each())
 		{
 			if (!object.MeshPtr) continue;
 

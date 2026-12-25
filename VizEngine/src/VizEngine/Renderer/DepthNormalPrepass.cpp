@@ -88,12 +88,12 @@ namespace VizEngine
 		m_Shader->SetMatrix4fv("u_Projection", projection);
 
 		// Transparent objects are left out: they would hide the opaque objects behind them
-		for (auto [entity, transform, object] :
-			scene.GetRegistry().view<Transform, MeshRenderer>(entt::exclude<Instances, Disabled>).each())
+		for (auto [entity, world, object] :
+			scene.GetRegistry().view<WorldTransform, MeshRenderer>(entt::exclude<Instances, Inactive>).each())
 		{
 			if (!object.MeshPtr || object.Surface.IsTransparent()) continue;
 
-			const glm::mat4 model = transform.GetModelMatrix();
+			const glm::mat4& model = world.Matrix;
 			m_Shader->SetMatrix4fv("u_Model", model);
 			m_Shader->SetMatrix3fv("u_NormalMatrix", glm::transpose(glm::inverse(glm::mat3(model))));
 
@@ -117,7 +117,7 @@ namespace VizEngine
 			m_InstancedShader->SetMatrix4fv("u_Projection", projection);
 
 			for (auto [entity, object, instances] :
-				scene.GetRegistry().view<MeshRenderer, Instances>(entt::exclude<Disabled>).each())
+				scene.GetRegistry().view<MeshRenderer, Instances>(entt::exclude<Inactive>).each())
 			{
 				if (!object.MeshPtr) continue;
 

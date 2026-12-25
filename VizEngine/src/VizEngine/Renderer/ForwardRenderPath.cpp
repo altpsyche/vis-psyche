@@ -183,11 +183,11 @@ namespace VizEngine
 	void ForwardRenderPath::RenderOpaqueObjects(const RenderPassData& data)
 	{
 		// Opaque objects first (transparent ones wait for ExecuteTransparent)
-		for (auto [entity, transform, object] :
-			data.ScenePtr->GetRegistry().view<Transform, MeshRenderer>(entt::exclude<Instances, Disabled>).each())
+		for (auto [entity, world, object] :
+			data.ScenePtr->GetRegistry().view<WorldTransform, MeshRenderer>(entt::exclude<Instances, Inactive>).each())
 		{
 			if (object.MeshPtr && !object.Surface.IsTransparent())
-				RenderSingleObject(transform, object, data);
+				RenderSingleObject(world.Matrix, object, data);
 		}
 		data.RendererPtr->DisableFaceCulling();  // RenderSingleObject() may leave it on (Chapter 42c)
 
@@ -197,7 +197,7 @@ namespace VizEngine
 	void ForwardRenderPath::RenderInstancedObjects(const RenderPassData& data)
 	{
 		for (auto [entity, object, instances] :
-			data.ScenePtr->GetRegistry().view<MeshRenderer, Instances>(entt::exclude<Disabled>).each())
+			data.ScenePtr->GetRegistry().view<MeshRenderer, Instances>(entt::exclude<Inactive>).each())
 		{
 			if (object.MeshPtr)
 				RenderInstancedObject(object, instances.Count, data);
@@ -219,8 +219,8 @@ namespace VizEngine
 
 		auto& registry = data.ScenePtr->GetRegistry();
 		std::vector<entt::entity> transparentObjects;
-		for (auto [entity, transform, object] :
-			registry.view<Transform, MeshRenderer>(entt::exclude<Instances, Disabled>).each())
+		for (auto [entity, world, object] :
+			registry.view<WorldTransform, MeshRenderer>(entt::exclude<Instances, Inactive>).each())
 		{
 			if (object.MeshPtr && object.Surface.IsTransparent())
 				transparentObjects.push_back(entity);
@@ -233,8 +233,8 @@ namespace VizEngine
 			glm::vec3 camPos = data.CameraPtr->GetPosition();
 			std::sort(transparentObjects.begin(), transparentObjects.end(),
 				[&](entt::entity a, entt::entity b) {
-					float distA = glm::length(registry.get<Transform>(a).Position - camPos);
-					float distB = glm::length(registry.get<Transform>(b).Position - camPos);
+					float distA = glm::length(registry.get<WorldTransform>(a).GetPosition() - camPos);
+					float distB = glm::length(registry.get<WorldTransform>(b).GetPosition() - camPos);
 					return distA > distB;
 				});
 
@@ -244,7 +244,7 @@ namespace VizEngine
 
 			for (entt::entity entity : transparentObjects)
 			{
-				RenderSingleObject(registry.get<Transform>(entity), registry.get<MeshRenderer>(entity), data);
+				RenderSingleObject(registry.get<WorldTransform>(entity).Matrix, registry.get<MeshRenderer>(entity), data);
 			}
 
 			renderer.DisableFaceCulling();
@@ -253,7 +253,7 @@ namespace VizEngine
 		}
 	}
 
-	void ForwardRenderPath::RenderSingleObject(const Transform& transform, const MeshRenderer& object,
+	void ForwardRenderPath::RenderSingleObject(const glm::mat4& model, const MeshRenderer& object,
 		const RenderPassData& data)
 	{
 		const Material& surface = object.Surface;
@@ -281,7 +281,6 @@ namespace VizEngine
 		material.Bind();
 
 		// Set per-object matrices directly on shader (after Bind ensures shader is active)
-		glm::mat4 model = transform.GetModelMatrix();
 		glm::mat3 normalMatrix = glm::transpose(glm::inverse(glm::mat3(model)));
 		shader->SetMatrix4fv("u_Model", model);
 		shader->SetMatrix3fv("u_NormalMatrix", normalMatrix);

@@ -8,6 +8,8 @@
 #define TINYGLTF_NO_INCLUDE_STB_IMAGE_WRITE
 #include "tiny_gltf.h"
 #include "stb_image.h"
+#include "gtc/quaternion.hpp"
+#include "gtc/type_ptr.hpp"
 
 #include <cstdint>
 #include <filesystem>
@@ -33,6 +35,7 @@ namespace VizEngine
 
 		void LoadMaterials(const tinygltf::Model& gltfModel);
 		void LoadMeshes(const tinygltf::Model& gltfModel);
+		void LoadNodes(const tinygltf::Model& gltfModel);
 		void LoadIndices(const tinygltf::Model& gltfModel,
 			const tinygltf::Accessor& accessor,
 			std::vector<unsigned int>& indices);
@@ -41,6 +44,10 @@ namespace VizEngine
 		Model* m_Model;
 		std::string m_Directory;
 		std::unordered_map<int, std::shared_ptr<Texture>> m_TextureCache;
+
+		// Where the meshes of each glTF mesh are in m_Meshes. A glTF mesh can become several of ours
+		struct MeshRange { size_t First; size_t Count; };
+		std::vector<MeshRange> m_MeshRanges;
 	};
 
 	//==========================================================================
@@ -268,6 +275,7 @@ namespace VizEngine
 		ModelLoader modelLoader(model.get(), filepath);
 		modelLoader.LoadMaterials(gltfModel);
 		modelLoader.LoadMeshes(gltfModel);
+		modelLoader.LoadNodes(gltfModel);
 
 		VP_CORE_INFO("Loaded model '{}': {} meshes, {} materials",
 			model->m_Name, model->m_Meshes.size(), model->m_Materials.size());
@@ -353,6 +361,8 @@ namespace VizEngine
 	{
 		for (const auto& gltfMesh : gltfModel.meshes)
 		{
+			const size_t firstMesh = m_Model->m_Meshes.size();
+
 			for (const auto& primitive : gltfMesh.primitives)
 			{
 				if (primitive.mode != TINYGLTF_MODE_TRIANGLES && primitive.mode != -1)
@@ -629,6 +639,58 @@ namespace VizEngine
 					}
 				}
 				m_Model->m_MeshMaterialIndices.push_back(materialIndex);
+			}
+
+			m_MeshRanges.push_back({ firstMesh, m_Model->m_Meshes.size() - firstMesh });
+		}
+	}
+
+	void Model::ModelLoader::LoadNodes(const tinygltf::Model& gltfModel)
+	{
+		auto& nodes = m_Model->m_Nodes;
+		const int nodeCount = static_cast<int>(gltfModel.nodes.size());
+		nodes.resize(nodeCount);
+
+		for (int i = 0; i < nodeCount; i++)
+		{
+			const auto& gltfNode = gltfModel.nodes[i];
+			Node& node = nodes[i];
+			node.Name = gltfNode.name.empty() ? "Node " + std::to_string(i) : gltfNode.name;
+
+			// A node has either a matrix or the three single parts. Missing parts change nothing
+			if (gltfNode.matrix.size() == 16)
+			{
+				node.Local = Transform::FromMatrix(glm::mat4(glm::make_mat4(gltfNode.matrix.data())));
+			}
+			else
+			{
+				if (gltfNode.rotation.size() == 4)
+				{
+					// glTF stores a quaternion as x, y, z, w. The constructor of glm starts with w
+					const auto& r = gltfNode.rotation;
+					node.Local = Transform::FromMatrix(glm::mat4(glm::mat4_cast(glm::dquat(r[3], r[0], r[1], r[2]))));
+				}
+				if (gltfNode.translation.size() == 3)
+					node.Local.Position = glm::vec3(glm::make_vec3(gltfNode.translation.data()));
+				if (gltfNode.scale.size() == 3)
+					node.Local.Scale = glm::vec3(glm::make_vec3(gltfNode.scale.data()));
+			}
+
+			if (gltfNode.mesh >= 0 && gltfNode.mesh < static_cast<int>(m_MeshRanges.size()))
+			{
+				node.FirstMesh = m_MeshRanges[gltfNode.mesh].First;
+				node.MeshCount = m_MeshRanges[gltfNode.mesh].Count;
+			}
+
+			// The file lists the children of a node, we store the parent
+			for (int child : gltfNode.children)
+			{
+				if (child < 0 || child >= nodeCount || nodes[child].Parent != -1)
+				{
+					VP_CORE_WARN("Node '{}' has an invalid child {}", node.Name, child);
+					continue;
+				}
+				nodes[child].Parent = i;
 			}
 		}
 	}

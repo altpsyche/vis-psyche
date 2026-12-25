@@ -5,6 +5,7 @@
 // Chapter 48: Runs SSAO and passes the result to the lighting shaders.
 // Chapter 49: The same for SSR.
 // Chapter 52: Draws a Transform and a MeshRenderer instead of a SceneObject.
+// Chapter 53: Draws with the matrix of a WorldTransform.
 
 #pragma once
 
@@ -13,7 +14,6 @@
 
 namespace VizEngine
 {
-	struct Transform;
 	struct MeshRenderer;
 
 	/**
@@ -83,7 +83,7 @@ namespace VizEngine
 		/**
 		 * Render a single object with PBR material.
 		 */
-		void RenderSingleObject(const Transform& transform, const MeshRenderer& object, const RenderPassData& data);
+		void RenderSingleObject(const glm::mat4& model, const MeshRenderer& object, const RenderPassData& data);
 
 		/**
 		 * Render an instanced object with the instanced shader.

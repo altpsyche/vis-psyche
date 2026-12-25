@@ -2,6 +2,7 @@
 // Chapter 15: Scene Management — Scene container for the objects of the scene.
 // Chapter 51: ECS with EnTT — an entt::registry replaces the vector, handles replace indices.
 // Chapter 52: Core Components — entities are built from small components. The scene has cameras.
+// Chapter 53: Systems Architecture — parents and children, and the system for world transforms.
 
 #pragma once
 
@@ -9,9 +10,11 @@
 #include "VizEngine/Core/Components.h"
 #include "VizEngine/Core/Transform.h"
 #include "VizEngine/Core/Camera.h"
+#include "VizEngine/Core/Model.h"
 #include <entt/entity/registry.hpp>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace VizEngine
 {
@@ -25,7 +28,7 @@ namespace VizEngine
 	class VizEngine_API Scene
 	{
 	public:
-		Scene() = default;
+		Scene();
 		~Scene() = default;
 
 		// Prevent copying (scenes own their entities)
@@ -54,7 +57,13 @@ namespace VizEngine
 		entt::entity Add(std::shared_ptr<Mesh> mesh, const std::string& name = "Object");
 
 		/**
-		 * Remove an entity with all its components. Does nothing if it is already gone.
+		 * Add a model with all its nodes, below one new entity (Chapter 53).
+		 * @return That new entity. Move it to move the whole model
+		 */
+		entt::entity Add(const Model& model, const std::string& name);
+
+		/**
+		 * Remove an entity and everything below it (Chapter 53). Does nothing if it is already gone.
 		 * @param entity The handle that Add() returned
 		 */
 		void Remove(entt::entity entity);
@@ -64,6 +73,15 @@ namespace VizEngine
 		 */
 		void SetEnabled(entt::entity entity, bool enabled);
 		bool IsEnabled(entt::entity entity) const { return !m_Registry.all_of<Disabled>(entity); }
+
+		/**
+		 * Put an entity below another one, or detach it with entt::null (Chapter 53).
+		 * From then on its Transform is relative to the parent. Both need a Transform.
+		 * @param keepWorld true: the entity stays where it is, and its Transform changes.
+		 *                  false: its Transform stays, and the entity moves
+		 * @return false if this is not possible, for example below one of its own children
+		 */
+		bool SetParent(entt::entity child, entt::entity parent, bool keepWorld = true);
 
 		/**
 		 * Remove all entities from the scene.
@@ -78,13 +96,39 @@ namespace VizEngine
 		entt::registry& GetRegistry() { return m_Registry; }
 		const entt::registry& GetRegistry() const { return m_Registry; }
 
+		/** entt::null if the entity has no parent (Chapter 53). */
+		entt::entity GetParent(entt::entity entity) const;
+
+		/** The entities directly below this one, in the order in which they were attached. */
+		std::vector<entt::entity> GetChildren(entt::entity entity) const;
+
+		/** True if ancestor is the parent of the entity, or the parent of its parent, and so on. */
+		bool IsBelow(entt::entity entity, entt::entity ancestor) const;
+
 		/**
 		 * The camera that a Transform and a CameraLens describe, for this frame (Chapter 52).
-		 * Without one of them it is a default camera. A camera has no roll and no scale.
+		 * It follows the parents of the entity (Chapter 53), so call UpdateWorldTransforms() before.
+		 * Without a WorldTransform or a CameraLens it is a default camera.
 		 */
 		Camera GetCamera(entt::entity entity, float aspectRatio) const;
 
+		// =====================================================================
+		// Systems (Chapter 53)
+		// =====================================================================
+
+		/**
+		 * Compute WorldTransform and Inactive for all entities. Call it once per frame,
+		 * after everything that changes a Transform and before everything that draws.
+		 */
+		void UpdateWorldTransforms();
+
 	private:
+		// The world matrix as it is now, without waiting for UpdateWorldTransforms()
+		glm::mat4 ComputeWorldMatrix(entt::entity entity) const;
+
+		// The entity and everything below it. Parents come before their children
+		std::vector<entt::entity> GetBranch(entt::entity entity) const;
+
 		entt::registry m_Registry;
 	};
 }

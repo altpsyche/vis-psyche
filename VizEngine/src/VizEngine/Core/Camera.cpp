@@ -4,8 +4,6 @@ namespace VizEngine
 {
 	Camera::Camera(float fov, float aspectRatio, float nearPlane, float farPlane)
 		: m_Position(0.0f, 0.0f, 0.0f)
-		, m_Pitch(0.0f)
-		, m_Yaw(0.0f)
 		, m_FOV(fov)
 		, m_AspectRatio(aspectRatio)
 		, m_NearPlane(nearPlane)
@@ -13,7 +11,7 @@ namespace VizEngine
 		, m_ViewMatrix(1.0f)
 		, m_ProjectionMatrix(1.0f)
 	{
-		RecalculateViewMatrix();
+		SetRotation(0.0f, 0.0f);
 		RecalculateProjectionMatrix();
 	}
 
@@ -25,8 +23,28 @@ namespace VizEngine
 
 	void Camera::SetRotation(float pitch, float yaw)
 	{
-		m_Pitch = pitch;
-		m_Yaw = yaw;
+		m_Forward = glm::normalize(glm::vec3(
+			cos(pitch) * sin(yaw),
+			sin(pitch),
+			cos(pitch) * cos(yaw)
+		));
+		m_Right = glm::normalize(glm::cross(m_Forward, glm::vec3(0.0f, 1.0f, 0.0f)));
+		m_Up = glm::normalize(glm::cross(m_Right, m_Forward));
+		RecalculateViewMatrix();
+	}
+
+	void Camera::SetWorldMatrix(const glm::mat4& world)
+	{
+		m_Position = glm::vec3(world[3]);
+
+		// A scale of 0 leaves no axes. Then the camera keeps its old ones
+		if (glm::determinant(glm::mat3(world)) != 0.0f)
+		{
+			// The passes expect axes of length 1 at right angles, whatever the scale of a parent does
+			m_Forward = glm::normalize(glm::vec3(world[2]));
+			m_Right = glm::normalize(glm::cross(m_Forward, glm::vec3(world[1])));
+			m_Up = glm::cross(m_Right, m_Forward);
+		}
 		RecalculateViewMatrix();
 	}
 
@@ -50,46 +68,25 @@ namespace VizEngine
 
 	void Camera::MoveForward(float amount)
 	{
-		m_Position += GetForward() * amount;
+		m_Position += m_Forward * amount;
 		RecalculateViewMatrix();
 	}
 
 	void Camera::MoveRight(float amount)
 	{
-		m_Position += GetRight() * amount;
+		m_Position += m_Right * amount;
 		RecalculateViewMatrix();
 	}
 
 	void Camera::MoveUp(float amount)
 	{
-		m_Position += GetUp() * amount;
+		m_Position += m_Up * amount;
 		RecalculateViewMatrix();
-	}
-
-	glm::vec3 Camera::GetForward() const
-	{
-		return glm::normalize(glm::vec3(
-			cos(m_Pitch) * sin(m_Yaw),
-			sin(m_Pitch),
-			cos(m_Pitch) * cos(m_Yaw)
-		));
-	}
-
-	glm::vec3 Camera::GetRight() const
-	{
-		return glm::normalize(glm::cross(GetForward(), glm::vec3(0.0f, 1.0f, 0.0f)));
-	}
-
-	glm::vec3 Camera::GetUp() const
-	{
-		return glm::normalize(glm::cross(GetRight(), GetForward()));
 	}
 
 	void Camera::RecalculateViewMatrix()
 	{
-		glm::vec3 forward = GetForward();
-		glm::vec3 target = m_Position + forward;
-		m_ViewMatrix = glm::lookAt(m_Position, target, glm::vec3(0.0f, 1.0f, 0.0f));
+		m_ViewMatrix = glm::lookAt(m_Position, m_Position + m_Forward, m_Up);
 	}
 
 	void Camera::RecalculateProjectionMatrix()

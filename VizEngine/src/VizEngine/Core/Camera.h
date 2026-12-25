@@ -1,11 +1,13 @@
 // VizEngine/src/VizEngine/Core/Camera.h
 // Chapter 14: Camera System — perspective camera with view/projection matrices and movement.
+// Chapter 53: Systems Architecture — keeps its axes instead of angles, so it can follow a parent.
 
 #pragma once
 
 #include "VizEngine/Core.h"
 #include "glm.hpp"
 #include "gtc/matrix_transform.hpp"
+#include <cmath>
 
 namespace VizEngine
 {
@@ -18,12 +20,18 @@ namespace VizEngine
 		void SetPosition(const glm::vec3& position);
 		void SetRotation(float pitch, float yaw);
 		void SetFOV(float fov);
+
+		/**
+		 * Take position and direction from the world matrix of an entity (Chapter 53).
+		 * The camera looks along the +Z axis of the entity. Its scale has no effect.
+		 */
+		void SetWorldMatrix(const glm::mat4& world);
 		void SetAspectRatio(float aspectRatio);
 
 		// Getters
 		const glm::vec3& GetPosition() const { return m_Position; }
-		float GetPitch() const { return m_Pitch; }
-		float GetYaw() const { return m_Yaw; }
+		float GetPitch() const { return std::asin(glm::clamp(m_Forward.y, -1.0f, 1.0f)); }
+		float GetYaw() const { return std::atan2(m_Forward.x, m_Forward.z); }
 		float GetFOV() const { return m_FOV; }
 
 		// Matrix getters
@@ -38,17 +46,18 @@ namespace VizEngine
 		void MoveUp(float amount);
 
 		// Direction vectors
-		glm::vec3 GetForward() const;
-		glm::vec3 GetRight() const;
-		glm::vec3 GetUp() const;
+		const glm::vec3& GetForward() const { return m_Forward; }
+		const glm::vec3& GetRight() const { return m_Right; }
+		const glm::vec3& GetUp() const { return m_Up; }
 
 	private:
 		void RecalculateViewMatrix();
 		void RecalculateProjectionMatrix();
 
 		glm::vec3 m_Position;
-		float m_Pitch; // Up/down rotation (radians)
-		float m_Yaw;   // Left/right rotation (radians)
+		glm::vec3 m_Forward;
+		glm::vec3 m_Right;
+		glm::vec3 m_Up;
 
 		float m_FOV;
 		float m_AspectRatio;

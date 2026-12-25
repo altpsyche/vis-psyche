@@ -3,6 +3,48 @@
 
 namespace VizEngine
 {
+	// Take an entity out of the list of its parent
+	static void Unlink(entt::registry& registry, entt::entity entity)
+	{
+		auto& links = registry.get<Hierarchy>(entity);
+		if (links.Parent == entt::null) return;
+
+		auto& parent = registry.get<Hierarchy>(links.Parent);
+		if (links.Previous != entt::null)
+			registry.get<Hierarchy>(links.Previous).Next = links.Next;
+		else
+			parent.FirstChild = links.Next;
+
+		if (links.Next != entt::null)
+			registry.get<Hierarchy>(links.Next).Previous = links.Previous;
+		else
+			parent.LastChild = links.Previous;
+
+		links.Parent = links.Previous = links.Next = entt::null;
+	}
+
+	// EnTT calls this before a Hierarchy goes away, also when somebody destroys the entity
+	// through the registry. No other entity may keep a link to it
+	static void OnHierarchyDestroyed(entt::registry& registry, entt::entity entity)
+	{
+		Unlink(registry, entity);
+		while (registry.get<Hierarchy>(entity).FirstChild != entt::null)
+			Unlink(registry, registry.get<Hierarchy>(entity).FirstChild);
+	}
+
+	// Without a Transform, an entity has no place in the world and no place in a hierarchy
+	static void OnTransformDestroyed(entt::registry& registry, entt::entity entity)
+	{
+		registry.remove<WorldTransform, Hierarchy>(entity);
+	}
+
+	Scene::Scene()
+	{
+		// Free functions, not members: a member would still point to the old scene after a move
+		m_Registry.on_destroy<Hierarchy>().connect<&OnHierarchyDestroyed>();
+		m_Registry.on_destroy<Transform>().connect<&OnTransformDestroyed>();
+	}
+
 	entt::entity Scene::Create(const std::string& name)
 	{
 		const entt::entity entity = m_Registry.create();
@@ -18,10 +60,53 @@ namespace VizEngine
 		return entity;
 	}
 
+	entt::entity Scene::Add(const Model& model, const std::string& name)
+	{
+		const entt::entity root = Create(name);
+		m_Registry.emplace<Transform>(root);
+
+		// First all entities, then the links: a node can come before its parent in the file
+		const auto& nodes = model.GetNodes();
+		std::vector<entt::entity> entities;
+		for (const Model::Node& node : nodes)
+		{
+			const entt::entity entity = Create(node.Name);
+			m_Registry.emplace<Transform>(entity, node.Local);
+			entities.push_back(entity);
+		}
+
+		for (size_t i = 0; i < nodes.size(); i++)
+		{
+			// The numbers of a node are relative to its parent already, so they stay as they are.
+			// SetParent() refuses a circle, which only a broken file has. Such a node goes below the root
+			const int parent = nodes[i].Parent;
+			if (parent < 0 || !SetParent(entities[i], entities[parent], false))
+				SetParent(entities[i], root, false);
+
+			// An entity has one mesh, so further meshes of a node need entities of their own
+			for (size_t k = 0; k < nodes[i].MeshCount; k++)
+			{
+				entt::entity entity = entities[i];
+				if (k > 0)
+				{
+					entity = Create(nodes[i].Name + " " + std::to_string(k + 1));
+					m_Registry.emplace<Transform>(entity);
+					SetParent(entity, entities[i], false);
+				}
+
+				const size_t mesh = nodes[i].FirstMesh + k;
+				m_Registry.emplace<MeshRenderer>(entity, model.GetMeshes()[mesh], model.GetMaterialForMesh(mesh));
+			}
+		}
+		return root;
+	}
+
 	void Scene::Remove(entt::entity entity)
 	{
-		if (m_Registry.valid(entity))
-			m_Registry.destroy(entity);
+		if (!m_Registry.valid(entity)) return;
+
+		for (entt::entity each : GetBranch(entity))
+			m_Registry.destroy(each);
 	}
 
 	void Scene::SetEnabled(entt::entity entity, bool enabled)
@@ -33,25 +118,159 @@ namespace VizEngine
 			m_Registry.emplace_or_replace<Disabled>(entity);
 	}
 
+	bool Scene::SetParent(entt::entity child, entt::entity parent, bool keepWorld)
+	{
+		if (!m_Registry.valid(child) || !m_Registry.all_of<Transform>(child)) return false;
+		if (parent != entt::null)
+		{
+			if (!m_Registry.valid(parent) || !m_Registry.all_of<Transform>(parent)) return false;
+			if (parent == child || IsBelow(parent, child)) return false;  // This would be a circle
+		}
+		if (parent == GetParent(child)) return true;
+
+		const glm::mat4 world = ComputeWorldMatrix(child);
+
+		if (m_Registry.all_of<Hierarchy>(child))
+			Unlink(m_Registry, child);
+
+		glm::mat4 parentWorld(1.0f);
+		if (parent != entt::null)
+		{
+			parentWorld = ComputeWorldMatrix(parent);
+
+			// Append it to the children of the parent
+			auto& parentLinks = m_Registry.get_or_emplace<Hierarchy>(parent);
+			auto& childLinks = m_Registry.get_or_emplace<Hierarchy>(child);
+			childLinks.Parent = parent;
+			childLinks.Previous = parentLinks.LastChild;
+			if (parentLinks.LastChild != entt::null)
+				m_Registry.get<Hierarchy>(parentLinks.LastChild).Next = child;
+			else
+				parentLinks.FirstChild = child;
+			parentLinks.LastChild = child;
+		}
+
+		// world = parentWorld * local. A parent with a scale of 0 has no inverse
+		if (keepWorld && glm::determinant(parentWorld) != 0.0f)
+			m_Registry.get<Transform>(child) = Transform::FromMatrix(glm::inverse(parentWorld) * world);
+		return true;
+	}
+
+	entt::entity Scene::GetParent(entt::entity entity) const
+	{
+		const auto* links = m_Registry.try_get<Hierarchy>(entity);
+		return links ? links->Parent : entt::null;
+	}
+
+	std::vector<entt::entity> Scene::GetChildren(entt::entity entity) const
+	{
+		std::vector<entt::entity> children;
+		if (const auto* links = m_Registry.try_get<Hierarchy>(entity))
+		{
+			for (entt::entity child = links->FirstChild; child != entt::null;
+				child = m_Registry.get<Hierarchy>(child).Next)
+			{
+				children.push_back(child);
+			}
+		}
+		return children;
+	}
+
+	bool Scene::IsBelow(entt::entity entity, entt::entity ancestor) const
+	{
+		for (entity = GetParent(entity); entity != entt::null; entity = GetParent(entity))
+		{
+			if (entity == ancestor) return true;
+		}
+		return false;
+	}
+
 	Camera Scene::GetCamera(entt::entity entity, float aspectRatio) const
 	{
 		// A minimized window has the size 0x0, which gives no usable ratio
 		if (!std::isfinite(aspectRatio) || aspectRatio <= 0.0f)
 			aspectRatio = 1.0f;
 
-		if (!m_Registry.valid(entity) || !m_Registry.all_of<Transform, CameraLens>(entity))
+		if (!m_Registry.valid(entity) || !m_Registry.all_of<WorldTransform, CameraLens>(entity))
 			return Camera(45.0f, aspectRatio);
 
-		const auto& transform = m_Registry.get<Transform>(entity);
 		const auto& lens = m_Registry.get<CameraLens>(entity);
 
 		Camera camera(lens.FOV, aspectRatio, lens.NearPlane, lens.FarPlane);
-		camera.SetPosition(transform.Position);
-
-		// A positive pitch looks up, a positive rotation around x turns +Z down.
-		// Straight up or down the camera would not know where its right side is
-		camera.SetRotation(glm::clamp(-transform.Rotation.x, -1.5f, 1.5f), transform.Rotation.y);
+		camera.SetWorldMatrix(m_Registry.get<WorldTransform>(entity).Matrix);
 		return camera;
+	}
+
+	void Scene::UpdateWorldTransforms()
+	{
+		// Inactive: every entity that is disabled, and everything below it
+		m_Registry.clear<Inactive>();
+		for (entt::entity disabled : m_Registry.view<Disabled>())
+		{
+			if (m_Registry.all_of<Inactive>(disabled)) continue;  // Below one that is already done
+			for (entt::entity entity : GetBranch(disabled))
+				m_Registry.emplace_or_replace<Inactive>(entity);
+		}
+
+		// Start with the entities that have no parent, and go down from each. A child needs the
+		// matrix of its parent, so the parent is always first
+		struct Visit { entt::entity Entity; bool ParentChanged; };
+		std::vector<Visit> open;
+		for (entt::entity root : m_Registry.view<Transform>())
+		{
+			if (GetParent(root) != entt::null) continue;
+
+			open.push_back({ root, false });
+			while (!open.empty())
+			{
+				const auto [entity, parentChanged] = open.back();
+				open.pop_back();
+
+				const auto& local = m_Registry.get<Transform>(entity);
+				const auto* links = m_Registry.try_get<Hierarchy>(entity);
+				const entt::entity parent = links ? links->Parent : entt::null;
+
+				const bool isNew = !m_Registry.all_of<WorldTransform>(entity);
+				auto& world = m_Registry.get_or_emplace<WorldTransform>(entity);
+
+				// Most objects do not move. Comparing is much cheaper than computing the matrix
+				const bool changed = isNew || parentChanged || world.Parent != parent || world.Local != local;
+				if (changed)
+				{
+					world.Local = local;
+					world.Parent = parent;
+					world.Matrix = local.GetModelMatrix();
+					if (parent != entt::null)
+						world.Matrix = m_Registry.get<WorldTransform>(parent).Matrix * world.Matrix;
+				}
+
+				if (!links) continue;
+				for (entt::entity child = links->FirstChild; child != entt::null;
+					child = m_Registry.get<Hierarchy>(child).Next)
+				{
+					open.push_back({ child, changed });
+				}
+			}
+		}
+	}
+
+	glm::mat4 Scene::ComputeWorldMatrix(entt::entity entity) const
+	{
+		glm::mat4 world(1.0f);
+		for (; entity != entt::null; entity = GetParent(entity))
+			world = m_Registry.get<Transform>(entity).GetModelMatrix() * world;
+		return world;
+	}
+
+	std::vector<entt::entity> Scene::GetBranch(entt::entity entity) const
+	{
+		std::vector<entt::entity> branch = { entity };
+		for (size_t i = 0; i < branch.size(); i++)  // Grows while we walk through it
+		{
+			const std::vector<entt::entity> children = GetChildren(branch[i]);
+			branch.insert(branch.end(), children.begin(), children.end());
+		}
+		return branch;
 	}
 
 	void Scene::Clear()

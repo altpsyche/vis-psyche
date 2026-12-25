@@ -98,12 +98,12 @@ namespace VizEngine
 		m_ShadowDepthShader->SetMatrix4fv("u_LightSpaceMatrix", lightSpaceMatrix);
 
 		// Regular objects: one u_Model per draw
-		for (auto [entity, transform, object] :
-			scene.GetRegistry().view<Transform, MeshRenderer>(entt::exclude<Instances, Disabled>).each())
+		for (auto [entity, world, object] :
+			scene.GetRegistry().view<WorldTransform, MeshRenderer>(entt::exclude<Instances, Inactive>).each())
 		{
 			if (!object.MeshPtr) continue;
 
-			glm::mat4 model = transform.GetModelMatrix();
+			const glm::mat4& model = world.Matrix;
 			m_ShadowDepthShader->SetMatrix4fv("u_Model", model);
 
 			// Depth is all or nothing, so a blended surface casts a shadow from half opacity on (Chapter 42c)
@@ -122,7 +122,7 @@ namespace VizEngine
 			m_InstancedShadowDepthShader->SetMatrix4fv("u_LightSpaceMatrix", lightSpaceMatrix);
 
 			for (auto [entity, object, instances] :
-				scene.GetRegistry().view<MeshRenderer, Instances>(entt::exclude<Disabled>).each())
+				scene.GetRegistry().view<MeshRenderer, Instances>(entt::exclude<Inactive>).each())
 			{
 				if (!object.MeshPtr) continue;
 

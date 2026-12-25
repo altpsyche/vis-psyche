@@ -463,10 +463,10 @@ namespace VizEngine
 		// Lights and cameras have no mesh to outline (Chapter 52).
 		// Instanced objects get no outline: both passes place the mesh with u_Model, but an instanced
 		// object's transforms live in its instance buffer, so we would outline a mesh that is not there
-		if (!registry.all_of<Transform, MeshRenderer>(m_SelectedObject)) return;
-		if (registry.any_of<Instances, Disabled>(m_SelectedObject)) return;
+		if (!registry.all_of<WorldTransform, MeshRenderer>(m_SelectedObject)) return;
+		if (registry.any_of<Instances, Inactive>(m_SelectedObject)) return;
 
-		const glm::mat4 model = registry.get<Transform>(m_SelectedObject).GetModelMatrix();
+		const glm::mat4 model = registry.get<WorldTransform>(m_SelectedObject).Matrix;
 		const auto& mesh = registry.get<MeshRenderer>(m_SelectedObject).MeshPtr;
 		const Material& surface = registry.get<MeshRenderer>(m_SelectedObject).Surface;
 		if (!mesh) return;

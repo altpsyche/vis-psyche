@@ -16,17 +16,17 @@ namespace VizEngine
 		const auto& registry = scene.GetRegistry();
 
 		ClearDirectionalLight();
-		for (auto [entity, light] : registry.view<const DirectionalLight>(entt::exclude<Disabled>).each())
+		for (auto [entity, light] : registry.view<const DirectionalLight>(entt::exclude<Inactive>).each())
 		{
 			SetDirectionalLight(light);
 			break;
 		}
 
 		ClearPointLights();
-		for (auto [entity, transform, light] :
-			registry.view<const Transform, const PointLight>(entt::exclude<Disabled>).each())
+		for (auto [entity, world, light] :
+			registry.view<const WorldTransform, const PointLight>(entt::exclude<Inactive>).each())
 		{
-			AddPointLight(transform.Position, light);
+			AddPointLight(world.GetPosition(), light);
 		}
 	}
 

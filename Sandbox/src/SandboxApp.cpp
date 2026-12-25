@@ -336,56 +336,13 @@ public:
 		}
 
 		// =========================================================================
-		// Camera Controller
+		// Systems (Chapters 51, 53)
 		// =========================================================================
-		// Move a camera of this frame, then write it back to its components (Chapter 52)
-		auto& registry = m_Scene.GetRegistry();
-		VizEngine::Camera camera = m_Scene.GetCamera(m_CameraEntity, GetAspectRatio());
-
-		float speed = m_MoveSpeed * deltaTime;
-		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::LeftShift))
-			speed *= m_SprintMultiplier;
-
-		// WASD movement
-		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::W)) camera.MoveForward(speed);
-		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::S)) camera.MoveForward(-speed);
-		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::A)) camera.MoveRight(-speed);
-		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::D)) camera.MoveRight(speed);
-		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::E)) camera.MoveUp(speed);
-		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::Q)) camera.MoveUp(-speed);
-
-		// Mouse look (hold right mouse button)
-		if (VizEngine::Input::IsMouseButtonHeld(VizEngine::MouseCode::Right))
-		{
-			glm::vec2 delta = VizEngine::Input::GetMouseDelta();
-			float yaw = camera.GetYaw() - delta.x * m_LookSensitivity;
-			float pitch = camera.GetPitch() - delta.y * m_LookSensitivity;
-			pitch = glm::clamp(pitch, -1.5f, 1.5f);
-			camera.SetRotation(pitch, yaw);
-		}
-
-		// Scroll zoom
-		float scroll = VizEngine::Input::GetScrollDelta();
-		if (scroll != 0.0f)
-		{
-			float fov = camera.GetFOV() - scroll * 2.0f;
-			camera.SetFOV(glm::clamp(fov, 10.0f, 90.0f));
-		}
-
-		if (registry.valid(m_CameraEntity))
-		{
-			auto& transform = registry.get<VizEngine::Transform>(m_CameraEntity);
-			transform.Position = camera.GetPosition();
-			transform.Rotation.x = -camera.GetPitch();  // Same sign as in Scene::GetCamera()
-			transform.Rotation.y = camera.GetYaw();
-			registry.get<VizEngine::CameraLens>(m_CameraEntity).FOV = camera.GetFOV();
-		}
-
-		// =========================================================================
-		// Systems (Chapter 51)
-		// =========================================================================
-		UpdateSpin(deltaTime * m_AnimationSpeed);
+		// The order matters: who changes a Transform comes before who reads the result
+		UpdateCamera(deltaTime);                       // Input
+		UpdateSpin(deltaTime * m_AnimationSpeed);      // Animation
 		UpdateHover(deltaTime * m_AnimationSpeed);
+		m_Scene.UpdateWorldTransforms();               // Results, for the camera, the lights and all passes
 
 		// =========================================================================
 		// Sync settings to SceneRenderer (in case ImGui changed them)
@@ -540,14 +497,12 @@ public:
 		uiManager.Text("Entities (%zu)", objects.size());
 		uiManager.Separator();
 
-		// A view starts with the newest entity, so go backwards to see the oldest first
+		// A view starts with the newest entity, so go backwards to see the oldest first.
+		// Children follow their parent (Chapter 53)
 		for (auto it = objects.rbegin(); it != objects.rend(); ++it)
 		{
-			const entt::entity entity = *it;
-			if (uiManager.Selectable(objects.get<VizEngine::Name>(entity).Value.c_str(), entity == m_SelectedObject))
-			{
-				m_SelectedObject = entity;
-			}
+			if (m_Scene.GetParent(*it) == entt::null)
+				DrawBranch(uiManager, *it, 0);
 		}
 
 		uiManager.Separator();
@@ -605,6 +560,40 @@ public:
 		uiManager.SliderFloat("Outline Scale", &m_OutlineScale, 1.01f, 1.3f);
 	}
 
+	// One line for the entity, and one for everything below it (Chapter 53)
+	void DrawBranch(VizEngine::UIManager& uiManager, entt::entity entity, int depth)
+	{
+		const auto* name = m_Scene.GetRegistry().try_get<VizEngine::Name>(entity);
+		const std::string label = std::string(depth * 4, ' ') + (name ? name->Value : "(no name)");
+		if (uiManager.Selectable(label.c_str(), entity == m_SelectedObject))
+			m_SelectedObject = entity;
+
+		for (entt::entity child : m_Scene.GetChildren(entity))
+			DrawBranch(uiManager, child, depth + 1);
+	}
+
+	// Choose the parent of an entity (Chapter 53)
+	void DrawParent(VizEngine::UIManager& uiManager, entt::entity entity)
+	{
+		std::vector<entt::entity> parents = { entt::null };
+		std::vector<const char*> names = { "None" };
+		int current = 0;
+
+		// Everything with a place in the world, but not the entity itself and nothing below it
+		auto candidates = m_Scene.GetRegistry().view<VizEngine::Name, VizEngine::Transform>();
+		for (auto [candidate, name, transform] : candidates.each())
+		{
+			if (candidate == entity || m_Scene.IsBelow(candidate, entity)) continue;
+			if (candidate == m_Scene.GetParent(entity))
+				current = static_cast<int>(parents.size());
+			parents.push_back(candidate);
+			names.push_back(name.Value.c_str());
+		}
+
+		if (uiManager.Combo("Parent", &current, names.data(), static_cast<int>(names.size())))
+			m_Scene.SetParent(entity, parents[current]);
+	}
+
 	// One part for each component that the entity has (Chapter 52)
 	void DrawSelectedObject(VizEngine::UIManager& uiManager, entt::entity entity)
 	{
@@ -621,7 +610,8 @@ public:
 		if (auto* transform = registry.try_get<VizEngine::Transform>(entity))
 		{
 			uiManager.Separator();
-			uiManager.Text("Transform");
+			uiManager.Text("Transform, relative to the parent");
+			DrawParent(uiManager, entity);
 			uiManager.DragFloat3("Position", &transform->Position.x, 0.1f);
 
 			glm::vec3 rotDegrees = transform->GetRotationDegrees();
@@ -690,6 +680,9 @@ public:
 		uiManager.Separator();
 		if (uiManager.Button("Delete Object"))
 		{
+			// Everything below the entity goes too, but we always need the camera (Chapter 53)
+			if (m_Scene.IsBelow(m_CameraEntity, entity))
+				m_Scene.SetParent(m_CameraEntity, entt::null);
 			m_Scene.Remove(entity);
 			m_SelectedObject = entt::null;
 		}
@@ -1125,7 +1118,50 @@ private:
 	// =========================================================================
 	// Systems (Chapter 51)
 	// =========================================================================
-	// Each one visits the entities that have all the components in its view, in no special order.
+	// Moves the camera with keys and mouse (Chapter 53)
+	void UpdateCamera(float deltaTime)
+	{
+		auto& registry = m_Scene.GetRegistry();
+		if (!registry.valid(m_CameraEntity)) return;
+
+		auto& transform = registry.get<VizEngine::Transform>(m_CameraEntity);
+		auto& lens = registry.get<VizEngine::CameraLens>(m_CameraEntity);
+
+		float speed = m_MoveSpeed * deltaTime;
+		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::LeftShift))
+			speed *= m_SprintMultiplier;
+
+		// The camera looks along its Z axis, and its right side is -X (Chapter 53).
+		// Relative to the parent, like everything in a Transform
+		const glm::mat4 local = VizEngine::Transform(glm::vec3(0.0f), transform.Rotation).GetModelMatrix();
+		const glm::vec3 forward(local[2]);
+		const glm::vec3 right(-local[0]);
+		const glm::vec3 up(local[1]);
+
+		// WASD movement
+		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::W)) transform.Position += forward * speed;
+		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::S)) transform.Position -= forward * speed;
+		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::A)) transform.Position -= right * speed;
+		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::D)) transform.Position += right * speed;
+		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::E)) transform.Position += up * speed;
+		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::Q)) transform.Position -= up * speed;
+
+		// Mouse look (hold right mouse button)
+		if (VizEngine::Input::IsMouseButtonHeld(VizEngine::MouseCode::Right))
+		{
+			glm::vec2 delta = VizEngine::Input::GetMouseDelta();
+			transform.Rotation.y -= delta.x * m_LookSensitivity;
+			transform.Rotation.x += delta.y * m_LookSensitivity;  // Positive turns the camera down
+			transform.Rotation.x = glm::clamp(transform.Rotation.x, -1.5f, 1.5f);
+		}
+
+		// Scroll zoom
+		float scroll = VizEngine::Input::GetScrollDelta();
+		if (scroll != 0.0f)
+			lens.FOV = glm::clamp(lens.FOV - scroll * 2.0f, 10.0f, 90.0f);
+	}
+
+	// The others visit the entities that have all the components in their view, in no special order.
 	// They only ask for a Transform, so they also move lights and cameras (Chapter 52)
 	void UpdateSpin(float deltaTime)
 	{
@@ -1245,29 +1281,26 @@ private:
 	void CreateVase()
 	{
 		auto model = VizEngine::Model::LoadFromFile("assets/gltf-samples/Models/GlassVaseFlowers/glTF-Binary/GlassVaseFlowers.glb");
-		if (!model || model->GetMeshCount() < 2)
+		if (!model)
 		{
 			VP_ERROR("Failed to load Glass Vase model!");
 			return;
 		}
 
+		// The parts keep their place below one entity, so this moves all of them (Chapter 53)
 		auto& registry = m_Scene.GetRegistry();
-		const glm::vec3 position(4.2f, -1.0f, -5.5f);
-		const float scale = 16.0f;
+		const entt::entity vase = m_Scene.Add(*model, "Flower Vase");
+		auto& transform = registry.get<VizEngine::Transform>(vase);
+		transform.Position = glm::vec3(4.2f, -1.0f, -5.5f);
+		transform.Scale = glm::vec3(16.0f);
 
-		// The file places its meshes with nodes, which our loader does not read. These are their values
-		const entt::entity flowersEntity = m_Scene.Add(model->GetMeshes()[0], "Flowers");
-		auto& flowers = registry.get<VizEngine::Transform>(flowersEntity);
-		flowers.Position = position + scale * glm::vec3(0.0016f, 0.0380f, -0.0022f);
-		flowers.Scale = glm::vec3(scale);
-		registry.get<VizEngine::MeshRenderer>(flowersEntity).Surface = model->GetMaterialForMesh(0);
-
-		const entt::entity vaseEntity = m_Scene.Add(model->GetMeshes()[1], "Vase");
-		auto& vase = registry.get<VizEngine::Transform>(vaseEntity);
-		vase.Position = position;
-		vase.Rotation.x = glm::radians(90.0f);
-		vase.Scale = glm::vec3(scale);
-		registry.get<VizEngine::MeshRenderer>(vaseEntity).Surface = model->GetMaterialForMesh(1);
+		// The file has a second vase, whose glass needs light transmission. Our shaders cannot do that
+		for (entt::entity part : m_Scene.GetChildren(vase))
+		{
+			const std::string& name = registry.get<VizEngine::Name>(part).Value;
+			if (name == "Flowers2" || name == "GlassTransmission")
+				m_Scene.Remove(part);
+		}
 	}
 
 	// Chapter 52: a sphere that glows, lights its surroundings and hovers, all on one entity
@@ -1278,7 +1311,7 @@ private:
 
 		const entt::entity lamp = m_Scene.Add(m_SphereMesh, "Lamp");
 		auto& transform = registry.get<VizEngine::Transform>(lamp);
-		transform.Position = glm::vec3(0.0f, -0.6f, -6.0f);
+		transform.Position = glm::vec3(0.0f, 0.0f, -1.7f);  // Relative to the pivot
 		transform.Scale = glm::vec3(0.2f);
 
 		// The light sits inside the sphere, where it cannot light the surface. Emission does that,
@@ -1292,6 +1325,12 @@ private:
 		light.Range = 8.0f;
 
 		registry.emplace<Hover>(lamp).Height = 1.5f;
+
+		// Nobody sees the pivot. It turns inside the sphere, and carries the lamp around it (Chapter 53)
+		const entt::entity pivot = m_Scene.Create("Lamp Pivot");
+		registry.emplace<VizEngine::Transform>(pivot).Position = glm::vec3(-1.5f, -0.6f, -4.0f);
+		registry.emplace<Spin>(pivot).Speed = 0.8f;
+		m_Scene.SetParent(lamp, pivot, false);
 	}
 
 	// Create a grid of instanced cubes
