@@ -14,7 +14,7 @@ Made by the user:
 
 | # | Question | Decision | Why |
 |---|---|---|---|
-| 1 | What do the settings keep? | Window, VSync, debug context, render path, and a quality level Low, Medium, High or Custom for SSAO, SSR, bloom and shadow map size | A game menu can use it as it is (Ch 79). Scene values wait for Ch 59 |
+| 1 | What do the settings keep? | Window, VSync, debug context, render path, and a quality level Low, Medium, High or Custom for SSAO, SSR, bloom and shadow map size | A game menu can use it as it is (Ch 86). Scene values wait for Ch 59 |
 | 2 | Are the existing sliders saved? | No. Only a new section "Quality" is saved. The old sliders stay experiments | Pictures of later chapters match the reader's window |
 | 3 | Where is the file? | In the user folder (Ch 55) | |
 | 4 | Where is the saved render path chosen? | The control moves to "Quality". The section "Render Path" keeps the comparison and is called "Comparison" | One control, one truth. Only "Quality" is saved |
@@ -23,7 +23,7 @@ Decided without a question:
 
 | Topic | Decision |
 |---|---|
-| Name of the file | `Sandbox.settings.json`, after the program like the log, so the editor (Ch 81) has its own window size |
+| Name of the file | `Sandbox.settings.json`, after the program like the log, so the editor (Ch 67) has its own window size |
 | Debug context | Optional: if the entry is missing, the build type decides as before. Saved only if it was in the file |
 | Owner | `Engine` owns the `Settings`: `GetSettings()` to read, `GetGraphicsSettings()` to change. The Sandbox calls `ApplyGraphics()` with them |
 | Data | `Settings` with `WindowSettings` and `GraphicsSettings`, plain structs. Functions to read, write and get a level. JSON only in the `.cpp` file, with `ordered_json`, so the file keeps the order of the struct |
@@ -64,7 +64,7 @@ Review by the Fable model on 2026-12-25: pass after fixes. The fixes are in the 
 ## Left out
 
 - Saving scene values, camera and materials (Ch 59)
-- Full screen, choice of the monitor, a game menu (Ch 79)
+- Full screen, choice of the monitor, a game menu (Ch 86)
 - Choosing a level by looking at the GPU
 - Reading the file again while the program runs
 
