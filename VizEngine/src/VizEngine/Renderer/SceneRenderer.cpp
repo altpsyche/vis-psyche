@@ -441,6 +441,9 @@ namespace VizEngine
 		m_HDRFramebuffer = std::make_shared<Framebuffer>(width, height);
 		m_HDRFramebuffer->AttachColorTexture(m_HDRColorTexture, 0);
 		m_HDRFramebuffer->AttachDepthStencilTexture(m_HDRDepthTexture);
+		m_HDRColorTexture->SetName("HDR color");
+		m_HDRDepthTexture->SetName("HDR depth");
+		m_HDRFramebuffer->SetName("HDR");
 
 		if (!m_HDRFramebuffer->IsComplete())
 		{

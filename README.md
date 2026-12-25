@@ -159,7 +159,7 @@ cd build/bin
 
 ## Dependencies
 
-GLFW, GLM, Dear ImGui, spdlog, tinygltf and EnTT are git submodules in `VizEngine/vendor/`. stb_image and GLAD are part of this repository. The sample models are a submodule in `VizEngine/assets/gltf-samples`.
+GLFW, GLM, Dear ImGui, spdlog, tinygltf, EnTT and doctest are git submodules in `VizEngine/vendor/`. stb_image and GLAD are part of this repository. The sample models are a submodule in `VizEngine/assets/gltf-samples`.
 
 | Library | Purpose |
 |---------|---------|
@@ -171,6 +171,7 @@ GLFW, GLM, Dear ImGui, spdlog, tinygltf and EnTT are git submodules in `VizEngin
 | stb_image | Single-header image loading |
 | tinygltf | glTF 2.0 Model Loading |
 | EnTT | Entity-component system |
+| doctest | Tests |
 
 To update submodules manually:
 

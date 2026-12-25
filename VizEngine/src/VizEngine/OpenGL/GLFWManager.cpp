@@ -9,10 +9,10 @@
 
 namespace VizEngine
 {
-	GLFWManager::GLFWManager(unsigned int width, unsigned int height, const std::string& title)
+	GLFWManager::GLFWManager(unsigned int width, unsigned int height, const std::string& title, bool debugContext)
 		: m_Window(nullptr)
 	{
-		Init(width, height, title);
+		Init(width, height, title, debugContext);
 	}
 
 	GLFWManager::~GLFWManager()
@@ -20,7 +20,7 @@ namespace VizEngine
 		Shutdown();
 	}
 
-	void GLFWManager::Init(unsigned int width, unsigned int height, const std::string& title)
+	void GLFWManager::Init(unsigned int width, unsigned int height, const std::string& title, bool debugContext)
 	{
 		if (!glfwInit())
 		{
@@ -34,7 +34,7 @@ namespace VizEngine
 #ifdef __APPLE__
 		glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
 #endif
-		glfwWindowHint(GLFW_OPENGL_DEBUG_CONTEXT, GLFW_TRUE);
+		glfwWindowHint(GLFW_OPENGL_DEBUG_CONTEXT, debugContext ? GLFW_TRUE : GLFW_FALSE);
 
 		m_Window = glfwCreateWindow(width, height, title.c_str(), NULL, NULL);
 		if (!m_Window)

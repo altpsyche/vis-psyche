@@ -2,10 +2,12 @@
 // Chapter 27: Framebuffers — RAII FBO wrapper for off-screen rendering and texture attachment.
 // Chapter 32: Depth and Stencil Testing — AttachDepthStencilTexture added.
 // Chapter 47: Deferred Rendering — SetDrawBuffers added for multiple color attachments.
+// Chapter 54: Debug and Release Builds — SetName added.
 
 #pragma once
 
 #include <memory>
+#include <string>
 #include "VizEngine/Core.h"
 
 namespace VizEngine
@@ -39,6 +41,11 @@ namespace VizEngine
 		// Movable
 		Framebuffer(Framebuffer&& other) noexcept;
 		Framebuffer& operator=(Framebuffer&& other) noexcept;
+
+		/**
+		 * The name that tools such as RenderDoc show (Chapter 54).
+		 */
+		void SetName(const std::string& name);
 
 		/**
 		 * Bind this framebuffer for rendering.

@@ -125,6 +125,7 @@ compile_commands.json
 CTestTestfile.cmake
 _deps
 build/
+build-release/
 
 # Visual Studio 2015/2017 cache/options directory
 .vs/

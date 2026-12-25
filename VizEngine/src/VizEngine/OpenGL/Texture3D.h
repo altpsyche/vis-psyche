@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/OpenGL/Texture3D.h
 // Chapter 41: Color Grading — RAII 3D texture wrapper for color grading LUT (16x16x16).
+// Chapter 54: Debug and Release Builds — both kinds of LUT have a name.
 
 #pragma once
 

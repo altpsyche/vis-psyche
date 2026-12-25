@@ -45,6 +45,10 @@ namespace VizEngine
 		m_LastColor = std::make_shared<Texture>(width, height, GL_RGB16F, GL_RGB, GL_FLOAT);
 		m_HasLastFrame = false;
 
+		m_Texture->SetName("SSR");
+		m_Framebuffer->SetName("SSR");
+		m_LastColor->SetName("SSR last frame");
+
 		const bool complete = m_Framebuffer->IsComplete();
 		m_Framebuffer->Unbind();
 

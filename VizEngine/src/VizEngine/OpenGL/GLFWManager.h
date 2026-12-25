@@ -2,6 +2,7 @@
 // Chapter 6: Window and Context — GLFW window lifecycle.
 // Chapter 21: Input System — connects Input, scroll callback added.
 // Chapter 25: Event System — GLFW callbacks dispatch events.
+// Chapter 54: Debug and Release Builds — debug context on request.
 
 #pragma once
 
@@ -16,7 +17,7 @@ namespace VizEngine
 	class VizEngine_API GLFWManager
 	{
 	public:
-		GLFWManager(unsigned int width, unsigned int height, const std::string& title);
+		GLFWManager(unsigned int width, unsigned int height, const std::string& title, bool debugContext = false);
 		~GLFWManager();
 
 		void PollEvents();
@@ -31,7 +32,7 @@ namespace VizEngine
 		GLFWwindow* m_Window;
 		EventCallbackFn m_EventCallback;
 
-		void Init(unsigned int width, unsigned int height, const std::string& title);
+		void Init(unsigned int width, unsigned int height, const std::string& title, bool debugContext);
 		void Shutdown();
 
 		static void FramebufferSizeCallback(GLFWwindow* window, int width, int height);

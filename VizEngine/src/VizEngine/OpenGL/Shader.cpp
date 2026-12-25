@@ -1,4 +1,5 @@
 #include "Shader.h"
+#include "ErrorHandling.h"
 #include "VizEngine/Log.h"
 #include <stdexcept>
 
@@ -26,6 +27,7 @@ namespace VizEngine
 			VP_CORE_ERROR("Failed to compile/link shader: {}", shaderFile);
 			throw std::runtime_error("Failed to compile shader: " + shaderFile);
 		}
+		ErrorHandling::SetLabel(GL_PROGRAM, m_program, shaderFile);
 	}
 
 	Shader::~Shader()

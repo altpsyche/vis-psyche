@@ -47,6 +47,10 @@ namespace VizEngine
 		m_RawFramebuffer->AttachColorTexture(m_RawTexture, 0);
 		m_BlurFramebuffer = std::make_shared<Framebuffer>(width, height);
 		m_BlurFramebuffer->AttachColorTexture(m_BlurTexture, 0);
+		m_RawTexture->SetName("SSAO raw");
+		m_RawFramebuffer->SetName("SSAO raw");
+		m_BlurTexture->SetName("SSAO blurred");
+		m_BlurFramebuffer->SetName("SSAO blurred");
 
 		const bool complete = m_RawFramebuffer->IsComplete() && m_BlurFramebuffer->IsComplete();
 		m_BlurFramebuffer->Unbind();

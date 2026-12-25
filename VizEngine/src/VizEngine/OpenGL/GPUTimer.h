@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/OpenGL/GPUTimer.h
 // Chapter 50: Render Path Comparison — measures how long the GPU needs for each pass.
+// Chapter 54: Debug and Release Builds — the passes are also groups in tools such as RenderDoc.
 
 #pragma once
 

@@ -431,6 +431,15 @@ public:
 	void DrawStats(VizEngine::UIManager& uiManager)
 	{
 		uiManager.Text("%.0f FPS, %d x %d", m_CurrentFPS, m_WindowWidth, m_WindowHeight);
+
+		// Times of a debug build say little about the finished program (Chapter 54)
+#ifdef VP_DEBUG_BUILD
+		const char* build = "Debug";
+#else
+		const char* build = "Release";
+#endif
+		uiManager.Text("%s build, debug context: %s", build,
+			VizEngine::Engine::Get().HasDebugContext() ? "yes" : "no");
 		uiManager.Separator();
 
 		const auto* timer = m_SceneRenderer->GetTimer();

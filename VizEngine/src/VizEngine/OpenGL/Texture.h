@@ -4,6 +4,7 @@
 // Chapter 27: Framebuffers — empty texture constructor for attachments added.
 // Chapter 28: Texture Parameters — SetFilter, SetWrap and SetBorderColor added, anisotropic filtering turned on.
 // Chapter 30: Cubemaps and HDR — LoadHDR and empty cubemap constructor added.
+// Chapter 54: Debug and Release Builds — SetName added.
 
 #pragma once
 
@@ -60,6 +61,11 @@ namespace VizEngine
 
 		void Bind(unsigned int slot = 0) const;
 		void Unbind() const;
+
+		/**
+		 * The name that tools such as RenderDoc show (Chapter 54). A file gives its path as the name.
+		 */
+		void SetName(const std::string& name);
 
 		// Configuration
 		void SetFilter(unsigned int minFilter, unsigned int magFilter);

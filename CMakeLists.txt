@@ -9,6 +9,16 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # =============================================================================
+# Build Type
+# =============================================================================
+# Without a build type, CMake sets no flags at all: neither optimized nor made for a debugger.
+# FORCE, because project() has already stored an empty value. Visual Studio picks the type at build time
+get_property(IS_MULTI_CONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+if(NOT IS_MULTI_CONFIG AND NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Debug CACHE STRING "Debug or Release" FORCE)
+endif()
+
+# =============================================================================
 # Output Directories
 # =============================================================================
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
@@ -56,6 +66,10 @@ set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
 add_subdirectory(VizEngine/vendor/glfw)
 add_subdirectory(VizEngine)
 add_subdirectory(Sandbox)
+
+# Has to be in this file, or ctest does not find the tests from the build folder
+enable_testing()
+add_subdirectory(Tests)
 
 # =============================================================================
 # IDE Configuration

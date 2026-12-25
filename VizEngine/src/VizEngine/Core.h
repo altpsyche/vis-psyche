@@ -1,7 +1,13 @@
 // VizEngine/src/VizEngine/Core.h
 // Chapter 4: DLL Architecture — VizEngine_API dllexport/dllimport visibility macro.
+// Chapter 54: Debug and Release Builds — VP_DEBUG_BUILD.
 
 #pragma once
+
+// CMake defines NDEBUG in release builds. Our own name for the opposite is easier to read
+#ifndef NDEBUG
+	#define VP_DEBUG_BUILD
+#endif
 
 #ifdef VP_PLATFORM_WINDOWS
 	#ifdef VP_BUILD_DLL

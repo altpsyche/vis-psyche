@@ -49,6 +49,8 @@ namespace VizEngine
 		m_Framebuffer = std::make_shared<Framebuffer>(width, height);
 		m_Framebuffer->AttachColorTexture(m_NormalTexture, 0);
 		m_Framebuffer->AttachDepthStencilTexture(m_DepthTexture);
+		m_NormalTexture->SetName("Prepass normals");
+		m_Framebuffer->SetName("Prepass");
 
 		const bool complete = m_Framebuffer->IsComplete();
 		m_Framebuffer->Unbind();

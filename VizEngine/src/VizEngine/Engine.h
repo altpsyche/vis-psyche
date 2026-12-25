@@ -1,6 +1,7 @@
 // VizEngine/src/VizEngine/Engine.h
 // Chapter 23: Engine and Game Loop — Engine singleton (game loop, subsystem owner).
 // Chapter 25: Event System — routes window events to the application.
+// Chapter 54: Debug and Release Builds — result of Run(), debug context.
 
 #pragma once
 
@@ -28,6 +29,15 @@ namespace VizEngine
 		uint32_t Width = 800;
 		uint32_t Height = 800;
 		bool VSync = true;
+
+		// Let OpenGL report mistakes (Chapter 54). A release build can switch it on too
+#ifdef VP_DEBUG_BUILD
+		bool GraphicsDebug = true;
+#else
+		bool GraphicsDebug = false;
+#endif
+		// Stop inside the wrong OpenGL call. Use it with a debugger, without one the program ends
+		bool BreakOnGraphicsError = false;
 	};
 
 	/**
@@ -51,8 +61,9 @@ namespace VizEngine
 	 * Run the game loop with the given application.
 	 * @param app The application to run (ownership transferred via unique_ptr)
 	 * @param config Engine configuration settings
+	 * @return false if the engine could not start or an exception ended it (Chapter 54)
 	 */
-	void Run(std::unique_ptr<Application> app, const EngineConfig& config = {});
+	bool Run(std::unique_ptr<Application> app, const EngineConfig& config = {});
 
 		/**
 		 * Request the engine to quit at the end of the current frame.
@@ -68,6 +79,11 @@ namespace VizEngine
 		 * Get the delta time (seconds) since the last frame.
 		 */
 		float GetDeltaTime() const { return m_DeltaTime; }
+
+		/**
+		 * True if the driver has given us a debug context (Chapter 54).
+		 */
+		bool HasDebugContext() const { return m_HasDebugContext; }
 
 		/**
 		 * Handle an event from the window system.
@@ -98,5 +114,6 @@ namespace VizEngine
 		Application* m_App = nullptr;  // Stored for event routing
 		float m_DeltaTime = 0.0f;
 		bool m_Running = false;
+		bool m_HasDebugContext = false;
 	};
 }

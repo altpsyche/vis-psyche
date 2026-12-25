@@ -1,4 +1,5 @@
 #include "Texture.h"
+#include "ErrorHandling.h"
 #include "VizEngine/Log.h"
 #include "stb_image.h"
 
@@ -34,6 +35,8 @@ namespace VizEngine
 
 		// The GPU has its own copy now
 		stbi_image_free(pixels);
+
+		SetName(path);
 	}
 
 	Texture::Texture(const unsigned char* data, int width, int height, int channels)
@@ -137,6 +140,7 @@ namespace VizEngine
 		// An empty 16-bit float texture, linear filtering, clamped at the edges (Chapter 27)
 		auto texture = std::make_shared<Texture>(width, height, GL_RGB16F, GL_RGB, GL_FLOAT);
 		texture->m_FilePath = filepath;
+		texture->SetName(filepath);
 		texture->m_BPP = channels;
 		texture->m_IsHDR = true;
 
@@ -235,6 +239,11 @@ namespace VizEngine
 			other.m_IsHDR = false;
 		}
 		return *this;
+	}
+
+	void Texture::SetName(const std::string& name)
+	{
+		ErrorHandling::SetLabel(GL_TEXTURE, m_texture, name);
 	}
 
 	void Texture::Bind(unsigned int slot) const

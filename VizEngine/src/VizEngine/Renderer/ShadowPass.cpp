@@ -34,6 +34,8 @@ namespace VizEngine
 		// Create depth-only framebuffer
 		m_ShadowMapFramebuffer = std::make_shared<Framebuffer>(resolution, resolution);
 		m_ShadowMapFramebuffer->AttachDepthTexture(m_ShadowMapDepth);
+		m_ShadowMapDepth->SetName("Shadow map");
+		m_ShadowMapFramebuffer->SetName("Shadow");
 
 		if (!m_ShadowMapFramebuffer->IsComplete())
 		{

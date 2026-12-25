@@ -39,6 +39,12 @@ namespace VizEngine
 		
 		m_BlurFB2 = std::make_shared<Framebuffer>(width, height);
 		m_BlurFB2->AttachColorTexture(m_BlurTexture2, 0);
+		m_ExtractTexture->SetName("Bloom extract");
+		m_ExtractFB->SetName("Bloom extract");
+		m_BlurTexture1->SetName("Bloom blur 1");
+		m_BlurFB1->SetName("Bloom blur 1");
+		m_BlurTexture2->SetName("Bloom blur 2");
+		m_BlurFB2->SetName("Bloom blur 2");
 
 		// Verify framebuffers are complete
 		if (!m_ExtractFB->IsComplete() || !m_BlurFB1->IsComplete() || !m_BlurFB2->IsComplete())
@@ -83,12 +89,7 @@ namespace VizEngine
 			return hdrTexture;  // Return input unchanged
 		}
 
-		// Validate input parameter
-		if (!hdrTexture)
-		{
-			VP_CORE_ERROR("Bloom::Process called with null hdrTexture");
-			return nullptr;
-		}
+		VP_CORE_ASSERT(hdrTexture, "Bloom needs a picture");
 
 		// Disable depth test for fullscreen passes (color-only framebuffers)
 		GLboolean depthTestEnabled;

@@ -14,12 +14,15 @@ namespace VizEngine
 
 	void GPUTimer::Begin(const char* name)
 	{
+		// The same name as a group around the calls of the pass (Chapter 54)
+		glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION, 0, -1, name);
 		m_CurrentFrame.push_back({ name, WriteTimestamp(), 0 });
 	}
 
 	void GPUTimer::End()
 	{
 		m_CurrentFrame.back().EndQuery = WriteTimestamp();
+		glPopDebugGroup();
 	}
 
 	unsigned int GPUTimer::WriteTimestamp()

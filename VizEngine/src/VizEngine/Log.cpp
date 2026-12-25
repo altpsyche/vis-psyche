@@ -1,25 +1,56 @@
 #include "Log.h"
 
+#include <spdlog/sinks/rotating_file_sink.h>
 #include <spdlog/sinks/stdout_color_sinks.h>
+#include <vector>
 
 namespace VizEngine
 {
 	std::shared_ptr<spdlog::logger> Log::s_CoreLogger;
 	std::shared_ptr<spdlog::logger> Log::s_ClientLogger;
 
-	void Log::Init()
+	void Log::Init(const std::string& file)
 	{
-		// Set global pattern: [timestamp] [logger] [level] message
+		// Both loggers write to the same sinks: the console, and a file if we have a name (Chapter 54)
+		std::vector<spdlog::sink_ptr> sinks;
+		sinks.push_back(std::make_shared<spdlog::sinks::stdout_color_sink_mt>());
+
+		// [timestamp] [logger] [level] message
 		// %^...%$ applies color to the level
-		spdlog::set_pattern("%^[%T] [%n] [%l]%$ %v");
+		sinks[0]->set_pattern("%^[%T] [%n] [%l]%$ %v");
 
-		// Create core logger (for engine messages)
-		s_CoreLogger = spdlog::stdout_color_mt("VizPsyche");
-		s_CoreLogger->set_level(spdlog::level::trace);
+		std::string fileError;
+		if (!file.empty())
+		{
+			try
+			{
+				// Every start begins a new file and keeps the two before it. So does a file of 5 MB
+				sinks.push_back(std::make_shared<spdlog::sinks::rotating_file_sink_mt>(file, 5 * 1024 * 1024, 2, true));
+				sinks[1]->set_pattern("[%Y-%m-%d %T.%e] [%n] [%l] %v");
+			}
+			catch (const spdlog::spdlog_ex& e)
+			{
+				fileError = e.what();
+			}
+		}
 
-		// Create client logger (for application messages)
-		s_ClientLogger = spdlog::stdout_color_mt("Client");
-		s_ClientLogger->set_level(spdlog::level::trace);
+		// "VizPsyche" for engine messages, "Client" for application messages
+		s_CoreLogger = std::make_shared<spdlog::logger>("VizPsyche", sinks.begin(), sinks.end());
+		s_ClientLogger = std::make_shared<spdlog::logger>("Client", sinks.begin(), sinks.end());
+
+		for (const auto& logger : { s_CoreLogger, s_ClientLogger })
+		{
+#ifdef VP_DEBUG_BUILD
+			logger->set_level(spdlog::level::trace);
+#else
+			logger->set_level(spdlog::level::info);
+#endif
+			// The last lines before a crash are the ones we need, so none may wait in memory
+			logger->flush_on(spdlog::level::trace);
+		}
+
+		if (!fileError.empty())
+			VP_CORE_WARN("No log file: {}", fileError);
 	}
 
 	void Log::SetCoreLogLevel(LogLevel level)

@@ -42,6 +42,7 @@ namespace VizEngine
 		std::shared_ptr<Texture> LoadTexture(const tinygltf::Model& gltfModel, int textureIndex);
 
 		Model* m_Model;
+		std::string m_FilePath;  // Names the textures inside a .glb file (Chapter 54)
 		std::string m_Directory;
 		std::unordered_map<int, std::shared_ptr<Texture>> m_TextureCache;
 
@@ -216,6 +217,7 @@ namespace VizEngine
 	//==========================================================================
 	Model::ModelLoader::ModelLoader(Model* model, const std::string& filepath)
 		: m_Model(model)
+		, m_FilePath(filepath)
 		, m_Directory(GetDirectory(filepath))
 	{
 	}
@@ -840,6 +842,7 @@ namespace VizEngine
 
 		if (tex)
 		{
+			tex->SetName(image.uri.empty() ? m_FilePath + ", texture " + std::to_string(textureIndex) : image.uri);
 			m_TextureCache[textureIndex] = tex;
 		}
 

@@ -97,12 +97,7 @@ namespace VizEngine
 			return nullptr;
 		}
 
-		// Validate resolution bounds
-		if (resolution <= 0 || resolution > 8192)
-		{
-			VP_CORE_ERROR("Cubemap conversion: Invalid resolution {} (must be 1-8192)", resolution);
-			return nullptr;
-		}
+		VP_CORE_ASSERT(resolution > 0 && resolution <= 8192, "Resolution of the cubemap out of range");
 
 		VP_CORE_INFO("Converting equirectangular map to cubemap ({}x{} per face)...", resolution, resolution);
 
@@ -113,6 +108,8 @@ namespace VizEngine
 			VP_CORE_ERROR("Cubemap conversion: Failed to create cubemap texture (resolution: {}x{})", resolution, resolution);
 			return nullptr;
 		}
+
+		cubemap->SetName("Environment cubemap");
 
 		// Create framebuffer for rendering to cubemap faces
 		auto framebuffer = std::make_shared<Framebuffer>(resolution, resolution);
@@ -259,6 +256,7 @@ namespace VizEngine
 
 		// Create empty irradiance cubemap
 		auto irradianceMap = std::make_shared<Texture>(resolution, true);
+		irradianceMap->SetName("Irradiance map");
 
 		// Create framebuffer
 		auto framebuffer = std::make_shared<Framebuffer>(resolution, resolution);
@@ -356,6 +354,7 @@ namespace VizEngine
 
 		// Create empty cubemap with mipmaps
 		auto prefilteredMap = std::make_shared<Texture>(resolution, true);
+		prefilteredMap->SetName("Prefiltered map");
 
 		// Enable mipmaps and allocate mip storage
 		glBindTexture(GL_TEXTURE_CUBE_MAP, prefilteredMap->GetID());
@@ -471,6 +470,7 @@ namespace VizEngine
 			resolution, resolution,
 			GL_RG16F, GL_RG, GL_FLOAT
 		);
+		brdfLUT->SetName("BRDF LUT");
 
 		// Load BRDF integration shader
 		auto shader = LoadShader("resources/shaders/brdf_integration.shader");

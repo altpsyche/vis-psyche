@@ -91,6 +91,12 @@ namespace VizEngine
 
 		m_LightingFramebuffer = std::make_unique<Framebuffer>(width, height);
 		m_LightingFramebuffer->AttachColorTexture(m_TargetColor, 0);
+		m_AlbedoTexture->SetName("G-buffer albedo");
+		m_NormalTexture->SetName("G-buffer normals");
+		m_MaterialTexture->SetName("G-buffer material");
+		m_EmissiveTexture->SetName("G-buffer emissive");
+		m_GBuffer->SetName("G-buffer");
+		m_LightingFramebuffer->SetName("Deferred lighting");
 
 		if (!m_GBuffer->IsComplete() || !m_LightingFramebuffer->IsComplete())
 		{

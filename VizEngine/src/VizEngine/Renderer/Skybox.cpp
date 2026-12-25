@@ -10,24 +10,15 @@
 
 #include <glad/glad.h>
 #include <glm.hpp>
-#include <stdexcept>
 
 namespace VizEngine
 {
 	Skybox::Skybox(std::shared_ptr<Texture> cubemap)
 		: m_Cubemap(cubemap)
 	{
-		if (!m_Cubemap)
-		{
-			VP_CORE_ERROR("Skybox: Cubemap texture is null!");
-			throw std::runtime_error("Skybox: Cannot create skybox with null cubemap");
-		}
-
-		if (!m_Cubemap->IsCubemap())
-		{
-			VP_CORE_ERROR("Skybox: Texture is not a cubemap!");
-			throw std::runtime_error("Skybox: Cannot create skybox from non-cubemap texture");
-		}
+		// Mistakes of the caller, not problems with a file (Chapter 54)
+		VP_CORE_ASSERT(m_Cubemap, "The skybox needs a texture");
+		VP_CORE_ASSERT(m_Cubemap->IsCubemap(), "The texture of the skybox is not a cubemap");
 
 		// Load skybox shader
 		m_Shader = std::make_shared<Shader>("resources/shaders/skybox.shader");

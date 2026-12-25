@@ -2,6 +2,7 @@
 
 #include "Framebuffer.h"
 #include "Texture.h"
+#include "ErrorHandling.h"
 #include "VizEngine/Log.h"
 
 #include <glad/glad.h>
@@ -11,8 +12,9 @@ namespace VizEngine
 	Framebuffer::Framebuffer(int width, int height)
 		: m_Width(width), m_Height(height)
 	{
-		// Generate framebuffer object
-		glGenFramebuffers(1, &m_fbo);
+		// Generate framebuffer object. Unlike glGenFramebuffers(), it exists before the first Bind(),
+		// so it can get a name at once (Chapter 54)
+		glCreateFramebuffers(1, &m_fbo);
 		VP_CORE_INFO("Framebuffer created: ID={}, Size={}x{}", m_fbo, m_Width, m_Height);
 	}
 
@@ -74,6 +76,11 @@ namespace VizEngine
 		return *this;
 	}
 
+	void Framebuffer::SetName(const std::string& name)
+	{
+		ErrorHandling::SetLabel(GL_FRAMEBUFFER, m_fbo, name);
+	}
+
 	void Framebuffer::Bind() const
 	{
 		glBindFramebuffer(GL_FRAMEBUFFER, m_fbo);
@@ -89,17 +96,9 @@ namespace VizEngine
 
 	void Framebuffer::AttachColorTexture(std::shared_ptr<Texture> texture, int slot)
 	{
-		if (slot < 0 || slot >= 8)
-		{
-			VP_CORE_ERROR("Framebuffer: Color attachment slot {} out of range [0-7]", slot);
-			return;
-		}
-
-		if (!texture)
-		{
-			VP_CORE_ERROR("Framebuffer: Cannot attach null texture to color slot {}", slot);
-			return;
-		}
+		// Mistakes of the caller (Chapter 54)
+		VP_CORE_ASSERT(slot >= 0 && slot < 8, "A framebuffer has the color slots 0 to 7");
+		VP_CORE_ASSERT(texture, "No color texture to attach");
 
 		// Verify texture dimensions match framebuffer
 		if (texture->GetWidth() != m_Width || texture->GetHeight() != m_Height)
@@ -126,11 +125,7 @@ namespace VizEngine
 
 	void Framebuffer::AttachDepthTexture(std::shared_ptr<Texture> texture)
 	{
-		if (!texture)
-		{
-			VP_CORE_ERROR("Framebuffer: Cannot attach null depth texture");
-			return;
-		}
+		VP_CORE_ASSERT(texture, "No depth texture to attach");
 
 		// Verify texture dimensions match framebuffer
 		if (texture->GetWidth() != m_Width || texture->GetHeight() != m_Height)
@@ -157,11 +152,7 @@ namespace VizEngine
 
 	void Framebuffer::AttachDepthStencilTexture(std::shared_ptr<Texture> texture)
 	{
-		if (!texture)
-		{
-			VP_CORE_ERROR("Framebuffer: Cannot attach null depth-stencil texture");
-			return;
-		}
+		VP_CORE_ASSERT(texture, "No depth-stencil texture to attach");
 
 		if (texture->GetWidth() != m_Width || texture->GetHeight() != m_Height)
 		{
@@ -185,11 +176,7 @@ namespace VizEngine
 
 	void Framebuffer::SetDrawBuffers(int attachmentCount)
 	{
-		if (attachmentCount < 1 || attachmentCount > 8)
-		{
-			VP_CORE_ERROR("Framebuffer: Draw buffer count {} out of range [1-8]", attachmentCount);
-			return;
-		}
+		VP_CORE_ASSERT(attachmentCount >= 1 && attachmentCount <= 8, "A framebuffer draws into 1 to 8 textures");
 
 		GLenum attachments[8] = {
 			GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1,

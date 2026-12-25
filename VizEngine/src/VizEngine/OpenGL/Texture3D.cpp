@@ -1,4 +1,5 @@
 #include "Texture3D.h"
+#include "ErrorHandling.h"
 #include "VizEngine/Log.h"
 #include <vector>
 
@@ -6,11 +7,7 @@ namespace VizEngine
 {
 	std::unique_ptr<Texture3D> Texture3D::CreateNeutralLUT(int size)
 	{
-		if (size <= 0)
-		{
-			VP_CORE_ERROR("Texture3D::CreateNeutralLUT: Invalid size {} (must be > 0)", size);
-			return nullptr;
-		}
+		VP_CORE_ASSERT(size > 0, "A LUT needs at least one entry");
 
 		std::vector<float> data(size * size * size * 3);
 
@@ -51,6 +48,7 @@ namespace VizEngine
 
 		glBindTexture(GL_TEXTURE_3D, 0);
 
+		ErrorHandling::SetLabel(GL_TEXTURE, lut->m_Texture, "Neutral LUT");
 		VP_CORE_INFO("Texture3D LUT created: {}x{}x{}, ID={}", size, size, size, lut->m_Texture);
 
 		return lut;
@@ -73,6 +71,7 @@ namespace VizEngine
 		glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
 
 		glBindTexture(GL_TEXTURE_3D, 0);
+		ErrorHandling::SetLabel(GL_TEXTURE, m_Texture, "LUT");
 	}
 
 	Texture3D::~Texture3D()

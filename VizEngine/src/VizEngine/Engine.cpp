@@ -21,12 +21,12 @@ namespace VizEngine
 		return instance;
 	}
 
-	void Engine::Run(std::unique_ptr<Application> app, const EngineConfig& config)
+	bool Engine::Run(std::unique_ptr<Application> app, const EngineConfig& config)
 	{
 		if (!app)
 		{
 			VP_CORE_ERROR("Engine::Run called with null application!");
-			return;
+			return false;
 		}
 
 		m_App = app.get();  // Store raw pointer for event routing
@@ -36,10 +36,11 @@ namespace VizEngine
 			VP_CORE_ERROR("Engine initialization failed!");
 			m_App = nullptr;
 			Shutdown();  // Frees what Init() created before it failed
-			return;
+			return false;
 		}
 
 		m_Running = true;
+		bool success = true;
 
 		bool appCreated = false;
 		try
@@ -79,10 +80,12 @@ namespace VizEngine
 		catch (const std::exception& e)
 		{
 			VP_CORE_ERROR("Exception in engine loop: {}", e.what());
+			success = false;
 		}
 		catch (...)
 		{
 			VP_CORE_ERROR("Unknown exception in engine loop");
+			success = false;
 		}
 
 		// Application cleanup: runs once, after a normal exit and after an exception.
@@ -96,10 +99,12 @@ namespace VizEngine
 			catch (const std::exception& e)
 			{
 				VP_CORE_ERROR("Exception in OnDestroy: {}", e.what());
+				success = false;
 			}
 			catch (...)
 			{
 				VP_CORE_ERROR("Unknown exception in OnDestroy");
+				success = false;
 			}
 		}
 
@@ -109,6 +114,7 @@ namespace VizEngine
 		app.reset();
 
 		Shutdown();
+		return success;
 	}
 
 	void Engine::Quit()
@@ -151,7 +157,8 @@ namespace VizEngine
 			m_Window = std::make_unique<GLFWManager>(
 				config.Width,
 				config.Height,
-				config.Title.c_str()
+				config.Title.c_str(),
+				config.GraphicsDebug
 			);
 		}
 		catch (const std::exception& e)
@@ -172,6 +179,20 @@ namespace VizEngine
 			return false;
 		}
 
+		// First of all the debug output, so that it sees every call after this one (Chapter 54)
+		if (config.GraphicsDebug)
+			ErrorHandling::HandleErrors(config.BreakOnGraphicsError);
+
+		// We only asked for a debug context. This is what we got
+		GLint contextFlags = 0;
+		glGetIntegerv(GL_CONTEXT_FLAGS, &contextFlags);
+		m_HasDebugContext = (contextFlags & GL_CONTEXT_FLAG_DEBUG_BIT) != 0;
+
+		// The first thing to look at in the log of another computer
+		VP_CORE_INFO("OpenGL {}", reinterpret_cast<const char*>(glGetString(GL_VERSION)));
+		VP_CORE_INFO("GPU: {}, debug context: {}", reinterpret_cast<const char*>(glGetString(GL_RENDERER)),
+			m_HasDebugContext ? "yes" : "no");
+
 		// VSync: wait for 1 screen refresh per swap, or 0 to swap immediately
 		glfwSwapInterval(config.VSync ? 1 : 0);
 
@@ -187,9 +208,6 @@ namespace VizEngine
 		// Create subsystems
 		m_UIManager = std::make_unique<UIManager>(m_Window->GetWindow());
 		m_Renderer = std::make_unique<Renderer>();
-
-		// Enable OpenGL debug output
-		ErrorHandling::HandleErrors();
 
 		VP_CORE_INFO("Engine initialized successfully");
 		return true;
