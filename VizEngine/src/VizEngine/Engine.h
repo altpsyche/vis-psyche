@@ -2,6 +2,7 @@
 // Chapter 23: Engine and Game Loop — Engine singleton (game loop, subsystem owner).
 // Chapter 25: Event System — routes window events to the application.
 // Chapter 54: Debug and Release Builds — result of Run(), debug context.
+// Chapter 55b: Settings and Quality Levels — loads the settings before the window, saves them at the end.
 
 #pragma once
 
@@ -9,6 +10,7 @@
 #include <memory>
 #include <cstdint>
 #include "Core.h"
+#include "Core/Settings.h"
 
 namespace VizEngine
 {
@@ -22,6 +24,8 @@ namespace VizEngine
 	/**
 	 * Configuration for the Engine.
 	 * Pass to CreateApplication() to customize window and rendering settings.
+	 * The settings file of the user comes after it and can replace Width, Height, VSync,
+	 * GraphicsDebug and Graphics (Chapter 55b).
 	 */
 	struct EngineConfig
 	{
@@ -29,6 +33,7 @@ namespace VizEngine
 		uint32_t Width = 800;
 		uint32_t Height = 800;
 		bool VSync = true;
+		GraphicsSettings Graphics;  // Chapter 55b
 
 		// Let OpenGL report mistakes (Chapter 54). A release build can switch it on too
 #ifdef VP_DEBUG_BUILD
@@ -86,6 +91,24 @@ namespace VizEngine
 		bool HasDebugContext() const { return m_HasDebugContext; }
 
 		/**
+		 * The settings of the user (Chapter 55b). The engine saves them when the program ends.
+		 */
+		const Settings& GetSettings() const { return m_Settings; }
+
+		/**
+		 * To change the graphics settings. The engine only keeps them, so give them to
+		 * SceneRenderer::ApplyGraphics() too.
+		 */
+		GraphicsSettings& GetGraphicsSettings() { return m_Settings.Graphics; }
+
+		void SetVSync(bool enable);
+
+		/**
+		 * Back to the values of CreateApplication(), also for the size of the window.
+		 */
+		void ResetSettings();
+
+		/**
 		 * Handle an event from the window system.
 		 * Routes to the application's OnEvent handler.
 		 */
@@ -105,6 +128,12 @@ namespace VizEngine
 		 * Shutdown the engine and clean up subsystems.
 		 */
 		void Shutdown();
+
+		void RememberWindowSize();
+
+		// Settings (Chapter 55b)
+		Settings m_Settings;
+		Settings m_DefaultSettings;
 
 		// Subsystems
 		std::unique_ptr<GLFWManager> m_Window;

@@ -1,6 +1,6 @@
 # Ch 55b: Settings and Quality Levels
 
-Status: ready
+Status: done
 
 Follows `plans/ch55.md`, which has the paths and the user folder.
 
@@ -101,6 +101,40 @@ Other text: `ROADMAP.md` (new row 55b), `INDEX.md`, `CLAUDE.md`, `A_Reference.md
 | Stripes in the shadow at 1024 | Whether Low may use it |
 | Pictures at Medium against Ch 55 | Must be equal |
 | Change of the shadow map size while the comparison runs | No OpenGL error |
+
+## Results
+
+Engine code, tested on Linux (RTX 5080, X11 and Wayland) on 2026-12-25.
+
+GPU times in ms at 3840x2160, Forward+, debug build, no VSync:
+
+| | Shadow | SSAO | SSR | Total |
+|---|---|---|---|---|
+| Low: SSAO 8, no SSR, shadow map 1024 | 0.011 | 0.67 | 0 | 1.65 |
+| Medium: SSAO 16, SSR 64, shadow map 2048 | 0.020 | 1.16 | 2.16 | 4.33 |
+| High: SSAO 16, SSR 128, shadow map 4096 | 0.045 | 1.17 | 3.68 | 5.89 |
+| Medium with SSAO 32 | 0.024 | 2.19 | 2.16 | 5.36 |
+| Medium with SSR 32 | 0.020 | 1.18 | 1.36 | 3.54 |
+| Medium without bloom (0.27) | 0.022 | 1.18 | 2.20 | 4.12 |
+
+Surprises:
+
+- SSAO with 8, 16, 32 or 64 samples never differs by more than 5 of 255, because of the blur. So High keeps 16. At 32 it would cost 1 ms for nothing.
+- SSR: more steps change few pixels (0.03 to 0.1 %), but those strongly, up to 80 of 255. Without SSR about 2 % of the pixels change clearly.
+- The size of the shadow map costs almost no time here. It costs memory: 4, 16 and 64 MB. No stripes at 1024, only softer edges.
+
+Different from the plan:
+
+- No `GetWindowSize()` and `GetFramebufferSize()`. The engine sends one `WindowResizeEvent` after `OnCreate()`, so every program gets the real size, also `MyGame` from Ch 55, without a change.
+- `SceneRenderer::UsesGraphics()` compares the values for the line "Another section has changed the picture".
+- `ShadowPass::SetResolution()` only keeps the number. `Process()` makes the new map, so nobody sees an empty one.
+- `UIManager::SliderInt()` uses `ImGuiSliderFlags_AlwaysClamp`: Ctrl and a click would allow values outside the limits, which then land in the file.
+- Windows smaller than 200 pixels are not remembered.
+- `EngineConfig::Graphics`: the application can have defaults of its own.
+
+Checked: 13 pictures (three paths, SSAO and SSR on and off, instanced cubes with outline) equal Ch 55 in every pixel. Stress run with changing sizes, paths, comparison and shadow maps: no OpenGL error. Size of the window after resize, maximize, minimize, 120x90, exception and Reset. Broken file, wrong values, read-only folder. GCC debug and Clang release build, no new warnings. Tests: 20 cases.
+
+Not checked: Windows, a scaled display (the virtual one ignored the scale), a click on each control of the section.
 
 ## Open
 

@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Renderer/ShadowPass.h
 // Chapter 43: Encapsulates shadow map generation (extracted from SandboxApp).
+// Chapter 55b: The resolution can change at runtime.
 
 #pragma once
 
@@ -42,10 +43,16 @@ namespace VizEngine
 		                   bool drawInstanced = true);
 
 		bool IsValid() const { return m_IsValid; }
+
+		/**
+		 * The next call of Process() makes the new shadow map (Chapter 55b).
+		 */
+		void SetResolution(int resolution) { m_Resolution = resolution; }
 		int GetResolution() const { return m_Resolution; }
 		std::shared_ptr<Texture> GetShadowMap() const { return m_ShadowMapDepth; }
 
 	private:
+		bool CreateShadowMap();
 		glm::mat4 ComputeLightSpaceMatrix(const DirectionalLight& light) const;
 
 		std::shared_ptr<Framebuffer> m_ShadowMapFramebuffer;

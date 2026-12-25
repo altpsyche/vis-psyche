@@ -11,6 +11,7 @@
 #include "VizEngine/Engine.h"
 #include "VizEngine/Log.h"
 #include "VizEngine/Core/Paths.h"
+#include "VizEngine/Core/Settings.h"
 
 // Subsystems accessible to applications
 #include "VizEngine/GUI/UIManager.h"

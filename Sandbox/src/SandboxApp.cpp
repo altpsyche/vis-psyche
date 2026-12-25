@@ -303,6 +303,9 @@ public:
 		if (auto* postProcess = m_SceneRenderer->GetPostProcess())
 			postProcess->SetColorGradingLUT(CreateTealOrangeLUT());
 
+		// Render path and quality level, as the user left them (Chapter 55b)
+		m_SceneRenderer->ApplyGraphics(VizEngine::Engine::Get().GetGraphicsSettings());
+
 		VP_INFO("Scene Renderer initialized: {}", m_SceneRenderer->GetRenderPathName());
 
 		// =========================================================================
@@ -398,7 +401,8 @@ public:
 		uiManager.SetNextWindowPlace(10.0f, 10.0f, 380.0f, 700.0f);
 		uiManager.StartWindow("Settings");
 		uiManager.Text("F1 stats, F2 compare, F3 debug views");
-		section("Render Path", &Sandbox::DrawRenderPath, true);
+		section("Quality", &Sandbox::DrawQuality, true);
+		section("Comparison", &Sandbox::DrawComparison);
 		section("Scene Objects", &Sandbox::DrawSceneObjects);
 		section("Lighting", &Sandbox::DrawLighting);
 		section("Scene Controls", &Sandbox::DrawSceneControls);
@@ -1007,14 +1011,65 @@ public:
 			ssr->SetThickness(thickness);
 	}
 
-	// Path selection (Chapter 46) and comparison (Chapter 50)
-	void DrawRenderPath(VizEngine::UIManager& uiManager)
+	// The settings that the engine saves (Chapter 55b). The other sections are for experiments
+	void DrawQuality(VizEngine::UIManager& uiManager)
 	{
-		const char* const paths[] = { "Forward", "Forward+", "Deferred" };
-		int path = static_cast<int>(m_SceneRenderer->GetRenderPathType());
-		if (uiManager.Combo("Path", &path, paths, 3))
-			m_SceneRenderer->SetRenderPath(static_cast<VizEngine::RenderPathType>(path));
+		auto& engine = VizEngine::Engine::Get();
+		VizEngine::GraphicsSettings& graphics = engine.GetGraphicsSettings();
+		bool changed = false;
 
+		const char* const paths[] = { "Forward", "Forward+", "Deferred" };
+		int path = static_cast<int>(graphics.Path);
+		if (uiManager.Combo("Path", &path, paths, 3))
+		{
+			graphics.Path = static_cast<VizEngine::RenderPathType>(path);
+			changed = true;
+		}
+
+		const char* const levels[] = { "Low", "Medium", "High", "Custom" };
+		int level = static_cast<int>(graphics.Level);
+		if (uiManager.Combo("Level", &level, levels, 4))
+		{
+			graphics.SetLevel(static_cast<VizEngine::QualityLevel>(level));
+			changed = true;
+		}
+
+		// Whoever changes a single value leaves the level
+		bool custom = uiManager.Checkbox("SSAO", &graphics.SSAO);
+		custom |= uiManager.SliderInt("SSAO Samples", &graphics.SSAOSamples, 1, VizEngine::SSAOEffect::MaxSamples);
+		custom |= uiManager.Checkbox("SSR", &graphics.SSR);
+		custom |= uiManager.SliderInt("SSR Steps", &graphics.SSRSteps, 8, 256);
+		custom |= uiManager.Checkbox("Bloom", &graphics.Bloom);
+
+		const char* const sizes[] = { "1024", "2048", "4096" };
+		int size = graphics.ShadowMapSize <= 1024 ? 0 : graphics.ShadowMapSize <= 2048 ? 1 : 2;
+		if (uiManager.Combo("Shadow Map", &size, sizes, 3))
+		{
+			graphics.ShadowMapSize = 1024 << size;
+			custom = true;
+		}
+		if (custom)
+			graphics.Level = VizEngine::QualityLevel::Custom;
+
+		bool vsync = engine.GetSettings().Window.VSync;
+		if (uiManager.Checkbox("VSync", &vsync))
+			engine.SetVSync(vsync);
+
+		if (uiManager.Button("Reset"))
+		{
+			engine.ResetSettings();
+			changed = true;
+		}
+
+		if (changed || custom)
+			m_SceneRenderer->ApplyGraphics(graphics);
+		else if (!m_SceneRenderer->UsesGraphics(graphics))
+			uiManager.Text("Another section has changed the picture");
+	}
+
+	// Two render paths in one picture (Chapter 50)
+	void DrawComparison(VizEngine::UIManager& uiManager)
+	{
 		bool compare = m_SceneRenderer->GetEnableComparison();
 		if (uiManager.Checkbox("Compare", &compare))
 			m_SceneRenderer->SetEnableComparison(compare);
@@ -1025,6 +1080,7 @@ public:
 			m_SceneRenderer->SetSeam(seam);
 
 		uiManager.Text("Side B, right of the seam:");
+		const char* const paths[] = { "Forward", "Forward+", "Deferred" };
 		int comparePath = static_cast<int>(m_SceneRenderer->GetComparePathType());
 		if (uiManager.Combo("Path B", &comparePath, paths, 3))
 			m_SceneRenderer->SetComparePath(static_cast<VizEngine::RenderPathType>(comparePath));

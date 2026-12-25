@@ -168,7 +168,8 @@ namespace VizEngine
 
 	bool UIManager::SliderInt(const char* label, int* value, int min, int max)
 	{
-		return ImGui::SliderInt(label, value, min, max);
+		// AlwaysClamp: Ctrl and a click allow typing a number, also one outside the limits (Chapter 55b)
+		return ImGui::SliderInt(label, value, min, max, "%d", ImGuiSliderFlags_AlwaysClamp);
 	}
 
 	bool UIManager::Selectable(const char* label, bool selected)

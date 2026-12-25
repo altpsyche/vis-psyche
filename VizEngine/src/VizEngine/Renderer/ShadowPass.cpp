@@ -18,31 +18,8 @@ namespace VizEngine
 	ShadowPass::ShadowPass(int resolution)
 		: m_Resolution(resolution)
 	{
-		// Create depth texture for shadow map
-		m_ShadowMapDepth = std::make_shared<Texture>(
-			resolution, resolution,
-			GL_DEPTH_COMPONENT24,
-			GL_DEPTH_COMPONENT,
-			GL_FLOAT
-		);
-
-		// Configure for shadow sampling
-		m_ShadowMapDepth->SetWrap(GL_CLAMP_TO_BORDER, GL_CLAMP_TO_BORDER);
-		float borderColor[] = { 1.0f, 1.0f, 1.0f, 1.0f };
-		m_ShadowMapDepth->SetBorderColor(borderColor);
-
-		// Create depth-only framebuffer
-		m_ShadowMapFramebuffer = std::make_shared<Framebuffer>(resolution, resolution);
-		m_ShadowMapFramebuffer->AttachDepthTexture(m_ShadowMapDepth);
-		m_ShadowMapDepth->SetName("Shadow map");
-		m_ShadowMapFramebuffer->SetName("Shadow");
-
-		if (!m_ShadowMapFramebuffer->IsComplete())
-		{
-			VP_CORE_ERROR("ShadowPass: Framebuffer not complete!");
-			m_IsValid = false;
+		if (!CreateShadowMap())
 			return;
-		}
 
 		// Load shadow depth shader. The Shader constructor throws on failure, so catch it here:
 		// without it the scene still renders, just without shadows.
@@ -71,6 +48,35 @@ namespace VizEngine
 		VP_CORE_INFO("ShadowPass created: {}x{}", resolution, resolution);
 	}
 
+	bool ShadowPass::CreateShadowMap()
+	{
+		// Create depth texture for shadow map
+		m_ShadowMapDepth = std::make_shared<Texture>(
+			m_Resolution, m_Resolution,
+			GL_DEPTH_COMPONENT24,
+			GL_DEPTH_COMPONENT,
+			GL_FLOAT
+		);
+
+		// Configure for shadow sampling
+		m_ShadowMapDepth->SetWrap(GL_CLAMP_TO_BORDER, GL_CLAMP_TO_BORDER);
+		float borderColor[] = { 1.0f, 1.0f, 1.0f, 1.0f };
+		m_ShadowMapDepth->SetBorderColor(borderColor);
+
+		// Create depth-only framebuffer
+		m_ShadowMapFramebuffer = std::make_shared<Framebuffer>(m_Resolution, m_Resolution);
+		m_ShadowMapFramebuffer->AttachDepthTexture(m_ShadowMapDepth);
+		m_ShadowMapDepth->SetName("Shadow map");
+		m_ShadowMapFramebuffer->SetName("Shadow");
+
+		if (!m_ShadowMapFramebuffer->IsComplete())
+		{
+			VP_CORE_ERROR("ShadowPass: Framebuffer not complete!");
+			return false;
+		}
+		return true;
+	}
+
 	ShadowData ShadowPass::Process(Scene& scene, const DirectionalLight& light, Renderer& renderer,
 	                               bool drawInstanced)
 	{
@@ -79,6 +85,13 @@ namespace VizEngine
 		if (!m_IsValid)
 		{
 			VP_CORE_ERROR("ShadowPass::Process called on invalid instance");
+			return result;
+		}
+
+		// Here and not in SetResolution(), so that no pass and no debug view sees an empty map (Chapter 55b)
+		if (m_ShadowMapDepth->GetWidth() != m_Resolution && !CreateShadowMap())
+		{
+			m_IsValid = false;
 			return result;
 		}
 

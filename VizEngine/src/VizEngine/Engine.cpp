@@ -8,10 +8,13 @@
 #include "OpenGL/ErrorHandling.h"
 #include "GUI/UIManager.h"
 #include "Core/Input.h"
+#include "Core/Paths.h"
+#include "Events/ApplicationEvent.h"
 #include "Renderer/MaterialFactory.h"
 
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
+#include <algorithm>
 
 namespace VizEngine
 {
@@ -48,6 +51,13 @@ namespace VizEngine
 			// Application initialization
 			app->OnCreate();
 			appCreated = true;
+
+			// The window can have another size than the application asked for, because of the settings
+			// file or a scaled display. So tell the real size once (Chapter 55b)
+			int width = 0, height = 0;
+			glfwGetFramebufferSize(m_Window->GetWindow(), &width, &height);
+			WindowResizeEvent sizeEvent(width, height);
+			OnEvent(sizeEvent);
 
 			double prevTime = glfwGetTime();
 
@@ -108,6 +118,10 @@ namespace VizEngine
 			}
 		}
 
+		// Only after a normal end: the settings may be the reason for the failure (Chapter 55b)
+		if (success)
+			SaveSettings(Paths::GetUserFile(".settings.json"), m_Settings);
+
 		// Destroy the application while the OpenGL context still exists: its shaders, textures and
 		// buffers call glDelete* in their destructors
 		m_App = nullptr;
@@ -151,14 +165,21 @@ namespace VizEngine
 
 		VP_CORE_INFO("Initializing Engine...");
 
+		// The application chooses the defaults, the file of the user replaces them (Chapter 55b)
+		m_DefaultSettings.Window = { static_cast<int>(config.Width), static_cast<int>(config.Height), config.VSync };
+		m_DefaultSettings.Graphics = config.Graphics;
+		m_Settings = m_DefaultSettings;
+		LoadSettings(Paths::GetUserFile(".settings.json"), m_Settings);
+		const bool graphicsDebug = m_Settings.DebugContext.value_or(config.GraphicsDebug);
+
 		// Create window
 		try
 		{
 			m_Window = std::make_unique<GLFWManager>(
-				config.Width,
-				config.Height,
+				m_Settings.Window.Width,
+				m_Settings.Window.Height,
 				config.Title.c_str(),
-				config.GraphicsDebug
+				graphicsDebug
 			);
 		}
 		catch (const std::exception& e)
@@ -180,7 +201,7 @@ namespace VizEngine
 		}
 
 		// First of all the debug output, so that it sees every call after this one (Chapter 54)
-		if (config.GraphicsDebug)
+		if (graphicsDebug)
 			ErrorHandling::HandleErrors(config.BreakOnGraphicsError);
 
 		// We only asked for a debug context. This is what we got
@@ -193,8 +214,7 @@ namespace VizEngine
 		VP_CORE_INFO("GPU: {}, debug context: {}", reinterpret_cast<const char*>(glGetString(GL_RENDERER)),
 			m_HasDebugContext ? "yes" : "no");
 
-		// VSync: wait for 1 screen refresh per swap, or 0 to swap immediately
-		glfwSwapInterval(config.VSync ? 1 : 0);
+		SetVSync(m_Settings.Window.VSync);
 
 		// OpenGL state setup
 		glEnable(GL_DEPTH_TEST);
@@ -213,8 +233,43 @@ namespace VizEngine
 		return true;
 	}
 
+	void Engine::SetVSync(bool enable)
+	{
+		m_Settings.Window.VSync = enable;
+
+		// Wait for 1 screen refresh per swap, or 0 to swap immediately
+		glfwSwapInterval(enable ? 1 : 0);
+	}
+
+	void Engine::ResetSettings()
+	{
+		m_Settings = m_DefaultSettings;
+		SetVSync(m_Settings.Window.VSync);
+		glfwRestoreWindow(m_Window->GetWindow());  // A maximized window has no size of its own
+		glfwSetWindowSize(m_Window->GetWindow(), m_Settings.Window.Width, m_Settings.Window.Height);
+	}
+
+	// Keeps the size for the next start. Not the one of the event: on a scaled display that is
+	// the framebuffer, which is larger, so the window would grow with every start
+	void Engine::RememberWindowSize()
+	{
+		int width = 0, height = 0;
+		glfwGetWindowSize(m_Window->GetWindow(), &width, &height);
+
+		// A minimized window can have the size 0
+		const bool maximized = glfwGetWindowAttrib(m_Window->GetWindow(), GLFW_MAXIMIZED) == GLFW_TRUE;
+		if (maximized || std::min(width, height) < WindowSettings::MinSize)
+			return;
+
+		m_Settings.Window.Width = width;
+		m_Settings.Window.Height = height;
+	}
+
 	void Engine::OnEvent(Event& e)
 	{
+		if (e.GetEventType() == EventType::WindowResize)
+			RememberWindowSize();
+
 		// Give ImGui first chance to handle events
 		m_UIManager->OnEvent(e);
 

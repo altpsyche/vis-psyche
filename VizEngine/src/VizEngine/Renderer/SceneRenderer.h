@@ -8,6 +8,7 @@
 // Chapter 50: Can draw two render paths next to each other, and measures the passes of both.
 // Chapter 51: The selected object is an entity instead of an index.
 // Chapter 52: The lights come from the scene.
+// Chapter 55b: Takes the graphics settings of the user.
 
 #pragma once
 
@@ -36,6 +37,7 @@ namespace VizEngine
 	class FullscreenQuad;
 	class PBRMaterial;
 	class Skybox;
+	struct GraphicsSettings;
 
 	/**
 	 * SceneRenderer orchestrates the full rendering pipeline:
@@ -67,6 +69,17 @@ namespace VizEngine
 		void SetRenderPath(RenderPathType type);
 		RenderPathType GetRenderPathType() const { return m_CurrentPathType; }
 		const char* GetRenderPathName() const;
+
+		/**
+		 * Use the graphics settings of the user (Chapter 55b). Call it at the start and when they change.
+		 * The setters below stay free for experiments, which nobody saves.
+		 */
+		void ApplyGraphics(const GraphicsSettings& settings);
+
+		/**
+		 * False if a setter, or a path that does not load, has changed one of the values since then.
+		 */
+		bool UsesGraphics(const GraphicsSettings& settings) const;
 
 		/**
 		 * Handle window resize.

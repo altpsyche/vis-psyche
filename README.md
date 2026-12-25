@@ -126,7 +126,7 @@ Or directly open `build\VizPsyche.sln`.
 
 Run the program from any folder. The file `Sandbox.paths.json` next to it says where the shaders and the assets are. It has absolute paths, so the build folder does not work on another computer.
 
-The log and the places of the windows are in the user folder: `%APPDATA%\VizPsyche\Sandbox` on Windows, `~/.local/share/VizPsyche/Sandbox` on Linux.
+The log, the settings and the places of the windows are in the user folder: `%APPDATA%\VizPsyche\Sandbox` on Windows, `~/.local/share/VizPsyche/Sandbox` on Linux.
 
 ### Windows
 

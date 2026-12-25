@@ -22,6 +22,7 @@
 #include "VizEngine/Core/Camera.h"
 #include "VizEngine/Core/Light.h"
 #include "VizEngine/Core/Mesh.h"
+#include "VizEngine/Core/Settings.h"
 #include "VizEngine/Renderer/Skybox.h"
 #include "VizEngine/Log.h"
 
@@ -270,6 +271,28 @@ namespace VizEngine
 		m_ActivePath = CreatePath(type);
 		m_CurrentPathType = type;
 		VP_CORE_INFO("Render path switched to: {}", m_ActivePath->GetName());
+	}
+
+	void SceneRenderer::ApplyGraphics(const GraphicsSettings& settings)
+	{
+		SetRenderPath(settings.Path);
+		m_EnableSSAO = settings.SSAO;
+		m_SSAO->SetSampleCount(settings.SSAOSamples);
+		m_EnableSSR = settings.SSR;
+		m_SSR->SetStepCount(settings.SSRSteps);
+		m_PostProcess->SetEnableBloom(settings.Bloom);
+		m_ShadowPass->SetResolution(settings.ShadowMapSize);
+	}
+
+	bool SceneRenderer::UsesGraphics(const GraphicsSettings& settings) const
+	{
+		return m_CurrentPathType == settings.Path
+			&& m_EnableSSAO == settings.SSAO
+			&& m_SSAO->GetSampleCount() == settings.SSAOSamples
+			&& m_EnableSSR == settings.SSR
+			&& m_SSR->GetStepCount() == settings.SSRSteps
+			&& m_PostProcess->GetEnableBloom() == settings.Bloom
+			&& m_ShadowPass->GetResolution() == settings.ShadowMapSize;
 	}
 
 	std::unique_ptr<RenderPath> SceneRenderer::CreatePath(RenderPathType& type) const

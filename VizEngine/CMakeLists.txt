@@ -16,6 +16,7 @@ set(VIZENGINE_SOURCES
     src/VizEngine/Core/TinyGLTF.cpp
     src/VizEngine/Core/Input.cpp
     src/VizEngine/Core/Paths.cpp
+    src/VizEngine/Core/Settings.cpp
     
     # OpenGL
     src/VizEngine/OpenGL/glad.c
@@ -76,6 +77,7 @@ set(VIZENGINE_HEADERS
     src/VizEngine/Core/Model.h
     src/VizEngine/Core/Input.h
     src/VizEngine/Core/Paths.h
+    src/VizEngine/Core/Settings.h
     
     # Events headers
     src/VizEngine/Events/Event.h
