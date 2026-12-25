@@ -15,6 +15,7 @@ set(VIZENGINE_SOURCES
     src/VizEngine/Core/Material.cpp
     src/VizEngine/Core/TinyGLTF.cpp
     src/VizEngine/Core/Input.cpp
+    src/VizEngine/Core/Paths.cpp
     
     # OpenGL
     src/VizEngine/OpenGL/glad.c
@@ -74,6 +75,7 @@ set(VIZENGINE_HEADERS
     src/VizEngine/Core/Material.h
     src/VizEngine/Core/Model.h
     src/VizEngine/Core/Input.h
+    src/VizEngine/Core/Paths.h
     
     # Events headers
     src/VizEngine/Events/Event.h
@@ -185,7 +187,8 @@ target_include_directories(VizEngine
 # =============================================================================
 # Platform detection - use WIN32 for reliable Windows detection
 if(WIN32)
-    set(PLATFORM_DEFINITIONS VP_PLATFORM_WINDOWS)
+    # The second one lets spdlog open files whose names are not ASCII (Chapter 55)
+    set(PLATFORM_DEFINITIONS VP_PLATFORM_WINDOWS SPDLOG_WCHAR_FILENAMES)
 endif()
 
 target_compile_definitions(VizEngine
@@ -200,11 +203,16 @@ target_compile_definitions(VizEngine
 # =============================================================================
 # Compiler Warnings
 # =============================================================================
+# PUBLIC: our headers need C++20, so every program that uses them does too (Chapter 55)
+target_compile_features(VizEngine PUBLIC cxx_std_20)
+
 if(MSVC)
-    target_compile_options(VizEngine PRIVATE
-        /W4           # High warning level
+    target_compile_options(VizEngine
+      PUBLIC
         /utf-8        # Required for spdlog/fmt Unicode support
         /Zc:preprocessor  # Standards-conforming preprocessor (needed for __VA_OPT__)
+      PRIVATE
+        /W4           # High warning level
         /wd4251       # DLL-interface warning (expected with spdlog)
         /wd4275       # Non-DLL-interface base class
     )
@@ -223,7 +231,20 @@ target_link_libraries(VizEngine
 )
 
 # =============================================================================
-# Resources
+# Projects (Chapter 55)
 # =============================================================================
-# Define resource directories for consumers
-set(VIZENGINE_RESOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/resources" CACHE PATH "VizEngine resources directory")
+# Writes <program>.paths.json next to a program. It says where the engine and the project are,
+# so the program finds its files from any working directory
+function(vizpsyche_add_project target project_file)
+    get_filename_component(project_file "${project_file}" ABSOLUTE)
+    if(NOT EXISTS "${project_file}")
+        message(FATAL_ERROR "There is no project file ${project_file}")
+    endif()
+    file(GENERATE
+        OUTPUT "$<TARGET_FILE_DIR:${target}>/$<TARGET_FILE_BASE_NAME:${target}>.paths.json"
+        CONTENT "{
+  \"engine\": \"${CMAKE_CURRENT_FUNCTION_LIST_DIR}/src/resources\",
+  \"project\": \"${project_file}\"
+}
+")
+endfunction()

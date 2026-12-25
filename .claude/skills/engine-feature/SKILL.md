@@ -34,7 +34,7 @@ The code will be printed in a book, so the smallest clear version wins. Every li
 
 ```bash
 cmake -S . -B build && cmake --build build -j
-cd build/bin && ./Sandbox      # must start from its own folder
+build/bin/Sandbox              # starts from any folder since Chapter 55
 ```
 
 Run it and look at it. A build that passes proves little here. Check:

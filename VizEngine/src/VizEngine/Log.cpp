@@ -9,7 +9,7 @@ namespace VizEngine
 	std::shared_ptr<spdlog::logger> Log::s_CoreLogger;
 	std::shared_ptr<spdlog::logger> Log::s_ClientLogger;
 
-	void Log::Init(const std::string& file)
+	void Log::Init(const std::filesystem::path& file)
 	{
 		// Both loggers write to the same sinks: the console, and a file if we have a name (Chapter 54)
 		std::vector<spdlog::sink_ptr> sinks;
@@ -25,7 +25,8 @@ namespace VizEngine
 			try
 			{
 				// Every start begins a new file and keeps the two before it. So does a file of 5 MB
-				sinks.push_back(std::make_shared<spdlog::sinks::rotating_file_sink_mt>(file, 5 * 1024 * 1024, 2, true));
+				// native(): the characters that the system uses for names, char or wchar_t
+				sinks.push_back(std::make_shared<spdlog::sinks::rotating_file_sink_mt>(file.native(), 5 * 1024 * 1024, 2, true));
 				sinks[1]->set_pattern("[%Y-%m-%d %T.%e] [%n] [%l] %v");
 			}
 			catch (const spdlog::spdlog_ex& e)

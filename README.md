@@ -124,7 +124,9 @@ Or directly open `build\VizPsyche.sln`.
 
 ## Running
 
-Run the program from its own folder, because it looks for `resources` and `assets` in the current folder.
+Run the program from any folder. The file `Sandbox.paths.json` next to it says where the shaders and the assets are. It has absolute paths, so the build folder does not work on another computer.
+
+The log and the places of the windows are in the user folder: `%APPDATA%\VizPsyche\Sandbox` on Windows, `~/.local/share/VizPsyche/Sandbox` on Linux.
 
 ### Windows
 
@@ -133,8 +135,7 @@ After a successful build, the output is located in:
 ```
 build\bin\Debug\Sandbox.exe
 build\bin\Debug\VizEngine.dll
-build\bin\Debug\resources\
-build\bin\Debug\assets\
+build\bin\Debug\Sandbox.paths.json
 ```
 
 Run the application:
@@ -148,7 +149,7 @@ For release builds, replace `Debug` with `Release`.
 
 ### Linux
 
-The program, `resources/` and `assets/` are in `build/bin/`. The engine library is `build/lib/libVizEngine.so`. There is no `Debug` or `Release` folder.
+The program and `Sandbox.paths.json` are in `build/bin/`. The engine library is `build/lib/libVizEngine.so`. There is no `Debug` or `Release` folder.
 
 ```bash
 cd build/bin
@@ -203,7 +204,7 @@ The build places `VizEngine.dll` alongside `Sandbox.exe`. If you moved the progr
 
 ### Shaders, textures or models are not found
 
-Start the program from its own folder: `build\bin\Debug\` or `build\bin\Release\` on Windows, `build/bin/` on Linux.
+The log names the full path of each missing file. If you moved the repository, delete the `build` folder and build again.
 
 ### OpenGL errors or black screen
 

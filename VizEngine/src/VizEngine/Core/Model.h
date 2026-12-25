@@ -3,6 +3,7 @@
 // Chapter 20: Model Loader Materials — materials and textures added.
 // Chapter 42b: glTF Material Maps — material count and index accessors added.
 // Chapter 53: Systems Architecture — nodes: which mesh belongs where.
+// Chapter 55: Projects and Paths — paths begin with assets/.
 
 #pragma once
 

@@ -1,4 +1,5 @@
 #include "UIManager.h"
+#include "VizEngine/Core/Paths.h"
 #include "VizEngine/Events/Event.h"
 
 #include <cstdarg>
@@ -196,6 +197,11 @@ namespace VizEngine
 		IMGUI_CHECKVERSION();
 		ImGui::CreateContext();
 		ImGui::StyleColorsDark();
+
+		// Without a user folder ImGui writes no file
+		m_IniFile = Paths::ToUtf8(Paths::GetUserFile(".imgui.ini"));
+		ImGui::GetIO().IniFilename = m_IniFile.empty() ? nullptr : m_IniFile.c_str();
+
 		ImGui_ImplGlfw_InitForOpenGL(window, true);
 		ImGui_ImplOpenGL3_Init("#version 460");
 	}

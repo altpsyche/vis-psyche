@@ -4,6 +4,7 @@
 // Chapter 26: Advanced Lifecycle — OnEvent marks events that ImGui uses as handled. WantsKeyboard and WantsMouse for polled input.
 // Chapters 27, 32, 39, 40: Image, CollapsingHeader, Combo and SliderInt added.
 // Chapter 50: Render Path Comparison — default window places, overlay and sections added.
+// Chapter 55: Projects and Paths — imgui.ini is in the user folder.
 
 #pragma once
 
@@ -50,7 +51,7 @@ namespace VizEngine
 		void EndWindow();
 
 		// Chapter 50
-		// Place and size of the next window at its first start. After that, imgui.ini remembers them
+		// Place and size of the next window at its first start. After that, the .imgui.ini file remembers them
 		void SetNextWindowPlace(float x, float y, float width, float height);
 		// Text over the scene, in the top right corner. Ignores the mouse. Close it with EndWindow()
 		void StartOverlay(const std::string& windowName);
@@ -95,5 +96,7 @@ namespace VizEngine
 	private:
 		void Init(GLFWwindow* window);
 		void Shutdown();
+
+		std::string m_IniFile;  // ImGui keeps only a pointer to it (Chapter 55)
 	};
 }

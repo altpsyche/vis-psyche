@@ -1,5 +1,6 @@
 #include "Model.h"
 #include "VizEngine/Log.h"
+#include "VizEngine/Core/Paths.h"
 
 // tinygltf is header-only, implementation is in TinyGLTF.cpp
 // Must match the defines used in TinyGLTF.cpp
@@ -54,12 +55,6 @@ namespace VizEngine
 	//==========================================================================
 	// Helper functions
 	//==========================================================================
-	static std::string GetDirectory(const std::string& filepath)
-	{
-		std::filesystem::path path(filepath);
-		return path.parent_path().string();
-	}
-
 	static std::string GetFilename(const std::string& filepath)
 	{
 		std::filesystem::path path(filepath);
@@ -218,7 +213,7 @@ namespace VizEngine
 	Model::ModelLoader::ModelLoader(Model* model, const std::string& filepath)
 		: m_Model(model)
 		, m_FilePath(filepath)
-		, m_Directory(GetDirectory(filepath))
+		, m_Directory(Paths::ToUtf8(Paths::Resolve(filepath).parent_path()))  // Chapter 55
 	{
 	}
 
@@ -227,9 +222,11 @@ namespace VizEngine
 		VP_CORE_INFO("Loading model: {}", filepath);
 
 		// Check if file exists first for clearer error messages
-		if (!std::filesystem::exists(filepath))
+		const std::filesystem::path path = Paths::Resolve(filepath);  // Chapter 55
+		const std::string file = Paths::ToUtf8(path);
+		if (!std::filesystem::exists(path))
 		{
-			VP_CORE_ERROR("Model file not found: {}", filepath);
+			VP_CORE_ERROR("Model file not found: {} ({})", filepath, file);
 			return nullptr;
 		}
 
@@ -241,11 +238,11 @@ namespace VizEngine
 		bool success = false;
 		if (EndsWith(filepath, ".glb"))
 		{
-			success = loader.LoadBinaryFromFile(&gltfModel, &err, &warn, filepath);
+			success = loader.LoadBinaryFromFile(&gltfModel, &err, &warn, file);
 		}
 		else if (EndsWith(filepath, ".gltf"))
 		{
-			success = loader.LoadASCIIFromFile(&gltfModel, &err, &warn, filepath);
+			success = loader.LoadASCIIFromFile(&gltfModel, &err, &warn, file);
 		}
 		else
 		{

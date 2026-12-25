@@ -65,11 +65,15 @@ set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
 # =============================================================================
 add_subdirectory(VizEngine/vendor/glfw)
 add_subdirectory(VizEngine)
-add_subdirectory(Sandbox)
 
-# Has to be in this file, or ctest does not find the tests from the build folder
-enable_testing()
-add_subdirectory(Tests)
+# A project in another folder includes this file, but wants only the engine (Chapter 55)
+if(PROJECT_IS_TOP_LEVEL)
+    add_subdirectory(Sandbox)
+
+    # Has to be in this file, or ctest does not find the tests from the build folder
+    enable_testing()
+    add_subdirectory(Tests)
+endif()
 
 # =============================================================================
 # IDE Configuration

@@ -1,6 +1,7 @@
 #include "Texture.h"
 #include "ErrorHandling.h"
 #include "VizEngine/Log.h"
+#include "VizEngine/Core/Paths.h"
 #include "stb_image.h"
 
 namespace VizEngine
@@ -9,14 +10,16 @@ namespace VizEngine
 		: m_texture(0), m_FilePath(path),
 		  m_Width(0), m_Height(0), m_BPP(0)
 	{
+		const std::string file = Paths::ToUtf8(Paths::Resolve(path));  // Chapter 55
+
 		// The flip flag is global in stb_image: reset it after the load, or later glTF images would be flipped too
 		stbi_set_flip_vertically_on_load(1);
-		unsigned char* pixels = stbi_load(path.c_str(), &m_Width, &m_Height, &m_BPP, 4);
+		unsigned char* pixels = stbi_load(file.c_str(), &m_Width, &m_Height, &m_BPP, 4);
 		stbi_set_flip_vertically_on_load(0);
 
 		if (!pixels)
 		{
-			VP_CORE_ERROR("Failed to load texture: {}", path);
+			VP_CORE_ERROR("Failed to load texture: {} ({})", path, file);
 			return;
 		}
 
@@ -125,15 +128,16 @@ namespace VizEngine
 	std::shared_ptr<Texture> Texture::LoadHDR(const std::string& filepath)
 	{
 		int width = 0, height = 0, channels = 0;
+		const std::string file = Paths::ToUtf8(Paths::Resolve(filepath));  // Chapter 55
 
 		// stb_image loads the top row first, OpenGL expects the bottom row first
 		stbi_set_flip_vertically_on_load(1);
-		float* data = stbi_loadf(filepath.c_str(), &width, &height, &channels, 3);  // Floating-point data, always RGB
+		float* data = stbi_loadf(file.c_str(), &width, &height, &channels, 3);  // Floating-point data, always RGB
 		stbi_set_flip_vertically_on_load(0);
 
 		if (!data)
 		{
-			VP_CORE_ERROR("Failed to load HDR texture: {}", filepath);
+			VP_CORE_ERROR("Failed to load HDR texture: {} ({})", filepath, file);
 			return nullptr;
 		}
 

@@ -5,6 +5,7 @@
 // Chapter 28: Texture Parameters — SetFilter, SetWrap and SetBorderColor added, anisotropic filtering turned on.
 // Chapter 30: Cubemaps and HDR — LoadHDR and empty cubemap constructor added.
 // Chapter 54: Debug and Release Builds — SetName added.
+// Chapter 55: Projects and Paths — paths begin with resources/ or assets/.
 
 #pragma once
 

@@ -1,6 +1,7 @@
 #include "Shader.h"
 #include "ErrorHandling.h"
 #include "VizEngine/Log.h"
+#include "VizEngine/Core/Paths.h"
 #include <stdexcept>
 
 namespace VizEngine
@@ -79,10 +80,11 @@ namespace VizEngine
 	// Reads a .shader file and outputs one string per stage in the Shader Program Struct
 	ShaderPrograms Shader::ShaderParser(const std::string& shaderFile)
 	{
-		std::ifstream file(shaderFile, std::ios::binary);
+		const std::filesystem::path filePath = Paths::Resolve(shaderFile);  // Chapter 55
+		std::ifstream file(filePath, std::ios::binary);
 		if (!file.is_open())
 		{
-			VP_CORE_ERROR("Failed to open shader file: {}", shaderFile);
+			VP_CORE_ERROR("Failed to open shader file: {} ({})", shaderFile, Paths::ToUtf8(filePath));
 			return {};
 		}
 
@@ -105,14 +107,16 @@ namespace VizEngine
 			}
 			else if (line.rfind("#include", 0) == 0)
 			{
-				// Chapter 47: #include "file", relative to this file. Not nested
+				// Chapter 47: #include "file", relative to this file. Not nested.
+				// Chapter 55: or with resources/ or assets/, so that a project can include files of the engine
 				const size_t open = line.find('"');
 				const size_t close = line.rfind('"');
 				const std::string name = (open < close) ? line.substr(open + 1, close - open - 1) : "";
 				const size_t slash = shaderFile.find_last_of("/\\");
-				const std::string path = (slash == std::string::npos ? "" : shaderFile.substr(0, slash + 1)) + name;
+				const std::string folder = slash == std::string::npos ? "" : shaderFile.substr(0, slash + 1);
+				const std::string path = Paths::HasRoot(name) ? name : folder + name;
 
-				std::ifstream included(path, std::ios::binary);
+				std::ifstream included(Paths::Resolve(path), std::ios::binary);
 				if (name.empty() || !included)
 				{
 					VP_CORE_ERROR("Failed to open '{}', included by {}", path, shaderFile);

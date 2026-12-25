@@ -2,6 +2,7 @@
 // Chapter 10: Shader and Renderer — GLSL shader loader, compiler, and uniform setter.
 // Chapter 46: Forward+ Rendering — compute shaders (#shader compute).
 // Chapter 47: Deferred Rendering — #include "file" pastes a shared GLSL file.
+// Chapter 55: Projects and Paths — paths begin with resources/ or assets/, also in #include.
 
 #pragma once
 

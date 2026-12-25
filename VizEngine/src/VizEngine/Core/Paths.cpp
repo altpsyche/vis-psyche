@@ -1,0 +1,163 @@
+#include "Paths.h"
+#include "VizEngine/Log.h"
+
+#include "json.hpp"  // Comes with tinygltf
+
+#include <cstdlib>
+#include <fstream>
+
+#ifdef _WIN32
+	#include <windows.h>
+#endif
+
+namespace fs = std::filesystem;
+using nlohmann::json;
+
+namespace VizEngine
+{
+	fs::path Paths::s_Resources;
+	fs::path Paths::s_Assets;
+	std::string Paths::s_ProjectName;
+	std::string Paths::s_ProgramName;
+
+	// JSON files and our source code are UTF-8. A path made from a std::string is not, on Windows
+	static fs::path FromUtf8(const std::string& text)
+	{
+		return fs::path(std::u8string(text.begin(), text.end()));
+	}
+
+	// The program itself. The working directory says nothing about where it is
+	static fs::path GetProgramFile()
+	{
+#ifdef _WIN32
+		std::wstring name(32767, L'\0');  // The longest path that Windows allows
+		name.resize(GetModuleFileNameW(nullptr, name.data(), static_cast<DWORD>(name.size())));
+		return name;
+#else
+		std::error_code error;
+		return fs::read_symlink("/proc/self/exe", error);
+#endif
+	}
+
+	// Where the system wants the files that programs write for a user
+	static fs::path GetDataFolder()
+	{
+#ifdef _WIN32
+		const wchar_t* appData = _wgetenv(L"APPDATA");
+		return appData ? appData : L"";
+#else
+		const char* data = std::getenv("XDG_DATA_HOME");
+		if (data && fs::path(data).is_absolute())
+			return data;
+		const char* home = std::getenv("HOME");
+		return home && *home ? fs::path(home) / ".local/share" : fs::path();
+#endif
+	}
+
+	// The name of a project becomes the name of a folder
+	static bool IsFolderName(const std::string& name)
+	{
+		if (name.empty() || name.find_first_of("/\\:*?\"<>|") != std::string::npos)
+			return false;
+
+		// Also refuses "." and "..", which are other folders
+		const auto isBad = [](char c) { return c == '.' || c == ' '; };
+		return !isBad(name.front()) && !isBad(name.back());
+	}
+
+	// Empty if the entry is missing or is not a text
+	static std::string ReadText(const json& object, const char* key)
+	{
+		const auto entry = object.find(key);
+		return entry != object.end() && entry->is_string() ? entry->get<std::string>() : "";
+	}
+
+	// Fills the object, or returns what is wrong with the file
+	static std::string ReadObject(const fs::path& file, json& object)
+	{
+		std::error_code ignored;
+		if (!fs::is_regular_file(file, ignored))  // Opening a folder can throw later
+			return "There is no file " + Paths::ToUtf8(file);
+
+		std::ifstream stream(file);
+		object = json::parse(stream, nullptr, false);  // false: no exception, the result is not an object
+		return object.is_object() ? "" : Paths::ToUtf8(file) + " is not a valid JSON object";
+	}
+
+	std::string Paths::Init(fs::path file)
+	{
+		const fs::path program = GetProgramFile();
+		s_ProgramName = ToUtf8(program.stem());
+		if (file.empty())
+			file = program.parent_path() / FromUtf8(s_ProgramName + ".paths.json");
+
+		// The paths file: where is the engine, where is the project?
+		// Relative paths start at the file. An absolute path replaces everything before the slash
+		json paths;
+		std::string error = ReadObject(file, paths);
+		if (!error.empty())
+			return error;
+		s_Resources = file.parent_path() / FromUtf8(ReadText(paths, "engine"));
+		const fs::path projectFile = file.parent_path() / FromUtf8(ReadText(paths, "project"));
+
+		std::error_code ignored;
+		if (!fs::is_directory(s_Resources / "shaders", ignored))
+			return "No shaders of the engine in " + ToUtf8(s_Resources);
+
+		// The project file: its name and its assets
+		json project;
+		error = ReadObject(projectFile, project);
+		if (!error.empty())
+			return error;
+		const std::string name = ReadText(project, "name");
+		if (!IsFolderName(name))
+			return "\"" + name + "\" cannot be the name of a project, see " + ToUtf8(projectFile);
+		s_ProjectName = name;
+		s_Assets = projectFile.parent_path() / FromUtf8(ReadText(project, "assets"));
+
+		return "";
+	}
+
+	bool Paths::HasRoot(const std::string& path)
+	{
+		const fs::path clean = FromUtf8(path).lexically_normal();
+		return !clean.empty() && (*clean.begin() == "resources" || *clean.begin() == "assets");
+	}
+
+	fs::path Paths::Resolve(const std::string& path)
+	{
+		// "assets/../../secret" becomes "../secret", which has no root
+		const fs::path clean = FromUtf8(path).lexically_normal();
+		if (clean.is_absolute())
+			return clean;
+
+		if (!HasRoot(path))
+		{
+			VP_CORE_ERROR("\"{}\" must begin with resources/ or assets/", path);
+			return {};
+		}
+
+		VP_CORE_ASSERT(!s_Resources.empty(), "Paths::Init() must run first");
+		const fs::path& root = *clean.begin() == "resources" ? s_Resources : s_Assets;
+		return (root / clean.lexically_relative(*clean.begin())).lexically_normal();
+	}
+
+	fs::path Paths::GetUserFile(const std::string& ending)
+	{
+		// Without a project there is no name for the folder
+		fs::path folder = GetDataFolder();
+		if (folder.empty() || s_ProjectName.empty())
+			return {};
+
+		std::error_code ignored;
+		folder = folder / "VizPsyche" / FromUtf8(s_ProjectName);
+		fs::create_directories(folder, ignored);
+		return fs::is_directory(folder, ignored) ? folder / FromUtf8(s_ProgramName + ending) : fs::path();
+	}
+
+	std::string Paths::ToUtf8(const fs::path& path)
+	{
+		const std::u8string text = path.u8string();
+		return std::string(text.begin(), text.end());
+	}
+}

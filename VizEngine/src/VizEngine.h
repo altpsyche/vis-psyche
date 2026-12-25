@@ -10,6 +10,7 @@
 #include "VizEngine/Application.h"
 #include "VizEngine/Engine.h"
 #include "VizEngine/Log.h"
+#include "VizEngine/Core/Paths.h"
 
 // Subsystems accessible to applications
 #include "VizEngine/GUI/UIManager.h"

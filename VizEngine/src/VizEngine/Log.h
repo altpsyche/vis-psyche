@@ -1,9 +1,11 @@
 // VizEngine/src/VizEngine/Log.h
 // Chapter 5: Logging System — VP_INFO/VP_WARN/VP_ERROR macros via spdlog, core and client loggers.
 // Chapter 54: Debug and Release Builds — log file, assertions follow VP_DEBUG_BUILD.
+// Chapter 55: Projects and Paths — the log file can be in any folder.
 
 #pragma once
 
+#include<filesystem>
 #include<memory>
 #include<string>
 #include"Core.h"
@@ -24,7 +26,7 @@ namespace VizEngine
 		 * Create the loggers. Call it before anything else.
 		 * @param file Also write to this file (Chapter 54). Without a name there is only the console
 		 */
-		static void Init(const std::string& file = "");
+		static void Init(const std::filesystem::path& file = {});
 
 		static void SetCoreLogLevel(LogLevel level);
 		static void SetClientLogLevel(LogLevel level);

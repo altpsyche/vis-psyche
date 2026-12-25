@@ -1,0 +1,58 @@
+// VizEngine/src/VizEngine/Core/Paths.h
+// Chapter 55: Projects and Paths — finds the files of the engine, the project and the user.
+
+#pragma once
+
+#include <filesystem>
+#include <string>
+#include "VizEngine/Core.h"
+
+namespace VizEngine
+{
+	/**
+	 * Every file belongs to one of three folders, wherever the program was started:
+	 *   resources/...  the shaders and textures of the engine
+	 *   assets/...     the models and textures of the project
+	 *   user folder    what the program writes, such as the log
+	 */
+	class VizEngine_API Paths
+	{
+	public:
+		/**
+		 * Find the folders. Runs before Log::Init(), which needs the user folder, so it cannot log.
+		 * @param file The paths file. Without a name: the one that CMake wrote next to the program
+		 * @return What went wrong, or an empty text
+		 */
+		static std::string Init(std::filesystem::path file = {});
+
+		/**
+		 * The file on the disk for a path such as "assets/Duck.glb". An absolute path stays as it is.
+		 * @return An empty path if the first folder is neither "resources" nor "assets"
+		 */
+		static std::filesystem::path Resolve(const std::string& path);
+
+		/**
+		 * True if the path begins with "resources" or "assets".
+		 */
+		static bool HasRoot(const std::string& path);
+
+		/**
+		 * A file in the user folder, named after the program: ".log" gives "Sandbox.log".
+		 * Creates the folder, not the file. Empty if that is not possible.
+		 */
+		static std::filesystem::path GetUserFile(const std::string& ending);
+
+		static const std::string& GetProjectName() { return s_ProjectName; }
+
+		/**
+		 * Text for the log and for libraries. On Windows, path.string() loses some characters.
+		 */
+		static std::string ToUtf8(const std::filesystem::path& path);
+
+	private:
+		static std::filesystem::path s_Resources;
+		static std::filesystem::path s_Assets;
+		static std::string s_ProjectName;
+		static std::string s_ProgramName;
+	};
+}

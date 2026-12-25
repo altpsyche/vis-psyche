@@ -7,6 +7,7 @@ add_executable(VizEngineTests
     src/main.cpp
     src/TransformTests.cpp
     src/SceneTests.cpp
+    src/PathsTests.cpp
 )
 
 target_link_libraries(VizEngineTests PRIVATE VizEngine)
