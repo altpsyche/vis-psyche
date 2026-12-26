@@ -2,6 +2,7 @@
 // Chapter 52: Core Components — the parts that SceneObject was made of, and the lens of a camera.
 // Chapter 53: Systems Architecture — Hierarchy, and the results of the world transform system.
 // Chapter 56b: Shared Materials — many entities can use one material.
+// Chapter 58b: Environment — the sky, and how the picture is finished.
 // Transform, PointLight and DirectionalLight are components too. They stay in their own files.
 
 #pragma once
@@ -16,6 +17,8 @@
 
 namespace VizEngine
 {
+	class Sky;
+
 	// Display name. The object list of the Sandbox shows the entities that have one
 	struct Name
 	{
@@ -44,6 +47,37 @@ namespace VizEngine
 		float FOV = 45.0f;  // Vertical, in degrees
 		float NearPlane = 0.1f;
 		float FarPlane = 100.0f;
+	};
+
+	// The sky and the light that comes from it (Chapter 58b).
+	// A scene uses one environment at a time: the renderer takes the newest one that is active
+	struct Environment
+	{
+		std::shared_ptr<Sky> SkyPtr;  // nullptr: only the background color, and no light from the sky
+		float IBLIntensity = 0.3f;
+		glm::vec3 GroundColor = glm::vec3(0.15f, 0.15f, 0.2f);  // For surfaces that look down (Chapter 38)
+		float GroundIntensity = 0.5f;
+		glm::vec3 Background = glm::vec3(0.1f, 0.1f, 0.15f);
+	};
+
+	// What happens to the finished picture (Chapters 39 to 41). Only works next to an Environment.
+	// How bright the display is belongs to the user, so gamma is not here (Chapter 58b)
+	struct PostProcessing
+	{
+		float Exposure = 1.0f;
+		int ToneMapping = 3;  // ACES. The names are in ComponentRegistry.cpp
+		float WhitePoint = 4.0f;
+
+		float BloomThreshold = 1.5f;
+		float BloomKnee = 0.5f;
+		float BloomIntensity = 0.04f;  // 0: no bloom
+		int BloomBlurPasses = 5;
+
+		bool ColorGrading = false;
+		float LUTContribution = 1.0f;
+		float Saturation = 1.0f;
+		float Contrast = 1.0f;
+		float Brightness = 0.0f;
 	};
 
 	// Without data: it only matters whether an entity has it.

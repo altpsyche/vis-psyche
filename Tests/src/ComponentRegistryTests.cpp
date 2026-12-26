@@ -127,3 +127,47 @@ TEST_CASE_FIXTURE(ComponentFixture, "The first component with a name stays")
 	CHECK(ComponentRegistry::Find("Gate") == nullptr);
 	CHECK(ComponentRegistry::Find("TestDoor")->Fields.size() == 6);
 }
+
+// Chapter 58b
+
+TEST_CASE_FIXTURE(ComponentFixture, "The look of a scene survives JSON")
+{
+	auto& environment = Registry.emplace<Environment>(Entity);  // Without a sky, which needs OpenGL
+	environment.IBLIntensity = 0.7f;
+	environment.GroundColor = glm::vec3(0.1f, 0.2f, 0.3f);
+	auto& look = Registry.emplace<PostProcessing>(Entity);
+	look.ToneMapping = 1;
+	look.ColorGrading = true;
+	look.Brightness = -0.2f;
+
+	const std::string text = ToJson(Registry, Entity);
+	CHECK(text.find("\"Reinhard Extended\"") != std::string::npos);
+	CHECK(text.find("\"Sky\"") == std::string::npos);
+
+	const entt::entity copy = Registry.create();
+	REQUIRE(FromJson(text, Registry, copy));
+	CHECK(Registry.get<Environment>(copy).SkyPtr == nullptr);
+	CHECK(Registry.get<Environment>(copy).IBLIntensity == 0.7f);
+	CHECK(Registry.get<Environment>(copy).GroundColor == glm::vec3(0.1f, 0.2f, 0.3f));
+	CHECK(Registry.get<PostProcessing>(copy).ToneMapping == 1);
+	CHECK(Registry.get<PostProcessing>(copy).ColorGrading);
+	CHECK(Registry.get<PostProcessing>(copy).Brightness == -0.2f);
+}
+
+TEST_CASE_FIXTURE(ComponentFixture, "A choice is a known name or a number")
+{
+	auto& look = Registry.emplace<PostProcessing>(Entity);
+	REQUIRE(FromJson(R"({ "PostProcessing": { "ToneMapping": "Uncharted 2" } })", Registry, Entity));
+	CHECK(look.ToneMapping == 4);
+	REQUIRE(FromJson(R"({ "PostProcessing": { "ToneMapping": "Sepia" } })", Registry, Entity));
+	CHECK(look.ToneMapping == 4);
+	REQUIRE(FromJson(R"({ "PostProcessing": { "ToneMapping": 2 } })", Registry, Entity));
+	CHECK(look.ToneMapping == 2);
+
+	// Nobody has a name for 9, so the number stays a number
+	look.ToneMapping = 9;
+	const std::string text = ToJson(Registry, Entity);
+	look.ToneMapping = 0;
+	REQUIRE(FromJson(text, Registry, Entity));
+	CHECK(look.ToneMapping == 9);
+}

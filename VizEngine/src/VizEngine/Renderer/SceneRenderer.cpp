@@ -12,6 +12,9 @@
 #include "PostProcessPipeline.h"
 #include "PBRMaterial.h"
 #include "LightManager.h"
+#include "Sky.h"
+#include "Skybox.h"
+#include "VizEngine/OpenGL/CubemapUtils.h"
 #include "VizEngine/OpenGL/Renderer.h"
 #include "VizEngine/OpenGL/Shader.h"
 #include "VizEngine/OpenGL/Texture.h"
@@ -23,12 +26,13 @@
 #include "VizEngine/Core/Light.h"
 #include "VizEngine/Core/Mesh.h"
 #include "VizEngine/Core/Settings.h"
-#include "VizEngine/Renderer/Skybox.h"
 #include "VizEngine/Log.h"
 
 #include "imgui.h"
 #include <glad/glad.h>
 #include <algorithm>
+#include <exception>
+#include <iterator>
 
 namespace VizEngine
 {
@@ -62,6 +66,17 @@ namespace VizEngine
 		// Create GPU timer (Chapter 50)
 		m_Timer = std::make_unique<GPUTimer>();
 
+		// Create the skybox and the table for IBL (Chapter 58b)
+		m_BRDFLut = CubemapUtils::GenerateBRDFLUT(512);
+		try
+		{
+			m_Skybox = std::make_unique<Skybox>();
+		}
+		catch (const std::exception& e)
+		{
+			VP_CORE_ERROR("SceneRenderer: The sky stays invisible: {}", e.what());
+		}
+
 		// Create the default render path
 		m_ActivePath = CreatePath(m_CurrentPathType);
 
@@ -87,6 +102,20 @@ namespace VizEngine
 		m_LightManager->Collect(scene);
 		m_LightManager->Upload();
 		m_LightManager->Bind(0);
+
+		// Without an environment: black, no light from a sky, and the default values (Chapter 58b)
+		Environment environment;
+		environment.Background = glm::vec3(0.0f);
+		PostProcessing look;
+		const auto& registry = scene.GetRegistry();
+		if (const entt::entity entity = FindEnvironment(scene); entity != entt::null)
+		{
+			environment = registry.get<Environment>(entity);
+			if (const auto* found = registry.try_get<PostProcessing>(entity))
+				look = *found;
+		}
+		const Sky* sky = environment.SkyPtr.get();
+		m_IsUsingIBL = m_UseIBL && m_BRDFLut && sky && sky->GetIrradianceMap() && sky->GetPrefilteredMap();
 
 		// =====================================================================
 		// 1. Shadow Pass (shared across all render paths)
@@ -139,15 +168,32 @@ namespace VizEngine
 			compareSide.Region = &right;
 
 			// Side B first: the sides share their framebuffers, and debug views should show side A
-			RenderSide(compareSide, scene, camera, renderer, shadowData);
+			RenderSide(compareSide, scene, camera, renderer, shadowData, environment, look);
 			m_CompareTimer->EndFrame();
 		}
 
-		RenderSide(side, scene, camera, renderer, shadowData);
+		RenderSide(side, scene, camera, renderer, shadowData, environment, look);
 		m_Timer->EndFrame();
 	}
 
-	void SceneRenderer::RenderSide(const Side& side, Scene& scene, Camera& camera, Renderer& renderer, const ShadowData& shadowData)
+	entt::entity SceneRenderer::FindEnvironment(const Scene& scene)
+	{
+		// EnTT visits the newest first, so a copy replaces its original
+		const auto environments = scene.GetRegistry().view<const Environment>(entt::exclude<Inactive>);
+		const auto count = static_cast<size_t>(std::distance(environments.begin(), environments.end()));
+		const entt::entity entity = count > 0 ? *environments.begin() : entt::null;
+
+		if (count > 1 && count != m_EnvironmentCount)
+		{
+			const auto* name = scene.GetRegistry().try_get<Name>(entity);
+			VP_CORE_WARN("{} environments are active, the picture uses only \"{}\"", count, name ? name->Value : "");
+		}
+		m_EnvironmentCount = count;
+		return entity;
+	}
+
+	void SceneRenderer::RenderSide(const Side& side, Scene& scene, Camera& camera, Renderer& renderer, const ShadowData& shadowData,
+		const Environment& environment, const PostProcessing& look)
 	{
 		const bool drawInstanced = m_InstancedShader != nullptr;
 
@@ -159,8 +205,7 @@ namespace VizEngine
 		// A path with a G-buffer writes its own depth and normals (Chapter 47)
 		// SSAO and SSR need depth and normals from one of the two (Chapters 48, 49)
 		const bool useSSAO = side.EnableSSAO && m_SSAO && m_SSAO->IsValid();
-		const bool useIBL = m_UseIBL && m_IrradianceMap && m_PrefilteredMap && m_BRDFLut;
-		const bool useSSR = side.EnableSSR && useIBL && side.SSR && side.SSR->IsValid();
+		const bool useSSR = side.EnableSSR && m_IsUsingIBL && side.SSR && side.SSR->IsValid();
 		const bool wantsPrepass = pathReady && (side.Path->NeedsDepthPrepass()
 			|| ((m_EnableDepthPrepass || useSSAO || useSSR) && !side.Path->ProvidesGBufferDepth()));
 		if (wantsPrepass
@@ -187,18 +232,22 @@ namespace VizEngine
 			passData.Material = m_PBRMaterial;
 			passData.InstancedShader = m_InstancedShader;
 			passData.Quad = m_FullscreenQuad;
-			passData.IrradianceMap = m_IrradianceMap;
-			passData.PrefilteredMap = m_PrefilteredMap;
+			if (environment.SkyPtr)  // Chapter 58b
+			{
+				passData.IrradianceMap = environment.SkyPtr->GetIrradianceMap();
+				passData.PrefilteredMap = environment.SkyPtr->GetPrefilteredMap();
+			}
 			passData.BRDFLut = m_BRDFLut;
-			passData.UseIBL = useIBL;
-			passData.IBLIntensity = m_IBLIntensity;
+			passData.UseIBL = m_IsUsingIBL;
+			passData.IBLIntensity = environment.IBLIntensity;
 			passData.Lights = m_LightManager.get();
 			passData.SSAO = useSSAO ? m_SSAO.get() : nullptr;
 			passData.SSR = useSSR ? side.SSR : nullptr;
 			passData.Timer = side.Timer;
-			passData.LowerHemisphereColor = m_LowerHemisphereColor;
-			passData.LowerHemisphereIntensity = m_LowerHemisphereIntensity;
-			std::copy(std::begin(m_ClearColor), std::end(m_ClearColor), std::begin(passData.ClearColor));
+			passData.LowerHemisphereColor = environment.GroundColor;
+			passData.LowerHemisphereIntensity = environment.GroundIntensity;
+			for (int i = 0; i < 3; i++)
+				passData.ClearColor[i] = environment.Background[i];
 
 			side.Path->Execute(passData);
 		}
@@ -210,10 +259,10 @@ namespace VizEngine
 		// =====================================================================
 		// 4. Skybox (after opaque so hidden sky is skipped, before transparent so glass blends over it)
 		// =====================================================================
-		if (m_ShowSkybox && m_Skybox)
+		if (m_ShowSkybox && m_Skybox && environment.SkyPtr)
 		{
 			GPUTimer::Scope scope(side.Timer, "Sky");
-			m_Skybox->Render(camera);
+			m_Skybox->Render(camera, *environment.SkyPtr->GetCubemap());
 		}
 
 		// Keep this picture for the reflections of the next frame (Chapter 49). Glass and outlines are not
@@ -253,7 +302,7 @@ namespace VizEngine
 		// =====================================================================
 		if (m_PostProcess && m_PostProcess->IsValid() && m_HDRColorTexture)
 		{
-			m_PostProcess->Process(m_HDRColorTexture, renderer, m_Width, m_Height, side.Region, side.Timer);
+			m_PostProcess->Process(m_HDRColorTexture, look, renderer, m_Width, m_Height, side.Region, side.Timer);
 		}
 
 		// Re-enable depth test (post-processing disables it)
@@ -435,20 +484,6 @@ namespace VizEngine
 		};
 		show("Side A", m_ActivePath.get());
 		show("Side B", m_ComparePath.get());
-	}
-
-	void SceneRenderer::SetIBLMaps(std::shared_ptr<Texture> irradiance,
-	                               std::shared_ptr<Texture> prefiltered,
-	                               std::shared_ptr<Texture> brdfLut)
-	{
-		m_IrradianceMap = irradiance;
-		m_PrefilteredMap = prefiltered;
-		m_BRDFLut = brdfLut;
-	}
-
-	void SceneRenderer::SetClearColor(const float color[4])
-	{
-		std::copy(color, color + 4, m_ClearColor);
 	}
 
 	void SceneRenderer::CreateHDRFramebuffer(int width, int height)

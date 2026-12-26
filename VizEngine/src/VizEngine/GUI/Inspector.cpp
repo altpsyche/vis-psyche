@@ -21,6 +21,15 @@ namespace VizEngine
 
 		void operator()(int* value) const
 		{
+			// A list, if the numbers have names (Chapter 58b)
+			if (!Field.Choices.empty())
+			{
+				std::vector<const char*> names;
+				for (const std::string& choice : Field.Choices)
+					names.push_back(choice.c_str());
+				UI.Combo(Field.Name.c_str(), value, names.data(), static_cast<int>(names.size()));
+				return;
+			}
 			UI.DragInt(Field.Name.c_str(), value, static_cast<int>(Field.Range.Min), static_cast<int>(Field.Range.Max));
 		}
 
@@ -29,6 +38,12 @@ namespace VizEngine
 
 		void operator()(glm::vec3* value) const
 		{
+			if (Field.Color)
+			{
+				UI.ColorEdit3(Field.Name.c_str(), &value->x);
+				return;
+			}
+
 			const FieldRange& range = Field.Range;
 			glm::vec3 numbers = Field.Degrees ? glm::degrees(*value) : *value;
 			// Write only after a change: degrees and back is not always the same number
@@ -49,6 +64,13 @@ namespace VizEngine
 			std::string id = Assets::FindID(*value);
 			if (UI.InputID(Field.Name.c_str(), id))
 				*value = Assets::GetMaterial(id);
+		}
+
+		void operator()(std::shared_ptr<Sky>* value) const
+		{
+			std::string id = Assets::FindID(*value);
+			if (UI.InputID(Field.Name.c_str(), id))
+				*value = Assets::GetSky(id);  // No sky for an empty text (Chapter 58b)
 		}
 	};
 

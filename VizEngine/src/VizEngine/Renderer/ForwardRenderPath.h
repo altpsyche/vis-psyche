@@ -6,6 +6,7 @@
 // Chapter 49: The same for SSR.
 // Chapter 52: Draws a Transform and a MeshRenderer instead of a SceneObject.
 // Chapter 53: Draws with the matrix of a WorldTransform.
+// Chapter 58b: Lets go of the maps of an old sky.
 
 #pragma once
 

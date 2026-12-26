@@ -4,6 +4,7 @@
 // Chapter 38: IBL bindings (u_IrradianceMap, u_PrefilteredMap, u_BRDF_LUT, u_UseIBL) introduced here.
 // Chapter 42b: glTF Material Maps — metallic-roughness, occlusion and emissive maps and the emissive factor added.
 // Chapter 42c: Alpha and Double-Sided Surfaces — alpha cutoff added.
+// Chapter 58b: Environment — the IBL maps can be null.
 
 #pragma once
 
@@ -77,6 +78,7 @@ namespace VizEngine
         // IBL (Environment) Maps
         // =====================================================================
 
+        // nullptr lets go of the old map (Chapter 58b)
         void SetIrradianceMap(std::shared_ptr<Texture> irradianceMap);
         void SetPrefilteredMap(std::shared_ptr<Texture> prefilteredMap);
         void SetBRDFLUT(std::shared_ptr<Texture> brdfLut);

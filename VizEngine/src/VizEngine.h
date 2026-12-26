@@ -22,6 +22,7 @@
 #include "VizEngine/OpenGL/Framebuffer.h"
 #include "VizEngine/OpenGL/FullscreenQuad.h"
 #include "VizEngine/OpenGL/CubemapUtils.h"
+#include "VizEngine/Renderer/Sky.h"
 #include "VizEngine/Renderer/Skybox.h"
 #include "VizEngine/Renderer/Bloom.h"
 

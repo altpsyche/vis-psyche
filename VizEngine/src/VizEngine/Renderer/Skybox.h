@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Renderer/Skybox.h
 // Chapter 31: Skybox Rendering — cubemap skybox that follows camera rotation (no translation).
+// Chapter 58b: Render gets the cubemap, so one skybox can draw any sky.
 
 #pragma once
 
@@ -21,22 +22,18 @@ namespace VizEngine
 	class VizEngine_API Skybox
 	{
 	public:
-		/**
-		 * Create skybox from cubemap texture.
-		 * @param cubemap Cubemap texture (must be GL_TEXTURE_CUBE_MAP)
-		 */
-		Skybox(std::shared_ptr<Texture> cubemap);
+		Skybox();
 		~Skybox() = default;
 
 		/**
 		 * Render the skybox.
 		 * Call this after rendering the scene (with depth write disabled if needed).
 		 * @param camera Camera for view/projection matrices
+		 * @param cubemap Cubemap texture (must be GL_TEXTURE_CUBE_MAP)
 		 */
-		void Render(const Camera& camera);
+		void Render(const Camera& camera, const Texture& cubemap);
 
 	private:
-		std::shared_ptr<Texture> m_Cubemap;
 		std::unique_ptr<VertexArray> m_VAO;
 		std::unique_ptr<VertexBuffer> m_VBO;
 		std::shared_ptr<Shader> m_Shader;

@@ -2,6 +2,7 @@
 
 #include "PostProcessPipeline.h"
 #include "Bloom.h"
+#include "VizEngine/Core/Components.h"
 #include "VizEngine/OpenGL/Shader.h"
 #include "VizEngine/OpenGL/Texture.h"
 #include "VizEngine/OpenGL/Texture3D.h"
@@ -59,6 +60,7 @@ namespace VizEngine
 	}
 
 	void PostProcessPipeline::Process(std::shared_ptr<Texture> hdrColorTexture,
+	                                  const PostProcessing& look,
 	                                  Renderer& renderer,
 	                                  int windowWidth, int windowHeight,
 	                                  const ScreenRegion* region, GPUTimer* timer)
@@ -67,11 +69,12 @@ namespace VizEngine
 
 		// Pass 1: Bloom processing
 		std::shared_ptr<Texture> bloomTexture = nullptr;
-		if (m_EnableBloom && m_Bloom && m_Bloom->IsValid())
+		if (m_EnableBloom && look.BloomIntensity > 0.0f && m_Bloom && m_Bloom->IsValid())
 		{
-			m_Bloom->SetThreshold(m_BloomThreshold);
-			m_Bloom->SetKnee(m_BloomKnee);
-			m_Bloom->SetBlurPasses(m_BloomBlurPasses);
+			m_Bloom->SetThreshold(look.BloomThreshold);
+			m_Bloom->SetKnee(look.BloomKnee);
+			// A file can contain any number, and each pass costs time (Chapter 58b)
+			m_Bloom->SetBlurPasses(std::clamp(look.BloomBlurPasses, 1, 10));
 
 			GPUTimer::Scope scope(timer, "Bloom");  // Chapter 50
 			bloomTexture = m_Bloom->Process(hdrColorTexture);
@@ -96,15 +99,15 @@ namespace VizEngine
 		m_ToneMappingShader->SetInt("u_HDRBuffer", TextureSlots::HDRBuffer);
 
 		// Tone mapping parameters
-		m_ToneMappingShader->SetInt("u_ToneMappingMode", m_ToneMappingMode);
-		m_ToneMappingShader->SetFloat("u_Exposure", m_Exposure);
+		m_ToneMappingShader->SetInt("u_ToneMappingMode", look.ToneMapping);
+		m_ToneMappingShader->SetFloat("u_Exposure", look.Exposure);
 		m_ToneMappingShader->SetFloat("u_Gamma", m_Gamma);
-		m_ToneMappingShader->SetFloat("u_WhitePoint", m_WhitePoint);
+		m_ToneMappingShader->SetFloat("u_WhitePoint", look.WhitePoint);
 
 		// Bloom (only enable when the texture is actually available)
-		bool enableBloom = m_EnableBloom && bloomTexture;
+		bool enableBloom = bloomTexture != nullptr;
 		m_ToneMappingShader->SetBool("u_EnableBloom", enableBloom);
-		m_ToneMappingShader->SetFloat("u_BloomIntensity", m_BloomIntensity);
+		m_ToneMappingShader->SetFloat("u_BloomIntensity", look.BloomIntensity);
 		if (enableBloom)
 		{
 			bloomTexture->Bind(TextureSlots::BloomTexture);
@@ -112,12 +115,12 @@ namespace VizEngine
 		}
 
 		// Color grading (only enable when the LUT is actually available)
-		bool enableColorGrading = m_EnableColorGrading && m_ColorGradingLUT;
+		bool enableColorGrading = look.ColorGrading && m_ColorGradingLUT;
 		m_ToneMappingShader->SetBool("u_EnableColorGrading", enableColorGrading);
-		m_ToneMappingShader->SetFloat("u_LUTContribution", m_LUTContribution);
-		m_ToneMappingShader->SetFloat("u_Saturation", m_Saturation);
-		m_ToneMappingShader->SetFloat("u_Contrast", m_Contrast);
-		m_ToneMappingShader->SetFloat("u_Brightness", m_Brightness);
+		m_ToneMappingShader->SetFloat("u_LUTContribution", look.LUTContribution);
+		m_ToneMappingShader->SetFloat("u_Saturation", look.Saturation);
+		m_ToneMappingShader->SetFloat("u_Contrast", look.Contrast);
+		m_ToneMappingShader->SetFloat("u_Brightness", look.Brightness);
 
 		if (enableColorGrading)
 		{
@@ -150,13 +153,7 @@ namespace VizEngine
 			auto oldBloom = std::move(m_Bloom);
 			m_Bloom = std::make_unique<Bloom>(std::max(width / 2, 1), std::max(height / 2, 1));
 
-			if (m_Bloom && m_Bloom->IsValid())
-			{
-				m_Bloom->SetThreshold(m_BloomThreshold);
-				m_Bloom->SetKnee(m_BloomKnee);
-				m_Bloom->SetBlurPasses(m_BloomBlurPasses);
-			}
-			else
+			if (!m_Bloom->IsValid())
 			{
 				VP_CORE_ERROR("PostProcessPipeline: Failed to recreate Bloom on resize, restoring old");
 				m_Bloom = std::move(oldBloom);

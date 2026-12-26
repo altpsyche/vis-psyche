@@ -41,6 +41,7 @@ set(VIZENGINE_SOURCES
     src/VizEngine/OpenGL/GPUTimer.cpp
 
     # Renderer
+    src/VizEngine/Renderer/Sky.cpp
     src/VizEngine/Renderer/Skybox.cpp
     src/VizEngine/Renderer/Bloom.cpp
     src/VizEngine/Renderer/RenderMaterial.cpp
@@ -115,6 +116,7 @@ set(VIZENGINE_HEADERS
     src/VizEngine/OpenGL/GPUTimer.h
     
     # Renderer headers
+    src/VizEngine/Renderer/Sky.h
     src/VizEngine/Renderer/Skybox.h
     src/VizEngine/Renderer/Bloom.h
     src/VizEngine/Renderer/MaterialParameter.h

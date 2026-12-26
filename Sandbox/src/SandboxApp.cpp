@@ -14,7 +14,6 @@
 #include <VizEngine/Renderer/RenderPath.h>
 
 #include <cctype>
-#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -184,72 +183,9 @@ public:
 		m_InstancedShader = std::make_shared<VizEngine::Shader>("resources/shaders/instanced.shader");
 
 		// =========================================================================
-		// Create Skybox from HDRI
-		// =========================================================================
-		VP_INFO("Loading environment HDRI...");
-
-		// Load HDR equirectangular map
-		auto environmentHDRI = VizEngine::Texture::LoadHDR(
-			"resources/textures/environments/qwantani_dusk_2_puresky_2k.hdr"
-		);
-
-		// Convert to cubemap (one-time operation)
-		int cubemapResolution = 512;  // 512x512 per face
-		m_SkyboxCubemap = VizEngine::CubemapUtils::EquirectangularToCubemap(
-			environmentHDRI,
-			cubemapResolution
-		);
-
-		// Release the original HDRI (12.6 MB of GPU memory for a 2K image)
-		// The cubemap now contains all the data we need
-		environmentHDRI.reset();
-
-		if (!m_SkyboxCubemap)
-		{
-			VP_ERROR("Failed to create skybox cubemap - disabling skybox/IBL");
-			m_ShowSkybox = false;
-			m_UseIBL = false;
-		}
-		else
-		{
-			m_Skybox = std::make_unique<VizEngine::Skybox>(m_SkyboxCubemap);
-			VP_INFO("Skybox ready!");
-		}
-
-		// =========================================================================
-		// Generate IBL Maps (one-time cost at startup)
-		// =========================================================================
-		if (m_UseIBL)
-		{
-			auto iblStart = std::chrono::high_resolution_clock::now();
-
-			m_IrradianceMap = VizEngine::CubemapUtils::GenerateIrradianceMap(m_SkyboxCubemap, 32);
-			m_PrefilteredMap = VizEngine::CubemapUtils::GeneratePrefilteredMap(m_SkyboxCubemap, 512);
-			m_BRDFLut = VizEngine::CubemapUtils::GenerateBRDFLUT(512);
-
-			auto iblEnd = std::chrono::high_resolution_clock::now();
-			auto iblDuration = std::chrono::duration_cast<std::chrono::milliseconds>(iblEnd - iblStart);
-
-			if (m_IrradianceMap && m_PrefilteredMap && m_BRDFLut)
-			{
-				VP_INFO("IBL maps generated in {}ms", iblDuration.count());
-			}
-			else
-			{
-				VP_ERROR("Failed to generate IBL maps - IBL disabled");
-				m_UseIBL = false;
-			}
-		}
-
-		// =========================================================================
 		// Material System Setup (Chapter 42)
 		// =========================================================================
 		m_PBRMaterial = std::make_shared<VizEngine::PBRMaterial>(m_DefaultLitShader, "Scene PBR Material");
-
-		// Textures that are the same for every object
-		m_PBRMaterial->SetIrradianceMap(m_IrradianceMap);
-		m_PBRMaterial->SetPrefilteredMap(m_PrefilteredMap);
-		m_PBRMaterial->SetBRDFLUT(m_BRDFLut);
 
 		// =========================================================================
 		// Create Scene Renderer (Chapter 43)
@@ -258,12 +194,6 @@ public:
 
 		// Wire up external resources
 		m_SceneRenderer->SetPBRMaterial(m_PBRMaterial);
-		m_SceneRenderer->SetIBLMaps(m_IrradianceMap, m_PrefilteredMap, m_BRDFLut);
-		m_SceneRenderer->SetUseIBL(m_UseIBL);
-		m_SceneRenderer->SetIBLIntensity(m_IBLIntensity);
-		m_SceneRenderer->SetSkybox(m_Skybox.get());
-		m_SceneRenderer->SetShowSkybox(m_ShowSkybox);
-		m_SceneRenderer->SetClearColor(m_ClearColor);
 
 		// Outline settings
 		auto outlineShader = std::make_shared<VizEngine::Shader>("resources/shaders/outline.shader");
@@ -297,6 +227,11 @@ public:
 		// Chapter 52: An object that is also a light
 		// =========================================================================
 		CreateLamp();
+
+		// =========================================================================
+		// Chapter 58b: The sky and the look of the scene
+		// =========================================================================
+		CreateEnvironments();
 	}
 
 	void OnUpdate(float deltaTime) override
@@ -329,11 +264,7 @@ public:
 		if (m_SceneRenderer)
 		{
 			m_SceneRenderer->SetUseIBL(m_UseIBL);
-			m_SceneRenderer->SetIBLIntensity(m_IBLIntensity);
 			m_SceneRenderer->SetShowSkybox(m_ShowSkybox);
-			m_SceneRenderer->SetClearColor(m_ClearColor);
-			m_SceneRenderer->SetLowerHemisphereColor(m_LowerHemisphereColor);
-			m_SceneRenderer->SetLowerHemisphereIntensity(m_LowerHemisphereIntensity);
 			m_SceneRenderer->SetEnableOutlines(m_EnableOutlines);
 			m_SceneRenderer->SetOutlineColor(m_OutlineColor);
 			m_SceneRenderer->SetOutlineScale(m_OutlineScale);
@@ -477,7 +408,7 @@ public:
 			show("World normals", m_SceneRenderer->GetDepthPrepass()->GetNormalTexture());
 		if (m_SceneRenderer->GetEnableSSAO())
 			show("SSAO (red: open, black: occluded)", m_SceneRenderer->GetSSAO()->GetTexture());
-		if (m_SceneRenderer->GetEnableSSR() && m_UseIBL)
+		if (m_SceneRenderer->GetEnableSSR() && m_SceneRenderer->IsUsingIBL())
 			show("SSR (what a mirror would show)", m_SceneRenderer->GetSSR()->GetTexture());
 
 		// Tiles, heatmap and G-buffer
@@ -719,10 +650,6 @@ public:
 	{
 		auto& registry = m_Scene.GetRegistry();
 
-		uiManager.Text("Background");
-		uiManager.ColorEdit4("Clear Color", m_ClearColor);
-		uiManager.Separator();
-
 		uiManager.Text("Animation");
 		uiManager.SliderFloat("Animation Speed", &m_AnimationSpeed, 0.0f, 5.0f);
 		uiManager.Separator();
@@ -767,136 +694,40 @@ public:
 		}
 	}
 
+	// Switches for experiments. The values are in the entity "Environment" (Chapter 58b)
 	void DrawSkybox(VizEngine::UIManager& uiManager)
 	{
 		uiManager.Checkbox("Show Skybox", &m_ShowSkybox);
-
-		if (m_SkyboxCubemap)
-		{
-			uiManager.Text("Cubemap: %dx%d per face", m_SkyboxCubemap->GetWidth(), m_SkyboxCubemap->GetHeight());
-		}
-		else
-		{
-			uiManager.Text("Cubemap: Not loaded");
-		}
 	}
 
 	void DrawIBL(VizEngine::UIManager& uiManager)
 	{
 		uiManager.Checkbox("Use IBL", &m_UseIBL);
-		uiManager.SliderFloat("IBL Intensity", &m_IBLIntensity, 0.0f, 2.0f);
-
-		if (m_IrradianceMap && m_PrefilteredMap && m_BRDFLut)
-		{
-			uiManager.Text("Irradiance: 32x32 cubemap");
-			uiManager.Text("Prefiltered: 512x512 cubemap (5 mips)");
-			uiManager.Text("BRDF LUT: 512x512 RG texture");
-		}
-		else
-		{
-			uiManager.Text("IBL maps not generated!");
-		}
-
-		uiManager.Separator();
-		uiManager.Text("Lower Hemisphere");
-		uiManager.ColorEdit3("Ground Color", &m_LowerHemisphereColor.x);
-		uiManager.SliderFloat("Ground Intensity", &m_LowerHemisphereIntensity, 0.0f, 1.0f);
+		if (m_UseIBL && !m_SceneRenderer->IsUsingIBL())
+			uiManager.Text("Off: the scene has no sky");
 	}
 
 	void DrawToneMapping(VizEngine::UIManager& uiManager)
 	{
 		auto* postProcess = m_SceneRenderer->GetPostProcess();
-		if (postProcess)
+		float gamma = postProcess->GetGamma();
+		if (uiManager.SliderFloat("Gamma", &gamma, 1.8f, 2.6f))
+			postProcess->SetGamma(gamma);
+
+		if (auto hdrFB = m_SceneRenderer->GetHDRFramebuffer())
 		{
-			int toneMode = postProcess->GetToneMappingMode();
-			float exposure = postProcess->GetExposure();
-			float gamma = postProcess->GetGamma();
-			float whitePoint = postProcess->GetWhitePoint();
-
-			const char* toneMappingModes[] = {
-				"Reinhard", "Reinhard Extended", "Exposure", "ACES Filmic", "Uncharted 2"
-			};
-			if (uiManager.Combo("Tone Mapping", &toneMode, toneMappingModes, 5))
-				postProcess->SetToneMappingMode(toneMode);
-
-			if (toneMode != 0)
-			{
-				if (uiManager.SliderFloat("Exposure", &exposure, 0.1f, 5.0f))
-					postProcess->SetExposure(exposure);
-				uiManager.Text("(%.2f f-stops)", std::log2(exposure));
-			}
-
-			if (toneMode == 1)
-			{
-				if (uiManager.SliderFloat("White Point", &whitePoint, 1.0f, 20.0f))
-					postProcess->SetWhitePoint(whitePoint);
-			}
-
-			if (uiManager.SliderFloat("Gamma", &gamma, 1.8f, 2.6f))
-				postProcess->SetGamma(gamma);
-		}
-
-		uiManager.Separator();
-
-		if (m_SceneRenderer)
-		{
-			auto hdrFB = m_SceneRenderer->GetHDRFramebuffer();
-			if (hdrFB)
-			{
-				uiManager.Text("HDR Buffer: %dx%d RGB16F", hdrFB->GetWidth(), hdrFB->GetHeight());
-				uiManager.Text("Memory: ~%.2f MB",
-					(hdrFB->GetWidth() * hdrFB->GetHeight() * 6) / (1024.0f * 1024.0f));
-			}
+			uiManager.Text("HDR Buffer: %dx%d RGB16F", hdrFB->GetWidth(), hdrFB->GetHeight());
+			uiManager.Text("Memory: ~%.2f MB",
+				(hdrFB->GetWidth() * hdrFB->GetHeight() * 6) / (1024.0f * 1024.0f));
 		}
 	}
 
 	void DrawPostProcessing(VizEngine::UIManager& uiManager)
 	{
 		auto* postProcess = m_SceneRenderer->GetPostProcess();
-		if (postProcess)
-		{
-			if (uiManager.CollapsingHeader("Bloom"))
-			{
-				bool enableBloom = postProcess->GetEnableBloom();
-				float threshold = postProcess->GetBloomThreshold();
-				float knee = postProcess->GetBloomKnee();
-				float intensity = postProcess->GetBloomIntensity();
-				int blurPasses = postProcess->GetBloomBlurPasses();
-
-				if (uiManager.Checkbox("Enable Bloom", &enableBloom))
-					postProcess->SetEnableBloom(enableBloom);
-				if (uiManager.SliderFloat("Threshold", &threshold, 0.0f, 5.0f))
-					postProcess->SetBloomThreshold(threshold);
-				if (uiManager.SliderFloat("Knee", &knee, 0.0f, 1.0f))
-					postProcess->SetBloomKnee(knee);
-				if (uiManager.SliderFloat("Intensity", &intensity, 0.0f, 0.2f))
-					postProcess->SetBloomIntensity(intensity);
-				if (uiManager.SliderInt("Blur Passes", &blurPasses, 1, 10))
-					postProcess->SetBloomBlurPasses(blurPasses);
-			}
-
-			if (uiManager.CollapsingHeader("Color Grading"))
-			{
-				bool enableCG = postProcess->GetEnableColorGrading();
-				float lutContrib = postProcess->GetLUTContribution();
-				float saturation = postProcess->GetSaturation();
-				float contrast = postProcess->GetContrast();
-				float brightness = postProcess->GetBrightness();
-
-				if (uiManager.Checkbox("Enable Color Grading", &enableCG))
-					postProcess->SetEnableColorGrading(enableCG);
-				if (uiManager.SliderFloat("LUT Contribution", &lutContrib, 0.0f, 1.0f))
-					postProcess->SetLUTContribution(lutContrib);
-				uiManager.Separator();
-				uiManager.Text("Parametric Controls");
-				if (uiManager.SliderFloat("Saturation", &saturation, 0.0f, 2.0f))
-					postProcess->SetSaturation(saturation);
-				if (uiManager.SliderFloat("Contrast", &contrast, 0.5f, 2.0f))
-					postProcess->SetContrast(contrast);
-				if (uiManager.SliderFloat("Brightness", &brightness, -0.5f, 0.5f))
-					postProcess->SetBrightness(brightness);
-			}
-		}
+		bool enableBloom = postProcess->GetEnableBloom();
+		if (uiManager.Checkbox("Enable Bloom", &enableBloom))
+			postProcess->SetEnableBloom(enableBloom);
 	}
 
 	void DrawDepthPrepass(VizEngine::UIManager& uiManager)
@@ -910,7 +741,7 @@ public:
 			uiManager.Text("Always on: Forward+ needs it");
 		else if (path == VizEngine::RenderPathType::Deferred)
 			uiManager.Text("Not used: Deferred has a G-buffer");
-		else if (m_SceneRenderer->GetEnableSSAO() || (m_SceneRenderer->GetEnableSSR() && m_UseIBL))
+		else if (m_SceneRenderer->GetEnableSSAO() || (m_SceneRenderer->GetEnableSSR() && m_SceneRenderer->IsUsingIBL()))
 			uiManager.Text("On: SSAO or SSR needs it");
 	}
 
@@ -947,7 +778,7 @@ public:
 		bool enableSSR = m_SceneRenderer->GetEnableSSR();
 		if (uiManager.Checkbox("Enable SSR", &enableSSR))
 			m_SceneRenderer->SetEnableSSR(enableSSR);
-		if (!m_UseIBL)
+		if (!m_SceneRenderer->IsUsingIBL())
 			uiManager.Text("Off: SSR replaces a part of the IBL");
 
 		int steps = ssr->GetStepCount();
@@ -1419,6 +1250,31 @@ private:
 		m_Scene.SetParent(lamp, pivot, false);
 	}
 
+	// Chapter 58b: one sky, two looks. Switch them with the checkbox Active
+	void CreateEnvironments()
+	{
+		auto& registry = m_Scene.GetRegistry();
+		const auto sky = VizEngine::Assets::GetSky("resources/textures/environments/qwantani_dusk_2_puresky_2k.hdr");
+
+		const entt::entity dusk = m_Scene.Create("Environment");
+		registry.emplace<VizEngine::Environment>(dusk).SkyPtr = sky;
+		registry.emplace<VizEngine::PostProcessing>(dusk);
+
+		// Weaker colors and shadows, and a darker picture
+		const entt::entity overcast = m_Scene.Create("Overcast Environment");
+		auto& environment = registry.emplace<VizEngine::Environment>(overcast);
+		environment.SkyPtr = sky;
+		environment.IBLIntensity = 0.6f;
+		environment.GroundColor = glm::vec3(0.15f);
+		auto& look = registry.emplace<VizEngine::PostProcessing>(overcast);
+		look.Exposure = 0.6f;
+		look.ColorGrading = true;
+		look.LUTContribution = 0.0f;  // The color table of the Sandbox is a warm one
+		look.Saturation = 0.3f;
+		look.Contrast = 0.9f;
+		m_Scene.SetEnabled(overcast, false);  // Only one at a time
+	}
+
 	// Create a grid of instanced cubes
 	void SetupInstancingDemo()
 	{
@@ -1499,21 +1355,9 @@ private:
 	// Shadow map, normals, occlusion and other textures (Chapter 50)
 	bool m_ShowDebugViews = false;
 
-	// Skybox
-	std::shared_ptr<VizEngine::Texture> m_SkyboxCubemap;
-	std::unique_ptr<VizEngine::Skybox> m_Skybox;
+	// Switches for experiments. What the sky looks like is in the scene (Chapter 58b)
 	bool m_ShowSkybox = true;
-
-	// IBL maps (Chapter 38)
-	std::shared_ptr<VizEngine::Texture> m_IrradianceMap;
-	std::shared_ptr<VizEngine::Texture> m_PrefilteredMap;
-	std::shared_ptr<VizEngine::Texture> m_BRDFLut;
 	bool m_UseIBL = true;
-	float m_IBLIntensity = 0.3f;  // Balance between direct and ambient lighting
-
-	// Lower hemisphere fallback
-	glm::vec3 m_LowerHemisphereColor = glm::vec3(0.15f, 0.15f, 0.2f);  // Slightly blue-ish ground
-	float m_LowerHemisphereIntensity = 0.5f;
 
 	// Material System (Chapter 42)
 	std::shared_ptr<VizEngine::PBRMaterial> m_PBRMaterial;
@@ -1531,7 +1375,6 @@ private:
 	std::shared_ptr<VizEngine::Shader> m_InstancedShader;
 
 	// Runtime state
-	float m_ClearColor[4] = { 0.1f, 0.1f, 0.15f, 1.0f };
 	float m_AnimationSpeed = 1.0f;  // Factor for the time of all systems
 	entt::entity m_SelectedObject = entt::null;
 	int m_NextObjectID = 1;  // Numbers new objects, so every name in the list stays unique

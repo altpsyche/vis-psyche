@@ -13,13 +13,8 @@
 
 namespace VizEngine
 {
-	Skybox::Skybox(std::shared_ptr<Texture> cubemap)
-		: m_Cubemap(cubemap)
+	Skybox::Skybox()
 	{
-		// Mistakes of the caller, not problems with a file (Chapter 54)
-		VP_CORE_ASSERT(m_Cubemap, "The skybox needs a texture");
-		VP_CORE_ASSERT(m_Cubemap->IsCubemap(), "The texture of the skybox is not a cubemap");
-
 		// Load skybox shader
 		m_Shader = std::make_shared<Shader>("resources/shaders/skybox.shader");
 
@@ -89,8 +84,11 @@ namespace VizEngine
 		m_VAO->LinkVertexBuffer(*m_VBO, layout);
 	}
 
-	void Skybox::Render(const Camera& camera)
+	void Skybox::Render(const Camera& camera, const Texture& cubemap)
 	{
+		// A mistake of the caller, not a problem with a file (Chapter 54)
+		VP_CORE_ASSERT(cubemap.IsCubemap(), "The texture of the skybox is not a cubemap");
+
 		// Disable depth writing (skybox should not block other objects)
 		glDepthFunc(GL_LEQUAL);  // Allow depth = 1.0 to pass
 		glDepthMask(GL_FALSE);
@@ -102,7 +100,7 @@ namespace VizEngine
 		m_Shader->SetMatrix4fv("u_Projection", camera.GetProjectionMatrix());
 
 		// Bind cubemap
-		m_Cubemap->Bind(0);
+		cubemap.Bind(0);
 		m_Shader->SetInt("u_Skybox", 0);
 
 		// Render cube

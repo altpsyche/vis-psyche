@@ -95,12 +95,10 @@ namespace VizEngine
 
 		const bool iblValid = data.UseIBL && data.IrradianceMap && data.PrefilteredMap && data.BRDFLut;
 		material.SetUseIBL(iblValid);
-		if (iblValid)
-		{
-			material.SetIrradianceMap(data.IrradianceMap);
-			material.SetPrefilteredMap(data.PrefilteredMap);
-			material.SetBRDFLUT(data.BRDFLut);
-		}
+		// Also without IBL: the material would keep the maps of the last sky in memory (Chapter 58b)
+		material.SetIrradianceMap(data.IrradianceMap);
+		material.SetPrefilteredMap(data.PrefilteredMap);
+		material.SetBRDFLUT(data.BRDFLut);
 
 		// Lower hemisphere fallback — via material (stored as vec3/float, no matrix risk)
 		material.SetLowerHemisphereColor(data.LowerHemisphereColor);

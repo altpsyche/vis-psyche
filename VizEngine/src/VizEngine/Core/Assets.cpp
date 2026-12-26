@@ -3,6 +3,7 @@
 #include "VizEngine/Core/MaterialFile.h"
 #include "VizEngine/Core/Paths.h"
 #include "VizEngine/Log.h"
+#include "VizEngine/OpenGL/CubemapUtils.h"
 
 #include <charconv>
 #include <cmath>
@@ -17,6 +18,8 @@ namespace VizEngine
 	static std::map<std::string, std::shared_ptr<Mesh>> s_Meshes;       // Only shapes. A model owns its meshes
 	static std::map<std::string, std::shared_ptr<Material>> s_Materials;  // Files, and pink ones
 	static std::map<std::pair<std::string, TextureUse>, std::shared_ptr<Texture>> s_Textures;  // The same
+	static std::map<std::string, std::shared_ptr<Sky>> s_Skies;         // The same (Chapter 58b)
+	static std::set<std::string> s_MissingSkies;                        // Those that are pink
 	static std::set<std::string> s_MissingMeshes;                       // Already in the log
 
 	// The files behind s_Materials and s_Textures (Chapter 57)
@@ -257,6 +260,30 @@ namespace VizEngine
 		return s_Textures[key] = texture;
 	}
 
+	std::shared_ptr<Sky> Assets::GetSky(const std::string& id)
+	{
+		if (id.empty()) return nullptr;
+
+		const std::string clean = CleanID(id);
+		const std::string key = clean.empty() ? id : clean;
+		const auto known = s_Skies.find(key);
+		if (known != s_Skies.end())
+			return known->second;
+
+		auto photo = Texture::LoadHDR(key);
+		if (!photo)
+		{
+			VP_CORE_ERROR("There is no sky \"{}\", it will be pink", id);
+			s_MissingSkies.insert(key);
+			const unsigned char pink[] = { 255, 0, 255 };
+			photo = std::make_shared<Texture>(pink, 1, 1, 3, TextureUse::Color);
+		}
+
+		// The photo is not needed any more after this. One of 2048 x 1024 pixels takes 12 MB on the GPU
+		const auto cubemap = CubemapUtils::EquirectangularToCubemap(photo, 512);
+		return s_Skies[key] = cubemap ? std::make_shared<Sky>(cubemap) : nullptr;
+	}
+
 	// =========================================================================
 	// Reloading (Chapter 57)
 	// =========================================================================
@@ -298,7 +325,7 @@ namespace VizEngine
 
 	std::set<std::string> Assets::GetBrokenFiles()
 	{
-		std::set<std::string> files;
+		std::set<std::string> files = s_MissingSkies;  // Chapter 58b
 		for (const auto& [path, file] : s_Files)
 		{
 			if (file.IsBroken) files.insert(path);
@@ -366,6 +393,16 @@ namespace VizEngine
 		return "";
 	}
 
+	std::string Assets::FindID(const std::shared_ptr<Sky>& sky)
+	{
+		if (!sky) return "";
+		for (const auto& [id, loaded] : s_Skies)
+		{
+			if (loaded == sky) return id;
+		}
+		return "";
+	}
+
 	// One pointer is ours. The model does not know who has a pointer to it, only who uses its parts
 	static long CountUsers(const std::shared_ptr<Model>& model)
 	{
@@ -385,6 +422,10 @@ namespace VizEngine
 			list.push_back({ id, material.use_count() - 1 });
 		for (const auto& [key, texture] : s_Textures)
 			list.push_back({ key.first, texture.use_count() - 1 });
+		for (const auto& [id, sky] : s_Skies)
+		{
+			if (sky) list.push_back({ id, sky.use_count() - 1 });
+		}
 		return list;
 	}
 
@@ -398,6 +439,9 @@ namespace VizEngine
 		std::erase_if(s_Models, [](const auto& entry) { return !entry.second || CountUsers(entry.second) == 0; });
 		std::erase_if(s_Meshes, [](const auto& entry) { return entry.second.use_count() == 1; });
 		std::erase_if(s_Textures, [](const auto& entry) { return entry.second.use_count() == 1; });
+
+		std::erase_if(s_Skies, [](const auto& entry) { return !entry.second || entry.second.use_count() == 1; });
+		std::erase_if(s_MissingSkies, [](const auto& id) { return !s_Skies.contains(id); });
 
 		// Files that nothing comes from any more (Chapter 57)
 		std::erase_if(s_Files, [](const auto& entry)
@@ -415,6 +459,8 @@ namespace VizEngine
 		s_Meshes.clear();
 		s_Materials.clear();
 		s_Textures.clear();
+		s_Skies.clear();
+		s_MissingSkies.clear();
 		s_Files.clear();
 	}
 }

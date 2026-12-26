@@ -189,26 +189,17 @@ namespace VizEngine
 
     void PBRMaterial::SetIrradianceMap(std::shared_ptr<Texture> irradianceMap)
     {
-        if (irradianceMap)
-        {
-            SetTexture("u_IrradianceMap", irradianceMap, TextureSlots::Irradiance);
-        }
+        SetTexture("u_IrradianceMap", irradianceMap, TextureSlots::Irradiance);
     }
 
     void PBRMaterial::SetPrefilteredMap(std::shared_ptr<Texture> prefilteredMap)
     {
-        if (prefilteredMap)
-        {
-            SetTexture("u_PrefilteredMap", prefilteredMap, TextureSlots::Prefiltered);
-        }
+        SetTexture("u_PrefilteredMap", prefilteredMap, TextureSlots::Prefiltered);
     }
 
     void PBRMaterial::SetBRDFLUT(std::shared_ptr<Texture> brdfLut)
     {
-        if (brdfLut)
-        {
-            SetTexture("u_BRDF_LUT", brdfLut, TextureSlots::BRDF_LUT);
-        }
+        SetTexture("u_BRDF_LUT", brdfLut, TextureSlots::BRDF_LUT);
     }
 
     void PBRMaterial::SetUseIBL(bool useIBL)

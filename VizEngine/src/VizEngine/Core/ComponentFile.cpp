@@ -20,7 +20,15 @@ namespace VizEngine
 		json& Object;
 
 		void operator()(const float* value) const { Object[Field.Name] = *value; }
-		void operator()(const int* value) const { Object[Field.Name] = *value; }
+		void operator()(const int* value) const
+		{
+			// A name says more than a number, and stays right when the list gets a new order (Chapter 58b)
+			if (*value >= 0 && *value < static_cast<int>(Field.Choices.size()))
+				Object[Field.Name] = Field.Choices[*value];
+			else
+				Object[Field.Name] = *value;
+		}
+
 		void operator()(const bool* value) const { Object[Field.Name] = *value; }
 		void operator()(const std::string* value) const { Object[Field.Name] = *value; }
 
@@ -30,7 +38,7 @@ namespace VizEngine
 			Object[Field.Name] = { numbers.x, numbers.y, numbers.z };
 		}
 
-		template <typename Asset>  // Mesh or Material
+		template <typename Asset>  // Mesh, Material or Sky
 		void operator()(const std::shared_ptr<Asset>* value) const
 		{
 			if (!*value) return;
@@ -61,8 +69,13 @@ namespace VizEngine
 
 		void operator()(int* value) const
 		{
-			if (Entry.is_number_integer()) *value = Entry.get<int>();
-			else Warn("a whole number");
+			// The number of a name. Without a name for it, the number itself (Chapter 58b)
+			const auto& choices = Field.Choices;
+			const auto choice = Entry.is_string() ? std::find(choices.begin(), choices.end(), Entry.get<std::string>()) : choices.end();
+
+			if (choice != choices.end()) *value = static_cast<int>(choice - choices.begin());
+			else if (Entry.is_number_integer()) *value = Entry.get<int>();
+			else Warn(choices.empty() ? "a whole number" : "one of the names in the list");
 		}
 
 		void operator()(bool* value) const
@@ -99,6 +112,12 @@ namespace VizEngine
 		{
 			if (Entry.is_string()) *value = Assets::GetMaterial(Entry.get<std::string>());
 			else Warn("the ID of a material");
+		}
+
+		void operator()(std::shared_ptr<Sky>* value) const
+		{
+			if (Entry.is_string()) *value = Assets::GetSky(Entry.get<std::string>());
+			else Warn("the ID of a sky");
 		}
 	};
 

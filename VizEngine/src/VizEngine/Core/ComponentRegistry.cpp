@@ -38,6 +38,28 @@ namespace VizEngine
 			.Field("NearPlane", &CameraLens::NearPlane, { 0.01f, 5.0f })
 			.Field("FarPlane", &CameraLens::FarPlane, { 10.0f, 1000.0f });
 
+		ComponentRegistry::Register<Environment>("Environment")
+			.Field("Sky", &Environment::SkyPtr)
+			.Field("IBLIntensity", &Environment::IBLIntensity, { 0.0f, 2.0f })
+			.Color("GroundColor", &Environment::GroundColor)
+			.Field("GroundIntensity", &Environment::GroundIntensity, { 0.0f, 1.0f })
+			.Color("Background", &Environment::Background);
+		ComponentRegistry::Register<PostProcessing>("PostProcessing")
+			.Field("Exposure", &PostProcessing::Exposure, { 0.1f, 5.0f })
+			// The order of the numbers in tonemapping.shader
+			.Choice("ToneMapping", &PostProcessing::ToneMapping,
+				{ "Reinhard", "Reinhard Extended", "Exposure", "ACES Filmic", "Uncharted 2" })
+			.Field("WhitePoint", &PostProcessing::WhitePoint, { 1.0f, 20.0f })
+			.Field("BloomThreshold", &PostProcessing::BloomThreshold, { 0.0f, 5.0f })
+			.Field("BloomKnee", &PostProcessing::BloomKnee, { 0.0f, 1.0f })
+			.Field("BloomIntensity", &PostProcessing::BloomIntensity, { 0.0f, 0.2f })
+			.Field("BloomBlurPasses", &PostProcessing::BloomBlurPasses, { 1.0f, 10.0f })
+			.Field("ColorGrading", &PostProcessing::ColorGrading)
+			.Field("LUTContribution", &PostProcessing::LUTContribution, { 0.0f, 1.0f })
+			.Field("Saturation", &PostProcessing::Saturation, { 0.0f, 2.0f })
+			.Field("Contrast", &PostProcessing::Contrast, { 0.5f, 2.0f })
+			.Field("Brightness", &PostProcessing::Brightness, { -0.5f, 0.5f });
+
 		ComponentRegistry::Register<Disabled>("Disabled").NotInInspector();
 		// Its matrices are only on the GPU. A copy uses the same buffer
 		ComponentRegistry::Register<Instances>("Instances").NotInInspector().NotSaved();

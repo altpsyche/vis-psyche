@@ -43,3 +43,10 @@ TEST_CASE("What cannot be an ID is refused")
 		CHECK(Assets::CleanID(id) == "");
 	}
 }
+
+TEST_CASE("No text means no sky")  // Chapter 58b
+{
+	CHECK(Assets::GetSky("") == nullptr);
+	CHECK(Assets::FindID(Assets::GetSky("")) == "");
+	CHECK(Assets::GetBrokenFiles().empty());
+}

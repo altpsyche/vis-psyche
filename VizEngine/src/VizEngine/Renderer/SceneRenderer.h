@@ -9,6 +9,7 @@
 // Chapter 51: The selected object is an entity instead of an index.
 // Chapter 52: The lights come from the scene.
 // Chapter 55b: Takes the graphics settings of the user.
+// Chapter 58b: The sky and the post-processing come from the scene. Owns the skybox and the BRDF table.
 
 #pragma once
 
@@ -38,6 +39,8 @@ namespace VizEngine
 	class PBRMaterial;
 	class Skybox;
 	struct GraphicsSettings;
+	struct Environment;
+	struct PostProcessing;
 
 	/**
 	 * SceneRenderer orchestrates the full rendering pipeline:
@@ -97,30 +100,17 @@ namespace VizEngine
 
 		void SetPBRMaterial(std::shared_ptr<PBRMaterial> material) { m_PBRMaterial = material; }
 
-		// IBL
-		void SetIBLMaps(std::shared_ptr<Texture> irradiance,
-		                std::shared_ptr<Texture> prefiltered,
-		                std::shared_ptr<Texture> brdfLut);
+		// Switches for experiments. The sky itself is in the Environment of the scene (Chapter 58b)
 		void SetUseIBL(bool use) { m_UseIBL = use; }
-		void SetIBLIntensity(float intensity) { m_IBLIntensity = intensity; }
-
+		void SetShowSkybox(bool show) { m_ShowSkybox = show; }
 		bool GetUseIBL() const { return m_UseIBL; }
-		float GetIBLIntensity() const { return m_IBLIntensity; }
+		bool GetShowSkybox() const { return m_ShowSkybox; }
+
+		// In the last frame. The switch alone is not enough, the scene also needs a sky (Chapter 58b)
+		bool IsUsingIBL() const { return m_IsUsingIBL; }
 
 		// Lights of the last frame. To change a light, change its components in the scene (Chapter 52)
 		LightManager* GetLightManager() { return m_LightManager.get(); }
-
-		// Lower hemisphere
-		void SetLowerHemisphereColor(const glm::vec3& color) { m_LowerHemisphereColor = color; }
-		void SetLowerHemisphereIntensity(float intensity) { m_LowerHemisphereIntensity = intensity; }
-
-		glm::vec3 GetLowerHemisphereColor() const { return m_LowerHemisphereColor; }
-		float GetLowerHemisphereIntensity() const { return m_LowerHemisphereIntensity; }
-
-		// Skybox
-		void SetSkybox(Skybox* skybox) { m_Skybox = skybox; }
-		void SetShowSkybox(bool show) { m_ShowSkybox = show; }
-		bool GetShowSkybox() const { return m_ShowSkybox; }
 
 		// Stencil outlines
 		void SetOutlineShader(std::shared_ptr<Shader> shader) { m_OutlineShader = shader; }
@@ -135,10 +125,6 @@ namespace VizEngine
 
 		// Instancing (Chapter 35)
 		void SetInstancedShader(std::shared_ptr<Shader> shader) { m_InstancedShader = shader; }
-
-		// Clear color
-		void SetClearColor(const float color[4]);
-		const float* GetClearColor() const { return m_ClearColor; }
 
 		// Post-processing access
 		PostProcessPipeline* GetPostProcess() { return m_PostProcess.get(); }
@@ -213,7 +199,13 @@ namespace VizEngine
 		/**
 		 * Everything in a frame after the shadow pass, for one side.
 		 */
-		void RenderSide(const Side& side, Scene& scene, Camera& camera, Renderer& renderer, const ShadowData& shadowData);
+		void RenderSide(const Side& side, Scene& scene, Camera& camera, Renderer& renderer, const ShadowData& shadowData,
+			const Environment& environment, const PostProcessing& look);
+
+		/**
+		 * The entity that decides how the picture looks, or entt::null (Chapter 58b).
+		 */
+		entt::entity FindEnvironment(const Scene& scene);
 
 		/**
 		 * Create a path that works. Changes the type to Forward if the wanted path does not load.
@@ -255,23 +247,17 @@ namespace VizEngine
 		std::shared_ptr<PBRMaterial> m_PBRMaterial;
 		std::shared_ptr<FullscreenQuad> m_FullscreenQuad;
 
-		// IBL
-		std::shared_ptr<Texture> m_IrradianceMap;
-		std::shared_ptr<Texture> m_PrefilteredMap;
+		// IBL. The table does not depend on the sky, so one is enough (Chapter 58b)
 		std::shared_ptr<Texture> m_BRDFLut;
 		bool m_UseIBL = true;
-		float m_IBLIntensity = 0.3f;
+		bool m_IsUsingIBL = false;
 
 		// Lights (Chapter 44: owned by LightManager)
 		std::unique_ptr<LightManager> m_LightManager;
 
-		// Lower hemisphere
-		glm::vec3 m_LowerHemisphereColor = glm::vec3(0.15f, 0.15f, 0.2f);
-		float m_LowerHemisphereIntensity = 0.5f;
-
-		// Skybox (pointer to SandboxApp-owned)
-		Skybox* m_Skybox = nullptr;
+		std::unique_ptr<Skybox> m_Skybox;  // Chapter 58b
 		bool m_ShowSkybox = true;
+		size_t m_EnvironmentCount = 0;     // Active ones in the last frame
 
 		// Stencil outlines
 		std::shared_ptr<Shader> m_OutlineShader;
@@ -282,9 +268,6 @@ namespace VizEngine
 
 		// Instancing
 		std::shared_ptr<Shader> m_InstancedShader;
-
-		// Clear color
-		float m_ClearColor[4] = { 0.1f, 0.1f, 0.15f, 1.0f };
 
 		int m_Width, m_Height;
 	};

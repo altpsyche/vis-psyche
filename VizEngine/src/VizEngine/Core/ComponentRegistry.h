@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Core/ComponentRegistry.h
 // Chapter 58: Component Registry — what each type of component is called and which fields it has.
+// Chapter 58b: Environment — fields for a sky, a color and a choice from a list.
 
 #pragma once
 
@@ -19,10 +20,11 @@ namespace VizEngine
 {
 	class Mesh;
 	struct Material;
+	class Sky;
 
 	// Points to one field of one component. These are the types that a field can have
 	using FieldValue = std::variant<float*, int*, bool*, std::string*, glm::vec3*,
-		std::shared_ptr<Mesh>*, std::shared_ptr<Material>*>;
+		std::shared_ptr<Mesh>*, std::shared_ptr<Material>*, std::shared_ptr<Sky>*>;
 
 	// Limits for the mouse in the inspector. Code and files can set other values
 	struct FieldRange
@@ -39,6 +41,8 @@ namespace VizEngine
 		FieldRange Range;
 		bool Degrees = false; // Radians in memory, degrees for people
 		bool Hidden = false;  // Not in the inspector, but copied and saved
+		bool Color = false;   // From 0 to 1, with a color picker (Chapter 58b)
+		std::vector<std::string> Choices = {};  // Names for the values 0, 1, 2... of an int (Chapter 58b)
 	};
 
 	/**
@@ -86,6 +90,22 @@ namespace VizEngine
 		{
 			Field(name, member, { 0.0f, 0.0f, 1.0f });
 			m_Type.Fields.back().Degrees = true;
+			return *this;
+		}
+
+		// A color from 0 to 1. The picker cannot set brighter ones (Chapter 58b)
+		ComponentBuilder& Color(const std::string& name, glm::vec3 Component::* member)
+		{
+			Field(name, member);
+			m_Type.Fields.back().Color = true;
+			return *this;
+		}
+
+		// A number that stands for one of these names. Files contain the name (Chapter 58b)
+		ComponentBuilder& Choice(const std::string& name, int Component::* member, const std::vector<std::string>& choices)
+		{
+			Field(name, member);
+			m_Type.Fields.back().Choices = choices;
 			return *this;
 		}
 

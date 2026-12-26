@@ -2,6 +2,7 @@
 // Chapter 56: Asset Manager — loads every file once and gives the same object to everybody.
 // Chapter 56b: Shared Materials — materials, and textures as color or data.
 // Chapter 57: Hot Reload — ReloadChanged and GetBrokenFiles.
+// Chapter 58b: Environment — skies.
 
 #pragma once
 
@@ -10,6 +11,7 @@
 #include "VizEngine/Core/Mesh.h"
 #include "VizEngine/Core/Model.h"
 #include "VizEngine/OpenGL/Texture.h"
+#include "VizEngine/Renderer/Sky.h"
 #include <memory>
 #include <set>
 #include <string>
@@ -18,12 +20,13 @@
 namespace VizEngine
 {
 	/**
-	 * Owns the models, meshes, materials and textures of the program. The ID of an asset is a text:
+	 * Owns the models, meshes, materials, textures and skies of the program. The ID of an asset is a text:
 	 *   assets/Duck.glb             a file, see Paths (Chapter 55)
 	 *   assets/Duck.glb#mesh/0      a part of a glTF file, with its number in the file
 	 *   assets/Duck.glb#texture/0
 	 *   assets/Duck.glb#material/0
 	 *   assets/gold.material        a material file (Chapter 56b)
+	 *   assets/evening.hdr          a sky (Chapter 58b)
 	 *   builtin/cube                a shape of the engine: cube, pyramid,
 	 *   builtin/plane/20/5          plane with its size and the repeats of the texture,
 	 *   builtin/sphere/1/32         sphere with its radius and segments
@@ -59,11 +62,18 @@ namespace VizEngine
 		static std::shared_ptr<Texture> GetTexture(const std::string& id, TextureUse use);
 
 		/**
+		 * A sky from an HDR photo of all directions (Chapter 58b).
+		 * nullptr for an empty text, which means no sky. A pink sky shows where a file is missing.
+		 */
+		static std::shared_ptr<Sky> GetSky(const std::string& id);
+
+		/**
 		 * The other way round. Empty for an object that does not come from here.
 		 */
 		static std::string FindID(const std::shared_ptr<Mesh>& mesh);
 		static std::string FindID(const std::shared_ptr<Material>& material);
 		static std::string FindID(const std::shared_ptr<Texture>& texture);
+		static std::string FindID(const std::shared_ptr<Sky>& sky);
 
 		struct Entry
 		{
@@ -75,12 +85,12 @@ namespace VizEngine
 		/**
 		 * Load every texture and material again whose file was written. The objects stay the same and
 		 * get new contents. If the new file has an error, the old contents stay (Chapter 57).
-		 * Models are not reloaded.
+		 * Models and skies are not reloaded.
 		 */
 		static void ReloadChanged();
 
 		/**
-		 * Files of textures and materials that are missing or have an error (Chapter 57).
+		 * Files of textures, materials and skies that are missing or have an error (Chapter 57).
 		 */
 		static std::set<std::string> GetBrokenFiles();
 
