@@ -20,7 +20,6 @@
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
-#include <map>
 #include <memory>
 #include <string>
 #include <thread>
@@ -72,7 +71,6 @@ struct Bounce
 	float Velocity = 0.0f;     // Upwards, in meters per second
 };
 
-static const char* const SceneFile = "assets/scenes/sandbox.scene";
 static const char* const DuckFile = "assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb";
 
 class Sandbox : public VizEngine::Application
@@ -81,16 +79,10 @@ public:
 	void OnCreate() override
 	{
 		// =========================================================================
-		// Scene
+		// Components and Systems. The engine loads the scene after this (Chapter 65)
 		// =========================================================================
 		RegisterComponents();
-		m_Scene.GetRegistry().on_destroy<Hover>().connect<&Sandbox::OnHoverRemoved>();
-
-		// Everything else that is in the scene is in this file (Chapter 59)
-		VizEngine::LoadScene(VizEngine::Paths::Resolve(SceneFile), m_Scene);
-		CreateGenerated();
-		if (const auto roots = m_Scene.GetRoots(); !roots.empty())
-			m_SelectedObject = roots.front();
+		AddSystems();
 
 		// =========================================================================
 		// Load Assets
@@ -117,7 +109,6 @@ public:
 		m_SceneRenderer->SetEnableOutlines(m_EnableOutlines);
 		m_SceneRenderer->SetOutlineColor(m_OutlineColor);
 		m_SceneRenderer->SetOutlineScale(m_OutlineScale);
-		m_SceneRenderer->SetSelectedObject(m_SelectedObject);
 		m_SceneRenderer->SetInstancedShader(m_InstancedShader);
 		m_SceneRenderer->SetCPUTimer(&VizEngine::Engine::Get().GetCPUTimer());  // Chapter 62
 
@@ -131,15 +122,19 @@ public:
 		VP_INFO("Scene Renderer initialized: {}", m_SceneRenderer->GetRenderPathName());
 	}
 
-	// The simulation. In one frame, this can run never or several times (Chapter 63b)
-	void OnFixedUpdate(float step) override
+	// What is not in the file, and what still knows the old scene (Chapter 65)
+	void OnSceneLoaded(VizEngine::Scene&) override
 	{
-		m_Scene.BeginStep();
-		UpdateBounce(step, true);
-		m_Scene.EndStep();
+		CreateGenerated();
+		m_SceneRenderer->ForgetLastFrame();
+
+		// The old handles are invalid, but in the same scene the ID is the same
+		m_SelectedObject = m_Scene.Find(m_SelectedID);
+		if (const auto roots = m_Scene.GetRoots(); m_SelectedObject == entt::null && !roots.empty())
+			m_SelectedObject = roots.front();
 	}
 
-	void OnUpdate(float deltaTime) override
+	void OnUpdate(float) override
 	{
 		// For the experiment in the section Time (Chapter 63b)
 		if (m_SlowFrames > 0)
@@ -155,42 +150,6 @@ public:
 			m_CurrentFPS = m_FpsFrameCount / m_FpsUpdateTimer;
 			m_FpsFrameCount = 0;
 			m_FpsUpdateTimer = 0.0f;
-		}
-
-		// =========================================================================
-		// Systems (Chapters 51, 53)
-		// =========================================================================
-		// deltaTime is game time. The camera must also fly in a pause, so it asks for another one (Chapter 63)
-		const auto& clock = VizEngine::Engine::Get().GetClock();
-
-		// The order matters: who changes a Transform comes before who reads the result
-		UpdateHotkeys();                               // Input
-		UpdateCamera(clock.GetUnscaledDelta());
-		UpdateSpin(deltaTime);                         // Animation
-		UpdateHover(deltaTime);
-		UpdateBlink(deltaTime);
-		UpdateBounce(deltaTime, false);                // Chapter 63b
-		UpdateLookAt();                                // Chapter 59
-		VizEngine::SkyAtmosphere::AdvanceTime(m_Scene, deltaTime);  // Chapter 58d
-		if (m_EnableNormalMaps)                        // Changed prefabs. They wait while their materials have no maps (Chapter 60b)
-			VizEngine::UpdatePrefabs(m_Scene);
-		// Results, for the camera, the lights and all passes. Between the last two fixed steps (Chapter 63b)
-		m_Scene.UpdateWorldTransforms(m_SmoothMotion ? clock.GetStepFraction() : 1.0f);
-		VizEngine::DrawEntityShapes(m_Scene, m_ShowShapes ? m_SelectedObject : entt::null, m_ShowAllShapes,
-			GetAspectRatio(), m_SceneRenderer.get());  // Chapter 61
-
-		// =========================================================================
-		// Sync settings to SceneRenderer (in case ImGui changed them)
-		// =========================================================================
-		if (m_SceneRenderer)
-		{
-			m_SceneRenderer->SetTime(clock.GetTime());  // Chapter 63
-			m_SceneRenderer->SetUseIBL(m_UseIBL);
-			m_SceneRenderer->SetShowSkybox(m_ShowSkybox);
-			m_SceneRenderer->SetEnableOutlines(m_EnableOutlines);
-			m_SceneRenderer->SetOutlineColor(m_OutlineColor);
-			m_SceneRenderer->SetOutlineScale(m_OutlineScale);
-			m_SceneRenderer->SetSelectedObject(m_SelectedObject);
 		}
 	}
 
@@ -243,6 +202,7 @@ public:
 			uiManager.ErrorText("Error in assets/input.json");
 		section("Quality", &Sandbox::DrawQuality, true);
 		section("Scene", &Sandbox::DrawScene);
+		section("Systems", &Sandbox::DrawSystems);
 		section("Time", &Sandbox::DrawTime);
 		section("Input", &Sandbox::DrawInput);
 		section("Comparison", &Sandbox::DrawComparison);
@@ -323,6 +283,10 @@ public:
 		uiManager.Text("%-18s %8s", "CPU ms", "");
 		for (const char* name : { "Fixed steps", "Update", "Object culling", "Drawing", "Interface", "Waiting for screen" })
 			uiManager.Text("%-18s %8.3f", name, cpuTimer.GetMilliseconds(name));
+		float systems = 0.0f;  // They do not count for "Fixed steps" and "Update" (Chapter 65)
+		for (const auto& system : GetRuntime().GetSystems())
+			systems += cpuTimer.GetMilliseconds(system.Stage);
+		uiManager.Text("%-18s %8.3f", "Systems", systems);
 		uiManager.Text("%-18s %8.3f", "Total", cpuTimer.GetTotalMilliseconds());
 		uiManager.Separator();
 
@@ -457,29 +421,44 @@ public:
 		uiManager.SliderFloat("Outline Scale", &m_OutlineScale, 1.01f, 1.3f);
 	}
 
-	// The scene as a file (Chapter 59)
+	// The scenes of the project as files (Chapters 59, 65)
 	void DrawScene(VizEngine::UIManager& uiManager)
 	{
-		uiManager.Text("%s", SceneFile);
+		const std::string current = GetRuntime().GetScenePath();
+		if (!current.empty() && uiManager.Button("Save Scene"))
+			VizEngine::SaveScene(VizEngine::Paths::Resolve(current), m_Scene);
 
-		// The switch in Scene Controls has taken the normal maps out of the materials
-		if (!m_EnableNormalMaps)
+		uiManager.Text("Click to load. Unsaved changes are lost");
+		std::error_code ignored;  // Without the folder, the list is empty
+		for (const auto& file : std::filesystem::directory_iterator(VizEngine::Paths::Resolve("assets/scenes"), ignored))
 		{
-			uiManager.Text("Not possible while the normal maps are off");
-			return;
+			const std::string path = "assets/scenes/" + VizEngine::Paths::ToUtf8(file.path().filename());
+			if (!path.ends_with(".scene") || !uiManager.Selectable(path.c_str(), path == current)) continue;
+
+			m_SelectedID = m_Scene.GetRegistry().valid(m_SelectedObject) ? m_Scene.GetID(m_SelectedObject) : VizEngine::UUID();
+			GetRuntime().SwitchScene(path);
 		}
+	}
 
-		const std::filesystem::path file = VizEngine::Paths::Resolve(SceneFile);
-		if (uiManager.Button("Save Scene"))
-			VizEngine::SaveScene(file, m_Scene);
-		uiManager.SameLine();
-		if (uiManager.Button("Load Scene"))
+	// What runs in each frame, and how long it takes (Chapter 65)
+	void DrawSystems(VizEngine::UIManager& uiManager)
+	{
+		bool running = GetRuntime().IsRunning();
+		if (uiManager.Checkbox("Run the Game", &running))
+			GetRuntime().SetRunning(running);
+
+		const char* const phases[] = { "Fixed Step", "Update", "Late Update" };
+		for (int phase = 0; phase < 3; phase++)
 		{
-			// The handle will be invalid, but the ID stays
-			const VizEngine::UUID selected = m_Scene.GetRegistry().valid(m_SelectedObject) ? m_Scene.GetID(m_SelectedObject) : VizEngine::UUID();
-			if (VizEngine::LoadScene(file, m_Scene))
-				CreateGenerated();
-			m_SelectedObject = m_Scene.Find(selected);
+			uiManager.Separator();
+			uiManager.Text("%s, CPU ms", phases[phase]);
+			for (VizEngine::System& system : GetRuntime().GetSystems())
+			{
+				if (static_cast<int>(system.When) != phase) continue;
+				uiManager.Text("%.3f", VizEngine::Engine::Get().GetCPUTimer().GetMilliseconds(system.Stage));
+				uiManager.SameLine();
+				uiManager.Checkbox((system.Name + (system.WhenStopped ? " (also when stopped)" : "") + "##System").c_str(), &system.Enabled);
+			}
 		}
 	}
 
@@ -520,7 +499,9 @@ public:
 			DropBalls();
 		// Not up to 100 ms: there, the limit of the clock begins, and both balls are slow
 		uiManager.SliderInt("Slow Frames (ms)", &m_SlowFrames, 0, 80);
-		uiManager.Checkbox("Smooth Motion", &m_SmoothMotion);
+		bool smooth = GetRuntime().GetSmoothMotion();
+		if (uiManager.Checkbox("Smooth Motion", &smooth))
+			GetRuntime().SetSmoothMotion(smooth);
 		uiManager.Checkbox("Speed as an Arrow", &m_ShowSpeed);
 	}
 
@@ -597,13 +578,6 @@ public:
 	// Where the entity comes from, if not from the scene file (Chapter 60), and the way back into that file (Chapter 60b)
 	void DrawPrefab(VizEngine::UIManager& uiManager, entt::entity entity)
 	{
-		// As for the scene: a file or a copy would lose the normal maps now
-		if (!m_EnableNormalMaps)
-		{
-			uiManager.Text("Prefabs: not possible while the normal maps are off");
-			return;
-		}
-
 		auto& registry = m_Scene.GetRegistry();
 		const bool isCopy = registry.all_of<VizEngine::PrefabCopy>(entity);
 		const bool isPart = registry.all_of<VizEngine::PrefabPart>(entity);  // The root of a copy inside another one is both
@@ -793,25 +767,9 @@ public:
 		uiManager.Separator();
 
 		uiManager.Text("Normal Mapping");
-		if (uiManager.Checkbox("Enable Normal Maps", &m_EnableNormalMaps))
-		{
-			// The renderer draws what the materials say, so take their maps away and keep them here (Chapter 56b)
-			for (auto [entity, object] : registry.view<VizEngine::MeshRenderer>().each())
-			{
-				if (!m_EnableNormalMaps && object.Surface->NormalTexture)
-					m_HiddenNormalMaps[object.Surface] = std::move(object.Surface->NormalTexture);
-			}
-			if (m_EnableNormalMaps)
-			{
-				for (auto& [material, map] : m_HiddenNormalMaps)
-				{
-					// A reload can have brought a map already (Chapter 57)
-					if (!material->NormalTexture)
-						material->NormalTexture = map;
-				}
-				m_HiddenNormalMaps.clear();
-			}
-		}
+		bool normalMaps = m_SceneRenderer->GetEnableNormalMaps();
+		if (uiManager.Checkbox("Enable Normal Maps", &normalMaps))
+			m_SceneRenderer->SetEnableNormalMaps(normalMaps);
 
 		// No controls after the instanced object was deleted
 		for (auto [entity, object, instances] : registry.view<VizEngine::MeshRenderer, VizEngine::Instances>().each())
@@ -1053,9 +1011,6 @@ public:
 		if (VizEngine::IsPrefabMaterial(m_Scene, entity, surface))  // Chapter 60
 			uiManager.Text("It belongs to the prefab. Changes are lost without Apply");
 
-		// A copy or a file would lose its normal map now
-		if (!m_EnableNormalMaps) return;
-
 		if (uiManager.Button("Make Unique"))
 			surface = std::make_shared<VizEngine::Material>(*surface);
 
@@ -1137,7 +1092,8 @@ private:
 			.Field("Height", &Hover::Height, { 0.0f, 2.0f })
 			.Field("Speed", &Hover::Speed, { 0.0f, 5.0f })
 			.Hidden("Time", &Hover::Time)
-			.Hidden("Offset", &Hover::Offset);  // Is already in the Transform, so both belong together
+			.Hidden("Offset", &Hover::Offset)  // Is already in the Transform, so both belong together
+			.OnRemoved<&Sandbox::OnHoverRemoved>();  // Chapter 65
 		ComponentRegistry::Register<Blink>("Blink")
 			.Field("Interval", &Blink::Interval, { 0.5f, 5.0f })  // Faster flashing can be harmful
 			.Hidden("Time", &Blink::Time);
@@ -1163,6 +1119,50 @@ private:
 	// =========================================================================
 	// Systems (Chapter 51)
 	// =========================================================================
+	static VizEngine::SceneRuntime& GetRuntime() { return VizEngine::Engine::Get().GetSceneRuntime(); }
+
+	// The engine runs them (Chapter 65). Inside a phase, the order here counts
+	void AddSystems()
+	{
+		using VizEngine::Phase;
+		using VizEngine::RunWhenStopped;
+		using VizEngine::Scene;
+		auto& runtime = GetRuntime();
+
+		// The tools of the Sandbox. The camera must also fly in a pause, so it asks for another time (Chapter 63)
+		runtime.AddSystem("Hotkeys", Phase::Update, [this](Scene&, float) { UpdateHotkeys(); }, RunWhenStopped);
+		runtime.AddSystem("Camera", Phase::Update, [this](Scene&, float)
+			{ UpdateCamera(VizEngine::Engine::Get().GetClock().GetUnscaledDelta()); }, RunWhenStopped);
+
+		// The game
+		runtime.AddSystem("Spin", Phase::Update, UpdateSpin);
+		runtime.AddSystem("Hover", Phase::Update, UpdateHover);
+		runtime.AddSystem("Blink", Phase::Update, UpdateBlink);
+		runtime.AddSystem("Bounce per Frame", Phase::Update, [this](Scene&, float time) { UpdateBounce(time, false); });
+		runtime.AddSystem("Look At", Phase::Update, UpdateLookAt);
+		runtime.AddSystem("Bounce", Phase::FixedStep, [this](Scene&, float step) { UpdateBounce(step, true); });
+
+		// Tools that need the world transforms, or the result of the hotkeys
+		runtime.AddSystem("Shapes", Phase::LateUpdate, [this](Scene& scene, float)
+			{
+				VizEngine::DrawEntityShapes(scene, m_ShowShapes ? m_SelectedObject : entt::null, m_ShowAllShapes,
+					GetAspectRatio(), m_SceneRenderer.get());  // Chapter 61
+			}, RunWhenStopped);
+		runtime.AddSystem("Picture", Phase::LateUpdate, [this](Scene&, float) { UpdatePicture(); }, RunWhenStopped);
+	}
+
+	// What the renderer needs to know (Chapter 43)
+	void UpdatePicture()
+	{
+		m_SceneRenderer->SetTime(VizEngine::Engine::Get().GetClock().GetTime());  // Chapter 63
+		m_SceneRenderer->SetUseIBL(m_UseIBL);
+		m_SceneRenderer->SetShowSkybox(m_ShowSkybox);
+		m_SceneRenderer->SetEnableOutlines(m_EnableOutlines);
+		m_SceneRenderer->SetOutlineColor(m_OutlineColor);
+		m_SceneRenderer->SetOutlineScale(m_OutlineScale);
+		m_SceneRenderer->SetSelectedObject(m_SelectedObject);
+	}
+
 	// What used to be in OnEvent(). The keys are in assets/input.json (Chapter 64)
 	void UpdateHotkeys()
 	{
@@ -1244,15 +1244,15 @@ private:
 
 	// The others visit the entities that have all the components in their view, in no special order.
 	// They only ask for a Transform, so they also move lights and cameras (Chapter 52)
-	void UpdateSpin(float deltaTime)
+	static void UpdateSpin(VizEngine::Scene& scene, float deltaTime)
 	{
-		for (auto [entity, transform, spin] : m_Scene.GetRegistry().view<VizEngine::Transform, Spin>().each())
+		for (auto [entity, transform, spin] : scene.GetRegistry().view<VizEngine::Transform, Spin>().each())
 			transform.Rotation.y += spin.Speed * deltaTime;
 	}
 
-	void UpdateHover(float deltaTime)
+	static void UpdateHover(VizEngine::Scene& scene, float deltaTime)
 	{
-		for (auto [entity, transform, hover] : m_Scene.GetRegistry().view<VizEngine::Transform, Hover>().each())
+		for (auto [entity, transform, hover] : scene.GetRegistry().view<VizEngine::Transform, Hover>().each())
 		{
 			hover.Time += hover.Speed * deltaTime;
 
@@ -1265,15 +1265,15 @@ private:
 		}
 	}
 
-	void UpdateBlink(float deltaTime)
+	static void UpdateBlink(VizEngine::Scene& scene, float deltaTime)
 	{
-		for (auto [entity, blink] : m_Scene.GetRegistry().view<Blink>().each())
+		for (auto [entity, blink] : scene.GetRegistry().view<Blink>().each())
 		{
 			blink.Time += deltaTime;
 			if (blink.Time < blink.Interval) continue;
 
 			blink.Time = 0.0f;
-			m_Scene.SetEnabled(entity, !m_Scene.IsEnabled(entity));
+			scene.SetEnabled(entity, !scene.IsEnabled(entity));
 		}
 	}
 
@@ -1305,9 +1305,9 @@ private:
 	}
 
 	// Reads the world transforms of the last frame: this frame has none yet, and nobody sees the delay (Chapter 59)
-	void UpdateLookAt()
+	static void UpdateLookAt(VizEngine::Scene& scene, float)
 	{
-		auto& registry = m_Scene.GetRegistry();
+		auto& registry = scene.GetRegistry();
 		for (auto [entity, transform, lookAt] : registry.view<VizEngine::Transform, LookAt>().each())
 		{
 			// The target can be deleted at any time. valid() also knows null
@@ -1315,7 +1315,7 @@ private:
 
 			// Into the space in which our own Transform is: that of the parent
 			glm::vec4 target = glm::vec4(registry.get<VizEngine::WorldTransform>(lookAt.Target).GetPosition(), 1.0f);
-			const entt::entity parent = m_Scene.GetParent(entity);
+			const entt::entity parent = scene.GetParent(entity);
 			if (parent != entt::null && registry.all_of<VizEngine::WorldTransform>(parent))
 				target = glm::inverse(registry.get<VizEngine::WorldTransform>(parent).Matrix) * target;
 
@@ -1379,20 +1379,6 @@ private:
 		SetupInstancingDemo();
 		UpdateSmallLights();
 		UpdateGrid();
-
-		// A pink cube shows where the file of a prefab is missing (Chapter 60)
-		std::vector<entt::entity> missing;
-		for (entt::entity copy : m_Scene.GetRegistry().view<VizEngine::PrefabCopy>())
-		{
-			if (VizEngine::IsPrefabMissing(m_Scene, copy)) missing.push_back(copy);
-		}
-		for (entt::entity copy : missing)
-		{
-			const entt::entity cube = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/cube"), "Missing");
-			m_Scene.GetRegistry().get<VizEngine::MeshRenderer>(cube).Surface->BaseColor = glm::vec4(1.0f, 0.0f, 1.0f, 1.0f);
-			m_Scene.GetRegistry().emplace<VizEngine::Transient>(cube);
-			m_Scene.SetParent(cube, copy, false);
-		}
 	}
 
 	// Two balls that fall from the same height, for the comparison (Chapter 63b)
@@ -1541,8 +1527,8 @@ private:
 	// Scene Renderer (Chapter 43)
 	std::unique_ptr<VizEngine::SceneRenderer> m_SceneRenderer;
 
-	// Scene
-	VizEngine::Scene m_Scene;
+	// The one of the engine. It stays the same object when another scene is loaded (Chapter 65)
+	VizEngine::Scene& m_Scene = GetRuntime().GetScene();
 
 	int m_SmallLightCount = 0;         // Chapter 46: stress test for Forward+
 	float m_SmallLightRange = 2.5f;
@@ -1570,10 +1556,6 @@ private:
 	glm::vec4 m_OutlineColor = glm::vec4(1.0f, 0.6f, 0.0f, 1.0f);  // Orange
 	float m_OutlineScale = 1.05f;
 
-	// Normal mapping
-	bool m_EnableNormalMaps = true;
-	std::map<std::shared_ptr<VizEngine::Material>, std::shared_ptr<VizEngine::Texture>> m_HiddenNormalMaps;
-
 	// Chapter 35: Instancing
 	std::shared_ptr<VizEngine::Shader> m_InstancedShader;
 
@@ -1585,10 +1567,10 @@ private:
 	entt::entity m_FrameBall = entt::null;
 	entt::entity m_StepBall = entt::null;
 	int m_SlowFrames = 0;  // Milliseconds of extra waiting in each frame
-	bool m_SmoothMotion = true;
 	bool m_ShowSpeed = false;
 
 	entt::entity m_SelectedObject = entt::null;
+	VizEngine::UUID m_SelectedID;  // Before another scene is loaded (Chapter 65)
 	std::string m_PrefabPath = "assets/prefabs/lamp.prefab";  // Chapter 60
 	int m_NextObjectID = 1;  // Numbers new objects, so every name in the list stays unique
 

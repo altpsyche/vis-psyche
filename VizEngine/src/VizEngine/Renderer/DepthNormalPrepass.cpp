@@ -67,7 +67,7 @@ namespace VizEngine
 	}
 
 	PrepassOutput DepthNormalPrepass::Process(Scene& scene, const std::vector<entt::entity>& objects, Camera& camera,
-		Renderer& renderer, bool drawInstanced)
+		Renderer& renderer, bool drawInstanced, bool useNormalMaps)
 	{
 		PrepassOutput result;
 
@@ -102,8 +102,9 @@ namespace VizEngine
 			m_Shader->SetMatrix4fv("u_Model", model);
 			m_Shader->SetMatrix3fv("u_NormalMatrix", glm::transpose(glm::inverse(glm::mat3(model))));
 
-			m_Shader->SetBool("u_UseNormalMap", surface.NormalTexture != nullptr);
-			if (surface.NormalTexture)
+			const bool hasNormalMap = useNormalMaps && surface.NormalTexture;
+			m_Shader->SetBool("u_UseNormalMap", hasNormalMap);
+			if (hasNormalMap)
 				surface.NormalTexture->Bind(TextureSlots::Normal);
 
 			// The main pass draws the same fragments and faces (Chapter 42c)

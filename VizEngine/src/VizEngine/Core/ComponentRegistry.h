@@ -2,6 +2,7 @@
 // Chapter 58: Component Registry — what each type of component is called and which fields it has.
 // Chapter 58b: Environment — fields for a sky, a color and a choice from a list.
 // Chapter 59: Scene Files — a field that points to another entity.
+// Chapter 65: Scene Runtime — a function for removed components.
 
 #pragma once
 
@@ -66,6 +67,7 @@ namespace VizEngine
 		void (*Remove)(entt::registry& registry, entt::entity entity) = nullptr;
 		// The registries can be the same one, or those of two scenes
 		void (*Copy)(const entt::registry& from, entt::entity source, entt::registry& to, entt::entity target) = nullptr;
+		void (*ConnectHook)(entt::registry& registry) = nullptr;  // Only with OnRemoved() (Chapter 65)
 	};
 
 	/**
@@ -116,6 +118,17 @@ namespace VizEngine
 		{
 			Field(name, member);
 			m_Type.Fields.back().Hidden = true;
+			return *this;
+		}
+
+		// A function that EnTT calls before a component of this type goes, also with its whole entity (Chapter 65)
+		template <void (*Function)(entt::registry&, entt::entity)>
+		ComponentBuilder& OnRemoved()
+		{
+			m_Type.ConnectHook = [](entt::registry& registry)
+			{
+				registry.on_destroy<Component>().template connect<Function>();
+			};
 			return *this;
 		}
 
@@ -180,6 +193,12 @@ namespace VizEngine
 		static void Ignore() { IgnoreType(entt::type_hash<Component>::value()); }
 
 		static const std::deque<ComponentType>& GetAll();
+
+		/**
+		 * Connect the functions of OnRemoved() to a scene (Chapter 65). The engine does it for the active scene.
+		 * A second call changes nothing.
+		 */
+		static void ConnectHooks(entt::registry& registry);
 
 		/** nullptr if there is no type with this name. */
 		static const ComponentType* Find(const std::string& name);

@@ -6,6 +6,7 @@
 // Chapter 49: SSR, at the same moment.
 // Chapter 50: A timer, so that the paths can measure their passes.
 // Chapter 62: The list of the objects in the view.
+// Chapter 65: The switch for normal maps.
 
 #pragma once
 
@@ -106,6 +107,9 @@ namespace VizEngine
 
 		// Screen-space reflections (Chapter 49). Null when they are switched off
 		SSREffect* SSR = nullptr;
+
+		// False: draw as if no material had a normal map (Chapter 65)
+		bool UseNormalMaps = true;
 
 		// Measures the passes (Chapter 50). May be null
 		GPUTimer* Timer = nullptr;

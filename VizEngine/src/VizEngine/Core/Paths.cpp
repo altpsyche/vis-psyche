@@ -18,6 +18,7 @@ namespace VizEngine
 	fs::path Paths::s_Resources;
 	fs::path Paths::s_Assets;
 	std::string Paths::s_ProjectName;
+	std::string Paths::s_StartScene;
 	std::string Paths::s_ProgramName;
 
 	// JSON files and our source code are UTF-8. A path made from a std::string is not, on Windows
@@ -104,7 +105,7 @@ namespace VizEngine
 		if (!fs::is_directory(s_Resources / "shaders", ignored))
 			return "No shaders of the engine in " + ToUtf8(s_Resources);
 
-		// The project file: its name and its assets
+		// The project file: its name, its assets and its first scene
 		json project;
 		error = ReadObject(projectFile, project);
 		if (!error.empty())
@@ -114,6 +115,7 @@ namespace VizEngine
 			return "\"" + name + "\" cannot be the name of a project, see " + ToUtf8(projectFile);
 		s_ProjectName = name;
 		s_Assets = projectFile.parent_path() / FromUtf8(ReadText(project, "assets"));
+		s_StartScene = ReadText(project, "startScene");  // Chapter 65
 
 		return "";
 	}

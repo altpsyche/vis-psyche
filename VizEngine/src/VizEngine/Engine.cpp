@@ -9,8 +9,10 @@
 #include "OpenGL/ErrorHandling.h"
 #include "GUI/UIManager.h"
 #include "Core/Assets.h"
+#include "Core/ComponentRegistry.h"
 #include "Core/Input.h"
 #include "Core/Paths.h"
+#include "Core/Prefab.h"
 #include "Events/ApplicationEvent.h"
 #include "Renderer/DebugDraw.h"
 #include "Renderer/MaterialFactory.h"
@@ -53,8 +55,10 @@ namespace VizEngine
 		try
 		{
 			// Application initialization
+			m_SceneRuntime.SwitchScene(Paths::GetStartScene());  // Before OnCreate(), which can ask for another one (Chapter 65)
 			app->OnCreate();
 			appCreated = true;
+			ComponentRegistry::ConnectHooks(m_SceneRuntime.GetScene().GetRegistry());  // OnCreate() has registered its components
 
 			// The window can have another size than the application asked for, because of the settings
 			// file or a scaled display. So tell the real size once (Chapter 55b)
@@ -69,6 +73,10 @@ namespace VizEngine
 			// Main game loop
 			while (m_Running && !m_Window->WindowShouldClose())
 			{
+				// Nobody is in a loop over the entities now. The time for loading is no time of the game (Chapter 65)
+				if (SwitchScene())
+					prevTime = glfwGetTime();
+
 				// Delta time calculation
 				double currentTime = glfwGetTime();
 				m_DeltaTime = static_cast<float>(currentTime - prevTime);
@@ -107,7 +115,10 @@ namespace VizEngine
 				{
 					DebugDraw::BeginStep();
 					m_Actions.BeginStep();
+					m_SceneRuntime.GetScene().BeginStep();
 					app->OnFixedUpdate(static_cast<float>(GameClock::StepTime));
+					m_SceneRuntime.RunSystems(Phase::FixedStep, static_cast<float>(GameClock::StepTime), &m_CPUTimer);  // Chapter 65
+					m_SceneRuntime.GetScene().EndStep();
 				}
 				DebugDraw::EndSteps();
 				m_Actions.EndSteps();
@@ -116,6 +127,7 @@ namespace VizEngine
 				// Application hooks (scroll data is now current-frame)
 				m_CPUTimer.Begin("Update");
 				app->OnUpdate(m_Clock.GetDelta());
+				m_SceneRuntime.Update(m_Clock.GetDelta(), m_Clock.GetStepFraction(), &m_CPUTimer);  // Chapter 65
 				m_CPUTimer.End();
 
 				m_CPUTimer.Begin("Drawing");
@@ -172,6 +184,9 @@ namespace VizEngine
 		if (success)
 			SaveSettings(Paths::GetUserFile(".settings.json"), m_Settings);
 
+		// Before the application, because the systems use its members (Chapter 65)
+		m_SceneRuntime.Clear();
+
 		// Destroy the application while the OpenGL context still exists: its shaders, textures and
 		// buffers call glDelete* in their destructors
 		m_App = nullptr;
@@ -179,6 +194,23 @@ namespace VizEngine
 
 		Shutdown();
 		return success;
+	}
+
+	bool Engine::SwitchScene()
+	{
+		if (!m_SceneRuntime.LoadWantedScene()) return false;
+
+		// Both lists. In a pause, the lines of the last fixed step would stay in the new scene
+		DebugDraw::Clear();
+		DebugDraw::BeginStep();
+		DebugDraw::EndSteps();
+
+		ShowMissingPrefabs(m_SceneRuntime.GetScene());
+		m_App->OnSceneLoaded(m_SceneRuntime.GetScene());
+
+		// After loading, so that what both scenes use stays in memory
+		Assets::RemoveUnused();
+		return true;
 	}
 
 	void Engine::Quit()

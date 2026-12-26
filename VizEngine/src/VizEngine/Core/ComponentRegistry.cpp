@@ -125,6 +125,14 @@ namespace VizEngine
 		return nullptr;
 	}
 
+	void ComponentRegistry::ConnectHooks(entt::registry& registry)
+	{
+		for (const ComponentType& type : GetAll())
+		{
+			if (type.ConnectHook) type.ConnectHook(registry);
+		}
+	}
+
 	ComponentType& ComponentRegistry::AddType(ComponentType type)
 	{
 		for (const ComponentType& other : GetAll())

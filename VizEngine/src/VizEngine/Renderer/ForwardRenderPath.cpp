@@ -277,7 +277,7 @@ namespace VizEngine
 
 		// Shared material: every map is set or cleared per object, or the previous object's map would leak onto this one
 		material.SetAlbedoTexture(surface.BaseColorTexture);
-		material.SetNormalTexture(surface.NormalTexture);
+		material.SetNormalTexture(data.UseNormalMaps ? surface.NormalTexture : nullptr);
 		material.SetMetallicRoughnessTexture(surface.MetallicRoughnessTexture);
 		material.SetAOTexture(surface.OcclusionTexture);
 		material.SetEmissiveTexture(surface.EmissiveTexture);

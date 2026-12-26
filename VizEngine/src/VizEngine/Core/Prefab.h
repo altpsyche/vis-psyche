@@ -1,6 +1,7 @@
 // VizEngine/src/VizEngine/Core/Prefab.h
 // Chapter 60: Prefabs — a branch of a scene as a file, and copies that stay linked to it.
 // Chapter 60b: Editing Prefabs — copies follow their file, changes go back into it, and a prefab can contain others.
+// Chapter 65: Scene Runtime — ShowMissingPrefabs added.
 
 #pragma once
 
@@ -77,6 +78,9 @@ namespace VizEngine
 
 	/** True for the root of a copy whose file is missing. There is nothing below it, and the scene cannot be saved. */
 	VizEngine_API bool IsPrefabMissing(const Scene& scene, entt::entity entity);
+
+	/** Put a pink cube at each copy whose file is missing. The engine calls it after loading (Chapter 65). */
+	VizEngine_API void ShowMissingPrefabs(Scene& scene);
 
 	/** True if the material has no file of its own and all copies of this prefab share it. */
 	VizEngine_API bool IsPrefabMaterial(const Scene& scene, entt::entity entity, const std::shared_ptr<Material>& material);

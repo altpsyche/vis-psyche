@@ -4,6 +4,7 @@
 // Chapter 25: Event System — OnEvent added.
 // Chapter 63: Time — OnUpdate() gets game time.
 // Chapter 63b: Fixed Time Step — OnFixedUpdate added.
+// Chapter 65: Scene Runtime — OnSceneLoaded added.
 
 #pragma once
 
@@ -15,6 +16,7 @@ namespace VizEngine
 	// Forward declarations
 	struct EngineConfig;
 	class Event;
+	class Scene;
 
 	/**
 	 * Base class for game applications.
@@ -35,6 +37,13 @@ namespace VizEngine
 		 * Use for loading assets, creating the scene, and initial setup.
 		 */
 		virtual void OnCreate() {}
+
+		/**
+		 * Called when the engine has loaded a scene file: at the start, if the project file names a scene,
+		 * and after each SceneRuntime::SwitchScene() that worked (Chapter 65).
+		 * Use for entities that are not in the file. What OnCreate() adds to the scene is deleted by the loading.
+		 */
+		virtual void OnSceneLoaded(Scene& scene) { (void)scene; }
 
 		/**
 		 * Called for each fixed step, before OnUpdate(). In one frame, this can be never or several times.

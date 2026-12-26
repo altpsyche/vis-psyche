@@ -1,0 +1,594 @@
+{
+  "Version": 2,
+  "Camera": "32638fc0-4398-41a9-b796-606e8f98274b",
+  "Materials": [],
+  "Entities": [
+    {
+      "ID": "e2aa8420-126d-43f6-b9bd-3477e668dec3",
+      "Components": {
+        "Name": {
+          "Value": "Environment"
+        },
+        "Environment": {
+          "IBLIntensity": 1.0,
+          "GroundColor": [
+            0.15,
+            0.15,
+            0.2
+          ],
+          "GroundIntensity": 0.5,
+          "Background": [
+            0.1,
+            0.1,
+            0.15
+          ]
+        },
+        "Atmosphere": {
+          "UseTime": true,
+          "Hour": 22.5,
+          "DayMinutes": 0.0,
+          "NoonHeight": 50.0,
+          "North": 59.0,
+          "SkyColor": [
+            0.175,
+            0.41,
+            1.0
+          ],
+          "Air": 1.0,
+          "HazeColor": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "Haze": 1.0,
+          "GroundColor": [
+            0.3,
+            0.3,
+            0.3
+          ],
+          "SunSize": 0.53,
+          "Brightness": 1.0,
+          "SunsetColor": [
+            1.0,
+            0.42,
+            0.1
+          ],
+          "Sunset": 0.0,
+          "NightColor": [
+            0.004,
+            0.008,
+            0.022
+          ],
+          "Stars": 0.7,
+          "StarBrightness": 1.0,
+          "Twinkling": 0.5,
+          "MoonColor": [
+            0.75,
+            0.85,
+            1.0
+          ],
+          "MoonBrightness": 1.0,
+          "MoonSize": 0.53,
+          "MoonPhase": 1.0
+        },
+        "PostProcessing": {
+          "Exposure": 1.5,
+          "ToneMapping": "ACES Filmic",
+          "WhitePoint": 4.0,
+          "BloomThreshold": 1.5,
+          "BloomKnee": 0.5,
+          "BloomIntensity": 0.04,
+          "BloomBlurPasses": 5,
+          "ColorGrading": false,
+          "LUTContribution": 1.0,
+          "Saturation": 1.0,
+          "Contrast": 1.0,
+          "Brightness": 0.0
+        }
+      }
+    },
+    {
+      "ID": "28c00218-1ce7-4dc7-81c0-90f30bb59287",
+      "Components": {
+        "Name": {
+          "Value": "Road"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            0.0,
+            14.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/plane/40/13",
+          "Material": "assets/materials/marble.material"
+        }
+      }
+    },
+    {
+      "ID": "6fbc5701-a3b5-4c07-936d-788956c259fe",
+      "Components": {
+        "Name": {
+          "Value": "Duck"
+        },
+        "Transform": {
+          "Position": [
+            -0.3,
+            -0.12,
+            0.5
+          ],
+          "Rotation": [
+            0.0,
+            60.0,
+            0.0
+          ],
+          "Scale": [
+            0.012,
+            0.012,
+            0.012
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb#mesh/0",
+          "Material": "assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb#material/0"
+        },
+        "Spin": {
+          "Speed": 0.5
+        }
+      }
+    },
+    {
+      "ID": "22a2d550-dbd0-4e07-bc99-7fbc8741ebde",
+      "Prefab": "assets/prefabs/street_lamp.prefab",
+      "Components": {
+        "Name": {
+          "Value": "Left Lamp 1"
+        },
+        "Transform": {
+          "Position": [
+            -3.0,
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "1feccfcb-d2ea-43f0-af93-ec30cc340ced",
+      "Prefab": "assets/prefabs/street_lamp.prefab",
+      "Components": {
+        "Name": {
+          "Value": "Right Lamp 1"
+        },
+        "Transform": {
+          "Position": [
+            3.0,
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "5e16b68d-59bd-46c1-b0ac-b9882316097d",
+      "Prefab": "assets/prefabs/street_lamp.prefab",
+      "Components": {
+        "Name": {
+          "Value": "Left Lamp 2"
+        },
+        "Transform": {
+          "Position": [
+            -3.0,
+            0.0,
+            6.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "9e1ec9f7-5dd0-4fb8-a702-443993b0ea75",
+      "Prefab": "assets/prefabs/street_lamp.prefab",
+      "Components": {
+        "Name": {
+          "Value": "Right Lamp 2"
+        },
+        "Transform": {
+          "Position": [
+            3.0,
+            0.0,
+            6.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "df0a3485-ec0d-4cab-bb6e-f5ac3b0cb802",
+      "Prefab": "assets/prefabs/street_lamp.prefab",
+      "Components": {
+        "Name": {
+          "Value": "Left Lamp 3"
+        },
+        "Transform": {
+          "Position": [
+            -3.0,
+            0.0,
+            12.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "731e5c6a-65e4-470d-ba42-57f1a29c7c97",
+      "Prefab": "assets/prefabs/street_lamp.prefab",
+      "Components": {
+        "Name": {
+          "Value": "Right Lamp 3"
+        },
+        "Transform": {
+          "Position": [
+            3.0,
+            0.0,
+            12.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "2724a03d-b318-4e86-8ccb-f27779de4988",
+      "Prefab": "assets/prefabs/street_lamp.prefab",
+      "Components": {
+        "Name": {
+          "Value": "Left Lamp 4"
+        },
+        "Transform": {
+          "Position": [
+            -3.0,
+            0.0,
+            18.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "dcfa53ef-c78f-4429-8551-1342c26123bf",
+      "Prefab": "assets/prefabs/street_lamp.prefab",
+      "Components": {
+        "Name": {
+          "Value": "Right Lamp 4"
+        },
+        "Transform": {
+          "Position": [
+            3.0,
+            0.0,
+            18.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "51c8ce83-f7b7-4193-8015-2fb9559f9a29",
+      "Prefab": "assets/prefabs/street_lamp.prefab",
+      "Components": {
+        "Name": {
+          "Value": "Left Lamp 5"
+        },
+        "Transform": {
+          "Position": [
+            -3.0,
+            0.0,
+            24.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "02164e73-4546-43bc-a396-93d0c3568e8e",
+      "Prefab": "assets/prefabs/street_lamp.prefab",
+      "Components": {
+        "Name": {
+          "Value": "Right Lamp 5"
+        },
+        "Transform": {
+          "Position": [
+            3.0,
+            0.0,
+            24.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "12d1e5b5-6e1c-4812-bc91-8e372c066e63",
+      "Components": {
+        "Name": {
+          "Value": "Left House 1"
+        },
+        "Transform": {
+          "Position": [
+            -7.0,
+            2.5,
+            3.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            5.0,
+            5.0,
+            5.5
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/cube",
+          "Material": "assets/materials/damask.material"
+        }
+      }
+    },
+    {
+      "ID": "8c1d8fad-e0a9-46a2-b7f6-c5c842b5af15",
+      "Components": {
+        "Name": {
+          "Value": "Right House 1"
+        },
+        "Transform": {
+          "Position": [
+            7.0,
+            3.5,
+            3.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            5.0,
+            7.0,
+            5.5
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/cube",
+          "Material": "assets/materials/wicker.material"
+        }
+      }
+    },
+    {
+      "ID": "ce026938-d165-4a33-aeb5-a6da02624ff7",
+      "Components": {
+        "Name": {
+          "Value": "Left House 2"
+        },
+        "Transform": {
+          "Position": [
+            -7.0,
+            2.0,
+            9.5
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            5.0,
+            4.0,
+            5.5
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/cube",
+          "Material": "assets/materials/wicker.material"
+        }
+      }
+    },
+    {
+      "ID": "89bc23bb-cfd4-4422-92af-d181297071e6",
+      "Components": {
+        "Name": {
+          "Value": "Right House 2"
+        },
+        "Transform": {
+          "Position": [
+            7.0,
+            3.0,
+            9.5
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            5.0,
+            6.0,
+            5.5
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/cube",
+          "Material": "assets/materials/damask.material"
+        }
+      }
+    },
+    {
+      "ID": "840cbec9-21bc-4db8-ae1c-ab4d6ec8078c",
+      "Components": {
+        "Name": {
+          "Value": "Left House 3"
+        },
+        "Transform": {
+          "Position": [
+            -7.0,
+            3.0,
+            16.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            5.0,
+            6.0,
+            5.5
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/cube",
+          "Material": "assets/materials/damask.material"
+        }
+      }
+    },
+    {
+      "ID": "bda95021-6b43-4056-834a-c664fc40b0b4",
+      "Components": {
+        "Name": {
+          "Value": "Right House 3"
+        },
+        "Transform": {
+          "Position": [
+            7.0,
+            2.0,
+            16.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            5.0,
+            4.0,
+            5.5
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/cube",
+          "Material": "assets/materials/wicker.material"
+        }
+      }
+    },
+    {
+      "ID": "39466173-528b-4b8b-bd78-9287fa737e4b",
+      "Components": {
+        "Name": {
+          "Value": "Left House 4"
+        },
+        "Transform": {
+          "Position": [
+            -7.0,
+            3.5,
+            22.5
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            5.0,
+            7.0,
+            5.5
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/cube",
+          "Material": "assets/materials/wicker.material"
+        }
+      }
+    },
+    {
+      "ID": "5af10d6d-8e26-4166-8c23-49c83cdb386b",
+      "Components": {
+        "Name": {
+          "Value": "Right House 4"
+        },
+        "Transform": {
+          "Position": [
+            7.0,
+            2.5,
+            22.5
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            5.0,
+            5.0,
+            5.5
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/cube",
+          "Material": "assets/materials/damask.material"
+        }
+      }
+    },
+    {
+      "ID": "b1f1f7cd-9f95-4a6f-b92c-8716a7da21a2",
+      "Components": {
+        "Name": {
+          "Value": "Sun"
+        },
+        "DirectionalLight": {
+          "Direction": [
+            0.35,
+            -0.2,
+            -0.9
+          ],
+          "Diffuse": [
+            4.0,
+            4.0,
+            3.76
+          ]
+        }
+      }
+    },
+    {
+      "ID": "32638fc0-4398-41a9-b796-606e8f98274b",
+      "Components": {
+        "Name": {
+          "Value": "Camera"
+        },
+        "Transform": {
+          "Position": [
+            1.6,
+            1.7,
+            -7.0
+          ],
+          "Rotation": [
+            0.0,
+            -6.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "CameraLens": {
+          "FOV": 50.0,
+          "NearPlane": 0.1,
+          "FarPlane": 100.0
+        }
+      }
+    }
+  ]
+}

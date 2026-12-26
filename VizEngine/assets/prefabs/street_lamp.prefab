@@ -1,0 +1,114 @@
+{
+  "Version": 2,
+  "Materials": [
+    {
+      "name": "Post",
+      "baseColor": [
+        0.05,
+        0.05,
+        0.06,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6
+    }
+  ],
+  "Entities": [
+    {
+      "ID": "83a52df2-49a6-47ec-89f1-b6106a2ca9a3",
+      "Components": {
+        "Name": {
+          "Value": "Street Lamp"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "755d2835-719a-4a40-b84e-79cfd83f117e",
+      "Parent": "83a52df2-49a6-47ec-89f1-b6106a2ca9a3",
+      "Components": {
+        "Name": {
+          "Value": "Post"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            1.5,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            0.12,
+            3.0,
+            0.12
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/cube",
+          "Material": 0
+        }
+      }
+    },
+    {
+      "ID": "ed4392a7-8d1f-4291-b16e-d94c875a9fb5",
+      "Parent": "83a52df2-49a6-47ec-89f1-b6106a2ca9a3",
+      "Components": {
+        "Name": {
+          "Value": "Head"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            3.15,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            0.22,
+            0.22,
+            0.22
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/sphere/1/32",
+          "Material": "assets/materials/lamp.material"
+        },
+        "PointLight": {
+          "Diffuse": [
+            6.0,
+            2.6,
+            0.8
+          ],
+          "Constant": 1.0,
+          "Linear": 0.09,
+          "Quadratic": 0.032,
+          "Range": 12.0
+        }
+      }
+    }
+  ]
+}

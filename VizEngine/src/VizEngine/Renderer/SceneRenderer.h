@@ -14,6 +14,7 @@
 // Chapter 61: Draws the debug lines on top of the finished picture.
 // Chapter 62: Leaves out the objects that the camera or the sun does not see.
 // Chapter 63: Gets the time of the game, for everything that moves in a shader.
+// Chapter 65: Can leave out normal maps, and forget the last frame.
 
 #pragma once
 
@@ -117,6 +118,13 @@ namespace VizEngine
 		void SetShowSkybox(bool show) { m_ShowSkybox = show; }
 		bool GetUseIBL() const { return m_UseIBL; }
 		bool GetShowSkybox() const { return m_ShowSkybox; }
+
+		// Without them, all surfaces are as smooth as their triangles (Chapter 65)
+		void SetEnableNormalMaps(bool enable) { m_EnableNormalMaps = enable; }
+		bool GetEnableNormalMaps() const { return m_EnableNormalMaps; }
+
+		// Call it when the picture jumps to something else. Otherwise the next one reflects the old one (Chapter 65)
+		void ForgetLastFrame();
 
 		// In the last frame. The switch alone is not enough, the scene also needs a sky (Chapter 58b)
 		bool IsUsingIBL() const { return m_IsUsingIBL; }
@@ -314,6 +322,7 @@ namespace VizEngine
 		// IBL. The table does not depend on the sky, so one is enough (Chapter 58b)
 		std::shared_ptr<Texture> m_BRDFLut;
 		bool m_UseIBL = true;
+		bool m_EnableNormalMaps = true;
 		bool m_IsUsingIBL = false;
 
 		// Lights (Chapter 44: owned by LightManager)

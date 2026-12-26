@@ -36,6 +36,7 @@ TEST_CASE("The first folder of a path says who owns the file")
 	REQUIRE(folder.Init() == "");
 
 	CHECK(Paths::GetProjectName() == "VizPsyche Tests");
+	CHECK(Paths::GetStartScene() == "");  // Not every project has one (Chapter 65)
 	CHECK(Paths::Resolve("resources/shaders/ssr.shader") == folder.Root / "engine/shaders/ssr.shader");
 	CHECK(Paths::Resolve("assets/Duck.glb") == folder.Root / "game/art/Duck.glb");
 	CHECK(Paths::Resolve("./assets//Duck.glb") == folder.Root / "game/art/Duck.glb");
@@ -85,4 +86,12 @@ TEST_CASE("A broken file gives a message")
 	SUBCASE("The name is a path") { folder.Write("game/Game.vizproject", R"({ "name": "a/b" })"); }
 
 	CHECK(folder.Init() != "");
+}
+
+TEST_CASE("The project file can name the first scene")  // Chapter 65
+{
+	TestFolder folder;
+	folder.Write("game/Game.vizproject", R"({ "name": "VizPsyche Tests", "assets": "art", "startScene": "assets/scenes/first.scene" })");
+	REQUIRE(folder.Init() == "");
+	CHECK(Paths::GetStartScene() == "assets/scenes/first.scene");
 }

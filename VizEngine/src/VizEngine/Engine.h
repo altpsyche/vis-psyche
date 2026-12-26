@@ -8,6 +8,7 @@
 // Chapter 63: Time — owns the clock of the game.
 // Chapter 63b: Fixed Time Step — runs the fixed steps of each frame.
 // Chapter 64: Input Actions — owns the actions.
+// Chapter 65: Scene Runtime — owns the active scene and runs its systems.
 
 #pragma once
 
@@ -19,6 +20,7 @@
 #include "Core/CPUTimer.h"
 #include "Core/GameClock.h"
 #include "Core/InputActions.h"
+#include "Core/SceneRuntime.h"
 
 namespace VizEngine
 {
@@ -93,6 +95,7 @@ namespace VizEngine
 		CPUTimer& GetCPUTimer() { return m_CPUTimer; }  // Chapter 62
 		GameClock& GetClock() { return m_Clock; }       // Chapter 63
 		const InputActions& GetActions() const { return m_Actions; }  // Chapter 64, from assets/input.json
+		SceneRuntime& GetSceneRuntime() { return m_SceneRuntime; }    // Chapter 65
 
 		/**
 		 * Get the measured time (seconds) since the last frame. It ignores pause, scale and limit.
@@ -146,6 +149,9 @@ namespace VizEngine
 
 		void RememberWindowSize();
 
+		// Loads the scene that somebody has asked for (Chapter 65)
+		bool SwitchScene();
+
 		// Settings (Chapter 55b)
 		Settings m_Settings;
 		Settings m_DefaultSettings;
@@ -158,6 +164,9 @@ namespace VizEngine
 		CPUTimer m_CPUTimer;  // Chapter 62
 		GameClock m_Clock;    // Chapter 63
 		InputActions m_Actions;  // Chapter 64
+
+		// Not a pointer as above: an application can use it in its constructor, before Init() (Chapter 65)
+		SceneRuntime m_SceneRuntime;
 
 		Application* m_App = nullptr;  // Stored for event routing
 		float m_DeltaTime = 0.0f;

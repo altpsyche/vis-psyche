@@ -22,6 +22,7 @@ add_executable(VizEngineTests
     src/GameClockTests.cpp
     src/FixedStepTests.cpp
     src/InputActionsTests.cpp
+    src/SceneRuntimeTests.cpp
 )
 
 target_link_libraries(VizEngineTests PRIVATE VizEngine)

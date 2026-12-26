@@ -1,6 +1,7 @@
 // VizEngine/src/VizEngine/Core/Paths.h
 // Chapter 55: Projects and Paths — finds the files of the engine, the project and the user.
 // Chapter 56: Asset Manager — Clean added.
+// Chapter 65: Scene Runtime — GetStartScene added.
 
 #pragma once
 
@@ -51,6 +52,9 @@ namespace VizEngine
 
 		static const std::string& GetProjectName() { return s_ProjectName; }
 
+		/** The first scene of the project, such as "assets/scenes/sandbox.scene". Can be empty (Chapter 65). */
+		static const std::string& GetStartScene() { return s_StartScene; }
+
 		/**
 		 * Text for the log and for libraries. On Windows, path.string() loses some characters.
 		 */
@@ -60,6 +64,7 @@ namespace VizEngine
 		static std::filesystem::path s_Resources;
 		static std::filesystem::path s_Assets;
 		static std::string s_ProjectName;
+		static std::string s_StartScene;
 		static std::string s_ProgramName;
 	};
 }

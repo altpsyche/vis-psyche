@@ -29,6 +29,7 @@ set(VIZENGINE_SOURCES
     src/VizEngine/Core/ComponentFile.cpp
     src/VizEngine/Core/UUID.cpp
     src/VizEngine/Core/SceneFile.cpp
+    src/VizEngine/Core/SceneRuntime.cpp
     src/VizEngine/Core/Prefab.cpp
     
     # OpenGL
@@ -110,6 +111,7 @@ set(VIZENGINE_HEADERS
     src/VizEngine/Core/UUID.h
     src/VizEngine/Core/JsonFiles.h
     src/VizEngine/Core/SceneFile.h
+    src/VizEngine/Core/SceneRuntime.h
     src/VizEngine/Core/Prefab.h
     
     # Events headers

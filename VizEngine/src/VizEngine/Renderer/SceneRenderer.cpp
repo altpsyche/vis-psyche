@@ -102,6 +102,12 @@ namespace VizEngine
 			m_ComparePath->OnDetach();
 	}
 
+	void SceneRenderer::ForgetLastFrame()
+	{
+		m_SSR->ForgetFrame();
+		if (m_CompareSSR) m_CompareSSR->ForgetFrame();
+	}
+
 	void SceneRenderer::Render(Scene& scene, Camera& camera, Renderer& renderer)
 	{
 		if (!m_HDREnabled || !m_HDRFramebuffer || !m_PBRMaterial)
@@ -331,7 +337,7 @@ namespace VizEngine
 			&& m_DepthPrepass && m_DepthPrepass->IsValid())
 		{
 			GPUTimer::Scope scope(side.Timer, "Prepass");
-			prepassOutput = m_DepthPrepass->Process(scene, m_VisibleObjects, camera, renderer, drawInstanced);
+			prepassOutput = m_DepthPrepass->Process(scene, m_VisibleObjects, camera, renderer, drawInstanced, m_EnableNormalMaps);
 		}
 
 		// =====================================================================
@@ -363,6 +369,7 @@ namespace VizEngine
 			passData.Lights = m_LightManager.get();
 			passData.SSAO = useSSAO ? m_SSAO.get() : nullptr;
 			passData.SSR = useSSR ? side.SSR : nullptr;
+			passData.UseNormalMaps = m_EnableNormalMaps;
 			passData.Timer = side.Timer;
 			passData.LowerHemisphereColor = environment.GroundColor;
 			passData.LowerHemisphereIntensity = environment.GroundIntensity;

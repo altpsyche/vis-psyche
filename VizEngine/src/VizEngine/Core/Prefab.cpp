@@ -659,6 +659,23 @@ namespace VizEngine
 		return copy && copy->Source->IsMissing;
 	}
 
+	void ShowMissingPrefabs(Scene& scene)
+	{
+		entt::registry& registry = scene.GetRegistry();
+		std::vector<entt::entity> missing;
+		for (entt::entity copy : registry.view<PrefabCopy>())
+		{
+			if (IsPrefabMissing(scene, copy)) missing.push_back(copy);
+		}
+		for (entt::entity copy : missing)
+		{
+			const entt::entity cube = scene.Add(Assets::GetMesh("builtin/cube"), "Missing");
+			registry.get<MeshRenderer>(cube).Surface->BaseColor = glm::vec4(1.0f, 0.0f, 1.0f, 1.0f);
+			registry.emplace<Transient>(cube);
+			scene.SetParent(cube, copy, false);
+		}
+	}
+
 	bool IsPrefabMaterial(const Scene& scene, entt::entity entity, const std::shared_ptr<Material>& material)
 	{
 		if (!Assets::FindID(material).empty()) return false;
