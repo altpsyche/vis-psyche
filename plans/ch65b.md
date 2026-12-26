@@ -1,6 +1,6 @@
 # Ch 65b: The Engine Draws
 
-Status: ready
+Status: done
 
 ## Goal
 A program without any code for drawing. The engine draws the active scene through its active camera. The idea to keep: **a scene with a camera is enough for a picture.**
@@ -61,6 +61,17 @@ Roadmap: new row 65b, notes for Ch 67 and 71 (switch off the drawing into the wi
 ## To try
 - Pictures of the Sandbox before and after are equal in all three paths. A test, not for the chapter
 - Length of MyGame, about 30 to 40 lines is the hope
+
+## Results
+Done on 2026-12-27.
+
+- Pictures before and after are bit-identical: Forward, Forward+ and Deferred, each plain, without normal maps and with instanced cubes, the comparison, a scene switch, and the MyGame of Ch 55 without any change.
+- MyGame: 35 lines instead of 78, plus a scene file.
+- Window sizes from 1x1 to 1920x1080 with AddressSanitizer: no errors. Without `defaultlit`, `instanced` or `outline` the program goes on, with an error in the log.
+- 157 tests pass, no new warnings with `-Wall -Wextra` in the changed files.
+- The Sandbox does not let you delete the active camera, so "Check it" removes its `CameraLens`.
+
+Not tested: Windows, a minimized window, clicking through the panels by hand.
 
 ## Open
 Nothing.
