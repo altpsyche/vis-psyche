@@ -38,6 +38,8 @@ namespace VizEngine
 			.Field("NearPlane", &CameraLens::NearPlane, { 0.01f, 5.0f })
 			.Field("FarPlane", &CameraLens::FarPlane, { 10.0f, 1000.0f });
 
+		ComponentRegistry::Register<SmoothMotion>("SmoothMotion");  // Its values are only for the next picture (Chapter 63b)
+
 		ComponentRegistry::Register<Environment>("Environment")
 			.Field("Sky", &Environment::SkyPtr)
 			.Field("IBLIntensity", &Environment::IBLIntensity, { 0.0f, 2.0f })

@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Renderer/DebugDraw.h
 // Chapter 61: Debug Drawing — lines and shapes that are in the picture for one frame.
+// Chapter 63b: Fixed Time Step — lines from a fixed step stay until the next one.
 
 #pragma once
 
@@ -22,6 +23,8 @@ namespace VizEngine
 	 *
 	 * A line exists for one frame. Whoever wants to see it for longer draws it in every frame,
 	 * so nobody has to delete it. Works without OpenGL.
+	 *
+	 * A line from a fixed step stays until the next step, because most frames may have none (Chapter 63b).
 	 */
 	class VizEngine_API DebugDraw
 	{
@@ -47,5 +50,11 @@ namespace VizEngine
 
 		/** Engine::Run() calls this after OnRender(). */
 		static void Clear();
+
+		/** Engine::Run() calls this before each fixed step. Forgets the lines of the last one (Chapter 63b). */
+		static void BeginStep();
+
+		/** Engine::Run() calls this in every frame, after the last step or without one. */
+		static void EndSteps();
 	};
 }

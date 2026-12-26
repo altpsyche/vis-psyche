@@ -6,6 +6,7 @@
 // Chapter 57: Hot Reload — looks for changed files a few times per second.
 // Chapter 62: Bounds and Frustum Culling — measures the stages of a frame on the CPU.
 // Chapter 63: Time — owns the clock of the game.
+// Chapter 63b: Fixed Time Step — runs the fixed steps of each frame.
 
 #pragma once
 

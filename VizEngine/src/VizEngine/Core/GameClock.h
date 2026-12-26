@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Core/GameClock.h
 // Chapter 63: Time — turns the measured time into the time of the game.
+// Chapter 63b: Fixed Time Step — splits game time into steps of the same length.
 
 #pragma once
 
@@ -19,7 +20,7 @@ namespace VizEngine
 		/** A frame never counts for more than this, in seconds. */
 		static constexpr double MaxFrameTime = 0.1;
 
-		/** What Step() adds, in seconds. */
+		/** The length of a fixed step in seconds, and what Step() adds. */
 		static constexpr double StepTime = 1.0 / 60.0;
 
 		/**
@@ -44,6 +45,15 @@ namespace VizEngine
 		/** Without scale and pause, for the camera of a tool or a menu. Has the limit too. */
 		float GetUnscaledDelta() const { return m_UnscaledDelta; }
 
+		/**
+		 * True as long as there is game time for one more fixed step, and takes this time away (Chapter 63b).
+		 * Engine::Run() asks until the answer is false.
+		 */
+		bool TakeStep();
+
+		/** How much of the next fixed step has passed, from 0 to 1. */
+		float GetStepFraction() const { return static_cast<float>(m_StepRest / StepTime); }
+
 		/** Game time since the start. A double, because a float gets inexact after some hours. */
 		double GetTime() const { return m_Time; }
 
@@ -55,5 +65,6 @@ namespace VizEngine
 		float m_Delta = 0.0f;
 		float m_UnscaledDelta = 0.0f;
 		double m_Time = 0.0;
+		double m_StepRest = 0.0;  // Game time that is not in a fixed step yet (Chapter 63b)
 	};
 }

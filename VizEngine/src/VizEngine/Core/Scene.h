@@ -7,6 +7,7 @@
 // Chapter 59: Scene Files — entities have an ID and an order, and the scene knows its camera.
 // Chapter 60: Prefabs — GetPrefabRoot, and Duplicate copies the link.
 // Chapter 60b: Editing Prefabs — the same for copies inside of copies.
+// Chapter 63b: Fixed Time Step — smooth motion between two fixed steps.
 
 #pragma once
 
@@ -161,13 +162,30 @@ namespace VizEngine
 		/**
 		 * Compute WorldTransform and Inactive for all entities. Call it once per frame,
 		 * after everything that changes a Transform and before everything that draws.
+		 * @param stepFraction Where the picture is between the last two fixed steps, for entities
+		 * with SmoothMotion. 1 shows the last one (Chapter 63b)
 		 */
-		void UpdateWorldTransforms();
+		void UpdateWorldTransforms(float stepFraction = 1.0f);
 
-	private:
-		// The world matrix as it is now, without waiting for UpdateWorldTransforms()
+		/**
+		 * Call these two at the start and at the end of OnFixedUpdate(). They remember where the entities
+		 * with SmoothMotion have been (Chapter 63b).
+		 */
+		void BeginStep();
+		void EndStep();
+
+		/**
+		 * Show the entity at its new place at once. For jumps inside a fixed step (Chapter 63b).
+		 */
+		void SkipSmoothing(entt::entity entity);
+
+		/**
+		 * The world matrix of the Transforms as they are now. A fixed step needs this one, because
+		 * WorldTransform belongs to the last picture (public since Chapter 63b).
+		 */
 		glm::mat4 ComputeWorldMatrix(entt::entity entity) const;
 
+	private:
 		// The entity and everything below it. Parents come before their children
 		std::vector<entt::entity> GetBranch(entt::entity entity) const;
 

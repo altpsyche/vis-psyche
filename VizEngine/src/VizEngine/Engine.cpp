@@ -96,6 +96,16 @@ namespace VizEngine
 				m_UIManager->BeginFrame();
 				m_CPUTimer.End();
 
+				// None, one or several, so that they keep up with the time of the game (Chapter 63b)
+				m_CPUTimer.Begin("Fixed steps");
+				while (m_Clock.TakeStep())
+				{
+					DebugDraw::BeginStep();
+					app->OnFixedUpdate(static_cast<float>(GameClock::StepTime));
+				}
+				DebugDraw::EndSteps();
+				m_CPUTimer.End();
+
 				// Application hooks (scroll data is now current-frame)
 				m_CPUTimer.Begin("Update");
 				app->OnUpdate(m_Clock.GetDelta());

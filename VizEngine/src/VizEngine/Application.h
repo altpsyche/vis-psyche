@@ -3,6 +3,7 @@
 // Chapter 23: Engine and Game Loop — lifecycle hooks OnCreate, OnUpdate, OnRender, OnImGuiRender and OnDestroy.
 // Chapter 25: Event System — OnEvent added.
 // Chapter 63: Time — OnUpdate() gets game time.
+// Chapter 63b: Fixed Time Step — OnFixedUpdate added.
 
 #pragma once
 
@@ -34,6 +35,13 @@ namespace VizEngine
 		 * Use for loading assets, creating the scene, and initial setup.
 		 */
 		virtual void OnCreate() {}
+
+		/**
+		 * Called for each fixed step, before OnUpdate(). In one frame, this can be never or several times.
+		 * Use for what adds up small changes, such as speed and gravity (Chapter 63b).
+		 * @param step Always GameClock::StepTime
+		 */
+		virtual void OnFixedUpdate(float step) { (void)step; }
 
 		/**
 		 * Called every frame.

@@ -8,6 +8,7 @@
 // Chapter 59: Scene Files — the ID of an entity, and what is not saved.
 // Chapter 60: Prefabs — copies of a prefab, and the entities inside.
 // Chapter 60b: Editing Prefabs — a part knows its copy.
+// Chapter 63b: Fixed Time Step — SmoothMotion.
 // Transform, PointLight and DirectionalLight are components too. They stay in their own files.
 
 #pragma once
@@ -180,9 +181,19 @@ namespace VizEngine
 		entt::entity Next = entt::null;
 	};
 
+	// For an object that moves in fixed steps (Chapter 63b). The picture shows it between its last two
+	// places, so that it also moves in frames without a step. Only Scene writes the values
+	struct SmoothMotion
+	{
+		Transform Previous;  // Before the last step
+		Transform Current;   // After it
+		bool IsValid = false;  // False: do not blend, show the Transform as it is
+	};
+
 	// Scene::UpdateWorldTransforms() writes the next two. Everybody else only reads them (Chapter 53)
 
-	// Where the entity is in the world. Transform says where it is relative to its parent
+	// Where the picture shows the entity in the world. With SmoothMotion, that is a little behind the
+	// Transform, see Scene::ComputeWorldMatrix() (Chapter 63b). Transform says where it is relative to its parent
 	struct WorldTransform
 	{
 		glm::mat4 Matrix = glm::mat4(1.0f);

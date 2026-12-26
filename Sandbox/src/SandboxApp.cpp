@@ -65,6 +65,13 @@ struct LookAt
 	float Front = 0.0f;  // Where its face is, in degrees. 0: along +Z, as the camera
 };
 
+// Falls, and bounces off the ground (Chapter 63b)
+struct Bounce
+{
+	bool InFixedSteps = true;  // False: once per frame, to compare
+	float Velocity = 0.0f;     // Upwards, in meters per second
+};
+
 static const char* const SceneFile = "assets/scenes/sandbox.scene";
 static const char* const DuckFile = "assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb";
 
@@ -124,8 +131,20 @@ public:
 		VP_INFO("Scene Renderer initialized: {}", m_SceneRenderer->GetRenderPathName());
 	}
 
+	// The simulation. In one frame, this can run never or several times (Chapter 63b)
+	void OnFixedUpdate(float step) override
+	{
+		m_Scene.BeginStep();
+		UpdateBounce(step, true);
+		m_Scene.EndStep();
+	}
+
 	void OnUpdate(float deltaTime) override
 	{
+		// For the experiment in the section Time (Chapter 63b)
+		if (m_SlowFrames > 0)
+			std::this_thread::sleep_for(std::chrono::milliseconds(m_SlowFrames));
+
 		// =========================================================================
 		// Engine Stats
 		// =========================================================================
@@ -149,11 +168,13 @@ public:
 		UpdateSpin(deltaTime);                         // Animation
 		UpdateHover(deltaTime);
 		UpdateBlink(deltaTime);
+		UpdateBounce(deltaTime, false);                // Chapter 63b
 		UpdateLookAt();                                // Chapter 59
 		VizEngine::SkyAtmosphere::AdvanceTime(m_Scene, deltaTime);  // Chapter 58d
 		if (m_EnableNormalMaps)                        // Changed prefabs. They wait while their materials have no maps (Chapter 60b)
 			VizEngine::UpdatePrefabs(m_Scene);
-		m_Scene.UpdateWorldTransforms();               // Results, for the camera, the lights and all passes
+		// Results, for the camera, the lights and all passes. Between the last two fixed steps (Chapter 63b)
+		m_Scene.UpdateWorldTransforms(m_SmoothMotion ? clock.GetStepFraction() : 1.0f);
 		VizEngine::DrawEntityShapes(m_Scene, m_ShowShapes ? m_SelectedObject : entt::null, m_ShowAllShapes,
 			GetAspectRatio(), m_SceneRenderer.get());  // Chapter 61
 
@@ -293,7 +314,7 @@ public:
 		// The stages of the whole frame. A comparison counts both sides (Chapter 62)
 		const auto& cpuTimer = VizEngine::Engine::Get().GetCPUTimer();
 		uiManager.Text("%-18s %8s", "CPU ms", "");
-		for (const char* name : { "Update", "Object culling", "Drawing", "Interface", "Waiting for screen" })
+		for (const char* name : { "Fixed steps", "Update", "Object culling", "Drawing", "Interface", "Waiting for screen" })
 			uiManager.Text("%-18s %8.3f", name, cpuTimer.GetMilliseconds(name));
 		uiManager.Text("%-18s %8.3f", "Total", cpuTimer.GetTotalMilliseconds());
 		uiManager.Separator();
@@ -484,6 +505,16 @@ public:
 			m_LongFrameGameTime = clock.GetDelta();
 		}
 		uiManager.Text("Last long frame: %.0f ms, the game moved %.0f ms", m_LongFrame * 1000.0f, m_LongFrameGameTime * 1000.0f);
+		uiManager.Separator();
+
+		// Fixed steps (Chapter 63b)
+		uiManager.Text("Red: once per frame. Green: fixed steps");
+		if (uiManager.Button("Drop Balls"))
+			DropBalls();
+		// Not up to 100 ms: there, the limit of the clock begins, and both balls are slow
+		uiManager.SliderInt("Slow Frames (ms)", &m_SlowFrames, 0, 80);
+		uiManager.Checkbox("Smooth Motion", &m_SmoothMotion);
+		uiManager.Checkbox("Speed as an Arrow", &m_ShowSpeed);
 	}
 
 	// What is loaded, and how many pointers to it exist (Chapter 56)
@@ -1159,6 +1190,9 @@ private:
 		ComponentRegistry::Register<LookAt>("LookAt")
 			.Field("Target", &LookAt::Target)
 			.Field("Front", &LookAt::Front, { -180.0f, 180.0f });
+		ComponentRegistry::Register<Bounce>("Bounce")
+			.Field("InFixedSteps", &Bounce::InFixedSteps)
+			.Hidden("Velocity", &Bounce::Velocity);
 		ComponentRegistry::Register<MainLight>("MainLight");
 		ComponentRegistry::Register<SmallLight>("SmallLight").NotInInspector();  // The slider in Lighting counts them
 		ComponentRegistry::Register<GridCube>("GridCube").NotInInspector();      // The slider in Culling too
@@ -1260,6 +1294,29 @@ private:
 		}
 	}
 
+	// Speed and height grow in small steps, so the result depends on the length of a step (Chapter 63b)
+	void UpdateBounce(float deltaTime, bool inFixedSteps)
+	{
+		for (auto [entity, transform, bounce] : m_Scene.GetRegistry().view<VizEngine::Transform, Bounce>().each())
+		{
+			if (bounce.InFixedSteps != inFixedSteps) continue;
+
+			bounce.Velocity -= 9.81f * deltaTime;
+			transform.Position.y += bounce.Velocity * deltaTime;
+
+			// The ground is at -1, and the sphere has a radius of 1 without its scale
+			const float lowest = -1.0f + transform.Scale.y;
+			if (transform.Position.y < lowest)
+			{
+				transform.Position.y = lowest;
+				bounce.Velocity *= -0.8f;  // Some speed is lost
+			}
+
+			if (m_ShowSpeed)
+				VizEngine::DebugDraw::Arrow(transform.Position, transform.Position + glm::vec3(0.0f, 0.3f * bounce.Velocity, 0.0f), glm::vec4(1.0f, 1.0f, 0.0f, 1.0f));
+		}
+	}
+
 	// Reads the world transforms of the last frame: this frame has none yet, and nobody sees the delay (Chapter 59)
 	void UpdateLookAt()
 	{
@@ -1349,6 +1406,28 @@ private:
 			m_Scene.GetRegistry().emplace<VizEngine::Transient>(cube);
 			m_Scene.SetParent(cube, copy, false);
 		}
+	}
+
+	// Two balls that fall from the same height, for the comparison (Chapter 63b)
+	void DropBalls()
+	{
+		auto& registry = m_Scene.GetRegistry();
+		for (entt::entity old : { m_FrameBall, m_StepBall })
+			m_Scene.Remove(old);
+
+		const auto add = [&](const char* name, float x, const glm::vec4& color, bool inFixedSteps)
+		{
+			const entt::entity ball = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/sphere"), name);
+			registry.emplace<VizEngine::Transient>(ball);
+			registry.emplace<Bounce>(ball).InFixedSteps = inFixedSteps;
+			if (inFixedSteps)
+				registry.emplace<VizEngine::SmoothMotion>(ball);
+			registry.get<VizEngine::Transform>(ball) = VizEngine::Transform(glm::vec3(x, 2.5f, -3.0f), glm::vec3(0.0f), glm::vec3(0.5f));
+			registry.get<VizEngine::MeshRenderer>(ball).Surface->BaseColor = color;
+			return ball;
+		};
+		m_FrameBall = add("Ball per Frame", 1.1f, glm::vec4(0.8f, 0.1f, 0.1f, 1.0f), false);
+		m_StepBall = add("Ball in Fixed Steps", 0.0f, glm::vec4(0.1f, 0.6f, 0.1f, 1.0f), true);
 	}
 
 	// Chapter 46: many small lights spread over the ground in a spiral
@@ -1514,6 +1593,14 @@ private:
 	// Runtime state
 	float m_LongFrame = 0.0f;          // Seconds, for the panel Time (Chapter 63)
 	float m_LongFrameGameTime = 0.0f;
+
+	// Fixed steps (Chapter 63b)
+	entt::entity m_FrameBall = entt::null;
+	entt::entity m_StepBall = entt::null;
+	int m_SlowFrames = 0;  // Milliseconds of extra waiting in each frame
+	bool m_SmoothMotion = true;
+	bool m_ShowSpeed = false;
+
 	entt::entity m_SelectedObject = entt::null;
 	std::string m_PrefabPath = "assets/prefabs/lamp.prefab";  // Chapter 60
 	int m_NextObjectID = 1;  // Numbers new objects, so every name in the list stays unique

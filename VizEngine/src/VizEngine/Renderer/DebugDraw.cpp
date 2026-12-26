@@ -9,10 +9,12 @@
 namespace VizEngine
 {
 	static std::vector<DebugLine> s_Lines;
+	static std::vector<DebugLine> s_StepLines;  // Of the last fixed step (Chapter 63b)
+	static bool s_IsInStep = false;
 
 	void DebugDraw::Line(const glm::vec3& from, const glm::vec3& to, const glm::vec4& color)
 	{
-		s_Lines.push_back({ glm::vec4(from, 1.0f), glm::vec4(to, 1.0f), color });
+		(s_IsInStep ? s_StepLines : s_Lines).push_back({ glm::vec4(from, 1.0f), glm::vec4(to, 1.0f), color });
 	}
 
 	void DebugDraw::Arrow(const glm::vec3& from, const glm::vec3& to, const glm::vec4& color)
@@ -97,5 +99,17 @@ namespace VizEngine
 	void DebugDraw::Clear()
 	{
 		s_Lines.clear();
+	}
+
+	void DebugDraw::BeginStep()
+	{
+		s_StepLines.clear();
+		s_IsInStep = true;
+	}
+
+	void DebugDraw::EndSteps()
+	{
+		s_IsInStep = false;
+		s_Lines.insert(s_Lines.end(), s_StepLines.begin(), s_StepLines.end());
 	}
 }

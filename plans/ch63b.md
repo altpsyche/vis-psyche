@@ -1,6 +1,6 @@
 # Ch 63b: Fixed Time Step
 
-Status: ready
+Status: engine and chapter done, not committed
 
 ## Goal
 Code that adds up small steps, such as a falling ball, gives the same result at every frame rate, and still moves smoothly on every screen. The idea to keep: **a simulation has its own rhythm, and the picture shows a moment between two of its steps.**
@@ -17,10 +17,10 @@ Decided without asking:
 | # | Topic | Decision |
 |---|---|---|
 | 4 | Hook | `Application::OnFixedUpdate(float step)`, 0 to many times per frame, after the input and before `OnUpdate()` |
-| 5 | Rate | `EngineConfig::StepsPerSecond = 60` |
+| 5 | Rate | `GameClock::StepTime`, a constant like `MaxFrameTime`. Changed while building: a setting in `EngineConfig` would have made the constant of Ch 63 useless, and nobody needs it yet |
 | 6 | Who counts | `GameClock` collects game time. `TakeStep()` is true as long as a whole step is left, `GetStepFraction()` is the rest |
 | 7 | Component | `SmoothMotion` with the last two results and a flag that says if they are valid. Registered without fields, so the inspector adds and removes it and a scene file keeps it |
-| 8 | Recording | `Scene::BeginStep()` and `EndStep()`, called by the application around its fixed systems. Ch 65 takes them over. `BeginStep()` sets the flag. If it is not set in `EndStep()`, the last result counts as both. `SetParent()` clears it, and so does `Scene::SkipSmoothing(entity)` for a teleport |
+| 8 | Recording | `Scene::BeginStep()` and `EndStep()`, called by the application around its fixed systems. Ch 65 takes them over. `BeginStep()` sets the flag. While it is not set, nothing is blended. `SetParent()` clears it, and so does `Scene::SkipSmoothing(entity)` for a teleport |
 | 9 | World transforms | `UpdateWorldTransforms(float stepFraction = 1.0f)`. 1 is the newest state, so old calls and tests stay. Position, rotation and scale are blended separately. `WorldTransform::Local` stores the blend |
 | 10 | Overlay | Its own CPU stage "Fixed steps" |
 | 11 | Order in a frame | Input, clock, `UIManager::BeginFrame()`, steps, `OnUpdate()`. So `WantsKeyboard()` is current in a step |
@@ -55,7 +55,7 @@ Points 16 to 22 come from a fresh agent, which also tried the blend with the rea
 7. **No spiral.** Expensive steps make long frames, which ask for more steps. The limit of Ch 63 stops it: at most 6 steps per frame, 30 at a scale of 5. Then the game gets slower.
 8. **Input.** `IsKeyPressed()`, `IsKeyReleased()`, `GetMouseDelta()` and `GetScrollDelta()` hold for one whole frame, so a step can miss them or count them twice. Rule: read them in `OnUpdate()`. Held keys are fine. Leads to Ch 64.
 9. **One step in a pause** (F9) adds exactly one step to the rest, so exactly one step runs. The amount becomes the length of a fixed step.
-10. **Debug lines need no change in `DebugLinePass`.** Lines from a step go to a second list. It is emptied before each step, and copied into the normal list once per frame after the steps. Lines of a deleted object or an old scene stay until the next step. The list is static, so `Run()` empties it at the start.
+10. **Debug lines need no change in `DebugLinePass`.** Lines from a step go to a second list. It is emptied before each step, and copied into the normal list once per frame after the steps. Lines of a deleted object or an old scene stay until the next step. `Run()` does not empty it: the first step does, after one or two frames.
 11. **Lines and picture differ** by up to one step, because lines show the exact state.
 12. **Capture tool.** 1/60 s per frame gives exactly one step in each of 10 million frames, tested. Two changes are needed: see 19 and 20.
 13. **Fast rotation.** More than half a turn per step is drawn the wrong way round. A limit.
@@ -79,8 +79,7 @@ No hacks. Balls and slow frames are tools for the experiment.
 
 ## Work
 Engine:
-- `GameClock`: steps and fraction. `EngineConfig::StepsPerSecond`, below 1 becomes 1
-- The single step of Ch 63 (F9) becomes as long as a fixed step
+- `GameClock`: steps and fraction. The single step of Ch 63 (F9) is already as long as a fixed step
 - `Application::OnFixedUpdate()`, loop and CPU stage in `Engine::Run()`
 - `Components.h`: `SmoothMotion`, registered. `Scene`: `BeginStep()`, `EndStep()`, `SkipSmoothing()`, `SetParent()`, blend in `UpdateWorldTransforms()`
 - `DebugDraw`: list of the step
@@ -99,8 +98,30 @@ Roadmap and reference: row 63b; note for 64 (single presses and steps); 65 (take
 | 63b-stutter, 63b-smooth | One mark per frame in slow motion, each a little to the side: stairs, and a smooth curve | Marks as debug lines, by a temporary change |
 | 63b-panel | The controls and the stage in the overlay | Panel |
 
+## Results
+Linux, RTX 5080, debug build unless noted.
+
+- Without balls: 0 bytes different from the engine of Ch 63 in all three paths, frames 5 and 60.
+- Heights of the first bounces above the ground, in meters, in the running engine:
+
+| Frames per second | Red, per frame | Green, fixed steps |
+|---|---|---|
+| 12 | 1.53, 0.83, 0.34 | 1.87, 1.18, 0.70 |
+| 20 | 1.85, 1.05, 0.58 | 1.88, 1.18, 0.71 |
+| 60 | 1.88, 1.18, 0.71 | 1.88, 1.18, 0.71 |
+| 1000 | 1.92, 1.23 | the same path as at 60 |
+
+  At 12, the small differences of green come from reading once per frame. Its real path is the same.
+- Largest distance between the balls: 0.96 m at 12 FPS, 0.31 at 20, 0.13 at 60, where the green one is one step behind. With "Slow Frames" at 80 ms in real time: 0.67 m.
+- Time scale 0.1 at 60 FPS: without smoothing 90% of the frames show no motion, and then the ball jumps up to 106 mm. With smoothing 3%, and at most 11 mm.
+- Pause: 0 bytes different after 10 frames, with the arrow of the last step still there. F9 moves on.
+- `UpdateWorldTransforms()` with 10,000 entities, release build: 0.155 ms before, 0.18 ms now, 2.2 ms if all of them have `SmoothMotion`, turn and move.
+- 139 tests pass, 9 of them new. No new warnings, no OpenGL errors, odd sizes with falling balls.
+- The balls had to go to z = -3. At -7 they fell out of the picture of the default camera.
+- Not tested: Windows, real clicks, a real 144 Hz screen, saving while balls fall.
+
 ## To try
-- Slow frames of 80 ms: is the distance between the balls clear? If not, a higher drop or a longer time
+- Done: slow frames make the distance clear
 - Marks: can you see the difference without help?
 - Scale 0.1 in the running program: does the smoothed ball glide?
 

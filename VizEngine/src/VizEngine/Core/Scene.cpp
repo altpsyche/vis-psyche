@@ -2,6 +2,7 @@
 #include "ComponentRegistry.h"
 #include "JsonFiles.h"
 #include "Prefab.h"
+#include "gtc/quaternion.hpp"
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -235,6 +236,7 @@ namespace VizEngine
 		// world = parentWorld * local. A parent with a scale of 0 has no inverse
 		if (keepWorld && glm::determinant(parentWorld) != 0.0f)
 			m_Registry.get<Transform>(child) = Transform::FromMatrix(glm::inverse(parentWorld) * world);
+		SkipSmoothing(child);  // The old places were relative to the old parent (Chapter 63b)
 		return true;
 	}
 
@@ -321,7 +323,59 @@ namespace VizEngine
 		return camera;
 	}
 
-	void Scene::UpdateWorldTransforms()
+	void Scene::BeginStep()
+	{
+		for (auto [entity, transform, motion] : m_Registry.view<Transform, SmoothMotion>().each())
+		{
+			motion.Previous = transform;
+			motion.IsValid = true;
+		}
+	}
+
+	void Scene::EndStep()
+	{
+		for (auto [entity, transform, motion] : m_Registry.view<Transform, SmoothMotion>().each())
+			motion.Current = transform;
+	}
+
+	void Scene::SkipSmoothing(entt::entity entity)
+	{
+		if (auto* motion = m_Registry.try_get<SmoothMotion>(entity))
+			motion->IsValid = false;
+	}
+
+	static glm::quat GetRotation(const Transform& transform)
+	{
+		// Through the matrix, so that the angles have the order of our Transform. Without scale
+		return glm::quat_cast(glm::mat3(Transform(glm::vec3(0.0f), transform.Rotation).GetModelMatrix()));
+	}
+
+	// Where the picture shows an entity between its last two steps (Chapter 63b)
+	static Transform Blend(const SmoothMotion& motion, const Transform& now, float fraction)
+	{
+		Transform result = now;
+		if (!motion.IsValid) return result;
+
+		// Only what the step has changed, and nobody else after it. mix() of two equal numbers can be
+		// a little off, and then an object at rest would be calculated again in each frame
+		const auto isMoving = [&](glm::vec3 Transform::* field)
+		{
+			return motion.Previous.*field != motion.Current.*field && now.*field == motion.Current.*field;
+		};
+		if (isMoving(&Transform::Position))
+			result.Position = glm::mix(motion.Previous.Position, now.Position, fraction);
+		if (isMoving(&Transform::Scale))
+			result.Scale = glm::mix(motion.Previous.Scale, now.Scale, fraction);
+		if (isMoving(&Transform::Rotation))
+		{
+			// The same rotation can have different angles, so they cannot be mixed
+			const glm::quat rotation = glm::slerp(GetRotation(motion.Previous), GetRotation(now), fraction);
+			result.Rotation = Transform::FromMatrix(glm::mat4_cast(rotation)).Rotation;
+		}
+		return result;
+	}
+
+	void Scene::UpdateWorldTransforms(float stepFraction)
 	{
 		// Inactive: every entity that is disabled, and everything below it
 		m_Registry.clear<Inactive>();
@@ -346,7 +400,10 @@ namespace VizEngine
 				const auto [entity, parentChanged] = open.back();
 				open.pop_back();
 
-				const auto& local = m_Registry.get<Transform>(entity);
+				Transform local = m_Registry.get<Transform>(entity);
+				const auto* motion = m_Registry.try_get<SmoothMotion>(entity);
+				if (motion && stepFraction < 1.0f)
+					local = Blend(*motion, local, stepFraction);  // Chapter 63b
 				const auto* links = m_Registry.try_get<Hierarchy>(entity);
 				const entt::entity parent = links ? links->Parent : entt::null;
 

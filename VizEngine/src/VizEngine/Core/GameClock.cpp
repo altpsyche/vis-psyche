@@ -14,5 +14,14 @@ namespace VizEngine
 		m_UnscaledDelta = static_cast<float>(unscaled);
 		m_Delta = static_cast<float>(delta);
 		m_Time += delta;
+		m_StepRest += delta;
+	}
+
+	bool GameClock::TakeStep()
+	{
+		if (m_StepRest < StepTime) return false;
+
+		m_StepRest -= StepTime;
+		return true;
 	}
 }
