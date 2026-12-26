@@ -3,6 +3,7 @@
 // Chapter 46: Forward+ Rendering — compute shaders (#shader compute).
 // Chapter 47: Deferred Rendering — #include "file" pastes a shared GLSL file.
 // Chapter 55: Projects and Paths — paths begin with resources/ or assets/, also in #include.
+// Chapter 57: Hot Reload — ReloadChanged, remembers the uniforms, right line numbers in errors.
 
 #pragma once
 
@@ -10,9 +11,13 @@
 #include <string>
 #include <fstream>
 #include <sstream>
+#include <set>
 #include <unordered_map>
+#include <variant>
+#include <vector>
 #include "glm.hpp"
 #include "VizEngine/Core.h"
+#include "VizEngine/Core/FileWatch.h"
 
 namespace VizEngine
 {
@@ -22,6 +27,7 @@ namespace VizEngine
 		std::string VertexProgram;
 		std::string FragmentProgram;
 		std::string ComputeProgram;
+		std::vector<std::string> Files;  // The .shader file and what it includes (Chapter 57)
 	};
 
 	// Shader Class
@@ -46,6 +52,17 @@ namespace VizEngine
 		// Unbinds the Shader Program
 		void Unbind() const;
 
+		/**
+		 * Load every shader again whose file or included file was written (Chapter 57).
+		 * If the new version has an error, the old one stays.
+		 */
+		static void ReloadChanged();
+
+		/**
+		 * The shaders that still use an old version, because the new one has an error (Chapter 57).
+		 */
+		static std::set<std::string> GetBrokenFiles();
+
 		// Utility uniform functions
 		void SetBool(const std::string& name, bool value);
 		void SetInt(const std::string& name, int value);
@@ -59,7 +76,24 @@ namespace VizEngine
 	private:
 		std::string m_shaderPath;
 		unsigned int m_program;
-		std::unordered_map<std::string, int> m_LocationCache;
+
+		// A new program starts with all uniforms at 0, so keep what we have sent (Chapter 57)
+		struct Uniform
+		{
+			int Location = -1;
+			std::variant<int, float, glm::vec2, glm::vec3, glm::vec4, glm::mat3, glm::mat4> Value;
+		};
+		std::unordered_map<std::string, Uniform> m_Uniforms;
+
+		FileWatch m_Watch;
+		bool m_IsBroken = false;
+
+		// Parses, compiles and links. Returns 0 on failure and does not touch the program in use
+		unsigned int Build();
+		void Reload();
+		// Remembers the value and sends it
+		void Set(const std::string& name, const decltype(Uniform::Value)& value);
+		static void Upload(const Uniform& uniform);
 
 		// Shader parser with a return type of ShaderPrograms
 		ShaderPrograms ShaderParser(const std::string& shaderFile);

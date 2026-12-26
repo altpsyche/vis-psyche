@@ -5,6 +5,7 @@
 // Chapters 27, 32, 39, 40: Image, CollapsingHeader, Combo and SliderInt added.
 // Chapter 50: Render Path Comparison — default window places, overlay and sections added.
 // Chapter 55: Projects and Paths — imgui.ini is in the user folder.
+// Chapter 57: Hot Reload — ErrorText added.
 
 #pragma once
 
@@ -67,6 +68,7 @@ namespace VizEngine
 		
 		// Text and labels
 		void Text(const char* fmt, ...);
+		void ErrorText(const char* fmt, ...);  // In red (Chapter 57)
 		void Separator();
 		void SameLine();
 

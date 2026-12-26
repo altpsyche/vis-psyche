@@ -11,6 +11,7 @@ add_executable(VizEngineTests
     src/SettingsTests.cpp
     src/AssetsTests.cpp
     src/MaterialFileTests.cpp
+    src/FileWatchTests.cpp
 )
 
 target_link_libraries(VizEngineTests PRIVATE VizEngine)

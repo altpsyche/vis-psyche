@@ -1,6 +1,7 @@
 // VizEngine/src/VizEngine/Core/Assets.h
 // Chapter 56: Asset Manager — loads every file once and gives the same object to everybody.
 // Chapter 56b: Shared Materials — materials, and textures as color or data.
+// Chapter 57: Hot Reload — ReloadChanged and GetBrokenFiles.
 
 #pragma once
 
@@ -10,6 +11,7 @@
 #include "VizEngine/Core/Model.h"
 #include "VizEngine/OpenGL/Texture.h"
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -69,6 +71,18 @@ namespace VizEngine
 			long Users;  // Pointers outside of Assets. For a model, those to its parts count too
 		};
 		static std::vector<Entry> GetList();
+
+		/**
+		 * Load every texture and material again whose file was written. The objects stay the same and
+		 * get new contents. If the new file has an error, the old contents stay (Chapter 57).
+		 * Models are not reloaded.
+		 */
+		static void ReloadChanged();
+
+		/**
+		 * Files of textures and materials that are missing or have an error (Chapter 57).
+		 */
+		static std::set<std::string> GetBrokenFiles();
 
 		/**
 		 * Free what nobody uses. Until then an asset stays loaded, also without users.

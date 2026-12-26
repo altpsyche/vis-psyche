@@ -5,6 +5,7 @@
 
 #include "OpenGL/GLFWManager.h"
 #include "OpenGL/Renderer.h"
+#include "OpenGL/Shader.h"
 #include "OpenGL/ErrorHandling.h"
 #include "GUI/UIManager.h"
 #include "Core/Assets.h"
@@ -61,6 +62,7 @@ namespace VizEngine
 			OnEvent(sizeEvent);
 
 			double prevTime = glfwGetTime();
+			double nextFileCheck = prevTime;
 
 			// Main game loop
 			while (m_Running && !m_Window->WindowShouldClose())
@@ -72,6 +74,14 @@ namespace VizEngine
 
 				// Poll events first to get fresh input data
 				m_Window->PollEvents();
+
+				// Between two frames, so that nobody is drawing with what we replace (Chapter 57)
+				if (config.HotReload && currentTime >= nextFileCheck)
+				{
+					nextFileCheck = currentTime + 0.25;
+					Shader::ReloadChanged();
+					Assets::ReloadChanged();
+				}
 
 				// Input phase (reads fresh state from callbacks)
 				m_Window->ProcessInput();

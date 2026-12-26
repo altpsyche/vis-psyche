@@ -3,6 +3,7 @@
 // Chapter 25: Event System — routes window events to the application.
 // Chapter 54: Debug and Release Builds — result of Run(), debug context.
 // Chapter 55b: Settings and Quality Levels — loads the settings before the window, saves them at the end.
+// Chapter 57: Hot Reload — looks for changed files a few times per second.
 
 #pragma once
 
@@ -43,6 +44,9 @@ namespace VizEngine
 #endif
 		// Stop inside the wrong OpenGL call. Use it with a debugger, without one the program ends
 		bool BreakOnGraphicsError = false;
+
+		// Load shaders, textures and materials again when their files change (Chapter 57)
+		bool HotReload = true;
 	};
 
 	/**

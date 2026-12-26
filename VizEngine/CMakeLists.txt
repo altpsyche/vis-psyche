@@ -19,6 +19,7 @@ set(VIZENGINE_SOURCES
     src/VizEngine/Core/Settings.cpp
     src/VizEngine/Core/Assets.cpp
     src/VizEngine/Core/MaterialFile.cpp
+    src/VizEngine/Core/FileWatch.cpp
     
     # OpenGL
     src/VizEngine/OpenGL/glad.c
@@ -82,6 +83,7 @@ set(VIZENGINE_HEADERS
     src/VizEngine/Core/Settings.h
     src/VizEngine/Core/Assets.h
     src/VizEngine/Core/MaterialFile.h
+    src/VizEngine/Core/FileWatch.h
     
     # Events headers
     src/VizEngine/Events/Event.h

@@ -367,6 +367,12 @@ public:
 		uiManager.SetNextWindowPlace(10.0f, 10.0f, 380.0f, 700.0f);
 		uiManager.StartWindow("Settings");
 		uiManager.Text("F1 stats, F2 compare, F3 debug views");
+		// The picture does not show these errors, because the old version stays (Chapter 57)
+		for (const auto& files : { VizEngine::Shader::GetBrokenFiles(), VizEngine::Assets::GetBrokenFiles() })
+		{
+			for (const std::string& file : files)
+				uiManager.ErrorText("Error in %s", Shorten(file).c_str());
+		}
 		section("Quality", &Sandbox::DrawQuality, true);
 		section("Comparison", &Sandbox::DrawComparison);
 		section("Scene Objects", &Sandbox::DrawSceneObjects);
@@ -787,7 +793,11 @@ public:
 			if (m_EnableNormalMaps)
 			{
 				for (auto& [material, map] : m_HiddenNormalMaps)
-					material->NormalTexture = map;
+				{
+					// A reload can have brought a map already (Chapter 57)
+					if (!material->NormalTexture)
+						material->NormalTexture = map;
+				}
 				m_HiddenNormalMaps.clear();
 			}
 		}

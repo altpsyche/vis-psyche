@@ -3,36 +3,97 @@
 #include "VizEngine/Log.h"
 #include "VizEngine/Core/Paths.h"
 #include <stdexcept>
+#include <type_traits>
 
 namespace VizEngine
 {
+	static std::vector<Shader*> s_Shaders;  // All that exist (Chapter 57)
+
 	// Constructor that builds the final Shader
 	Shader::Shader(const std::string& shaderFile)
 		: m_shaderPath(shaderFile), m_program(0)
 	{
+		m_program = Build();
+		if (m_program == 0)
+			throw std::runtime_error("Failed to load shader: " + shaderFile);
+
+		// Last, because a constructor that throws has no destructor to take it off the list
+		s_Shaders.push_back(this);
+	}
+
+	unsigned int Shader::Build()
+	{
 		// Parse the shader file
-		ShaderPrograms sources = ShaderParser(shaderFile);
+		m_Watch = {};
+		const ShaderPrograms sources = ShaderParser(m_shaderPath);
 		const bool isCompute = !sources.ComputeProgram.empty();
 		if (!isCompute && (sources.VertexProgram.empty() || sources.FragmentProgram.empty()))
 		{
-			VP_CORE_ERROR("Failed to parse shader file: {}", shaderFile);
-			throw std::runtime_error("Failed to parse shader: " + shaderFile);
+			VP_CORE_ERROR("Failed to parse shader file: {}", m_shaderPath);
+			return 0;
 		}
-		
+
 		// Compile and link
-		m_program = isCompute
+		const unsigned int program = isCompute
 			? CreateComputeShader(sources.ComputeProgram)
 			: CreateShader(sources.VertexProgram, sources.FragmentProgram);
-		if (m_program == 0)
+		if (program == 0)
 		{
-			VP_CORE_ERROR("Failed to compile/link shader: {}", shaderFile);
-			throw std::runtime_error("Failed to compile shader: " + shaderFile);
+			// The compiler knows only numbers: 2(161) is line 161 of file 2
+			VP_CORE_ERROR("Failed to compile/link shader: {}", m_shaderPath);
+			for (size_t i = 0; i < sources.Files.size(); i++)
+				VP_CORE_ERROR("  File {}: {}", i, sources.Files[i]);
+			return 0;
 		}
-		ErrorHandling::SetLabel(GL_PROGRAM, m_program, shaderFile);
+
+		ErrorHandling::SetLabel(GL_PROGRAM, program, m_shaderPath);
+		return program;
+	}
+
+	void Shader::Reload()
+	{
+		const unsigned int program = Build();
+		m_IsBroken = program == 0;
+		if (m_IsBroken)
+		{
+			VP_CORE_WARN("{} keeps its old version", m_shaderPath);
+			return;
+		}
+
+		glDeleteProgram(m_program);
+		m_program = program;
+
+		Bind();
+		for (auto& [name, uniform] : m_Uniforms)
+		{
+			uniform.Location = GetUniformLocation(name);
+			Upload(uniform);
+		}
+		VP_CORE_INFO("Reloaded {}", m_shaderPath);
+	}
+
+	void Shader::ReloadChanged()
+	{
+		for (Shader* shader : s_Shaders)
+		{
+			if (shader->m_program != 0 && shader->m_Watch.HasChanged())
+				shader->Reload();
+		}
+	}
+
+	std::set<std::string> Shader::GetBrokenFiles()
+	{
+		std::set<std::string> files;
+		for (const Shader* shader : s_Shaders)
+		{
+			if (shader->m_IsBroken) files.insert(shader->m_shaderPath);
+		}
+		return files;
 	}
 
 	Shader::~Shader()
 	{
+		std::erase(s_Shaders, this);
 		if (m_program != 0)
 		{
 			glDeleteProgram(m_program);
@@ -43,9 +104,13 @@ namespace VizEngine
 	Shader::Shader(Shader&& other) noexcept
 		: m_shaderPath(std::move(other.m_shaderPath)),
 		  m_program(other.m_program),
-		  m_LocationCache(std::move(other.m_LocationCache))
+		  m_Uniforms(std::move(other.m_Uniforms)),
+		  m_Watch(std::move(other.m_Watch)),
+		  m_IsBroken(other.m_IsBroken)
 	{
 		other.m_program = 0;
+		other.m_IsBroken = false;
+		s_Shaders.push_back(this);
 	}
 
 	// Move assignment operator
@@ -59,8 +124,11 @@ namespace VizEngine
 			}
 			m_shaderPath = std::move(other.m_shaderPath);
 			m_program = other.m_program;
-			m_LocationCache = std::move(other.m_LocationCache);
+			m_Uniforms = std::move(other.m_Uniforms);
+			m_Watch = std::move(other.m_Watch);
+			m_IsBroken = other.m_IsBroken;
 			other.m_program = 0;
+			other.m_IsBroken = false;
 		}
 		return *this;
 	}
@@ -81,6 +149,7 @@ namespace VizEngine
 	ShaderPrograms Shader::ShaderParser(const std::string& shaderFile)
 	{
 		const std::filesystem::path filePath = Paths::Resolve(shaderFile);  // Chapter 55
+		m_Watch.Add(filePath);
 		std::ifstream file(filePath, std::ios::binary);
 		if (!file.is_open())
 		{
@@ -93,9 +162,12 @@ namespace VizEngine
 
 		std::stringstream ss[3];
 		std::string line;
+		int lineNumber = 0;
+		std::vector<std::string> files = { shaderFile };
 
 		while (std::getline(file, line))
 		{
+			lineNumber++;
 			if (line.find("#shader") != std::string::npos)
 			{
 				if (line.find("vertex") != std::string::npos)
@@ -116,7 +188,9 @@ namespace VizEngine
 				const std::string folder = slash == std::string::npos ? "" : shaderFile.substr(0, slash + 1);
 				const std::string path = Paths::HasRoot(name) ? name : folder + name;
 
-				std::ifstream included(Paths::Resolve(path), std::ios::binary);
+				const std::filesystem::path includedPath = Paths::Resolve(path);
+				m_Watch.Add(includedPath);  // Also if it is missing: it can still appear
+				std::ifstream included(includedPath, std::ios::binary);
 				if (name.empty() || !included)
 				{
 					VP_CORE_ERROR("Failed to open '{}', included by {}", path, shaderFile);
@@ -124,16 +198,22 @@ namespace VizEngine
 				}
 				if (type != ShaderType::None)
 				{
+					// #line tells the compiler the line and the file of what follows (Chapter 57)
+					ss[int(type)] << "#line 1 " << files.size() << '\n';
 					ss[int(type)] << included.rdbuf() << '\n';
+					ss[int(type)] << "#line " << lineNumber + 1 << " 0\n";
+					files.push_back(path);
 				}
 			}
 			else if (type != ShaderType::None)
 			{
 				ss[int(type)] << line << '\n';
+				if (line.rfind("#version", 0) == 0)  // Nothing may come before #version
+					ss[int(type)] << "#line " << lineNumber + 1 << " 0\n";
 			}
 		}
 
-		return { ss[0].str(), ss[1].str(), ss[2].str() };
+		return { ss[0].str(), ss[1].str(), ss[2].str(), files };
 	}
 
 	// compile and create shaders
@@ -218,14 +298,9 @@ namespace VizEngine
 
 	int Shader::GetUniformLocation(const std::string& name)
 	{
-		if (m_LocationCache.find(name) != m_LocationCache.end())
-			return m_LocationCache[name];
-
-		int location = glGetUniformLocation(m_program, name.c_str());
+		const int location = glGetUniformLocation(m_program, name.c_str());
 		if (location == -1)
 			VP_CORE_WARN("Shader Uniform {} doesn't exist!", name);
-
-		m_LocationCache[name] = location;
 		return location;
 	}
 
@@ -258,44 +333,72 @@ namespace VizEngine
 		return true;
 	}
 
+	void Shader::Set(const std::string& name, const decltype(Uniform::Value)& value)
+	{
+		// Ask OpenGL for the location only once
+		const auto [entry, isNew] = m_Uniforms.try_emplace(name);
+		Uniform& uniform = entry->second;
+		if (isNew)
+			uniform.Location = GetUniformLocation(name);
+
+		uniform.Value = value;
+		Upload(uniform);
+	}
+
+	void Shader::Upload(const Uniform& uniform)
+	{
+		// std::visit() calls the function with the type that is in the variant (Chapter 42)
+		std::visit([location = uniform.Location](const auto& value)
+		{
+			using T = std::decay_t<decltype(value)>;
+			if constexpr (std::is_same_v<T, int>) glUniform1i(location, value);
+			else if constexpr (std::is_same_v<T, float>) glUniform1f(location, value);
+			else if constexpr (std::is_same_v<T, glm::vec2>) glUniform2fv(location, 1, &value[0]);
+			else if constexpr (std::is_same_v<T, glm::vec3>) glUniform3fv(location, 1, &value[0]);
+			else if constexpr (std::is_same_v<T, glm::vec4>) glUniform4fv(location, 1, &value[0]);
+			else if constexpr (std::is_same_v<T, glm::mat3>) glUniformMatrix3fv(location, 1, GL_FALSE, &value[0][0]);
+			else glUniformMatrix4fv(location, 1, GL_FALSE, &value[0][0]);
+		}, uniform.Value);
+	}
+
 	// utility uniform functions
 	void Shader::SetBool(const std::string& name, bool value)
 	{
-		glUniform1i(GetUniformLocation(name), static_cast<int>(value));
+		Set(name, static_cast<int>(value));
 	}
 
 	void Shader::SetInt(const std::string& name, int value)
 	{
-		glUniform1i(GetUniformLocation(name), value);
+		Set(name, value);
 	}
 
 	void Shader::SetFloat(const std::string& name, float value)
 	{
-		glUniform1f(GetUniformLocation(name), value);
+		Set(name, value);
 	}
 
 	void Shader::SetVec2(const std::string& name, const glm::vec2& value)
 	{
-		glUniform2f(GetUniformLocation(name), value.x, value.y);
+		Set(name, value);
 	}
 
 	void Shader::SetVec3(const std::string& name, const glm::vec3& value)
 	{
-		glUniform3f(GetUniformLocation(name), value.x, value.y, value.z);
+		Set(name, value);
 	}
 
 	void Shader::SetVec4(const std::string& name, const glm::vec4& value)
 	{
-		glUniform4f(GetUniformLocation(name), value.x, value.y, value.z, value.w);
+		Set(name, value);
 	}
 
 	void Shader::SetMatrix4fv(const std::string& name, const glm::mat4& matrix)
 	{
-		glUniformMatrix4fv(GetUniformLocation(name), 1, GL_FALSE, &matrix[0][0]);
+		Set(name, matrix);
 	}
 
 	void Shader::SetMatrix3fv(const std::string& name, const glm::mat3& matrix)
 	{
-		glUniformMatrix3fv(GetUniformLocation(name), 1, GL_FALSE, &matrix[0][0]);
+		Set(name, matrix);
 	}
 }

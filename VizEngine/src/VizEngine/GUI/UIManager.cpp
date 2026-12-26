@@ -121,6 +121,14 @@ namespace VizEngine
 		va_end(args);
 	}
 
+	void UIManager::ErrorText(const char* fmt, ...)
+	{
+		va_list args;
+		va_start(args, fmt);
+		ImGui::TextColoredV(ImVec4(1.0f, 0.35f, 0.3f, 1.0f), fmt, args);
+		va_end(args);
+	}
+
 	void UIManager::Separator()
 	{
 		ImGui::Separator();

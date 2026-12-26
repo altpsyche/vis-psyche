@@ -1,4 +1,5 @@
 #include "Assets.h"
+#include "VizEngine/Core/FileWatch.h"
 #include "VizEngine/Core/MaterialFile.h"
 #include "VizEngine/Core/Paths.h"
 #include "VizEngine/Log.h"
@@ -17,6 +18,23 @@ namespace VizEngine
 	static std::map<std::string, std::shared_ptr<Material>> s_Materials;  // Files, and pink ones
 	static std::map<std::pair<std::string, TextureUse>, std::shared_ptr<Texture>> s_Textures;  // The same
 	static std::set<std::string> s_MissingMeshes;                       // Already in the log
+
+	// The files behind s_Materials and s_Textures (Chapter 57)
+	struct WatchedFile
+	{
+		FileWatch Watch;
+		bool IsBroken = false;
+	};
+	static std::map<std::string, WatchedFile> s_Files;
+
+	// Before the file is read, see FileWatch::Add()
+	static WatchedFile& Watch(const std::string& path)
+	{
+		const auto [entry, isNew] = s_Files.try_emplace(path);
+		if (isNew)
+			entry->second.Watch.Add(Paths::Resolve(path));
+		return entry->second;
+	}
 
 	// =========================================================================
 	// IDs
@@ -164,8 +182,10 @@ namespace VizEngine
 		const auto [file, part] = Split(key);
 		if (part.empty())
 		{
+			WatchedFile& watched = Watch(file);
 			if (LoadMaterial(Paths::Resolve(file), *material))
 				return s_Materials[key] = material;
+			watched.IsBroken = true;
 		}
 		else if (const auto model = GetModel(file))
 		{
@@ -193,6 +213,10 @@ namespace VizEngine
 		// From now on, this file is where the material comes from
 		std::erase_if(s_Materials, [&](const auto& entry) { return entry.second == material; });
 		s_Materials[clean] = material;
+
+		// We know what is in it, so start again with the time it has now (Chapter 57)
+		s_Files.erase(clean);
+		Watch(clean);
 		return true;
 	}
 
@@ -208,7 +232,9 @@ namespace VizEngine
 		const auto [file, part] = Split(key.first);
 		if (part.empty())
 		{
+			WatchedFile& watched = Watch(file);
 			texture = Texture::LoadFile(file, use);
+			watched.IsBroken = !texture;
 		}
 		else if (const auto model = GetModel(file))
 		{
@@ -229,6 +255,55 @@ namespace VizEngine
 			texture->SetName(key.first);
 		}
 		return s_Textures[key] = texture;
+	}
+
+	// =========================================================================
+	// Reloading (Chapter 57)
+	// =========================================================================
+
+	void Assets::ReloadChanged()
+	{
+		for (auto& [path, file] : s_Files)
+		{
+			if (!file.Watch.HasChanged()) continue;
+			file.IsBroken = false;
+
+			// Load completely, then replace the contents. Everybody keeps the same pointer.
+			// Up to two textures: one as color and one as data
+			for (auto& [key, texture] : s_Textures)
+			{
+				if (key.first != path) continue;
+				if (const auto loaded = Texture::LoadFile(path, key.second))
+					*texture = std::move(*loaded);
+				else
+					file.IsBroken = true;
+			}
+
+			const auto material = s_Materials.find(path);
+			if (material != s_Materials.end())
+			{
+				Material loaded;
+				if (LoadMaterial(Paths::Resolve(path), loaded))
+					*material->second = std::move(loaded);
+				else
+					file.IsBroken = true;
+			}
+
+			if (file.IsBroken)
+				VP_CORE_WARN("{} keeps its old version", path);
+			else
+				VP_CORE_INFO("Reloaded {}", path);
+		}
+	}
+
+	std::set<std::string> Assets::GetBrokenFiles()
+	{
+		std::set<std::string> files;
+		for (const auto& [path, file] : s_Files)
+		{
+			if (file.IsBroken) files.insert(path);
+		}
+		return files;
 	}
 
 	// =========================================================================
@@ -323,6 +398,14 @@ namespace VizEngine
 		std::erase_if(s_Models, [](const auto& entry) { return !entry.second || CountUsers(entry.second) == 0; });
 		std::erase_if(s_Meshes, [](const auto& entry) { return entry.second.use_count() == 1; });
 		std::erase_if(s_Textures, [](const auto& entry) { return entry.second.use_count() == 1; });
+
+		// Files that nothing comes from any more (Chapter 57)
+		std::erase_if(s_Files, [](const auto& entry)
+		{
+			return !s_Materials.contains(entry.first)
+				&& !s_Textures.contains({ entry.first, TextureUse::Color })
+				&& !s_Textures.contains({ entry.first, TextureUse::Data });
+		});
 	}
 
 	void Assets::Clear()
@@ -332,5 +415,6 @@ namespace VizEngine
 		s_Meshes.clear();
 		s_Materials.clear();
 		s_Textures.clear();
+		s_Files.clear();
 	}
 }
