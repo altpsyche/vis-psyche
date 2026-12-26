@@ -24,6 +24,10 @@ in vec3 v_WorldPos;
 
 uniform samplerCube u_EnvironmentMap;
 
+// Fewer samples from a smaller picture give almost the same result (Chapter 58c)
+uniform float u_SampleDelta = 0.025;  // Angular step size
+uniform float u_SampleLevel = 0.0;    // Mip level
+
 const float PI = 3.14159265359;
 
 void main()
@@ -39,13 +43,12 @@ void main()
     up = normalize(cross(N, right));
     
     // Hemisphere sampling parameters
-    float sampleDelta = 0.025;  // Angular step size
     float nrSamples = 0.0;
     
     // Sample hemisphere aligned with N
-    for (float phi = 0.0; phi < 2.0 * PI; phi += sampleDelta)
+    for (float phi = 0.0; phi < 2.0 * PI; phi += u_SampleDelta)
     {
-        for (float theta = 0.0; theta < 0.5 * PI; theta += sampleDelta)
+        for (float theta = 0.0; theta < 0.5 * PI; theta += u_SampleDelta)
         {
             // Spherical to Cartesian (tangent space)
             vec3 tangentSample = vec3(
@@ -62,8 +65,8 @@ void main()
             // Sample environment and weight by cos(theta) * sin(theta)
             // cos(theta) = Lambert's law
             // sin(theta) = solid angle correction (more area near equator)
-            // Mip 0: texture() would pick a blurry mip where the basis turns quickly
-            irradiance += textureLod(u_EnvironmentMap, sampleVec, 0.0).rgb * 
+            // A fixed mip level: texture() would pick a blurry mip where the basis turns quickly
+            irradiance += textureLod(u_EnvironmentMap, sampleVec, u_SampleLevel).rgb * 
                           cos(theta) * sin(theta);
             nrSamples++;
         }

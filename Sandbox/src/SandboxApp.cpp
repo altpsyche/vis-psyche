@@ -150,7 +150,7 @@ public:
 		// =========================================================================
 		// The sun is far away: it has a direction, but no Transform
 		auto& sun = registry.emplace<VizEngine::DirectionalLight>(m_Scene.Create("Sun"));
-		sun.Direction = glm::vec3(-0.5f, -1.0f, 0.3f);
+		sun.Direction = glm::vec3(0.35f, -0.2f, -0.9f);  // Low, in front of the camera (Chapter 58c)
 		sun.Diffuse = m_SunColor * m_SunIntensity;
 
 		const glm::vec3 lightPositions[] = {
@@ -173,8 +173,8 @@ public:
 		m_CameraEntity = m_Scene.Create("Camera");
 		registry.emplace<VizEngine::CameraLens>(m_CameraEntity);
 		auto& cameraTransform = registry.emplace<VizEngine::Transform>(m_CameraEntity);
-		cameraTransform.Position = glm::vec3(0.0f, 6.0f, -15.0f);
-		cameraTransform.Rotation.x = 0.3f;  // Look slightly down, in radians
+		cameraTransform.Position = glm::vec3(0.0f, 4.0f, -15.0f);
+		cameraTransform.Rotation.x = 0.08f;  // Look slightly down, in radians
 
 		// =========================================================================
 		// Load Assets
@@ -377,7 +377,7 @@ public:
 			uiManager.Text("%-13s %8s", "GPU ms", m_SceneRenderer->GetRenderPathName());
 
 		// The names that the engine gives to its passes, in the order of a frame
-		for (const char* name : { "Shadow", "Prepass", "G-buffer", "Light culling", "SSAO", "SSR", "Lighting",
+		for (const char* name : { "Atmosphere", "Shadow", "Prepass", "G-buffer", "Light culling", "SSAO", "SSR", "Lighting",
 			"Sky", "Transparent", "Outline", "Bloom", "Tone mapping" })
 		{
 			row(name, timer->GetMilliseconds(name), compareTimer ? compareTimer->GetMilliseconds(name) : 0.0f);
@@ -1256,9 +1256,16 @@ private:
 		auto& registry = m_Scene.GetRegistry();
 		const auto sky = VizEngine::Assets::GetSky("resources/textures/environments/qwantani_dusk_2_puresky_2k.hdr");
 
-		const entt::entity dusk = m_Scene.Create("Environment");
+		// A sky that follows the sun (Chapter 58c)
+		const entt::entity computed = m_Scene.Create("Environment");
+		registry.emplace<VizEngine::Environment>(computed).IBLIntensity = 1.0f;
+		registry.emplace<VizEngine::Atmosphere>(computed);
+		registry.emplace<VizEngine::PostProcessing>(computed).Exposure = 2.0f;
+
+		const entt::entity dusk = m_Scene.Create("Dusk Environment");
 		registry.emplace<VizEngine::Environment>(dusk).SkyPtr = sky;
 		registry.emplace<VizEngine::PostProcessing>(dusk);
+		m_Scene.SetEnabled(dusk, false);  // Only one at a time
 
 		// Weaker colors and shadows, and a darker picture
 		const entt::entity overcast = m_Scene.Create("Overcast Environment");
@@ -1272,7 +1279,7 @@ private:
 		look.LUTContribution = 0.0f;  // The color table of the Sandbox is a warm one
 		look.Saturation = 0.3f;
 		look.Contrast = 0.9f;
-		m_Scene.SetEnabled(overcast, false);  // Only one at a time
+		m_Scene.SetEnabled(overcast, false);
 	}
 
 	// Create a grid of instanced cubes

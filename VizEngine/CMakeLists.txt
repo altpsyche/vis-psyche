@@ -42,6 +42,7 @@ set(VIZENGINE_SOURCES
 
     # Renderer
     src/VizEngine/Renderer/Sky.cpp
+    src/VizEngine/Renderer/SkyAtmosphere.cpp
     src/VizEngine/Renderer/Skybox.cpp
     src/VizEngine/Renderer/Bloom.cpp
     src/VizEngine/Renderer/RenderMaterial.cpp
@@ -117,6 +118,7 @@ set(VIZENGINE_HEADERS
     
     # Renderer headers
     src/VizEngine/Renderer/Sky.h
+    src/VizEngine/Renderer/SkyAtmosphere.h
     src/VizEngine/Renderer/Skybox.h
     src/VizEngine/Renderer/Bloom.h
     src/VizEngine/Renderer/MaterialParameter.h

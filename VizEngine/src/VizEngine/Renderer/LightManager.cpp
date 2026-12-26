@@ -3,6 +3,7 @@
 
 #include "LightManager.h"
 #include "VizEngine/Core/Scene.h"
+#include "VizEngine/Log.h"
 
 namespace VizEngine
 {
@@ -16,11 +17,15 @@ namespace VizEngine
 		const auto& registry = scene.GetRegistry();
 
 		ClearDirectionalLight();
+		int count = 0;
 		for (auto [entity, light] : registry.view<const DirectionalLight>(entt::exclude<Inactive>).each())
 		{
-			SetDirectionalLight(light);
-			break;
+			if (count++ == 0)
+				SetDirectionalLight(light);
 		}
+		if (count > 1 && count != m_DirLightCount)
+			VP_CORE_WARN("{} directional lights are active, only the first one counts", count);
+		m_DirLightCount = count;
 
 		ClearPointLights();
 		for (auto [entity, world, light] :

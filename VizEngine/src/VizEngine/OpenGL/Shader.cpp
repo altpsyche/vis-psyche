@@ -8,6 +8,7 @@
 namespace VizEngine
 {
 	static std::vector<Shader*> s_Shaders;  // All that exist (Chapter 57)
+	static int s_BuildCount = 0;            // Chapter 58c
 
 	// Constructor that builds the final Shader
 	Shader::Shader(const std::string& shaderFile)
@@ -47,6 +48,7 @@ namespace VizEngine
 		}
 
 		ErrorHandling::SetLabel(GL_PROGRAM, program, m_shaderPath);
+		s_BuildCount++;
 		return program;
 	}
 
@@ -89,6 +91,11 @@ namespace VizEngine
 			if (shader->m_IsBroken) files.insert(shader->m_shaderPath);
 		}
 		return files;
+	}
+
+	int Shader::GetBuildCount()
+	{
+		return s_BuildCount;
 	}
 
 	Shader::~Shader()

@@ -44,6 +44,17 @@ namespace VizEngine
 			.Color("GroundColor", &Environment::GroundColor)
 			.Field("GroundIntensity", &Environment::GroundIntensity, { 0.0f, 1.0f })
 			.Color("Background", &Environment::Background);
+		ComponentRegistry::Register<Atmosphere>("Atmosphere")
+			.Color("SkyColor", &Atmosphere::SkyColor)
+			.Field("Air", &Atmosphere::Air, { 0.0f, 10.0f })
+			.Color("HazeColor", &Atmosphere::HazeColor)
+			.Field("Haze", &Atmosphere::Haze, { 0.0f, 10.0f })
+			.Color("GroundColor", &Atmosphere::GroundColor)
+			.Field("SunSize", &Atmosphere::SunSize, { 0.1f, 10.0f })
+			.Field("Brightness", &Atmosphere::Brightness, { 0.0f, 10.0f })
+			.Color("SunsetColor", &Atmosphere::SunsetColor)
+			.Field("Sunset", &Atmosphere::Sunset, { 0.0f, 1.0f })
+			.Color("NightColor", &Atmosphere::NightColor);
 		ComponentRegistry::Register<PostProcessing>("PostProcessing")
 			.Field("Exposure", &PostProcessing::Exposure, { 0.1f, 5.0f })
 			// The order of the numbers in tonemapping.shader

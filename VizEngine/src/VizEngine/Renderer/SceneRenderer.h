@@ -10,6 +10,7 @@
 // Chapter 52: The lights come from the scene.
 // Chapter 55b: Takes the graphics settings of the user.
 // Chapter 58b: The sky and the post-processing come from the scene. Owns the skybox and the BRDF table.
+// Chapter 58c: Owns the computed sky, which also decides about the color of the sunlight.
 
 #pragma once
 
@@ -38,8 +39,10 @@ namespace VizEngine
 	class FullscreenQuad;
 	class PBRMaterial;
 	class Skybox;
+	class SkyAtmosphere;
 	struct GraphicsSettings;
 	struct Environment;
+	struct Atmosphere;
 	struct PostProcessing;
 
 	/**
@@ -208,6 +211,12 @@ namespace VizEngine
 		entt::entity FindEnvironment(const Scene& scene);
 
 		/**
+		 * Replace the sky of the environment by a computed one, and change the light of the sun
+		 * to what arrives at the ground (Chapter 58c).
+		 */
+		void ApplyAtmosphere(const Atmosphere& atmosphere, Environment& environment, Renderer& renderer);
+
+		/**
 		 * Create a path that works. Changes the type to Forward if the wanted path does not load.
 		 */
 		std::unique_ptr<RenderPath> CreatePath(RenderPathType& type) const;
@@ -256,6 +265,7 @@ namespace VizEngine
 		std::unique_ptr<LightManager> m_LightManager;
 
 		std::unique_ptr<Skybox> m_Skybox;  // Chapter 58b
+		std::unique_ptr<SkyAtmosphere> m_SkyAtmosphere;  // Chapter 58c
 		bool m_ShowSkybox = true;
 		size_t m_EnvironmentCount = 0;     // Active ones in the last frame
 

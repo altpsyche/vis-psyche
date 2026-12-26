@@ -3,6 +3,7 @@
 // to the GPU via a Shader Storage Buffer Object.
 // Chapter 46: Position.w carries the range of the light.
 // Chapter 52: Collects the lights of a scene.
+// Chapter 58c: Warns when a scene has two suns.
 
 #pragma once
 
@@ -102,6 +103,7 @@ namespace VizEngine
 	private:
 		DirectionalLight         m_DirLight;
 		bool                     m_HasDirLight = false;
+		int                      m_DirLightCount = 0;  // Active ones in the last frame (Chapter 58c)
 
 		std::vector<GPUPointLight> m_PointLights;
 

@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Renderer/Sky.h
 // Chapter 58b: Environment — a sky and the light that comes from it.
+// Chapter 58c: Sky and Atmosphere — can also be made from finished maps.
 
 #pragma once
 
@@ -22,6 +23,11 @@ namespace VizEngine
 		 * @param cubemap Where it comes from does not matter: a photo, or a color
 		 */
 		explicit Sky(std::shared_ptr<Texture> cubemap);
+
+		/**
+		 * Takes maps that somebody else computes, and may compute again (Chapter 58c).
+		 */
+		Sky(std::shared_ptr<Texture> cubemap, std::shared_ptr<Texture> irradianceMap, std::shared_ptr<Texture> prefilteredMap);
 
 		const std::shared_ptr<Texture>& GetCubemap() const { return m_Cubemap; }
 

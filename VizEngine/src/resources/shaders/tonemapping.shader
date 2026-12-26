@@ -229,6 +229,11 @@ void main()
     
     // Apply gamma correction (linear -> sRGB)
     vec3 srgbColor = pow(ldrColor, vec3(1.0 / u_Gamma));
+
+    // The display has only 256 steps, which shows as bands in a dark sky. Noise of half a step
+    // up or down hides them (Chapter 58c)
+    float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    srgbColor += (noise - 0.5) / 255.0;
     
     FragColor = vec4(srgbColor, 1.0);
 }

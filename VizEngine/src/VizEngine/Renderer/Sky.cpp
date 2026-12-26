@@ -15,4 +15,9 @@ namespace VizEngine
 		m_IrradianceMap = CubemapUtils::GenerateIrradianceMap(m_Cubemap, 32);
 		m_PrefilteredMap = CubemapUtils::GeneratePrefilteredMap(m_Cubemap, 512);
 	}
+
+	Sky::Sky(std::shared_ptr<Texture> cubemap, std::shared_ptr<Texture> irradianceMap, std::shared_ptr<Texture> prefilteredMap)
+		: m_Cubemap(std::move(cubemap)), m_IrradianceMap(std::move(irradianceMap)), m_PrefilteredMap(std::move(prefilteredMap))
+	{
+	}
 }

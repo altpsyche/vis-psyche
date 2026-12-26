@@ -3,6 +3,7 @@
 // Chapter 53: Systems Architecture — Hierarchy, and the results of the world transform system.
 // Chapter 56b: Shared Materials — many entities can use one material.
 // Chapter 58b: Environment — the sky, and how the picture is finished.
+// Chapter 58c: Sky and Atmosphere — a computed sky.
 // Transform, PointLight and DirectionalLight are components too. They stay in their own files.
 
 #pragma once
@@ -58,6 +59,26 @@ namespace VizEngine
 		glm::vec3 GroundColor = glm::vec3(0.15f, 0.15f, 0.2f);  // For surfaces that look down (Chapter 38)
 		float GroundIntensity = 0.5f;
 		glm::vec3 Background = glm::vec3(0.1f, 0.1f, 0.15f);
+	};
+
+	// A sky that is computed from the direction of the sun, the first active DirectionalLight (Chapter 58c).
+	// Only works next to an Environment, whose own sky is then not used. The default is the sky of the Earth
+	struct Atmosphere
+	{
+		glm::vec3 SkyColor = glm::vec3(0.175f, 0.41f, 1.0f);  // The color that air scatters
+		float Air = 1.0f;                                     // Amount
+		glm::vec3 HazeColor = glm::vec3(1.0f);
+		float Haze = 1.0f;                                    // Dust and water near the ground
+		glm::vec3 GroundColor = glm::vec3(0.3f);
+		float SunSize = 0.53f;                                // In degrees
+		float Brightness = 1.0f;                              // Of the sky and its light, not of the sun
+
+		// Physics decides about the color of the sunset, unless Sunset is above 0
+		glm::vec3 SunsetColor = glm::vec3(1.0f, 0.42f, 0.1f);
+		float Sunset = 0.0f;
+		glm::vec3 NightColor = glm::vec3(0.004f, 0.008f, 0.022f);
+
+		bool operator==(const Atmosphere&) const = default;
 	};
 
 	// What happens to the finished picture (Chapters 39 to 41). Only works next to an Environment.

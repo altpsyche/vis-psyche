@@ -14,6 +14,7 @@
 #include "LightManager.h"
 #include "Sky.h"
 #include "Skybox.h"
+#include "SkyAtmosphere.h"
 #include "VizEngine/OpenGL/CubemapUtils.h"
 #include "VizEngine/OpenGL/Renderer.h"
 #include "VizEngine/OpenGL/Shader.h"
@@ -77,6 +78,9 @@ namespace VizEngine
 			VP_CORE_ERROR("SceneRenderer: The sky stays invisible: {}", e.what());
 		}
 
+		// Create the computed sky (Chapter 58c)
+		m_SkyAtmosphere = std::make_unique<SkyAtmosphere>();
+
 		// Create the default render path
 		m_ActivePath = CreatePath(m_CurrentPathType);
 
@@ -113,6 +117,8 @@ namespace VizEngine
 			environment = registry.get<Environment>(entity);
 			if (const auto* found = registry.try_get<PostProcessing>(entity))
 				look = *found;
+			if (const auto* atmosphere = registry.try_get<Atmosphere>(entity); atmosphere && m_SkyAtmosphere->IsValid())
+				ApplyAtmosphere(*atmosphere, environment, renderer);
 		}
 		const Sky* sky = environment.SkyPtr.get();
 		m_IsUsingIBL = m_UseIBL && m_BRDFLut && sky && sky->GetIrradianceMap() && sky->GetPrefilteredMap();
@@ -174,6 +180,38 @@ namespace VizEngine
 
 		RenderSide(side, scene, camera, renderer, shadowData, environment, look);
 		m_Timer->EndFrame();
+	}
+
+	void SceneRenderer::ApplyAtmosphere(const Atmosphere& atmosphere, Environment& environment, Renderer& renderer)
+	{
+		// Without a sun it is night, as if the sun were straight below us
+		glm::vec3 toSun(0.0f, -1.0f, 0.0f);
+		glm::vec3 color(0.0f);
+		if (m_LightManager->HasDirectionalLight())
+		{
+			DirectionalLight sun = m_LightManager->GetDirectionalLight();
+			if (glm::length(sun.Direction) > 0.0f)
+			{
+				toSun = -sun.GetDirection();
+				color = glm::max(sun.Diffuse, 0.0f);
+			}
+
+			// The scene gets what arrives at the ground. A sun below the horizon needs no shadows either
+			sun.Diffuse = color * SkyAtmosphere::GetSunlight(atmosphere, toSun);
+			if (sun.Diffuse == glm::vec3(0.0f))
+				m_LightManager->ClearDirectionalLight();
+			else
+				m_LightManager->SetDirectionalLight(sun);
+		}
+
+		{
+			// Both sides use this sky, so it counts for both (Chapter 50)
+			GPUTimer::Scope scope(m_Timer.get(), "Atmosphere");
+			GPUTimer::Scope compareScope(m_CompareTimer.get(), "Atmosphere");
+			m_SkyAtmosphere->Update(atmosphere, toSun, color, renderer, *m_FullscreenQuad);
+		}
+		environment.SkyPtr = m_SkyAtmosphere->GetSky();
+		environment.GroundIntensity = 0.0f;  // The computed sky has a ground of its own
 	}
 
 	entt::entity SceneRenderer::FindEnvironment(const Scene& scene)
@@ -259,10 +297,13 @@ namespace VizEngine
 		// =====================================================================
 		// 4. Skybox (after opaque so hidden sky is skipped, before transparent so glass blends over it)
 		// =====================================================================
-		if (m_ShowSkybox && m_Skybox && environment.SkyPtr)
+		if (m_ShowSkybox && environment.SkyPtr)
 		{
 			GPUTimer::Scope scope(side.Timer, "Sky");
-			m_Skybox->Render(camera, *environment.SkyPtr->GetCubemap());
+			if (environment.SkyPtr == m_SkyAtmosphere->GetSky())  // Chapter 58c
+				m_SkyAtmosphere->Render(camera, renderer, *m_FullscreenQuad);
+			else if (m_Skybox)
+				m_Skybox->Render(camera, *environment.SkyPtr->GetCubemap());
 		}
 
 		// Keep this picture for the reflections of the next frame (Chapter 49). Glass and outlines are not

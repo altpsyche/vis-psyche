@@ -13,6 +13,7 @@ add_executable(VizEngineTests
     src/MaterialFileTests.cpp
     src/FileWatchTests.cpp
     src/ComponentRegistryTests.cpp
+    src/SkyAtmosphereTests.cpp
 )
 
 target_link_libraries(VizEngineTests PRIVATE VizEngine)

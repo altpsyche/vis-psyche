@@ -4,6 +4,7 @@
 // Chapter 47: Deferred Rendering — #include "file" pastes a shared GLSL file.
 // Chapter 55: Projects and Paths — paths begin with resources/ or assets/, also in #include.
 // Chapter 57: Hot Reload — ReloadChanged, remembers the uniforms, right line numbers in errors.
+// Chapter 58c: Sky and Atmosphere — GetBuildCount, for results that somebody keeps.
 
 #pragma once
 
@@ -62,6 +63,12 @@ namespace VizEngine
 		 * The shaders that still use an old version, because the new one has an error (Chapter 57).
 		 */
 		static std::set<std::string> GetBrokenFiles();
+
+		/**
+		 * Goes up whenever a shader was loaded or reloaded (Chapter 58c). Who keeps the result of
+		 * a shader can see from this number that it may be out of date.
+		 */
+		static int GetBuildCount();
 
 		// Utility uniform functions
 		void SetBool(const std::string& name, bool value);

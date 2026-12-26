@@ -25,8 +25,11 @@ in vec3 v_WorldPos;
 uniform samplerCube u_EnvironmentMap;
 uniform float u_Roughness;
 
+// Fewer samples need a smaller picture for a rough surface, or they show as dots (Chapter 58c)
+uniform int u_SampleCount = 1024;
+uniform float u_LevelAtFullRoughness = 0.0;  // Mip level
+
 const float PI = 3.14159265359;
-const uint SAMPLE_COUNT = 1024u;
 
 // ----------------------------------------------------------------------------
 // Van der Corput radical inverse (bit manipulation for low-discrepancy)
@@ -93,9 +96,10 @@ void main()
     vec3 prefilteredColor = vec3(0.0);
     float totalWeight = 0.0;
     
-    for (uint i = 0u; i < SAMPLE_COUNT; ++i)
+    uint sampleCount = uint(u_SampleCount);
+    for (uint i = 0u; i < sampleCount; ++i)
     {
-        vec2 Xi = Hammersley(i, SAMPLE_COUNT);
+        vec2 Xi = Hammersley(i, sampleCount);
         vec3 H = ImportanceSampleGGX(Xi, N, u_Roughness);
         vec3 L = normalize(2.0 * dot(V, H) * H - V);
         
@@ -103,8 +107,8 @@ void main()
         if (NdotL > 0.0)
         {
             // Sample environment at reflected direction
-            // Mip 0: texture() would pick a blurry mip where the basis turns quickly
-            prefilteredColor += textureLod(u_EnvironmentMap, L, 0.0).rgb * NdotL;
+            // A fixed mip level: texture() would pick a blurry mip where the basis turns quickly
+            prefilteredColor += textureLod(u_EnvironmentMap, L, u_Roughness * u_LevelAtFullRoughness).rgb * NdotL;
             totalWeight += NdotL;
         }
     }
