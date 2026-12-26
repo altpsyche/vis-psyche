@@ -42,19 +42,13 @@ struct Hover
 struct MainLight {};
 struct SmallLight {};
 
+static const char* const DuckFile = "assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb";
+
 class Sandbox : public VizEngine::Application
 {
 public:
 	void OnCreate() override
 	{
-		// =========================================================================
-		// Create Shared Meshes
-		// =========================================================================
-		m_PyramidMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreatePyramid().release());
-		m_CubeMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreateCube().release());
-		m_PlaneMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreatePlane(20.0f, 5.0f).release());
-		m_SphereMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreateSphere(1.0f, 32).release());
-
 		// =========================================================================
 		// Load Texture Sets
 		// =========================================================================
@@ -81,7 +75,7 @@ public:
 		auto& registry = m_Scene.GetRegistry();
 
 		// Add a ground plane
-		const entt::entity groundEntity = m_Scene.Add(m_PlaneMesh, "Ground");
+		const entt::entity groundEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/plane/20/5"), "Ground");
 		registry.get<VizEngine::Transform>(groundEntity).Position = glm::vec3(0.0f, -1.0f, 0.0f);
 		auto& ground = registry.get<VizEngine::MeshRenderer>(groundEntity);
 		ground.Surface = m_Marble;
@@ -90,7 +84,7 @@ public:
 		m_SelectedObject = groundEntity;
 
 		// Add a pyramid
-		const entt::entity pyramidEntity = m_Scene.Add(m_PyramidMesh, "Pyramid");
+		const entt::entity pyramidEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/pyramid"), "Pyramid");
 		auto& pyramid = registry.get<VizEngine::Transform>(pyramidEntity);
 		registry.emplace<Spin>(pyramidEntity);
 		pyramid.Position = glm::vec3(-3.0f, -1.0f, 0.0f);
@@ -98,7 +92,7 @@ public:
 		registry.get<VizEngine::MeshRenderer>(pyramidEntity).Surface = m_Damask;
 
 		// Add a cube
-		const entt::entity cubeEntity = m_Scene.Add(m_CubeMesh, "Cube");
+		const entt::entity cubeEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/cube"), "Cube");
 		auto& cube = registry.get<VizEngine::Transform>(cubeEntity);
 		registry.emplace<Spin>(cubeEntity);
 		cube.Position = glm::vec3(3.0f, 0.0f, 0.0f);
@@ -108,17 +102,10 @@ public:
 		// =========================================================================
 		// Load glTF Model
 		// =========================================================================
-		auto duckModel = VizEngine::Model::LoadFromFile("assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb");
+		auto duckModel = VizEngine::Assets::GetModel(DuckFile);
 		if (duckModel)
 		{
 			VP_INFO("Duck model loaded: {} meshes", duckModel->GetMeshCount());
-
-			// Store mesh and material properties for reuse (Add Duck button)
-			if (duckModel->GetMeshCount() > 0)
-			{
-				m_DuckMesh = duckModel->GetMeshes()[0];
-				m_DuckMaterial = duckModel->GetMaterialForMesh(0);
-			}
 
 			// Add initial duck to scene
 			for (size_t i = 0; i < duckModel->GetMeshCount(); i++)
@@ -139,7 +126,7 @@ public:
 		}
 
 		// Add a water bottle, which uses every glTF material map
-		auto bottleModel = VizEngine::Model::LoadFromFile("assets/gltf-samples/Models/WaterBottle/glTF-Binary/WaterBottle.glb");
+		auto bottleModel = VizEngine::Assets::GetModel("assets/gltf-samples/Models/WaterBottle/glTF-Binary/WaterBottle.glb");
 		if (bottleModel && bottleModel->GetMeshCount() > 0)
 		{
 			const entt::entity bottleEntity = m_Scene.Add(bottleModel->GetMeshes()[0], "Water Bottle");
@@ -156,14 +143,14 @@ public:
 		}
 
 		// Add a sphere
-		const entt::entity sphereEntity = m_Scene.Add(m_SphereMesh, "Sphere");
+		const entt::entity sphereEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/sphere"), "Sphere");
 		auto& sphere = registry.get<VizEngine::Transform>(sphereEntity);
 		registry.emplace<Spin>(sphereEntity);
 		sphere.Position = glm::vec3(-1.5f, 0.0f, -4.0f);
 		registry.get<VizEngine::MeshRenderer>(sphereEntity).Surface = m_Gold;
 
 		// Add a transparent glass pane
-		const entt::entity glassEntity = m_Scene.Add(m_CubeMesh, "Glass Pane");
+		const entt::entity glassEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/cube"), "Glass Pane");
 		auto& glassTransform = registry.get<VizEngine::Transform>(glassEntity);
 		glassTransform.Position = glm::vec3(0.0f, 3.0f, -2.0f);
 		glassTransform.Scale = glm::vec3(4.0f, 4.0f, 0.1f);
@@ -404,6 +391,7 @@ public:
 		section("Quality", &Sandbox::DrawQuality, true);
 		section("Comparison", &Sandbox::DrawComparison);
 		section("Scene Objects", &Sandbox::DrawSceneObjects);
+		section("Assets", &Sandbox::DrawAssets);
 		section("Lighting", &Sandbox::DrawLighting);
 		section("Scene Controls", &Sandbox::DrawSceneControls);
 		section("Skybox", &Sandbox::DrawSkybox);
@@ -531,7 +519,7 @@ public:
 		// Add new objects
 		if (uiManager.Button("Add Pyramid"))
 		{
-			const entt::entity newEntity = m_Scene.Add(m_PyramidMesh, "Pyramid " + std::to_string(m_NextObjectID++));
+			const entt::entity newEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/pyramid"), "Pyramid " + std::to_string(m_NextObjectID++));
 			registry.emplace<Spin>(newEntity);
 			registry.get<VizEngine::Transform>(newEntity).Scale = glm::vec3(2.0f, 4.0f, 2.0f);
 			registry.get<VizEngine::MeshRenderer>(newEntity).Surface = m_Damask;
@@ -539,26 +527,27 @@ public:
 		uiManager.SameLine();
 		if (uiManager.Button("Add Cube"))
 		{
-			const entt::entity newEntity = m_Scene.Add(m_CubeMesh, "Cube " + std::to_string(m_NextObjectID++));
+			const entt::entity newEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/cube"), "Cube " + std::to_string(m_NextObjectID++));
 			registry.emplace<Spin>(newEntity);
 			registry.get<VizEngine::Transform>(newEntity).Scale = glm::vec3(2.0f);
 			registry.get<VizEngine::MeshRenderer>(newEntity).Surface = m_Wicker;
 		}
-		if (m_DuckMesh)
+		uiManager.SameLine();
+		if (uiManager.Button("Add Duck"))
 		{
-			uiManager.SameLine();
-			if (uiManager.Button("Add Duck"))
+			// Reads the file only if nobody has loaded the duck before (Chapter 56)
+			if (auto duck = VizEngine::Assets::GetModel(DuckFile); duck && duck->IsValid())
 			{
-				const entt::entity newEntity = m_Scene.Add(m_DuckMesh, "Duck " + std::to_string(m_NextObjectID++));
+				const entt::entity newEntity = m_Scene.Add(duck->GetMeshes()[0], "Duck " + std::to_string(m_NextObjectID++));
 				registry.emplace<Spin>(newEntity);
 				registry.get<VizEngine::Transform>(newEntity).Scale = glm::vec3(0.02f);
-				registry.get<VizEngine::MeshRenderer>(newEntity).Surface = m_DuckMaterial;
+				registry.get<VizEngine::MeshRenderer>(newEntity).Surface = duck->GetMaterialForMesh(0);
 			}
 		}
 		uiManager.SameLine();
 		if (uiManager.Button("Add Sphere"))
 		{
-			const entt::entity newEntity = m_Scene.Add(m_SphereMesh, "Sphere " + std::to_string(m_NextObjectID++));
+			const entt::entity newEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/sphere"), "Sphere " + std::to_string(m_NextObjectID++));
 			registry.emplace<Spin>(newEntity);
 			auto& surface = registry.get<VizEngine::MeshRenderer>(newEntity).Surface;
 			surface.BaseColor = glm::vec4(0.8f, 0.2f, 0.2f, 1.0f);
@@ -571,6 +560,24 @@ public:
 		uiManager.Checkbox("Enable Outlines", &m_EnableOutlines);
 		uiManager.ColorEdit4("Outline Color", &m_OutlineColor.x);
 		uiManager.SliderFloat("Outline Scale", &m_OutlineScale, 1.01f, 1.3f);
+	}
+
+	// What is loaded, and how many pointers to it exist (Chapter 56)
+	void DrawAssets(VizEngine::UIManager& uiManager)
+	{
+		uiManager.Text("Users  ID");
+		for (const auto& asset : VizEngine::Assets::GetList())
+			uiManager.Text("%5ld  %s", asset.Users, Shorten(asset.ID).c_str());
+
+		if (uiManager.Button("Remove Unused"))
+			VizEngine::Assets::RemoveUnused();
+	}
+
+	// The end of a long ID, with the name of the file, says more than its beginning
+	static std::string Shorten(const std::string& id)
+	{
+		const size_t length = 40;
+		return id.size() <= length ? id : "..." + id.substr(id.size() - (length - 3));
 	}
 
 	// One line for the entity, and one for everything below it (Chapter 53)
@@ -639,6 +646,8 @@ public:
 		if (auto* object = registry.try_get<VizEngine::MeshRenderer>(entity))
 		{
 			uiManager.Separator();
+			const std::string mesh = VizEngine::Assets::FindID(object->MeshPtr);
+			uiManager.Text("Mesh: %s", mesh.empty() ? "(no ID)" : Shorten(mesh).c_str());
 			uiManager.Text("Material");
 			DrawPresets(uiManager, object->Surface);
 			uiManager.ColorEdit4("Color", &object->Surface.BaseColor.x);
@@ -1269,9 +1278,9 @@ private:
 		const std::string folder = "assets/gltf-samples/Models/";
 
 		VizEngine::Material material;
-		material.BaseColorTexture = std::make_shared<VizEngine::Texture>(folder + color);
-		material.NormalTexture = std::make_shared<VizEngine::Texture>(folder + normal);
-		material.MetallicRoughnessTexture = std::make_shared<VizEngine::Texture>(folder + orm);
+		material.BaseColorTexture = VizEngine::Assets::GetTexture(folder + color);
+		material.NormalTexture = VizEngine::Assets::GetTexture(folder + normal);
+		material.MetallicRoughnessTexture = VizEngine::Assets::GetTexture(folder + orm);
 		material.OcclusionTexture = material.MetallicRoughnessTexture;
 
 		// The maps scale these factors, so 1 keeps the values of the maps
@@ -1350,7 +1359,7 @@ private:
 	// Chapter 42c: one model with both kinds of alpha. The leaves are cut out, the glass is blended
 	void CreateVase()
 	{
-		auto model = VizEngine::Model::LoadFromFile("assets/gltf-samples/Models/GlassVaseFlowers/glTF-Binary/GlassVaseFlowers.glb");
+		auto model = VizEngine::Assets::GetModel("assets/gltf-samples/Models/GlassVaseFlowers/glTF-Binary/GlassVaseFlowers.glb");
 		if (!model)
 		{
 			VP_ERROR("Failed to load Glass Vase model!");
@@ -1379,7 +1388,7 @@ private:
 		auto& registry = m_Scene.GetRegistry();
 		const glm::vec3 color(1.0f, 0.3f, 0.05f);
 
-		const entt::entity lamp = m_Scene.Add(m_SphereMesh, "Lamp");
+		const entt::entity lamp = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/sphere"), "Lamp");
 		auto& transform = registry.get<VizEngine::Transform>(lamp);
 		transform.Position = glm::vec3(0.0f, 0.0f, -1.7f);  // Relative to the pivot
 		transform.Scale = glm::vec3(0.2f);
@@ -1483,9 +1492,6 @@ private:
 	VizEngine::Material m_Damask;
 	VizEngine::Material m_Wicker;
 	VizEngine::Material m_Gold;
-	std::shared_ptr<VizEngine::Mesh> m_PyramidMesh;
-	std::shared_ptr<VizEngine::Mesh> m_CubeMesh;
-	std::shared_ptr<VizEngine::Mesh> m_PlaneMesh;
 
 	// Shadow map, normals, occlusion and other textures (Chapter 50)
 	bool m_ShowDebugViews = false;
@@ -1516,14 +1522,9 @@ private:
 
 	// Normal mapping
 	bool m_EnableNormalMaps = true;
-	std::shared_ptr<VizEngine::Mesh> m_SphereMesh;
 
 	// Chapter 35: Instancing
 	std::shared_ptr<VizEngine::Shader> m_InstancedShader;
-
-	// Duck model assets (for spawning)
-	std::shared_ptr<VizEngine::Mesh> m_DuckMesh;
-	VizEngine::Material m_DuckMaterial;
 
 	// Runtime state
 	float m_ClearColor[4] = { 0.1f, 0.1f, 0.15f, 1.0f };

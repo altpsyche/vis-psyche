@@ -4,6 +4,7 @@
 // Chapter 42b: glTF Material Maps — material count and index accessors added.
 // Chapter 53: Systems Architecture — nodes: which mesh belongs where.
 // Chapter 55: Projects and Paths — paths begin with assets/.
+// Chapter 56: Asset Manager — names of the parts, list of the textures, number of users.
 
 #pragma once
 
@@ -64,6 +65,16 @@ namespace VizEngine
 		const std::vector<Material>& GetMaterials() const { return m_Materials; }
 		const std::vector<Node>& GetNodes() const { return m_Nodes; }
 
+		// By their number in the file. nullptr if no material uses it, or if it could not be loaded (Chapter 56)
+		const std::vector<std::shared_ptr<Texture>>& GetTextures() const { return m_Textures; }
+
+		// The second half of an asset ID (Chapter 56). "mesh/2" is mesh 2 of the file. A mesh with
+		// several materials becomes several of ours: "mesh/2", "mesh/2/1", "mesh/2/2"
+		const std::string& GetMeshPart(size_t meshIndex) const { return m_MeshParts[meshIndex]; }
+
+		// How many pointers to the meshes and textures exist outside of this model (Chapter 56)
+		long CountPartUsers() const;
+
 		// Get the material for a specific mesh (convenience)
 		const Material& GetMaterialForMesh(size_t meshIndex) const;
 
@@ -86,7 +97,9 @@ namespace VizEngine
 		std::string m_Name;
 
 		std::vector<std::shared_ptr<Mesh>> m_Meshes;
+		std::vector<std::string> m_MeshParts;  // One for each mesh
 		std::vector<Material> m_Materials;
+		std::vector<std::shared_ptr<Texture>> m_Textures;
 		std::vector<Node> m_Nodes;
 		std::vector<size_t> m_MeshMaterialIndices;  // Material index for each mesh
 

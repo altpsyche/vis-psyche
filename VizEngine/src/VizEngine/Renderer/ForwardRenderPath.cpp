@@ -251,6 +251,14 @@ namespace VizEngine
 			renderer.SetDepthMask(true);
 			renderer.DisableBlending();
 		}
+
+		// The shared material would keep the maps of the last object alive, also after somebody has
+		// deleted that object. Every path ends here, so once is enough (Chapter 56)
+		data.Material->SetAlbedoTexture(nullptr);
+		data.Material->SetNormalTexture(nullptr);
+		data.Material->SetMetallicRoughnessTexture(nullptr);
+		data.Material->SetAOTexture(nullptr);
+		data.Material->SetEmissiveTexture(nullptr);
 	}
 
 	void ForwardRenderPath::RenderSingleObject(const glm::mat4& model, const MeshRenderer& object,

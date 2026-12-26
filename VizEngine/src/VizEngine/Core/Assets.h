@@ -1,0 +1,73 @@
+// VizEngine/src/VizEngine/Core/Assets.h
+// Chapter 56: Asset Manager — loads every file once and gives the same object to everybody.
+
+#pragma once
+
+#include "VizEngine/Core.h"
+#include "VizEngine/Core/Mesh.h"
+#include "VizEngine/Core/Model.h"
+#include "VizEngine/OpenGL/Texture.h"
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace VizEngine
+{
+	/**
+	 * Owns the models, meshes and textures of the program. The ID of an asset is a text:
+	 *   assets/Duck.glb             a file, see Paths (Chapter 55)
+	 *   assets/Duck.glb#mesh/0      a part of a glTF file, with its number in the file
+	 *   assets/Duck.glb#texture/0
+	 *   builtin/cube                a shape of the engine: cube, pyramid,
+	 *   builtin/plane/20/5          plane with its size and the repeats of the texture,
+	 *   builtin/sphere/1/32         sphere with its radius and segments
+	 * Everything here runs on the main thread, because it calls OpenGL.
+	 */
+	class VizEngine_API Assets
+	{
+	public:
+		/**
+		 * nullptr if the file is missing or broken. The log says so once.
+		 */
+		static std::shared_ptr<Model> GetModel(const std::string& path);
+
+		/**
+		 * nullptr if there is no such mesh. The renderer leaves it out.
+		 */
+		static std::shared_ptr<Mesh> GetMesh(const std::string& id);
+
+		/**
+		 * Never nullptr: a pink texture shows where a file is missing.
+		 */
+		static std::shared_ptr<Texture> GetTexture(const std::string& id);
+
+		/**
+		 * The other way round. Empty for an object that does not come from here.
+		 */
+		static std::string FindID(const std::shared_ptr<Mesh>& mesh);
+		static std::string FindID(const std::shared_ptr<Texture>& texture);
+
+		struct Entry
+		{
+			std::string ID;
+			long Users;  // Pointers outside of Assets. For a model, those to its parts count too
+		};
+		static std::vector<Entry> GetList();
+
+		/**
+		 * Free what nobody uses. Until then an asset stays loaded, also without users.
+		 */
+		static void RemoveUnused();
+
+		/**
+		 * Free everything. The engine calls it while the OpenGL context still exists.
+		 */
+		static void Clear();
+
+		/**
+		 * One spelling for each asset, so that "assets/./Duck.glb" is not loaded a second time.
+		 * Empty if the text cannot be an ID. Does not look if the asset exists.
+		 */
+		static std::string CleanID(const std::string& id);
+	};
+}

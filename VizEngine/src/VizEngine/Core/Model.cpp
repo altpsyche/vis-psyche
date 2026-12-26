@@ -15,7 +15,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <type_traits>
-#include <unordered_map>
 #include <cmath>
 
 namespace VizEngine
@@ -45,7 +44,6 @@ namespace VizEngine
 		Model* m_Model;
 		std::string m_FilePath;  // Names the textures inside a .glb file (Chapter 54)
 		std::string m_Directory;
-		std::unordered_map<int, std::shared_ptr<Texture>> m_TextureCache;
 
 		// Where the meshes of each glTF mesh are in m_Meshes. A glTF mesh can become several of ours
 		struct MeshRange { size_t First; size_t Count; };
@@ -207,6 +205,26 @@ namespace VizEngine
 		return s_DefaultMaterial;
 	}
 
+	long Model::CountPartUsers() const
+	{
+		long users = 0;
+		for (const auto& mesh : m_Meshes)
+			users += mesh.use_count() - 1;
+		for (const auto& texture : m_Textures)
+			users += texture ? texture.use_count() - 1 : 0;
+
+		// Our own materials use the textures too
+		for (const Material& material : m_Materials)
+		{
+			for (const auto* texture : { &material.BaseColorTexture, &material.MetallicRoughnessTexture,
+				&material.NormalTexture, &material.OcclusionTexture, &material.EmissiveTexture })
+			{
+				if (*texture) users--;
+			}
+		}
+		return users;
+	}
+
 	//==========================================================================
 	// ModelLoader implementation
 	//==========================================================================
@@ -362,8 +380,9 @@ namespace VizEngine
 		{
 			const size_t firstMesh = m_Model->m_Meshes.size();
 
-			for (const auto& primitive : gltfMesh.primitives)
+			for (size_t part = 0; part < gltfMesh.primitives.size(); part++)
 			{
+				const auto& primitive = gltfMesh.primitives[part];
 				if (primitive.mode != TINYGLTF_MODE_TRIANGLES && primitive.mode != -1)
 				{
 					VP_CORE_WARN("Skipping non-triangle primitive in mesh '{}'", gltfMesh.name);
@@ -623,6 +642,12 @@ namespace VizEngine
 				auto mesh = std::make_shared<Mesh>(vertices, indices);
 				m_Model->m_Meshes.push_back(mesh);
 
+				// Numbers of the file, not ours: they stay the same when we skip a part (Chapter 56)
+				std::string name = "mesh/" + std::to_string(m_MeshRanges.size());
+				if (part > 0)
+					name += "/" + std::to_string(part);
+				m_Model->m_MeshParts.push_back(name);
+
 				// SIZE_MAX is never a valid index, so GetMaterialForMesh returns the default material
 				size_t materialIndex = SIZE_MAX;
 				if (primitive.material >= 0)
@@ -785,10 +810,10 @@ namespace VizEngine
 			return nullptr;
 		}
 
-		if (m_TextureCache.find(textureIndex) != m_TextureCache.end())
-		{
-			return m_TextureCache[textureIndex];
-		}
+		// Several materials can use the same texture
+		m_Model->m_Textures.resize(gltfModel.textures.size());
+		if (m_Model->m_Textures[textureIndex])
+			return m_Model->m_Textures[textureIndex];
 
 		const auto& texture = gltfModel.textures[textureIndex];
 
@@ -840,7 +865,7 @@ namespace VizEngine
 		if (tex)
 		{
 			tex->SetName(image.uri.empty() ? m_FilePath + ", texture " + std::to_string(textureIndex) : image.uri);
-			m_TextureCache[textureIndex] = tex;
+			m_Model->m_Textures[textureIndex] = tex;
 		}
 
 		return tex;

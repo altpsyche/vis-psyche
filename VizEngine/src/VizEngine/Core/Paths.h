@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Core/Paths.h
 // Chapter 55: Projects and Paths — finds the files of the engine, the project and the user.
+// Chapter 56: Asset Manager — Clean added.
 
 #pragma once
 
@@ -35,6 +36,12 @@ namespace VizEngine
 		 * True if the path begins with "resources" or "assets".
 		 */
 		static bool HasRoot(const std::string& path);
+
+		/**
+		 * One spelling for each path: without detours such as "a/../b", and with / on every system.
+		 * Empty if Resolve() would refuse the path (Chapter 56).
+		 */
+		static std::string Clean(const std::string& path);
 
 		/**
 		 * A file in the user folder, named after the program: ".log" gives "Sandbox.log".

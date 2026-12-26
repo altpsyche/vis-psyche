@@ -142,6 +142,16 @@ namespace VizEngine
 		return (root / clean.lexically_relative(*clean.begin())).lexically_normal();
 	}
 
+	std::string Paths::Clean(const std::string& path)
+	{
+		const fs::path clean = FromUtf8(path).lexically_normal();
+		if (!clean.is_absolute() && !HasRoot(path))
+			return "";
+
+		const std::u8string text = clean.generic_u8string();
+		return std::string(text.begin(), text.end());
+	}
+
 	fs::path Paths::GetUserFile(const std::string& ending)
 	{
 		// Without a project there is no name for the folder

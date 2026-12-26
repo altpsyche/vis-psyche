@@ -46,6 +46,7 @@
 #include "VizEngine/Core/Input.h"
 
 // Asset loading
+#include "VizEngine/Core/Assets.h"
 #include "VizEngine/Core/Model.h"
 #include "VizEngine/Core/Material.h"
 
