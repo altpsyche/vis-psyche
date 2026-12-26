@@ -19,9 +19,6 @@
 
 namespace VizEngine
 {
-	// Default material for meshes without one assigned
-	Material Model::s_DefaultMaterial = Material(glm::vec4(0.8f, 0.8f, 0.8f, 1.0f), 0.0f, 0.5f);
-
 	//==========================================================================
 	// ModelLoader - Internal helper class to keep tinygltf out of header
 	//==========================================================================
@@ -39,7 +36,7 @@ namespace VizEngine
 		void LoadIndices(const tinygltf::Model& gltfModel,
 			const tinygltf::Accessor& accessor,
 			std::vector<unsigned int>& indices);
-		std::shared_ptr<Texture> LoadTexture(const tinygltf::Model& gltfModel, int textureIndex);
+		std::shared_ptr<Texture> LoadTexture(const tinygltf::Model& gltfModel, int textureIndex, TextureUse use);
 
 		Model* m_Model;
 		std::string m_FilePath;  // Names the textures inside a .glb file (Chapter 54)
@@ -193,16 +190,11 @@ namespace VizEngine
 		return ModelLoader::Load(filepath);
 	}
 
-	const Material& Model::GetMaterialForMesh(size_t meshIndex) const
+	const std::shared_ptr<Material>& Model::GetMaterialForMesh(size_t meshIndex) const
 	{
 		if (meshIndex < m_MeshMaterialIndices.size())
-		{
-			// SIZE_MAX if the mesh has no material
-			size_t matIndex = m_MeshMaterialIndices[meshIndex];
-			if (matIndex < m_Materials.size())
-				return m_Materials[matIndex];
-		}
-		return s_DefaultMaterial;
+			return m_Materials[m_MeshMaterialIndices[meshIndex]];
+		return m_Materials.back();
 	}
 
 	long Model::CountPartUsers() const
@@ -210,14 +202,19 @@ namespace VizEngine
 		long users = 0;
 		for (const auto& mesh : m_Meshes)
 			users += mesh.use_count() - 1;
-		for (const auto& texture : m_Textures)
-			users += texture ? texture.use_count() - 1 : 0;
-
-		// Our own materials use the textures too
-		for (const Material& material : m_Materials)
+		for (const auto* textures : { &m_ColorTextures, &m_DataTextures })
 		{
-			for (const auto* texture : { &material.BaseColorTexture, &material.MetallicRoughnessTexture,
-				&material.NormalTexture, &material.OcclusionTexture, &material.EmissiveTexture })
+			for (const auto& texture : *textures)
+				users += texture ? texture.use_count() - 1 : 0;
+		}
+
+		for (const auto& material : m_Materials)
+		{
+			users += material.use_count() - 1;
+
+			// Our own materials use the textures too
+			for (const auto* texture : { &material->BaseColorTexture, &material->MetallicRoughnessTexture,
+				&material->NormalTexture, &material->OcclusionTexture, &material->EmissiveTexture })
 			{
 				if (*texture) users--;
 			}
@@ -321,27 +318,27 @@ namespace VizEngine
 
 			if (pbr.baseColorTexture.index >= 0)
 			{
-				material.BaseColorTexture = LoadTexture(gltfModel, pbr.baseColorTexture.index);
+				material.BaseColorTexture = LoadTexture(gltfModel, pbr.baseColorTexture.index, TextureUse::Color);
 			}
 
 			if (pbr.metallicRoughnessTexture.index >= 0)
 			{
-				material.MetallicRoughnessTexture = LoadTexture(gltfModel, pbr.metallicRoughnessTexture.index);
+				material.MetallicRoughnessTexture = LoadTexture(gltfModel, pbr.metallicRoughnessTexture.index, TextureUse::Data);
 			}
 
 			if (gltfMat.normalTexture.index >= 0)
 			{
-				material.NormalTexture = LoadTexture(gltfModel, gltfMat.normalTexture.index);
+				material.NormalTexture = LoadTexture(gltfModel, gltfMat.normalTexture.index, TextureUse::Data);
 			}
 
 			if (gltfMat.occlusionTexture.index >= 0)
 			{
-				material.OcclusionTexture = LoadTexture(gltfModel, gltfMat.occlusionTexture.index);
+				material.OcclusionTexture = LoadTexture(gltfModel, gltfMat.occlusionTexture.index, TextureUse::Data);
 			}
 
 			if (gltfMat.emissiveTexture.index >= 0)
 			{
-				material.EmissiveTexture = LoadTexture(gltfModel, gltfMat.emissiveTexture.index);
+				material.EmissiveTexture = LoadTexture(gltfModel, gltfMat.emissiveTexture.index, TextureUse::Color);
 			}
 			material.EmissiveFactor = glm::vec3(
 				static_cast<float>(gltfMat.emissiveFactor[0]),
@@ -365,13 +362,11 @@ namespace VizEngine
 
 			material.DoubleSided = gltfMat.doubleSided;
 
-			m_Model->m_Materials.push_back(std::move(material));
+			m_Model->m_Materials.push_back(std::make_shared<Material>(std::move(material)));
 		}
 
-		if (m_Model->m_Materials.empty())
-		{
-			m_Model->m_Materials.push_back(Model::s_DefaultMaterial);
-		}
+		// For meshes without a material. Each model has its own, so a change does not reach the other models
+		m_Model->m_Materials.push_back(std::make_shared<Material>(glm::vec4(0.8f, 0.8f, 0.8f, 1.0f), 0.0f, 0.5f));
 	}
 
 	void Model::ModelLoader::LoadMeshes(const tinygltf::Model& gltfModel)
@@ -648,8 +643,7 @@ namespace VizEngine
 					name += "/" + std::to_string(part);
 				m_Model->m_MeshParts.push_back(name);
 
-				// SIZE_MAX is never a valid index, so GetMaterialForMesh returns the default material
-				size_t materialIndex = SIZE_MAX;
+				size_t materialIndex = m_Model->m_Materials.size() - 1;  // The one for meshes without a material
 				if (primitive.material >= 0)
 				{
 					size_t matIdx = static_cast<size_t>(primitive.material);
@@ -803,7 +797,8 @@ namespace VizEngine
 		}
 	}
 
-	std::shared_ptr<Texture> Model::ModelLoader::LoadTexture(const tinygltf::Model& gltfModel, int textureIndex)
+	std::shared_ptr<Texture> Model::ModelLoader::LoadTexture(const tinygltf::Model& gltfModel, int textureIndex,
+		TextureUse use)
 	{
 		if (textureIndex < 0 || textureIndex >= static_cast<int>(gltfModel.textures.size()))
 		{
@@ -811,9 +806,10 @@ namespace VizEngine
 		}
 
 		// Several materials can use the same texture
-		m_Model->m_Textures.resize(gltfModel.textures.size());
-		if (m_Model->m_Textures[textureIndex])
-			return m_Model->m_Textures[textureIndex];
+		auto& textures = use == TextureUse::Color ? m_Model->m_ColorTextures : m_Model->m_DataTextures;
+		textures.resize(gltfModel.textures.size());
+		if (textures[textureIndex])
+			return textures[textureIndex];
 
 		const auto& texture = gltfModel.textures[textureIndex];
 
@@ -838,7 +834,8 @@ namespace VizEngine
 				image.image.data(),
 				image.width,
 				image.height,
-				image.component
+				image.component,
+				use
 			);
 			VP_CORE_TRACE("Loaded embedded texture: {}x{}", image.width, image.height);
 		}
@@ -852,7 +849,7 @@ namespace VizEngine
 			unsigned char* pixels = stbi_load(fullPath.c_str(), &width, &height, &channels, 4);
 			if (pixels)
 			{
-				tex = std::make_shared<Texture>(pixels, width, height, 4);
+				tex = std::make_shared<Texture>(pixels, width, height, 4, use);
 				stbi_image_free(pixels);
 				VP_CORE_TRACE("Loaded external texture: {}", image.uri);
 			}
@@ -865,7 +862,7 @@ namespace VizEngine
 		if (tex)
 		{
 			tex->SetName(image.uri.empty() ? m_FilePath + ", texture " + std::to_string(textureIndex) : image.uri);
-			m_Model->m_Textures[textureIndex] = tex;
+			textures[textureIndex] = tex;
 		}
 
 		return tex;

@@ -122,9 +122,8 @@ void main()
     vec3 albedo = u_Albedo * v_Color;
     if (u_UseAlbedoTexture)
     {
-        vec3 texColor = texture(u_AlbedoTexture, v_TexCoords).rgb;
-        // sRGB decode: color textures are stored gamma-encoded, but lighting needs linear values
-        albedo *= pow(texColor, vec3(2.2));
+        // Linear already: the GPU decodes sRGB textures (Chapter 56b)
+        albedo *= texture(u_AlbedoTexture, v_TexCoords).rgb;
     }
     
     // Metallic-roughness: glTF packs roughness in G and metalness in B, each a multiplier on the scalar factor
@@ -140,10 +139,10 @@ void main()
     if (u_UseAOTexture)
         ao *= texture(u_AOTexture, v_TexCoords).r;
 
-    // Emissive: the map is a color, so it is decoded like the albedo. The factor is linear already
+    // Emissive: the map is a color, so it is decoded like the albedo
     vec3 emissive = u_EmissiveFactor;
     if (u_UseEmissiveTexture)
-        emissive *= pow(texture(u_EmissiveTexture, v_TexCoords).rgb, vec3(2.2));
+        emissive *= texture(u_EmissiveTexture, v_TexCoords).rgb;
 
     // Chapter 47: the lighting itself is shared with the deferred path
     Surface surface;

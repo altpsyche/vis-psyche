@@ -1,6 +1,7 @@
 // VizEngine/src/VizEngine/Core/Components.h
 // Chapter 52: Core Components — the parts that SceneObject was made of, and the lens of a camera.
 // Chapter 53: Systems Architecture — Hierarchy, and the results of the world transform system.
+// Chapter 56b: Shared Materials — many entities can use one material.
 // Transform, PointLight and DirectionalLight are components too. They stay in their own files.
 
 #pragma once
@@ -24,8 +25,9 @@ namespace VizEngine
 	// Draws a mesh at the Transform of the entity
 	struct MeshRenderer
 	{
-		std::shared_ptr<Mesh> MeshPtr;  // Shared - many entities can use the same mesh
-		Material Surface = {};          // A copy of its own, so a change affects only this entity
+		// Both are shared. A change of the material affects every entity that uses it (Chapter 56b)
+		std::shared_ptr<Mesh> MeshPtr;
+		std::shared_ptr<Material> Surface = std::make_shared<Material>();  // Never nullptr
 	};
 
 	// Draws the mesh of the MeshRenderer once per matrix in the buffer (Chapter 35).

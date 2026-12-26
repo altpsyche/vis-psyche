@@ -87,7 +87,7 @@ void main()
 
     vec3 albedo = u_Albedo * v_Color;
     if (u_UseAlbedoTexture)
-        albedo *= pow(texture(u_AlbedoTexture, v_TexCoords).rgb, vec3(2.2));
+        albedo *= texture(u_AlbedoTexture, v_TexCoords).rgb;  // The GPU decodes sRGB (Chapter 56b)
 
     float metallic = u_Metallic;
     float roughness = u_Roughness;
@@ -104,7 +104,7 @@ void main()
 
     vec3 emissive = u_EmissiveFactor;
     if (u_UseEmissiveTexture)
-        emissive *= pow(texture(u_EmissiveTexture, v_TexCoords).rgb, vec3(2.2));
+        emissive *= texture(u_EmissiveTexture, v_TexCoords).rgb;
 
     // 8 bits are too few for dark linear colors. Gamma encoding spends more of them there
     AlbedoOut = vec4(pow(albedo, vec3(1.0 / 2.2)), 1.0);

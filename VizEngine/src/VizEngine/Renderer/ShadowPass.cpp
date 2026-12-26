@@ -122,8 +122,8 @@ namespace VizEngine
 			m_ShadowDepthShader->SetMatrix4fv("u_Model", model);
 
 			// Depth is all or nothing, so a blended surface casts a shadow from half opacity on (Chapter 42c)
-			object.Surface.BindAlpha(*m_ShadowDepthShader);
-			if (object.Surface.IsTransparent())
+			object.Surface->BindAlpha(*m_ShadowDepthShader);
+			if (object.Surface->IsTransparent())
 				m_ShadowDepthShader->SetFloat("u_AlphaCutoff", 0.5f);
 
 			object.MeshPtr->Bind();

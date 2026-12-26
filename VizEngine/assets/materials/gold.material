@@ -1,0 +1,7 @@
+{
+  "metallic": 1.0,
+  "roughness": 1.0,
+  "baseColorTexture": "assets/gltf-samples/Models/IridescentDishWithOlives/glTF/goldleaf_col.png",
+  "metallicRoughnessTexture": "assets/gltf-samples/Models/IridescentDishWithOlives/glTF/goldleaf_orm.png",
+  "normalTexture": "assets/gltf-samples/Models/IridescentDishWithOlives/glTF/goldleaf_nrm.png"
+}

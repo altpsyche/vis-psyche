@@ -1,0 +1,8 @@
+{
+  "metallic": 1.0,
+  "roughness": 1.0,
+  "baseColorTexture": "assets/gltf-samples/Models/ClearcoatWicker/glTF/wicker_basecolor.png",
+  "metallicRoughnessTexture": "assets/gltf-samples/Models/ClearcoatWicker/glTF/wicker_occlusion-rough-metal.png",
+  "normalTexture": "assets/gltf-samples/Models/ClearcoatWicker/glTF/wicker_normal.png",
+  "occlusionTexture": "assets/gltf-samples/Models/ClearcoatWicker/glTF/wicker_occlusion-rough-metal.png"
+}

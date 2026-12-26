@@ -42,7 +42,7 @@ namespace VizEngine
 		SetName(path);
 	}
 
-	Texture::Texture(const unsigned char* data, int width, int height, int channels)
+	Texture::Texture(const unsigned char* data, int width, int height, int channels, TextureUse use)
 		: m_texture(0), m_FilePath("embedded"),
 		  m_Width(width), m_Height(height), m_BPP(channels)
 	{
@@ -61,13 +61,14 @@ namespace VizEngine
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
 		glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY, 8.0f);
 
-		// Determine format based on channels
-		GLenum internalFormat = GL_RGBA8;
+		// Determine format based on channels. OpenGL knows sRGB only for three or four of them
+		const bool isColor = use == TextureUse::Color;
+		GLenum internalFormat = isColor ? GL_SRGB8_ALPHA8 : GL_RGBA8;
 		GLenum dataFormat = GL_RGBA;
 		
 		if (channels == 3)
 		{
-			internalFormat = GL_RGB8;
+			internalFormat = isColor ? GL_SRGB8 : GL_RGB8;
 			dataFormat = GL_RGB;
 		}
 		else if (channels == 2)
@@ -123,6 +124,23 @@ namespace VizEngine
 		glBindTexture(GL_TEXTURE_2D, 0);
 
 		VP_CORE_INFO("Empty texture created: ID={}, Size={}x{}", m_texture, m_Width, m_Height);
+	}
+
+	std::shared_ptr<Texture> Texture::LoadFile(const std::string& path, TextureUse use)
+	{
+		const std::string file = Paths::ToUtf8(Paths::Resolve(path));
+		int width = 0, height = 0, channels = 0;
+		unsigned char* pixels = stbi_load(file.c_str(), &width, &height, &channels, 4);
+		if (!pixels)
+		{
+			VP_CORE_ERROR("Failed to load texture: {} ({})", path, file);
+			return nullptr;
+		}
+
+		auto texture = std::make_shared<Texture>(pixels, width, height, 4, use);
+		stbi_image_free(pixels);
+		texture->SetName(path);
+		return texture;
 	}
 
 	std::shared_ptr<Texture> Texture::LoadHDR(const std::string& filepath)

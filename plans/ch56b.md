@@ -1,6 +1,6 @@
 # Ch 56b: Shared Materials
 
-Status: ready
+Status: done
 
 ## Goal
 
@@ -86,6 +86,38 @@ Tests: write and read every field of a material without textures, wrong values, 
 | Only the material of the duck on a cube, delete the ducks, Remove Unused | The model must stay |
 | Rename a texture file, start, save its material | The path must still be in the file |
 | `glGenerateMipmap()` on sRGB textures | Must average in linear space on this driver |
+
+## Results
+
+Engine code, tested on Linux (RTX 5080) on 2026-12-26.
+
+- **Orientation alone** (new code, but still with `pow`) against Ch 56, 12 pictures in three paths plus two more: about 1 % of the pixels differ, scattered one by one, by at most 6 to 10 of 255 from the start position. With the camera just above the ground, up to 36 in single highlights. All images there have sizes that are powers of two, so the mipmaps are not the reason. It looks like rounding in the texture filter, which now walks through the image in the other direction. No pattern moved.
+- **sRGB** against `pow`, start position: 1 of 255 in a third of the pixels, 3 or more in 1.5 %. The average brightness is the same. The large differences (up to 101) are all in one place: the thin gold threads on the black damask of the pyramid. The old way averaged encoded values, so bright lines next to black came out too dark. **Best pair for the chapter: the pyramid, not the ground.** The ground differs by at most 43, in single pixels.
+- `glGenerateMipmap()` averages in linear space on this driver: black and white give 188, and 127 without sRGB. Alpha is averaged as it is.
+- Lifetimes in all three paths: ducks deleted and Remove Unused, the model goes. Only its material on the cube, the model stays (1 user). A unique copy of that material on the cube, it stays too, because of the texture. A material file goes together with its textures in one call.
+- Ten models with up to 83 materials: every material and texture ID leads to its object and back.
+- Missing and broken files: pink, logged once. A file with wrong values gives one warning each. A missing texture keeps its ID when the material is saved.
+- Real clicks on Make Unique, Save, Preset, Enable Normal Maps and Remove Unused, done by a test hook in a copy of `UIManager`: all as planned. While normal maps are off, there is no Save.
+- Stress run (1x1, 0x0, 240x180, 4K, path switches, comparison): no OpenGL error, only the known performance warning.
+- 28 test cases, 157 assertions pass. GCC debug, Clang release: no new warnings.
+
+Different from the plan:
+
+- `RemoveUnused()` does not repeat. Materials go first, and nothing else in `Assets` uses something from `Assets`, so one pass is enough.
+- V is turned inside `ComputeTangents()`, after the tangents: one line instead of a helper with four calls.
+- Every model has the material for meshes without one, always as the last entry, so `GetMaterialForMesh()` needs no special case.
+- The code for the file is in `Core/MaterialFile.h/.cpp`, not in `Material`.
+- The JSON type uses `float`, so 0.6 is written as 0.6 and not as 0.6000000238418579.
+- Enable Normal Maps now works for all materials, also for the bottle. Before, only for the four texture sets.
+- The panel counts objects with the same material, not pointers.
+- The hand-written files contain only what differs from the defaults. Save writes all values, and each number of a list in its own line.
+- `GetTextures()` and `GetTexture()` of Ch 56 have one more parameter, `TextureUse`.
+
+Limits for the chapter: Save on a pink material writes a pink file, also over a broken one that somebody could still repair. A texture asked for with the wrong use from inside a model is pink. Save in the panel does not ask before it overwrites.
+
+Chapter text, 2026-12-26: `replay.py` applies every instruction and the result builds. Pictures differ from the table above: the bottle on a cube (Ch 56 and 56b) shows the orientation, two ducks instead of two cubes, and a list of the assets. The difference of sRGB is small in the picture, and the chapter says so.
+
+Not checked: Windows and MSVC, `unlit.shader` with an sRGB texture (the Sandbox does not use it), a very long run.
 
 ## Open
 

@@ -13,9 +13,12 @@
 #include <VizEngine/Renderer/SSREffect.h>
 #include <VizEngine/Renderer/RenderPath.h>
 
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -50,26 +53,6 @@ public:
 	void OnCreate() override
 	{
 		// =========================================================================
-		// Load Texture Sets
-		// =========================================================================
-		// The maps of a set belong together: every bump is where its color is.
-		// The last file of a set holds roughness in G, metalness in B and, for some sets, occlusion in R
-		m_Marble = LoadTextureSet("AlphaBlendModeTest/glTF/MatBed_baseColor.jpg",
-			"AlphaBlendModeTest/glTF/MatBed_normal.jpg",
-			"AlphaBlendModeTest/glTF/MatBed_occlusionRoughnessMetallic.jpg");
-		m_Damask = LoadTextureSet("ChairDamaskPurplegold/glTF/chair_damask_basecolor.jpg",
-			"ChairDamaskPurplegold/glTF/chair_damask_normal.jpg",
-			"ChairDamaskPurplegold/glTF/chair_damask_roughmetal.jpg");
-		m_Damask.OcclusionTexture = nullptr;  // The red channel of this file is empty
-		m_Wicker = LoadTextureSet("ClearcoatWicker/glTF/wicker_basecolor.png",
-			"ClearcoatWicker/glTF/wicker_normal.png",
-			"ClearcoatWicker/glTF/wicker_occlusion-rough-metal.png");
-		m_Gold = LoadTextureSet("IridescentDishWithOlives/glTF/goldleaf_col.png",
-			"IridescentDishWithOlives/glTF/goldleaf_nrm.png",
-			"IridescentDishWithOlives/glTF/goldleaf_orm.png");
-		m_Gold.OcclusionTexture = nullptr;  // Holds the shadows of the olives in that model
-
-		// =========================================================================
 		// Build Scene
 		// =========================================================================
 		auto& registry = m_Scene.GetRegistry();
@@ -77,9 +60,7 @@ public:
 		// Add a ground plane
 		const entt::entity groundEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/plane/20/5"), "Ground");
 		registry.get<VizEngine::Transform>(groundEntity).Position = glm::vec3(0.0f, -1.0f, 0.0f);
-		auto& ground = registry.get<VizEngine::MeshRenderer>(groundEntity);
-		ground.Surface = m_Marble;
-		ground.Surface.Roughness = 0.3f;  // Polished, so that it reflects the objects (Chapter 49)
+		registry.get<VizEngine::MeshRenderer>(groundEntity).Surface = GetMaterial("marble");
 
 		m_SelectedObject = groundEntity;
 
@@ -89,7 +70,7 @@ public:
 		registry.emplace<Spin>(pyramidEntity);
 		pyramid.Position = glm::vec3(-3.0f, -1.0f, 0.0f);
 		pyramid.Scale = glm::vec3(2.0f, 4.0f, 2.0f);
-		registry.get<VizEngine::MeshRenderer>(pyramidEntity).Surface = m_Damask;
+		registry.get<VizEngine::MeshRenderer>(pyramidEntity).Surface = GetMaterial("damask");
 
 		// Add a cube
 		const entt::entity cubeEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/cube"), "Cube");
@@ -97,7 +78,7 @@ public:
 		registry.emplace<Spin>(cubeEntity);
 		cube.Position = glm::vec3(3.0f, 0.0f, 0.0f);
 		cube.Scale = glm::vec3(2.0f);
-		registry.get<VizEngine::MeshRenderer>(cubeEntity).Surface = m_Wicker;
+		registry.get<VizEngine::MeshRenderer>(cubeEntity).Surface = GetMaterial("wicker");
 
 		// =========================================================================
 		// Load glTF Model
@@ -116,7 +97,7 @@ public:
 				duckTransform.Position = glm::vec3(0.0f, -1.2f, 3.0f);  // Its lowest point is 0.2 above its origin
 				duckTransform.Scale = glm::vec3(0.02f);
 
-				// Copy material properties from glTF
+				// The material of the file, for all ducks together (Chapter 56b)
 				registry.get<VizEngine::MeshRenderer>(duckEntity).Surface = duckModel->GetMaterialForMesh(i);
 			}
 		}
@@ -147,16 +128,14 @@ public:
 		auto& sphere = registry.get<VizEngine::Transform>(sphereEntity);
 		registry.emplace<Spin>(sphereEntity);
 		sphere.Position = glm::vec3(-1.5f, 0.0f, -4.0f);
-		registry.get<VizEngine::MeshRenderer>(sphereEntity).Surface = m_Gold;
+		registry.get<VizEngine::MeshRenderer>(sphereEntity).Surface = GetMaterial("gold");
 
 		// Add a transparent glass pane
 		const entt::entity glassEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/cube"), "Glass Pane");
 		auto& glassTransform = registry.get<VizEngine::Transform>(glassEntity);
 		glassTransform.Position = glm::vec3(0.0f, 3.0f, -2.0f);
 		glassTransform.Scale = glm::vec3(4.0f, 4.0f, 0.1f);
-
-		auto& glass = registry.get<VizEngine::MeshRenderer>(glassEntity);
-		glass.Surface.BaseColor = glm::vec4(0.3f, 0.6f, 0.9f, 0.4f);  // Blue tint, 40% opacity
+		registry.get<VizEngine::MeshRenderer>(glassEntity).Surface = GetMaterial("glass");
 
 		// =========================================================================
 		// Lighting
@@ -522,7 +501,7 @@ public:
 			const entt::entity newEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/pyramid"), "Pyramid " + std::to_string(m_NextObjectID++));
 			registry.emplace<Spin>(newEntity);
 			registry.get<VizEngine::Transform>(newEntity).Scale = glm::vec3(2.0f, 4.0f, 2.0f);
-			registry.get<VizEngine::MeshRenderer>(newEntity).Surface = m_Damask;
+			registry.get<VizEngine::MeshRenderer>(newEntity).Surface = GetMaterial("damask");
 		}
 		uiManager.SameLine();
 		if (uiManager.Button("Add Cube"))
@@ -530,7 +509,7 @@ public:
 			const entt::entity newEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/cube"), "Cube " + std::to_string(m_NextObjectID++));
 			registry.emplace<Spin>(newEntity);
 			registry.get<VizEngine::Transform>(newEntity).Scale = glm::vec3(2.0f);
-			registry.get<VizEngine::MeshRenderer>(newEntity).Surface = m_Wicker;
+			registry.get<VizEngine::MeshRenderer>(newEntity).Surface = GetMaterial("wicker");
 		}
 		uiManager.SameLine();
 		if (uiManager.Button("Add Duck"))
@@ -549,7 +528,7 @@ public:
 		{
 			const entt::entity newEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/sphere"), "Sphere " + std::to_string(m_NextObjectID++));
 			registry.emplace<Spin>(newEntity);
-			auto& surface = registry.get<VizEngine::MeshRenderer>(newEntity).Surface;
+			auto& surface = *registry.get<VizEngine::MeshRenderer>(newEntity).Surface;  // One of its own
 			surface.BaseColor = glm::vec4(0.8f, 0.2f, 0.2f, 1.0f);
 			surface.Metallic = 0.5f;
 			surface.Roughness = 0.3f;
@@ -574,9 +553,8 @@ public:
 	}
 
 	// The end of a long ID, with the name of the file, says more than its beginning
-	static std::string Shorten(const std::string& id)
+	static std::string Shorten(const std::string& id, size_t length = 40)
 	{
-		const size_t length = 40;
 		return id.size() <= length ? id : "..." + id.substr(id.size() - (length - 3));
 	}
 
@@ -648,23 +626,23 @@ public:
 			uiManager.Separator();
 			const std::string mesh = VizEngine::Assets::FindID(object->MeshPtr);
 			uiManager.Text("Mesh: %s", mesh.empty() ? "(no ID)" : Shorten(mesh).c_str());
-			uiManager.Text("Material");
+			DrawMaterialOwner(uiManager, entity, object->Surface);
 			DrawPresets(uiManager, object->Surface);
-			uiManager.ColorEdit4("Color", &object->Surface.BaseColor.x);
-			uiManager.SliderFloat("Roughness", &object->Surface.Roughness, 0.05f, 1.0f);
-			uiManager.SliderFloat("Metallic", &object->Surface.Metallic, 0.0f, 1.0f);
-			uiManager.SliderFloat("AO", &object->Surface.AO, 0.0f, 1.0f);
-			uiManager.DragFloat3("Emissive", &object->Surface.EmissiveFactor.x, 0.05f, 0.0f, 100.0f);
+			uiManager.ColorEdit4("Color", &object->Surface->BaseColor.x);
+			uiManager.SliderFloat("Roughness", &object->Surface->Roughness, 0.05f, 1.0f);
+			uiManager.SliderFloat("Metallic", &object->Surface->Metallic, 0.0f, 1.0f);
+			uiManager.SliderFloat("AO", &object->Surface->AO, 0.0f, 1.0f);
+			uiManager.DragFloat3("Emissive", &object->Surface->EmissiveFactor.x, 0.05f, 0.0f, 100.0f);
 
 			// How the alpha is used, and the back of the surface (Chapter 42c)
 			using AlphaMode = VizEngine::Material::AlphaMode;
 			const char* const alphaModes[] = { "Opaque", "Mask", "Blend" };
-			int alphaMode = static_cast<int>(object->Surface.Alpha);
+			int alphaMode = static_cast<int>(object->Surface->Alpha);
 			if (uiManager.Combo("Alpha Mode", &alphaMode, alphaModes, 3))
-				object->Surface.Alpha = static_cast<AlphaMode>(alphaMode);
-			if (object->Surface.Alpha == AlphaMode::Mask)
-				uiManager.SliderFloat("Alpha Cutoff", &object->Surface.AlphaCutoff, 0.0f, 1.0f);
-			uiManager.Checkbox("Double-Sided", &object->Surface.DoubleSided);
+				object->Surface->Alpha = static_cast<AlphaMode>(alphaMode);
+			if (object->Surface->Alpha == AlphaMode::Mask)
+				uiManager.SliderFloat("Alpha Cutoff", &object->Surface->AlphaCutoff, 0.0f, 1.0f);
+			uiManager.Checkbox("Double-Sided", &object->Surface->DoubleSided);
 		}
 
 		if (auto* light = registry.try_get<VizEngine::PointLight>(entity))
@@ -800,14 +778,17 @@ public:
 		uiManager.Text("Normal Mapping");
 		if (uiManager.Checkbox("Enable Normal Maps", &m_EnableNormalMaps))
 		{
-			// The renderer draws what the scene says, so change the scene
+			// The renderer draws what the materials say, so take their maps away and keep them here (Chapter 56b)
 			for (auto [entity, object] : registry.view<VizEngine::MeshRenderer>().each())
 			{
-				for (const auto* material : { &m_Marble, &m_Damask, &m_Wicker, &m_Gold })
-				{
-					if (object.Surface.BaseColorTexture == material->BaseColorTexture)
-						object.Surface.NormalTexture = m_EnableNormalMaps ? material->NormalTexture : nullptr;
-				}
+				if (!m_EnableNormalMaps && object.Surface->NormalTexture)
+					m_HiddenNormalMaps[object.Surface] = std::move(object.Surface->NormalTexture);
+			}
+			if (m_EnableNormalMaps)
+			{
+				for (auto& [material, map] : m_HiddenNormalMaps)
+					material->NormalTexture = map;
+				m_HiddenNormalMaps.clear();
 			}
 		}
 
@@ -819,7 +800,7 @@ public:
 			bool show = m_Scene.IsEnabled(entity);
 			if (uiManager.Checkbox("Show Instancing Demo", &show))
 				m_Scene.SetEnabled(entity, show);
-			uiManager.ColorEdit3("Instance Color", &object.Surface.BaseColor.x);
+			uiManager.ColorEdit3("Instance Color", &object.Surface->BaseColor.x);
 			if (show)
 				uiManager.Text("%d cubes, drawn in 1 draw call", instances.Count);
 		}
@@ -1103,8 +1084,47 @@ public:
 			m_SceneRenderer->SetCompareSSR(compareSSR);
 	}
 
-	// Copies a preset of the factory into the surface of an object (Chapter 42)
-	void DrawPresets(VizEngine::UIManager& uiManager, VizEngine::Material& surface)
+	// Where a material comes from, and who shares it (Chapter 56b)
+	void DrawMaterialOwner(VizEngine::UIManager& uiManager, entt::entity entity, std::shared_ptr<VizEngine::Material>& surface)
+	{
+		int users = 0;
+		for (auto [other, object] : m_Scene.GetRegistry().view<VizEngine::MeshRenderer>().each())
+			users += object.Surface == surface;
+
+		std::string id = VizEngine::Assets::FindID(surface);
+		uiManager.Text("Material: %s", id.empty() ? "(no ID)" : Shorten(id, 36).c_str());
+		uiManager.Text("Objects with this material: %d", users);
+
+		// A copy or a file would lose its normal map now
+		if (!m_EnableNormalMaps) return;
+
+		if (uiManager.Button("Make Unique"))
+			surface = std::make_shared<VizEngine::Material>(*surface);
+
+		// We do not write into glTF files
+		if (id.find('#') != std::string::npos) return;
+		uiManager.SameLine();
+		if (uiManager.Button("Save"))
+			VizEngine::Assets::SaveMaterial(surface, id.empty() ? FindFreeName(entity) : id);
+	}
+
+	// "assets/materials/Cube_1.material" for "Cube 1", with another number if the file exists (Chapter 56b)
+	std::string FindFreeName(entt::entity entity)
+	{
+		std::string name = m_Scene.GetRegistry().get<VizEngine::Name>(entity).Value;
+		for (char& c : name)
+		{
+			if (!std::isalnum(static_cast<unsigned char>(c))) c = '_';  // Not every character can be in a file name
+		}
+
+		std::string path = "assets/materials/" + name + ".material";
+		for (int i = 2; std::filesystem::exists(VizEngine::Paths::Resolve(path)); i++)
+			path = "assets/materials/" + name + "_" + std::to_string(i) + ".material";
+		return path;
+	}
+
+	// Gives an object a new material with the values of a preset (Chapter 42)
+	void DrawPresets(VizEngine::UIManager& uiManager, std::shared_ptr<VizEngine::Material>& surface)
 	{
 		const char* const presets[] = { "Choose...", "Gold", "Chrome", "Copper", "Plastic" };
 		int choice = 0;
@@ -1117,8 +1137,8 @@ public:
 		if (choice == 4) preset = VizEngine::MaterialFactory::CreatePlastic();
 		if (!preset) return;
 
-		// A new material, because the old maps would change the values of the preset
-		surface = VizEngine::Material(glm::vec4(preset->GetAlbedo(), 1.0f), preset->GetMetallic(), preset->GetRoughness());
+		// A new material: the old one has maps, and other objects may use it (Chapter 56b)
+		surface = std::make_shared<VizEngine::Material>(glm::vec4(preset->GetAlbedo(), 1.0f), preset->GetMetallic(), preset->GetRoughness());
 	}
 
 	void OnEvent(VizEngine::Event& e) override
@@ -1272,21 +1292,10 @@ private:
 		return static_cast<float>(m_WindowWidth) / static_cast<float>(m_WindowHeight);
 	}
 
-	// Load a set of maps from the glTF sample models
-	static VizEngine::Material LoadTextureSet(const std::string& color, const std::string& normal, const std::string& orm)
+	// One of the material files of the project (Chapter 56b)
+	static std::shared_ptr<VizEngine::Material> GetMaterial(const std::string& name)
 	{
-		const std::string folder = "assets/gltf-samples/Models/";
-
-		VizEngine::Material material;
-		material.BaseColorTexture = VizEngine::Assets::GetTexture(folder + color);
-		material.NormalTexture = VizEngine::Assets::GetTexture(folder + normal);
-		material.MetallicRoughnessTexture = VizEngine::Assets::GetTexture(folder + orm);
-		material.OcclusionTexture = material.MetallicRoughnessTexture;
-
-		// The maps scale these factors, so 1 keeps the values of the maps
-		material.Roughness = 1.0f;
-		material.Metallic = 1.0f;
-		return material;
+		return VizEngine::Assets::GetMaterial("assets/materials/" + name + ".material");
 	}
 
 	// A small color grading LUT: dark colors turn toward teal, bright colors toward orange
@@ -1395,9 +1404,7 @@ private:
 
 		// The light sits inside the sphere, where it cannot light the surface. Emission does that,
 		// but weaker than the light, or the sphere would look white
-		auto& surface = registry.get<VizEngine::MeshRenderer>(lamp).Surface;
-		surface.BaseColor = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
-		surface.EmissiveFactor = color * 2.0f;
+		registry.get<VizEngine::MeshRenderer>(lamp).Surface = GetMaterial("lamp");
 
 		auto& light = registry.emplace<VizEngine::PointLight>(lamp);
 		light.Diffuse = color * 20.0f;
@@ -1463,7 +1470,7 @@ private:
 		const entt::entity entity = m_Scene.Create("Instanced Cubes");
 		registry.emplace<VizEngine::Instances>(entity, instanceCount, matrices);
 		auto& object = registry.emplace<VizEngine::MeshRenderer>(entity, mesh);
-		object.Surface.BaseColor = glm::vec4(0.4f, 0.7f, 0.9f, 1.0f);  // Light blue
+		object.Surface->BaseColor = glm::vec4(0.4f, 0.7f, 0.9f, 1.0f);  // Light blue
 		m_Scene.SetEnabled(entity, false);
 
 		VP_INFO("Instancing demo ready: {} instances ({}x{} grid)", instanceCount, gridSize, gridSize);
@@ -1488,10 +1495,6 @@ private:
 
 	// Assets
 	std::shared_ptr<VizEngine::Shader> m_DefaultLitShader;
-	VizEngine::Material m_Marble;
-	VizEngine::Material m_Damask;
-	VizEngine::Material m_Wicker;
-	VizEngine::Material m_Gold;
 
 	// Shadow map, normals, occlusion and other textures (Chapter 50)
 	bool m_ShowDebugViews = false;
@@ -1522,6 +1525,7 @@ private:
 
 	// Normal mapping
 	bool m_EnableNormalMaps = true;
+	std::map<std::shared_ptr<VizEngine::Material>, std::shared_ptr<VizEngine::Texture>> m_HiddenNormalMaps;
 
 	// Chapter 35: Instancing
 	std::shared_ptr<VizEngine::Shader> m_InstancedShader;

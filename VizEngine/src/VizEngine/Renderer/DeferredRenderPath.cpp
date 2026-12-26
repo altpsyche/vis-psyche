@@ -172,7 +172,7 @@ namespace VizEngine
 		for (auto [entity, world, object] :
 			scene.GetRegistry().view<WorldTransform, MeshRenderer>(entt::exclude<Instances, Inactive>).each())
 		{
-			const Material& material = object.Surface;
+			const Material& material = *object.Surface;
 			if (!object.MeshPtr || material.IsTransparent()) continue;
 
 			// Same limits as PBRMaterial

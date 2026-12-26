@@ -186,7 +186,7 @@ namespace VizEngine
 		for (auto [entity, world, object] :
 			data.ScenePtr->GetRegistry().view<WorldTransform, MeshRenderer>(entt::exclude<Instances, Inactive>).each())
 		{
-			if (object.MeshPtr && !object.Surface.IsTransparent())
+			if (object.MeshPtr && !object.Surface->IsTransparent())
 				RenderSingleObject(world.Matrix, object, data);
 		}
 		data.RendererPtr->DisableFaceCulling();  // RenderSingleObject() may leave it on (Chapter 42c)
@@ -222,7 +222,7 @@ namespace VizEngine
 		for (auto [entity, world, object] :
 			registry.view<WorldTransform, MeshRenderer>(entt::exclude<Instances, Inactive>).each())
 		{
-			if (object.MeshPtr && object.Surface.IsTransparent())
+			if (object.MeshPtr && object.Surface->IsTransparent())
 				transparentObjects.push_back(entity);
 		}
 
@@ -264,7 +264,7 @@ namespace VizEngine
 	void ForwardRenderPath::RenderSingleObject(const glm::mat4& model, const MeshRenderer& object,
 		const RenderPassData& data)
 	{
-		const Material& surface = object.Surface;
+		const Material& surface = *object.Surface;
 		auto& material = *data.Material;
 		auto shader = material.GetShader();
 		auto& renderer = *data.RendererPtr;
@@ -323,7 +323,7 @@ namespace VizEngine
 			shader.SetVec3("u_DirLightColor", glm::vec3(0.0f));
 		}
 
-		shader.SetVec3("u_ObjectColor", glm::vec3(object.Surface.BaseColor));
+		shader.SetVec3("u_ObjectColor", glm::vec3(object.Surface->BaseColor));
 		UploadAmbientOcclusion(shader);
 
 		object.MeshPtr->Bind();

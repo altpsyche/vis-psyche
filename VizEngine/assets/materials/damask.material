@@ -1,0 +1,7 @@
+{
+  "metallic": 1.0,
+  "roughness": 1.0,
+  "baseColorTexture": "assets/gltf-samples/Models/ChairDamaskPurplegold/glTF/chair_damask_basecolor.jpg",
+  "metallicRoughnessTexture": "assets/gltf-samples/Models/ChairDamaskPurplegold/glTF/chair_damask_roughmetal.jpg",
+  "normalTexture": "assets/gltf-samples/Models/ChairDamaskPurplegold/glTF/chair_damask_normal.jpg"
+}

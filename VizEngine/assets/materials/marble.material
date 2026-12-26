@@ -1,0 +1,8 @@
+{
+  "metallic": 1.0,
+  "roughness": 0.3,
+  "baseColorTexture": "assets/gltf-samples/Models/AlphaBlendModeTest/glTF/MatBed_baseColor.jpg",
+  "metallicRoughnessTexture": "assets/gltf-samples/Models/AlphaBlendModeTest/glTF/MatBed_occlusionRoughnessMetallic.jpg",
+  "normalTexture": "assets/gltf-samples/Models/AlphaBlendModeTest/glTF/MatBed_normal.jpg",
+  "occlusionTexture": "assets/gltf-samples/Models/AlphaBlendModeTest/glTF/MatBed_occlusionRoughnessMetallic.jpg"
+}

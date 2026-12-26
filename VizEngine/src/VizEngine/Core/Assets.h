@@ -1,9 +1,11 @@
 // VizEngine/src/VizEngine/Core/Assets.h
 // Chapter 56: Asset Manager — loads every file once and gives the same object to everybody.
+// Chapter 56b: Shared Materials — materials, and textures as color or data.
 
 #pragma once
 
 #include "VizEngine/Core.h"
+#include "VizEngine/Core/Material.h"
 #include "VizEngine/Core/Mesh.h"
 #include "VizEngine/Core/Model.h"
 #include "VizEngine/OpenGL/Texture.h"
@@ -14,10 +16,12 @@
 namespace VizEngine
 {
 	/**
-	 * Owns the models, meshes and textures of the program. The ID of an asset is a text:
+	 * Owns the models, meshes, materials and textures of the program. The ID of an asset is a text:
 	 *   assets/Duck.glb             a file, see Paths (Chapter 55)
 	 *   assets/Duck.glb#mesh/0      a part of a glTF file, with its number in the file
 	 *   assets/Duck.glb#texture/0
+	 *   assets/Duck.glb#material/0
+	 *   assets/gold.material        a material file (Chapter 56b)
 	 *   builtin/cube                a shape of the engine: cube, pyramid,
 	 *   builtin/plane/20/5          plane with its size and the repeats of the texture,
 	 *   builtin/sphere/1/32         sphere with its radius and segments
@@ -37,14 +41,26 @@ namespace VizEngine
 		static std::shared_ptr<Mesh> GetMesh(const std::string& id);
 
 		/**
-		 * Never nullptr: a pink texture shows where a file is missing.
+		 * Never nullptr: a pink material shows where a file is missing (Chapter 56b).
 		 */
-		static std::shared_ptr<Texture> GetTexture(const std::string& id);
+		static std::shared_ptr<Material> GetMaterial(const std::string& id);
+
+		/**
+		 * Write a material to a file. The path becomes its ID (Chapter 56b).
+		 */
+		static bool SaveMaterial(const std::shared_ptr<Material>& material, const std::string& path);
+
+		/**
+		 * Never nullptr: a pink texture shows where a file is missing.
+		 * @param use If two materials use one image in different ways, it is loaded twice (Chapter 56b)
+		 */
+		static std::shared_ptr<Texture> GetTexture(const std::string& id, TextureUse use);
 
 		/**
 		 * The other way round. Empty for an object that does not come from here.
 		 */
 		static std::string FindID(const std::shared_ptr<Mesh>& mesh);
+		static std::string FindID(const std::shared_ptr<Material>& material);
 		static std::string FindID(const std::shared_ptr<Texture>& texture);
 
 		struct Entry

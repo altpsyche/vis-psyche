@@ -6,6 +6,7 @@
 // Chapter 30: Cubemaps and HDR — LoadHDR and empty cubemap constructor added.
 // Chapter 54: Debug and Release Builds — SetName added.
 // Chapter 55: Projects and Paths — paths begin with resources/ or assets/.
+// Chapter 56b: Shared Materials — TextureUse and LoadFile added.
 
 #pragma once
 
@@ -16,14 +17,28 @@
 
 namespace VizEngine
 {
+	/**
+	 * What the pixels are (Chapter 56b). Colors are stored in sRGB, and the GPU turns them into
+	 * linear values when a shader reads them. Data, such as normals or roughness, stays as it is.
+	 */
+	enum class TextureUse { Data, Color };
+
 	class VizEngine_API Texture
 	{
 	public:
-		// Load from file
+		// Load from file. Flips the image and never decodes sRGB, so it does not fit into a Material.
+		// Assets::GetTexture() does (Chapter 56b)
 		Texture(const std::string& path);
 		
 		// Create from raw pixel data (for embedded textures in glTF)
-		Texture(const unsigned char* data, int width, int height, int channels = 4);
+		Texture(const unsigned char* data, int width, int height, int channels = 4,
+			TextureUse use = TextureUse::Data);
+
+		/**
+		 * Load an image as glTF wants it: the first row of the file is at V = 0 (Chapter 56b).
+		 * @return nullptr if the file cannot be loaded
+		 */
+		static std::shared_ptr<Texture> LoadFile(const std::string& path, TextureUse use);
 	
 	/**
 	 * Create an empty texture for use as a framebuffer attachment.

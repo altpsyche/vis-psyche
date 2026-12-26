@@ -1,4 +1,5 @@
 #include "Assets.h"
+#include "VizEngine/Core/MaterialFile.h"
 #include "VizEngine/Core/Paths.h"
 #include "VizEngine/Log.h"
 
@@ -13,7 +14,8 @@ namespace VizEngine
 {
 	static std::map<std::string, std::shared_ptr<Model>> s_Models;      // nullptr for a file that failed
 	static std::map<std::string, std::shared_ptr<Mesh>> s_Meshes;       // Only shapes. A model owns its meshes
-	static std::map<std::string, std::shared_ptr<Texture>> s_Textures;  // Files, and pink ones
+	static std::map<std::string, std::shared_ptr<Material>> s_Materials;  // Files, and pink ones
+	static std::map<std::pair<std::string, TextureUse>, std::shared_ptr<Texture>> s_Textures;  // The same
 	static std::set<std::string> s_MissingMeshes;                       // Already in the log
 
 	// =========================================================================
@@ -69,7 +71,8 @@ namespace VizEngine
 	{
 		const size_t hash = id.rfind('#');
 		if (hash != std::string::npos &&
-			(id.compare(hash, 6, "#mesh/") == 0 || id.compare(hash, 9, "#texture/") == 0))
+			(id.compare(hash, 6, "#mesh/") == 0 || id.compare(hash, 10, "#material/") == 0 ||
+				id.compare(hash, 9, "#texture/") == 0))
 		{
 			return { id.substr(0, hash), id.substr(hash + 1) };
 		}
@@ -149,23 +152,67 @@ namespace VizEngine
 		return nullptr;
 	}
 
-	std::shared_ptr<Texture> Assets::GetTexture(const std::string& id)
+	std::shared_ptr<Material> Assets::GetMaterial(const std::string& id)
 	{
 		const std::string clean = CleanID(id);
 		const std::string key = clean.empty() ? id : clean;
+		const auto known = s_Materials.find(key);
+		if (known != s_Materials.end())
+			return known->second;
+
+		auto material = std::make_shared<Material>();
+		const auto [file, part] = Split(key);
+		if (part.empty())
+		{
+			if (LoadMaterial(Paths::Resolve(file), *material))
+				return s_Materials[key] = material;
+		}
+		else if (const auto model = GetModel(file))
+		{
+			const auto& materials = model->GetMaterials();
+			for (size_t i = 0; i < materials.size(); i++)
+			{
+				if (part == "material/" + std::to_string(i))
+					return materials[i];
+			}
+		}
+
+		// As for textures: one pink material per ID
+		VP_CORE_ERROR("There is no material \"{}\", it will be pink", id);
+		material->Name = key;
+		material->BaseColor = glm::vec4(1.0f, 0.0f, 1.0f, 1.0f);
+		return s_Materials[key] = material;
+	}
+
+	bool Assets::SaveMaterial(const std::shared_ptr<Material>& material, const std::string& path)
+	{
+		const std::string clean = CleanID(path);
+		if (clean.empty() || !VizEngine::SaveMaterial(Paths::Resolve(clean), *material))
+			return false;
+
+		// From now on, this file is where the material comes from
+		std::erase_if(s_Materials, [&](const auto& entry) { return entry.second == material; });
+		s_Materials[clean] = material;
+		return true;
+	}
+
+	std::shared_ptr<Texture> Assets::GetTexture(const std::string& id, TextureUse use)
+	{
+		const std::string clean = CleanID(id);
+		const std::pair key{ clean.empty() ? id : clean, use };
 		const auto known = s_Textures.find(key);
 		if (known != s_Textures.end())
 			return known->second;
 
 		std::shared_ptr<Texture> texture;
-		const auto [file, part] = Split(key);
+		const auto [file, part] = Split(key.first);
 		if (part.empty())
 		{
-			texture = std::make_shared<Texture>(file);
+			texture = Texture::LoadFile(file, use);
 		}
 		else if (const auto model = GetModel(file))
 		{
-			const auto& textures = model->GetTextures();
+			const auto& textures = model->GetTextures(use);
 			for (size_t i = 0; i < textures.size(); i++)
 			{
 				if (textures[i] && part == "texture/" + std::to_string(i))
@@ -174,12 +221,12 @@ namespace VizEngine
 		}
 
 		// One pink texture per ID, not one for all: FindID() must still know what is missing
-		if (!texture || texture->GetID() == 0)
+		if (!texture)
 		{
 			VP_CORE_ERROR("There is no texture \"{}\", it will be pink", id);
 			const unsigned char pink[] = { 255, 0, 255 };
-			texture = std::make_shared<Texture>(pink, 1, 1, 3);
-			texture->SetName(key);
+			texture = std::make_shared<Texture>(pink, 1, 1, 3, use);
+			texture->SetName(key.first);
 		}
 		return s_Textures[key] = texture;
 	}
@@ -205,18 +252,40 @@ namespace VizEngine
 		return "";
 	}
 
-	std::string Assets::FindID(const std::shared_ptr<Texture>& texture)
+	std::string Assets::FindID(const std::shared_ptr<Material>& material)
 	{
-		if (!texture) return "";
-		for (const auto& [id, loaded] : s_Textures)
+		if (!material) return "";
+		for (const auto& [id, loaded] : s_Materials)
 		{
-			if (loaded == texture) return id;
+			if (loaded == material) return id;
 		}
 		for (const auto& [path, model] : s_Models)
 		{
-			for (size_t i = 0; model && i < model->GetTextures().size(); i++)
+			for (size_t i = 0; model && i < model->GetMaterials().size(); i++)
 			{
-				if (model->GetTextures()[i] == texture) return path + "#texture/" + std::to_string(i);
+				if (model->GetMaterials()[i] == material) return path + "#material/" + std::to_string(i);
+			}
+		}
+		return "";
+	}
+
+	std::string Assets::FindID(const std::shared_ptr<Texture>& texture)
+	{
+		if (!texture) return "";
+		for (const auto& [key, loaded] : s_Textures)
+		{
+			if (loaded == texture) return key.first;
+		}
+		for (const auto& [path, model] : s_Models)
+		{
+			if (!model) continue;
+			for (TextureUse use : { TextureUse::Color, TextureUse::Data })
+			{
+				const auto& textures = model->GetTextures(use);
+				for (size_t i = 0; i < textures.size(); i++)
+				{
+					if (textures[i] == texture) return path + "#texture/" + std::to_string(i);
+				}
 			}
 		}
 		return "";
@@ -237,8 +306,10 @@ namespace VizEngine
 		}
 		for (const auto& [id, mesh] : s_Meshes)
 			list.push_back({ id, mesh.use_count() - 1 });
-		for (const auto& [id, texture] : s_Textures)
-			list.push_back({ id, texture.use_count() - 1 });
+		for (const auto& [id, material] : s_Materials)
+			list.push_back({ id, material.use_count() - 1 });
+		for (const auto& [key, texture] : s_Textures)
+			list.push_back({ key.first, texture.use_count() - 1 });
 		return list;
 	}
 
@@ -246,6 +317,9 @@ namespace VizEngine
 	{
 		// Forget failures too, so a repaired file gets a second chance
 		s_MissingMeshes.clear();
+
+		// Materials first: they are users of textures and models
+		std::erase_if(s_Materials, [](const auto& entry) { return entry.second.use_count() == 1; });
 		std::erase_if(s_Models, [](const auto& entry) { return !entry.second || CountUsers(entry.second) == 0; });
 		std::erase_if(s_Meshes, [](const auto& entry) { return entry.second.use_count() == 1; });
 		std::erase_if(s_Textures, [](const auto& entry) { return entry.second.use_count() == 1; });
@@ -256,6 +330,7 @@ namespace VizEngine
 		s_MissingMeshes.clear();
 		s_Models.clear();
 		s_Meshes.clear();
+		s_Materials.clear();
 		s_Textures.clear();
 	}
 }

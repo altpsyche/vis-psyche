@@ -80,6 +80,10 @@ namespace VizEngine
 			glm::vec3 b = glm::cross(n, t);
 			float handedness = glm::dot(b, v.Bitangent) < 0.0f ? -1.0f : 1.0f;
 			v.Bitangent = b * handedness;
+
+			// Our shapes count V from the bottom of the image, glTF from the top. Turn it around, so that
+			// a material fits both (Chapter 56b). The tangents stay: they point the same way on the surface
+			v.TexCoords.y = 1.0f - v.TexCoords.y;
 		}
 	}
 

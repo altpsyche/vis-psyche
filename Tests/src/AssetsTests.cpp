@@ -14,6 +14,7 @@ TEST_CASE("Different spellings give the same ID")
 	CHECK(Assets::CleanID("./assets//birds/../Duck.glb") == "assets/Duck.glb");
 	CHECK(Assets::CleanID("assets/birds/../Duck.glb#mesh/0") == "assets/Duck.glb#mesh/0");
 	CHECK(Assets::CleanID("assets/Duck.glb#mesh/2/1") == "assets/Duck.glb#mesh/2/1");
+	CHECK(Assets::CleanID("assets/./Duck.glb#material/0") == "assets/Duck.glb#material/0");  // Chapter 56b
 }
 
 TEST_CASE("A # in a file name is not a part")

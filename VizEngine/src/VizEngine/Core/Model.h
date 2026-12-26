@@ -5,6 +5,7 @@
 // Chapter 53: Systems Architecture — nodes: which mesh belongs where.
 // Chapter 55: Projects and Paths — paths begin with assets/.
 // Chapter 56: Asset Manager — names of the parts, list of the textures, number of users.
+// Chapter 56b: Shared Materials — the materials are shared, textures know color and data.
 
 #pragma once
 
@@ -62,21 +63,26 @@ namespace VizEngine
 
 		// Access loaded data
 		const std::vector<std::shared_ptr<Mesh>>& GetMeshes() const { return m_Meshes; }
-		const std::vector<Material>& GetMaterials() const { return m_Materials; }
+		// By their number in the file. One more at the end is for meshes without a material (Chapter 56b)
+		const std::vector<std::shared_ptr<Material>>& GetMaterials() const { return m_Materials; }
 		const std::vector<Node>& GetNodes() const { return m_Nodes; }
 
 		// By their number in the file. nullptr if no material uses it, or if it could not be loaded (Chapter 56)
-		const std::vector<std::shared_ptr<Texture>>& GetTextures() const { return m_Textures; }
+		// An image that is used as color and as data is loaded twice (Chapter 56b)
+		const std::vector<std::shared_ptr<Texture>>& GetTextures(TextureUse use) const
+		{
+			return use == TextureUse::Color ? m_ColorTextures : m_DataTextures;
+		}
 
 		// The second half of an asset ID (Chapter 56). "mesh/2" is mesh 2 of the file. A mesh with
 		// several materials becomes several of ours: "mesh/2", "mesh/2/1", "mesh/2/2"
 		const std::string& GetMeshPart(size_t meshIndex) const { return m_MeshParts[meshIndex]; }
 
-		// How many pointers to the meshes and textures exist outside of this model (Chapter 56)
+		// How many pointers to the meshes, materials and textures exist outside of this model (Chapter 56)
 		long CountPartUsers() const;
 
-		// Get the material for a specific mesh (convenience)
-		const Material& GetMaterialForMesh(size_t meshIndex) const;
+		// The material of a mesh. Whoever changes it changes it for everybody (Chapter 56b)
+		const std::shared_ptr<Material>& GetMaterialForMesh(size_t meshIndex) const;
 
 		// Model info
 		const std::string& GetName() const { return m_Name; }
@@ -98,13 +104,11 @@ namespace VizEngine
 
 		std::vector<std::shared_ptr<Mesh>> m_Meshes;
 		std::vector<std::string> m_MeshParts;  // One for each mesh
-		std::vector<Material> m_Materials;
-		std::vector<std::shared_ptr<Texture>> m_Textures;
+		std::vector<std::shared_ptr<Material>> m_Materials;
+		std::vector<std::shared_ptr<Texture>> m_ColorTextures;
+		std::vector<std::shared_ptr<Texture>> m_DataTextures;
 		std::vector<Node> m_Nodes;
 		std::vector<size_t> m_MeshMaterialIndices;  // Material index for each mesh
-
-		// Default material for meshes without one
-		static Material s_DefaultMaterial;
 	};
 }
 
