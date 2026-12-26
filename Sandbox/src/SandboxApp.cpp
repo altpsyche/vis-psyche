@@ -592,6 +592,14 @@ public:
 		if (registry.all_of<VizEngine::Transform>(entity))
 			DrawParent(uiManager, entity);
 
+		// A field that does nothing needs an explanation (Chapter 58d)
+		if (registry.all_of<VizEngine::DirectionalLight>(entity))
+		{
+			for (auto [sky, atmosphere] : registry.view<VizEngine::Atmosphere>(entt::exclude<VizEngine::Inactive>).each())
+				if (atmosphere.UseTime)
+					uiManager.Text("UseTime is on: Hour replaces Direction");
+		}
+
 		// Everything that is registered (Chapter 58)
 		VizEngine::DrawInspector(uiManager, registry, entity);
 
