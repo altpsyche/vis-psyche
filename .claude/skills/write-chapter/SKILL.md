@@ -42,6 +42,7 @@ Follow the newest chapters. `48_SSAO.md` is the reference:
 - ``**Create `path`:**``, ``**Update `path`:**``, ``**Replace `Function()` in `path`:**``, ``**Delete these functions from `path`:**``, each followed by its block. The top of `build/replay.py` has the full list.
 - Use a `diff` block for an update, with `...` on its own line between hunks. Give enough context that each hunk fits in only one place.
 - Show new files completely. For a long file, split it with "Continue" and explain between the parts.
+- A file that the reader downloads from our repository needs a link to a commit (`raw/<40 digits>/path`), not to `main`. A later chapter may change the file. The commit exists only after the engine is committed: write `main` first, and replace it before the book is committed.
 - After each block, explain what is not obvious: why it is there, why in this order, what breaks without it. Do not repeat the code in words.
 
 ## 4. Style

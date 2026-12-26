@@ -43,6 +43,7 @@ The build finds them in code, but not in prose. In the changed chapter:
 ## 5. Everything around the chapter
 
 - All relative links and image paths exist. Every image of the chapter is used, and each has alt text.
+- No download of a text file from `raw/main/`: the link names the commit of the chapter, and returns 200 after the push.
 - At least one real capture. Pictures still show the current behavior.
 - `INDEX.md`, `build/chapters.yaml`, `A_Reference.md` and the links of the previous chapter include the chapter.
 - `ROADMAP.md`: status, "Current State", and no planned entry that is done or no longer true.
@@ -54,4 +55,4 @@ List each finding with file and line, the defect, and what a reader would experi
 
 ## Commit, only when asked
 
-The book is a submodule. Commit there first, then commit the engine change together with the new submodule pointer. Never push without being asked.
+The book is a submodule. Commit there first, then commit the engine change together with the new submodule pointer. If the chapter downloads a new file from the engine repository, commit the engine code first, put that commit into the link, commit the book, and then commit the submodule pointer. Never push without being asked.
