@@ -11,11 +11,13 @@
 #include "VizEngine/OpenGL/VertexArray.h"
 #include "VizEngine/Core/Camera.h"
 #include "VizEngine/Core/Mesh.h"
+#include "VizEngine/Core/Scene.h"
 #include "VizEngine/Log.h"
 
 #include <glad/glad.h>
 #include <gtc/matrix_transform.hpp>
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <exception>
 
@@ -37,18 +39,27 @@ namespace VizEngine
 		glm::vec3 SunsetColor;       // With a brightness of 1
 		float Sunset;                // 0 while the sun is high
 		glm::vec3 NightColor;        // Black during the day
+		float Night;                 // For the stars and the moon. 0 until the last sunlight is gone
 	};
 
 	// Files can contain any number
 	static Atmosphere Limit(Atmosphere a)
 	{
-		for (glm::vec3* color : { &a.SkyColor, &a.HazeColor, &a.GroundColor, &a.SunsetColor, &a.NightColor })
+		for (glm::vec3* color : { &a.SkyColor, &a.HazeColor, &a.GroundColor, &a.SunsetColor, &a.NightColor, &a.MoonColor })
 			*color = glm::clamp(*color, 0.0f, 1.0f);
 		a.Air = glm::clamp(a.Air, 0.0f, 10.0f);
 		a.Haze = glm::clamp(a.Haze, 0.0f, 10.0f);
 		a.SunSize = glm::clamp(a.SunSize, 0.1f, 10.0f);
 		a.Brightness = glm::clamp(a.Brightness, 0.0f, 10.0f);
 		a.Sunset = glm::clamp(a.Sunset, 0.0f, 1.0f);
+		a.DayMinutes = glm::clamp(a.DayMinutes, 0.0f, 120.0f);
+		a.NoonHeight = glm::clamp(a.NoonHeight, 5.0f, 90.0f);
+		a.Stars = glm::clamp(a.Stars, 0.0f, 1.0f);
+		a.StarBrightness = glm::clamp(a.StarBrightness, 0.0f, 10.0f);
+		a.Twinkling = glm::clamp(a.Twinkling, 0.0f, 1.0f);
+		a.MoonBrightness = glm::clamp(a.MoonBrightness, 0.0f, 10.0f);
+		a.MoonSize = glm::clamp(a.MoonSize, 0.1f, 20.0f);
+		a.MoonPhase = glm::clamp(a.MoonPhase, 0.0f, 1.0f);
 		return a;
 	}
 
@@ -69,7 +80,29 @@ namespace VizEngine
 		n.Sunset = brightness > 0.0f ? a.Sunset * (1.0f - glm::smoothstep(2.0f, 16.0f, height)) : 0.0f;
 
 		n.NightColor = a.NightColor * (1.0f - glm::smoothstep(-8.0f, 4.0f, height));
+
+		const float sunRadius = 0.5f * a.SunSize;
+		n.Night = 1.0f - glm::smoothstep(-sunRadius - 8.0f, -sunRadius, height);
 		return n;
+	}
+
+	/**
+	 * The sky as it stands at this hour. First column: towards the sun. Second: where the sun goes.
+	 * Third: the axis around which everything turns.
+	 */
+	static glm::mat3 GetSkyAxes(const Atmosphere& a)
+	{
+		// Without North, the sun rises at +X, and noon is on the side of +Z
+		const float noon = glm::radians(a.NoonHeight);
+		const glm::mat3 turn = glm::mat3(glm::rotate(glm::mat4(1.0f), glm::radians(a.North), glm::vec3(0.0f, 1.0f, 0.0f)));
+		const glm::vec3 toEast = turn * glm::vec3(1.0f, 0.0f, 0.0f);
+		const glm::vec3 toNoon = turn * glm::vec3(0.0f, std::sin(noon), std::cos(noon));
+
+		// A circle through both, with a full turn in 24 hours
+		const float angle = glm::radians((a.Hour - 6.0f) * 15.0f);
+		const glm::vec3 toSun = std::cos(angle) * toEast + std::sin(angle) * toNoon;
+		const glm::vec3 side = std::cos(angle) * toNoon - std::sin(angle) * toEast;
+		return glm::mat3(toSun, side, glm::cross(toSun, side));
 	}
 
 	SkyAtmosphere::SkyAtmosphere()
@@ -139,6 +172,21 @@ namespace VizEngine
 		return isComplete;
 	}
 
+	void SkyAtmosphere::AdvanceTime(Scene& scene, float deltaTime)
+	{
+		for (auto [entity, atmosphere] : scene.GetRegistry().view<Atmosphere>(entt::exclude<Inactive>).each())
+		{
+			const float minutes = Limit(atmosphere).DayMinutes;
+			if (atmosphere.UseTime && minutes > 0.0f)
+				atmosphere.Hour = std::fmod(atmosphere.Hour + deltaTime * 24.0f / (minutes * 60.0f), 24.0f);
+		}
+	}
+
+	glm::vec3 SkyAtmosphere::GetSunDirection(const Atmosphere& atmosphere)
+	{
+		return glm::normalize(GetSkyAxes(Limit(atmosphere))[0]);
+	}
+
 	glm::vec3 SkyAtmosphere::GetSunlight(const Atmosphere& atmosphere, const glm::vec3& toSun)
 	{
 		const AtmosphereNumbers n = GetNumbers(Limit(atmosphere), toSun);
@@ -169,19 +217,41 @@ namespace VizEngine
 		return glm::mix(light, n.SunsetColor * brightness, n.Sunset * std::exp(-height / glm::radians(14.0f)));
 	}
 
+	glm::vec3 SkyAtmosphere::GetMoonlight(const Atmosphere& atmosphere, const glm::vec3& toSun)
+	{
+		// The air does the same to it as to sunlight, but the sunset is only for the sun
+		Atmosphere a = Limit(atmosphere);
+		const float night = GetNumbers(a, toSun).Night;
+		a.SunSize = a.MoonSize;
+		a.Sunset = 0.0f;
+
+		// Much brighter than a real moon next to this sun, because the exposure stays the same at night
+		constexpr float brightness = 0.2f;
+		return a.MoonColor * a.MoonBrightness * a.MoonPhase * brightness * night * GetSunlight(a, -toSun);
+	}
+
 	void SkyAtmosphere::Update(const Atmosphere& atmosphere, const glm::vec3& toSun, const glm::vec3& sunColor,
 		Renderer& renderer, FullscreenQuad& quad)
 	{
 		if (!m_IsValid) return;
 
-		// Edited shaders change the result too (Chapter 57)
-		if (atmosphere == m_LastAtmosphere && toSun == m_LastToSun && sunColor == m_LastSunColor
-			&& Shader::GetBuildCount() == m_LastShaderCount)
-			return;
+		// The hour changes nothing but the direction of the sun, and that one has a test of its own
+		Atmosphere compare = atmosphere;
+		compare.Hour = m_LastAtmosphere.Hour;
+
+		// Edited shaders change the result too (Chapter 57). The sun may only get 2 degrees ahead of its light
+		const bool isNew = compare != m_LastAtmosphere || sunColor != m_LastSunColor
+			|| Shader::GetBuildCount() != m_LastShaderCount
+			|| glm::dot(toSun, m_LightToSun) < std::cos(glm::radians(2.0f));
+
 		m_LastAtmosphere = atmosphere;
 		m_LastToSun = toSun;
 		m_LastSunColor = sunColor;
 		m_LastShaderCount = Shader::GetBuildCount();
+
+		if (isNew || (m_NextPart == s_LightParts && toSun != m_LightToSun))
+			m_NextPart = 0;
+		if (m_NextPart == s_LightParts) return;
 
 		const Atmosphere a = Limit(atmosphere);
 		const AtmosphereNumbers n = GetNumbers(a, toSun);
@@ -205,16 +275,23 @@ namespace VizEngine
 			glBindTexture(GL_TEXTURE_2D, 0);
 		}
 
-		m_TransmittanceFramebuffer->Bind();
-		setAir(*m_TransmittanceShader);
-		quad.Render();
+		// The first two tables contain all directions of the sun, so they stay when it moves
+		if (isNew)
+		{
+			m_TransmittanceFramebuffer->Bind();
+			setAir(*m_TransmittanceShader);
+			quad.Render();
+		}
 		m_Transmittance->Bind(0);
 
-		m_ManyFramebuffer->Bind();
-		setAir(*m_ManyShader);
-		m_ManyShader->SetVec3("u_AtmosphereGround", a.GroundColor);
-		m_ManyShader->SetFloat("u_SunRadius", n.SunRadius);
-		quad.Render();
+		if (isNew)
+		{
+			m_ManyFramebuffer->Bind();
+			setAir(*m_ManyShader);
+			m_ManyShader->SetVec3("u_AtmosphereGround", a.GroundColor);
+			m_ManyShader->SetFloat("u_SunRadius", n.SunRadius);
+			quad.Render();
+		}
 		m_Many->Bind(1);
 
 		m_SkyFramebuffer->Bind();
@@ -230,34 +307,59 @@ namespace VizEngine
 		quad.Render();
 		m_SkyTable->Bind(2);
 
-		// The sky as a cubemap, with smaller and smaller versions of it
-		const Texture& cubemap = *m_Sky->GetCubemap();
 		m_CubemapFramebuffer->Bind();
-		m_CubemapShader->Bind();
-		m_CubemapShader->SetVec3("u_SunDirection", toSun);
-		DrawFaces(*m_CubemapShader, cubemap, 0);
-		cubemap.Bind(0);
-		glGenerateMipmap(GL_TEXTURE_CUBE_MAP);
-
-		// The two maps for image-based lighting (Chapter 38), with fewer samples from smaller versions.
-		// The computed sky has no small bright spots, so this is enough
-		m_IrradianceShader->Bind();
-		m_IrradianceShader->SetFloat("u_SampleDelta", 0.1f);
-		m_IrradianceShader->SetFloat("u_SampleLevel", 2.0f);
-		DrawFaces(*m_IrradianceShader, *m_Sky->GetIrradianceMap(), 0);
-
-		m_PrefilterShader->Bind();
-		m_PrefilterShader->SetInt("u_SampleCount", 128);
-		m_PrefilterShader->SetFloat("u_LevelAtFullRoughness", 4.0f);
-		for (int level = 0; level < s_ReflectionLevels; level++)
-		{
-			m_PrefilterShader->SetFloat("u_Roughness", level / static_cast<float>(s_ReflectionLevels - 1));
-			DrawFaces(*m_PrefilterShader, *m_Sky->GetPrefilteredMap(), level);
-		}
+		do
+			UpdateLight(m_NextPart++);
+		while (isNew && m_NextPart < s_LightParts);
 
 		m_CubemapFramebuffer->Unbind();
 		renderer.EnableDepthTest();
 		renderer.PopViewport();
+	}
+
+	void SkyAtmosphere::UpdateLight(int part)
+	{
+		const Texture& cubemap = *m_Sky->GetCubemap();
+
+		// The two maps for image-based lighting (Chapter 38), with fewer samples from smaller versions.
+		// The computed sky has no small bright spots, so this is enough
+		auto drawReflections = [&](int level)
+		{
+			m_PrefilterShader->Bind();
+			// Without roughness, all samples would read the same point
+			m_PrefilterShader->SetInt("u_SampleCount", level == 0 ? 1 : 128);
+			m_PrefilterShader->SetFloat("u_LevelAtFullRoughness", 4.0f);
+			m_PrefilterShader->SetFloat("u_Roughness", level / static_cast<float>(s_ReflectionLevels - 1));
+			DrawFaces(*m_PrefilterShader, *m_Sky->GetPrefilteredMap(), level);
+		};
+
+		// The parts have about the same cost. All of them use the cubemap of the first one,
+		// so they belong to the same moment
+		if (part == 0)
+		{
+			// The sky as a cubemap, with smaller and smaller versions of it
+			m_LightToSun = m_LastToSun;
+			m_CubemapShader->Bind();
+			m_CubemapShader->SetVec3("u_SunDirection", m_LightToSun);
+			DrawFaces(*m_CubemapShader, cubemap, 0);
+			cubemap.Bind(0);
+			glGenerateMipmap(GL_TEXTURE_CUBE_MAP);
+			drawReflections(0);
+		}
+		else if (part == 1)
+		{
+			cubemap.Bind(0);
+			m_IrradianceShader->Bind();
+			m_IrradianceShader->SetFloat("u_SampleDelta", 0.1f);
+			m_IrradianceShader->SetFloat("u_SampleLevel", 2.0f);
+			DrawFaces(*m_IrradianceShader, *m_Sky->GetIrradianceMap(), 0);
+		}
+		else
+		{
+			cubemap.Bind(0);
+			for (int level = 1; level < s_ReflectionLevels; level++)
+				drawReflections(level);
+		}
 	}
 
 	void SkyAtmosphere::DrawFaces(Shader& shader, const Texture& cubemap, int level)
@@ -298,6 +400,21 @@ namespace VizEngine
 		m_ScreenShader->SetFloat("u_SunRadius", n.SunRadius);
 		m_ScreenShader->SetVec3("u_SunsetColor", n.SunsetColor);
 		m_ScreenShader->SetFloat("u_Sunset", n.Sunset);
+
+		// The night (Chapter 58d)
+		const glm::mat3 axes = GetSkyAxes(a);
+		const glm::vec3 right = glm::cross(axes[2], -m_LastToSun);  // No length if both are parallel
+		const std::chrono::duration<double> time = std::chrono::steady_clock::now().time_since_epoch();
+		m_ScreenShader->SetFloat("u_Night", n.Night);
+		m_ScreenShader->SetMatrix3fv("u_ToStars", glm::transpose(axes));
+		m_ScreenShader->SetFloat("u_Stars", a.Stars);
+		m_ScreenShader->SetFloat("u_StarBrightness", a.StarBrightness);
+		m_ScreenShader->SetFloat("u_Twinkling", a.Twinkling);
+		m_ScreenShader->SetFloat("u_Time", static_cast<float>(std::fmod(time.count(), 3600.0)));  // A float is not exact for large numbers
+		m_ScreenShader->SetVec3("u_MoonColor", a.MoonColor * a.MoonBrightness);
+		m_ScreenShader->SetFloat("u_MoonRadius", glm::radians(0.5f * a.MoonSize));
+		m_ScreenShader->SetFloat("u_MoonPhase", a.MoonPhase);
+		m_ScreenShader->SetVec3("u_MoonRight", glm::length(right) > 0.001f ? glm::normalize(right) : glm::vec3(1.0f, 0.0f, 0.0f));
 
 		renderer.SetDepthFunc(GL_LEQUAL);  // The largest depth is allowed
 		renderer.SetDepthMask(false);

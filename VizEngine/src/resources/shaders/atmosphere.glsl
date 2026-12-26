@@ -208,7 +208,8 @@ vec3 SkyDirection(vec2 pixel, vec2 size)
 vec3 TintSunset(vec3 light, vec3 direction)
 {
     float height = abs(asin(clamp(direction.y, -1.0, 1.0)));
-    float towardsSun = pow(0.5 + 0.5 * dot(direction, u_SunDirection), 4.0);
+    // Opposite the sun, rounding can give a little less than 0, and pow() would make NaN from it
+    float towardsSun = pow(max(0.5 + 0.5 * dot(direction, u_SunDirection), 0.0), 4.0);
     float amount = u_Sunset * exp(-height / radians(14.0)) * mix(0.35, 1.0, towardsSun);
     return mix(light, u_SunsetColor * dot(light, vec3(0.2126, 0.7152, 0.0722)), amount);
 }

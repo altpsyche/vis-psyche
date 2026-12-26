@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Renderer/SkyAtmosphere.h
 // Chapter 58c: Sky and Atmosphere — a sky that is computed from the direction of the sun.
+// Chapter 58d: Day and Night — the sun follows the hour, and the night has stars and a moon.
 
 #pragma once
 
@@ -15,6 +16,7 @@ namespace VizEngine
 	class FullscreenQuad;
 	class Mesh;
 	class Renderer;
+	class Scene;
 	class Shader;
 	class Texture;
 
@@ -31,13 +33,30 @@ namespace VizEngine
 		~SkyAtmosphere() = default;
 
 		/**
+		 * Move the hour of every active Atmosphere that uses the time (Chapter 58d). Call it once per frame.
+		 * @param deltaTime In seconds
+		 */
+		static void AdvanceTime(Scene& scene, float deltaTime);
+
+		/**
+		 * Direction towards the sun at the hour of the component, with a length of 1.
+		 */
+		static glm::vec3 GetSunDirection(const Atmosphere& atmosphere);
+
+		/**
 		 * What is left of sunlight of 1 when it arrives at the ground. Needs no OpenGL.
 		 * @param toSun Direction towards the sun, with a length of 1
 		 */
 		static glm::vec3 GetSunlight(const Atmosphere& atmosphere, const glm::vec3& toSun);
 
 		/**
-		 * Compute everything again, if something has changed since the last call.
+		 * Light of the moon when it arrives at the ground. Black until the last sunlight is gone (Chapter 58d).
+		 */
+		static glm::vec3 GetMoonlight(const Atmosphere& atmosphere, const glm::vec3& toSun);
+
+		/**
+		 * Bring the sky up to date. While the sun moves slowly, the light of the sky follows
+		 * over the next frames. After any other change, everything is new at once.
 		 * @param toSun Direction towards the sun, with a length of 1
 		 * @param sunColor Light of the sun above the air
 		 */
@@ -45,7 +64,7 @@ namespace VizEngine
 			Renderer& renderer, FullscreenQuad& quad);
 
 		/**
-		 * Draw the sky and the disk of the sun where no object is.
+		 * Draw the sky, the sun, the moon and the stars where no object is.
 		 */
 		void Render(const Camera& camera, Renderer& renderer, FullscreenQuad& quad);
 
@@ -58,6 +77,10 @@ namespace VizEngine
 
 	private:
 		bool CreateTextures();
+
+		// The light of the sky is computed in this many parts (Chapter 58d)
+		static constexpr int s_LightParts = 3;
+		void UpdateLight(int part);
 
 		// Draw a shader into one mip level of all six faces
 		void DrawFaces(Shader& shader, const Texture& cubemap, int level);
@@ -82,11 +105,15 @@ namespace VizEngine
 		std::shared_ptr<Mesh> m_Cube;
 		std::shared_ptr<Sky> m_Sky;
 
-		// What the textures were made from
+		// What the tables were made from, and what Render() draws
 		Atmosphere m_LastAtmosphere;
 		glm::vec3 m_LastToSun = glm::vec3(0.0f);
 		glm::vec3 m_LastSunColor = glm::vec3(0.0f);
 		int m_LastShaderCount = 0;  // 0: never
+
+		// The light of the sky is from this sun. It can be a few frames older (Chapter 58d)
+		glm::vec3 m_LightToSun = glm::vec3(0.0f);
+		int m_NextPart = 0;
 
 		bool m_IsValid = false;
 	};

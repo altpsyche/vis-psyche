@@ -256,6 +256,7 @@ public:
 		UpdateSpin(deltaTime * m_AnimationSpeed);      // Animation
 		UpdateHover(deltaTime * m_AnimationSpeed);
 		UpdateBlink(deltaTime * m_AnimationSpeed);
+		VizEngine::SkyAtmosphere::AdvanceTime(m_Scene, deltaTime * m_AnimationSpeed);  // Chapter 58d
 		m_Scene.UpdateWorldTransforms();               // Results, for the camera, the lights and all passes
 
 		// =========================================================================
@@ -618,11 +619,20 @@ public:
 	{
 		auto& registry = m_Scene.GetRegistry();
 
+		// The hour of an atmosphere can decide about the direction of the sun (Chapter 58d)
+		float* hour = nullptr;
+		for (auto [entity, atmosphere] : registry.view<VizEngine::Atmosphere>(entt::exclude<VizEngine::Inactive>).each())
+			if (atmosphere.UseTime)
+				hour = &atmosphere.Hour;
+
 		// The renderer reads the lights from the scene every frame, so it is enough to change them here
 		for (auto [entity, sun] : registry.view<VizEngine::DirectionalLight>().each())
 		{
 			uiManager.Text("Directional Light");
-			uiManager.DragFloat3("Direction", &sun.Direction.x, 0.01f, -1.0f, 1.0f);
+			if (hour)
+				uiManager.SliderFloat("Hour", hour, 0.0f, 24.0f);
+			else
+				uiManager.DragFloat3("Direction", &sun.Direction.x, 0.01f, -1.0f, 1.0f);
 			bool sunChanged = uiManager.SliderFloat("Sun Intensity", &m_SunIntensity, 0.0f, 20.0f);
 			sunChanged |= uiManager.ColorEdit3("Dir Color", &m_SunColor.x);
 			if (sunChanged)
@@ -1259,7 +1269,9 @@ private:
 		// A sky that follows the sun (Chapter 58c)
 		const entt::entity computed = m_Scene.Create("Environment");
 		registry.emplace<VizEngine::Environment>(computed).IBLIntensity = 1.0f;
-		registry.emplace<VizEngine::Atmosphere>(computed);
+		auto& atmosphere = registry.emplace<VizEngine::Atmosphere>(computed);
+		atmosphere.UseTime = true;  // Shortly before sunset, in front of the camera (Chapter 58d)
+		atmosphere.North = 59.0f;
 		registry.emplace<VizEngine::PostProcessing>(computed).Exposure = 2.0f;
 
 		const entt::entity dusk = m_Scene.Create("Dusk Environment");

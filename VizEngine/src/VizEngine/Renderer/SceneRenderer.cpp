@@ -187,22 +187,33 @@ namespace VizEngine
 		// Without a sun it is night, as if the sun were straight below us
 		glm::vec3 toSun(0.0f, -1.0f, 0.0f);
 		glm::vec3 color(0.0f);
+		DirectionalLight light;  // A copy. The light in the scene keeps its values
 		if (m_LightManager->HasDirectionalLight())
 		{
-			DirectionalLight sun = m_LightManager->GetDirectionalLight();
-			if (glm::length(sun.Direction) > 0.0f)
+			light = m_LightManager->GetDirectionalLight();
+			if (atmosphere.UseTime)  // Chapter 58d
+				light.Direction = -SkyAtmosphere::GetSunDirection(atmosphere);
+			if (glm::length(light.Direction) > 0.0f)
 			{
-				toSun = -sun.GetDirection();
-				color = glm::max(sun.Diffuse, 0.0f);
+				toSun = -light.GetDirection();
+				color = glm::max(light.Diffuse, 0.0f);
 			}
-
-			// The scene gets what arrives at the ground. A sun below the horizon needs no shadows either
-			sun.Diffuse = color * SkyAtmosphere::GetSunlight(atmosphere, toSun);
-			if (sun.Diffuse == glm::vec3(0.0f))
-				m_LightManager->ClearDirectionalLight();
-			else
-				m_LightManager->SetDirectionalLight(sun);
 		}
+
+		// The scene gets what arrives at the ground. After the last sunlight, the moon takes over (Chapter 58d).
+		// It is opposite the sun, so its light travels towards the sun
+		light.Diffuse = color * SkyAtmosphere::GetSunlight(atmosphere, toSun);
+		if (light.Diffuse == glm::vec3(0.0f))
+		{
+			light.Direction = toSun;
+			light.Diffuse = SkyAtmosphere::GetMoonlight(atmosphere, toSun);
+		}
+
+		// No light needs no shadows either
+		if (light.Diffuse == glm::vec3(0.0f))
+			m_LightManager->ClearDirectionalLight();
+		else
+			m_LightManager->SetDirectionalLight(light);
 
 		{
 			// Both sides use this sky, so it counts for both (Chapter 50)

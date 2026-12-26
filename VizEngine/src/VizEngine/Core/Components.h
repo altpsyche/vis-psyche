@@ -4,6 +4,7 @@
 // Chapter 56b: Shared Materials — many entities can use one material.
 // Chapter 58b: Environment — the sky, and how the picture is finished.
 // Chapter 58c: Sky and Atmosphere — a computed sky.
+// Chapter 58d: Day and Night — the hour, the stars and the moon.
 // Transform, PointLight and DirectionalLight are components too. They stay in their own files.
 
 #pragma once
@@ -65,6 +66,13 @@ namespace VizEngine
 	// Only works next to an Environment, whose own sky is then not used. The default is the sky of the Earth
 	struct Atmosphere
 	{
+		// The hour decides where the sun is, instead of the Direction of the light (Chapter 58d)
+		bool UseTime = false;
+		float Hour = 17.0f;        // The sun rises at 6 and sets at 18
+		float DayMinutes = 0.0f;   // How long a day takes. 0: the time stands still
+		float NoonHeight = 50.0f;  // Of the sun, in degrees
+		float North = 0.0f;        // Turns the path of the sun, in degrees. 0: north is -Z
+
 		glm::vec3 SkyColor = glm::vec3(0.175f, 0.41f, 1.0f);  // The color that air scatters
 		float Air = 1.0f;                                     // Amount
 		glm::vec3 HazeColor = glm::vec3(1.0f);
@@ -77,6 +85,15 @@ namespace VizEngine
 		glm::vec3 SunsetColor = glm::vec3(1.0f, 0.42f, 0.1f);
 		float Sunset = 0.0f;
 		glm::vec3 NightColor = glm::vec3(0.004f, 0.008f, 0.022f);
+
+		// The night (Chapter 58d). The moon is always opposite the sun
+		float Stars = 0.5f;           // Amount
+		float StarBrightness = 1.0f;
+		float Twinkling = 0.5f;
+		glm::vec3 MoonColor = glm::vec3(0.75f, 0.85f, 1.0f);
+		float MoonBrightness = 1.0f;  // Of the moon and its light
+		float MoonSize = 0.53f;       // In degrees
+		float MoonPhase = 1.0f;       // How much of it is lit. 1: full moon
 
 		bool operator==(const Atmosphere&) const = default;
 	};

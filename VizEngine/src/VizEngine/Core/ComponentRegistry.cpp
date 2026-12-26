@@ -45,6 +45,11 @@ namespace VizEngine
 			.Field("GroundIntensity", &Environment::GroundIntensity, { 0.0f, 1.0f })
 			.Color("Background", &Environment::Background);
 		ComponentRegistry::Register<Atmosphere>("Atmosphere")
+			.Field("UseTime", &Atmosphere::UseTime)
+			.Field("Hour", &Atmosphere::Hour, { 0.0f, 24.0f })
+			.Field("DayMinutes", &Atmosphere::DayMinutes, { 0.0f, 120.0f })
+			.Field("NoonHeight", &Atmosphere::NoonHeight, { 5.0f, 90.0f })
+			.Field("North", &Atmosphere::North, { -180.0f, 180.0f })
 			.Color("SkyColor", &Atmosphere::SkyColor)
 			.Field("Air", &Atmosphere::Air, { 0.0f, 10.0f })
 			.Color("HazeColor", &Atmosphere::HazeColor)
@@ -54,7 +59,14 @@ namespace VizEngine
 			.Field("Brightness", &Atmosphere::Brightness, { 0.0f, 10.0f })
 			.Color("SunsetColor", &Atmosphere::SunsetColor)
 			.Field("Sunset", &Atmosphere::Sunset, { 0.0f, 1.0f })
-			.Color("NightColor", &Atmosphere::NightColor);
+			.Color("NightColor", &Atmosphere::NightColor)
+			.Field("Stars", &Atmosphere::Stars, { 0.0f, 1.0f })
+			.Field("StarBrightness", &Atmosphere::StarBrightness, { 0.0f, 10.0f })
+			.Field("Twinkling", &Atmosphere::Twinkling, { 0.0f, 1.0f })
+			.Color("MoonColor", &Atmosphere::MoonColor)
+			.Field("MoonBrightness", &Atmosphere::MoonBrightness, { 0.0f, 10.0f })
+			.Field("MoonSize", &Atmosphere::MoonSize, { 0.1f, 20.0f })
+			.Field("MoonPhase", &Atmosphere::MoonPhase, { 0.0f, 1.0f });
 		ComponentRegistry::Register<PostProcessing>("PostProcessing")
 			.Field("Exposure", &PostProcessing::Exposure, { 0.1f, 5.0f })
 			// The order of the numbers in tonemapping.shader
