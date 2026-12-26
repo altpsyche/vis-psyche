@@ -5,6 +5,7 @@
 #include <cstdarg>
 #include <GLFW/glfw3.h>
 #include "imgui.h"
+#include "misc/cpp/imgui_stdlib.h"
 #include "imgui_impl_glfw.h"
 #include "imgui_impl_opengl3.h"
 
@@ -154,9 +155,29 @@ namespace VizEngine
 		return ImGui::SliderFloat(label, value, min, max);
 	}
 
+	bool UIManager::DragFloat(const char* label, float* value, float speed)
+	{
+		return ImGui::DragFloat(label, value, speed);
+	}
+
+	bool UIManager::DragInt(const char* label, int* value, int min, int max)
+	{
+		return ImGui::DragInt(label, value, 0.1f, min, max);
+	}
+
 	bool UIManager::DragFloat3(const char* label, float* values, float speed, float min, float max)
 	{
 		return ImGui::DragFloat3(label, values, speed, min, max);
+	}
+
+	bool UIManager::InputText(const char* label, std::string& text)
+	{
+		return ImGui::InputText(label, &text);
+	}
+
+	bool UIManager::InputID(const char* label, std::string& id)
+	{
+		return ImGui::InputText(label, &id, ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_ElideLeft);
 	}
 
 	bool UIManager::ColorEdit3(const char* label, float* color)

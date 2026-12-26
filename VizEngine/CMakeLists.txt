@@ -20,6 +20,8 @@ set(VIZENGINE_SOURCES
     src/VizEngine/Core/Assets.cpp
     src/VizEngine/Core/MaterialFile.cpp
     src/VizEngine/Core/FileWatch.cpp
+    src/VizEngine/Core/ComponentRegistry.cpp
+    src/VizEngine/Core/ComponentFile.cpp
     
     # OpenGL
     src/VizEngine/OpenGL/glad.c
@@ -58,6 +60,7 @@ set(VIZENGINE_SOURCES
     
     # GUI
     src/VizEngine/GUI/UIManager.cpp
+    src/VizEngine/GUI/Inspector.cpp
 )
 
 set(VIZENGINE_HEADERS
@@ -84,6 +87,8 @@ set(VIZENGINE_HEADERS
     src/VizEngine/Core/Assets.h
     src/VizEngine/Core/MaterialFile.h
     src/VizEngine/Core/FileWatch.h
+    src/VizEngine/Core/ComponentRegistry.h
+    src/VizEngine/Core/ComponentFile.h
     
     # Events headers
     src/VizEngine/Events/Event.h
@@ -132,6 +137,7 @@ set(VIZENGINE_HEADERS
     
     # GUI headers
     src/VizEngine/GUI/UIManager.h
+    src/VizEngine/GUI/Inspector.h
     
     # GLAD
     include/glad/glad.h
@@ -145,6 +151,7 @@ set(VENDOR_SOURCES
     vendor/imgui/imgui_draw.cpp
     vendor/imgui/imgui_tables.cpp
     vendor/imgui/imgui_widgets.cpp
+    vendor/imgui/misc/cpp/imgui_stdlib.cpp  # InputText with std::string (Chapter 58)
     vendor/imgui/backends/imgui_impl_glfw.cpp
     vendor/imgui/backends/imgui_impl_opengl3.cpp
     vendor/stb_image/stb_image.cpp

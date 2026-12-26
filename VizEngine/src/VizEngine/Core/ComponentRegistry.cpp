@@ -1,0 +1,103 @@
+#include "ComponentRegistry.h"
+#include "Components.h"
+#include "Light.h"
+#include "VizEngine/Log.h"
+
+#include <algorithm>
+#include <set>
+
+namespace VizEngine
+{
+	static std::deque<ComponentType> s_Types;   // Builders point into it, and a deque does not move its elements
+	static std::set<entt::id_type> s_Ignored;
+	static std::set<entt::id_type> s_Warned;    // Already in the log
+
+	static void RegisterEngineComponents()
+	{
+		ComponentRegistry::Register<Name>("Name")
+			.Field("Value", &Name::Value)
+			.NotRemovable();  // The object list needs it
+		ComponentRegistry::Register<Transform>("Transform")
+			.Field("Position", &Transform::Position)
+			.Degrees("Rotation", &Transform::Rotation)
+			.Field("Scale", &Transform::Scale, { 0.001f, 100.0f, 0.01f });
+		ComponentRegistry::Register<MeshRenderer>("MeshRenderer")
+			.Field("Mesh", &MeshRenderer::MeshPtr)
+			.Field("Material", &MeshRenderer::Surface);
+		ComponentRegistry::Register<PointLight>("PointLight")
+			.Field("Diffuse", &PointLight::Diffuse, { 0.0f, 100.0f, 0.05f })
+			.Field("Constant", &PointLight::Constant, { 0.0f, 2.0f })
+			.Field("Linear", &PointLight::Linear, { 0.0f, 1.0f })
+			.Field("Quadratic", &PointLight::Quadratic, { 0.0f, 1.0f })
+			.Field("Range", &PointLight::Range, { 0.0f, 50.0f });
+		ComponentRegistry::Register<DirectionalLight>("DirectionalLight")
+			.Field("Direction", &DirectionalLight::Direction, { -1.0f, 1.0f, 0.01f })
+			.Field("Diffuse", &DirectionalLight::Diffuse, { 0.0f, 100.0f, 0.05f });
+		ComponentRegistry::Register<CameraLens>("CameraLens")
+			.Field("FOV", &CameraLens::FOV, { 10.0f, 90.0f })
+			.Field("NearPlane", &CameraLens::NearPlane, { 0.01f, 5.0f })
+			.Field("FarPlane", &CameraLens::FarPlane, { 10.0f, 1000.0f });
+
+		ComponentRegistry::Register<Disabled>("Disabled").NotInInspector();
+		// Its matrices are only on the GPU. A copy uses the same buffer
+		ComponentRegistry::Register<Instances>("Instances").NotInInspector().NotSaved();
+
+		// Scene writes these (Chapter 53)
+		ComponentRegistry::Ignore<Hierarchy>();
+		ComponentRegistry::Ignore<WorldTransform>();
+		ComponentRegistry::Ignore<Inactive>();
+	}
+
+	const std::deque<ComponentType>& ComponentRegistry::GetAll()
+	{
+		// At the first use, so that it also works without an Engine, as in the tests
+		static bool isFirst = true;
+		if (isFirst)
+		{
+			isFirst = false;  // Before the call, because it comes back here
+			RegisterEngineComponents();
+		}
+		return s_Types;
+	}
+
+	const ComponentType* ComponentRegistry::Find(const std::string& name)
+	{
+		for (const ComponentType& type : GetAll())
+		{
+			if (type.Name == name) return &type;
+		}
+		return nullptr;
+	}
+
+	ComponentType& ComponentRegistry::AddType(ComponentType type)
+	{
+		for (const ComponentType& other : GetAll())
+		{
+			if (other.Name != type.Name && other.ID != type.ID) continue;
+
+			VP_CORE_ERROR("The component \"{}\" is registered twice, or two components have this name", type.Name);
+			static ComponentType s_Refused;  // The builder has to write somewhere
+			return s_Refused = std::move(type);
+		}
+		return s_Types.emplace_back(std::move(type));
+	}
+
+	void ComponentRegistry::IgnoreType(entt::id_type id)
+	{
+		s_Ignored.insert(id);
+	}
+
+	void ComponentRegistry::WarnAboutUnknown(const entt::registry& registry, entt::entity entity)
+	{
+		const auto& types = GetAll();
+		for (const auto [id, storage] : registry.storage())
+		{
+			const entt::id_type type = storage.info().hash();
+			if (!storage.contains(entity) || s_Ignored.contains(type)) continue;
+			if (std::any_of(types.begin(), types.end(), [&](const ComponentType& known) { return known.ID == type; })) continue;
+
+			if (s_Warned.insert(type).second)
+				VP_CORE_WARN("Nobody has registered the component {}, so copies and files do not contain it", storage.info().name());
+		}
+	}
+}

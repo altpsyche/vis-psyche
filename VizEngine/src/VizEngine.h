@@ -15,6 +15,7 @@
 
 // Subsystems accessible to applications
 #include "VizEngine/GUI/UIManager.h"
+#include "VizEngine/GUI/Inspector.h"
 #include "VizEngine/OpenGL/Renderer.h"
 #include "VizEngine/OpenGL/Shader.h"
 #include "VizEngine/OpenGL/Texture.h"
@@ -40,6 +41,8 @@
 #include "VizEngine/Core/Camera.h"
 #include "VizEngine/Core/Transform.h"
 #include "VizEngine/Core/Components.h"
+#include "VizEngine/Core/ComponentRegistry.h"
+#include "VizEngine/Core/ComponentFile.h"
 #include "VizEngine/Core/Scene.h"
 #include "VizEngine/Core/Mesh.h"
 #include "VizEngine/Core/Light.h"

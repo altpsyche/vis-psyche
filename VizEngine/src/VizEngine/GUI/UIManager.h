@@ -6,6 +6,7 @@
 // Chapter 50: Render Path Comparison — default window places, overlay and sections added.
 // Chapter 55: Projects and Paths — imgui.ini is in the user folder.
 // Chapter 57: Hot Reload — ErrorText added.
+// Chapter 58: Component Registry — DragFloat, DragInt, InputText and InputID added.
 
 #pragma once
 
@@ -76,8 +77,15 @@ namespace VizEngine
 		bool Button(const char* label);
 		bool Checkbox(const char* label, bool* value);
 		bool SliderFloat(const char* label, float* value, float min, float max);
+		bool DragFloat(const char* label, float* value, float speed = 0.1f);
+		bool DragInt(const char* label, int* value, int min = 0, int max = 0);  // Both 0: no limits
 		bool DragFloat3(const char* label, float* values, float speed = 0.1f, float min = 0.0f, float max = 0.0f);
 		
+		// Text (Chapter 58)
+		bool InputText(const char* label, std::string& text);
+		// For the ID of an asset: true only after Enter, and a long text shows its end
+		bool InputID(const char* label, std::string& id);
+
 		// Color editors
 		bool ColorEdit3(const char* label, float* color);
 		bool ColorEdit4(const char* label, float* color);

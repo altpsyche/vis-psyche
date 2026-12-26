@@ -3,6 +3,7 @@
 // Chapter 51: ECS with EnTT — an entt::registry replaces the vector, handles replace indices.
 // Chapter 52: Core Components — entities are built from small components. The scene has cameras.
 // Chapter 53: Systems Architecture — parents and children, and the system for world transforms.
+// Chapter 58: Component Registry — Duplicate.
 
 #pragma once
 
@@ -61,6 +62,13 @@ namespace VizEngine
 		 * @return That new entity. Move it to move the whole model
 		 */
 		entt::entity Add(const Model& model, const std::string& name);
+
+		/**
+		 * Copy an entity and everything below it (Chapter 58). The copy has the same parent and place,
+		 * and uses the same meshes and materials.
+		 * @return The copy of the entity, or entt::null if the entity is already gone
+		 */
+		entt::entity Duplicate(entt::entity entity);
 
 		/**
 		 * Remove an entity and everything below it (Chapter 53). Does nothing if it is already gone.

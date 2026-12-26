@@ -45,6 +45,13 @@ struct Hover
 struct MainLight {};
 struct SmallLight {};
 
+// Switches an object off and on again (Chapter 58)
+struct Blink
+{
+	float Interval = 1.0f;  // Seconds
+	float Time = 0.0f;      // Since the last change
+};
+
 static const char* const DuckFile = "assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb";
 
 class Sandbox : public VizEngine::Application
@@ -55,7 +62,9 @@ public:
 		// =========================================================================
 		// Build Scene
 		// =========================================================================
+		RegisterComponents();
 		auto& registry = m_Scene.GetRegistry();
+		registry.on_destroy<Hover>().connect<&Sandbox::OnHoverRemoved>();
 
 		// Add a ground plane
 		const entt::entity groundEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/plane/20/5"), "Ground");
@@ -311,6 +320,7 @@ public:
 		UpdateCamera(deltaTime);                       // Input
 		UpdateSpin(deltaTime * m_AnimationSpeed);      // Animation
 		UpdateHover(deltaTime * m_AnimationSpeed);
+		UpdateBlink(deltaTime * m_AnimationSpeed);
 		m_Scene.UpdateWorldTransforms();               // Results, for the camera, the lights and all passes
 
 		// =========================================================================
@@ -568,7 +578,9 @@ public:
 	void DrawBranch(VizEngine::UIManager& uiManager, entt::entity entity, int depth)
 	{
 		const auto* name = m_Scene.GetRegistry().try_get<VizEngine::Name>(entity);
-		const std::string label = std::string(depth * 4, ' ') + (name ? name->Value : "(no name)");
+		// ImGui does not show what follows ##. It makes the labels of two entities with the same name different (Chapter 58)
+		const std::string label = std::string(depth * 4, ' ') + (name ? name->Value : "(no name)")
+			+ "##" + std::to_string(entt::to_integral(entity));
 		if (uiManager.Selectable(label.c_str(), entity == m_SelectedObject))
 			m_SelectedObject = entity;
 
@@ -598,7 +610,7 @@ public:
 			m_Scene.SetParent(entity, parents[current]);
 	}
 
-	// One part for each component that the entity has (Chapter 52)
+	// The inspector of the engine shows the components. What only the Sandbox knows is around it (Chapter 58)
 	void DrawSelectedObject(VizEngine::UIManager& uiManager, entt::entity entity)
 	{
 		auto& registry = m_Scene.GetRegistry();
@@ -611,27 +623,17 @@ public:
 		if (!isCamera && uiManager.Checkbox("Active", &active))
 			m_Scene.SetEnabled(entity, active);
 
-		if (auto* transform = registry.try_get<VizEngine::Transform>(entity))
-		{
-			uiManager.Separator();
-			uiManager.Text("Transform, relative to the parent");
+		if (registry.all_of<VizEngine::Transform>(entity))
 			DrawParent(uiManager, entity);
-			uiManager.DragFloat3("Position", &transform->Position.x, 0.1f);
 
-			glm::vec3 rotDegrees = transform->GetRotationDegrees();
-			if (uiManager.DragFloat3("Rotation", &rotDegrees.x, 1.0f))
-			{
-				transform->SetRotationDegrees(rotDegrees);
-			}
+		// Everything that is registered (Chapter 58)
+		VizEngine::DrawInspector(uiManager, registry, entity);
 
-			uiManager.DragFloat3("Scale", &transform->Scale.x, 0.01f, 0.001f, 10.0f);
-		}
-
+		// The values of the material belong to an asset, not to a component
 		if (auto* object = registry.try_get<VizEngine::MeshRenderer>(entity))
 		{
 			uiManager.Separator();
-			const std::string mesh = VizEngine::Assets::FindID(object->MeshPtr);
-			uiManager.Text("Mesh: %s", mesh.empty() ? "(no ID)" : Shorten(mesh).c_str());
+			uiManager.Text("Values of the material");
 			DrawMaterialOwner(uiManager, entity, object->Surface);
 			DrawPresets(uiManager, object->Surface);
 			uiManager.ColorEdit4("Color", &object->Surface->BaseColor.x);
@@ -651,39 +653,12 @@ public:
 			uiManager.Checkbox("Double-Sided", &object->Surface->DoubleSided);
 		}
 
-		if (auto* light = registry.try_get<VizEngine::PointLight>(entity))
-		{
-			uiManager.Separator();
-			uiManager.Text("Point Light");
-			uiManager.DragFloat3("Light Color", &light->Diffuse.x, 0.05f, 0.0f, 100.0f);  // Not ColorEdit3, which stops at 1
-			uiManager.SliderFloat("Range", &light->Range, 0.0f, 50.0f);
-			uiManager.Text("Range 0: from the brightness");
-		}
-
-		if (auto* sun = registry.try_get<VizEngine::DirectionalLight>(entity))
-		{
-			uiManager.Separator();
-			uiManager.Text("Directional Light");
-			uiManager.DragFloat3("Direction", &sun->Direction.x, 0.01f, -1.0f, 1.0f);
-		}
-
-		if (auto* lens = registry.try_get<VizEngine::CameraLens>(entity))
-		{
-			uiManager.Separator();
-			uiManager.Text("Camera");
-			uiManager.SliderFloat("Field of View", &lens->FOV, 10.0f, 90.0f);
-		}
-
-		// Spin and Hover change a Transform. Instances and the sun have none
-		if (registry.all_of<VizEngine::Transform>(entity))
-		{
-			uiManager.Separator();
-			DrawComponents(uiManager, entity);
-		}
-
 		if (isCamera) return;
 
 		uiManager.Separator();
+		if (uiManager.Button("Duplicate"))
+			DuplicateSelected();
+		uiManager.SameLine();
 		if (uiManager.Button("Delete Object"))
 		{
 			// Everything below the entity goes too, but we always need the camera (Chapter 53)
@@ -694,42 +669,18 @@ public:
 		}
 	}
 
-	// Add, change and remove the components of the Sandbox (Chapter 51)
-	void DrawComponents(VizEngine::UIManager& uiManager, entt::entity entity)
+	// Copy the selected object, put the copy next to it and select it (Chapter 58)
+	void DuplicateSelected()
 	{
 		auto& registry = m_Scene.GetRegistry();
-		uiManager.Text("Components");
+		m_SelectedObject = m_Scene.Duplicate(m_SelectedObject);
 
-		bool spins = registry.all_of<Spin>(entity);
-		if (uiManager.Checkbox("Spin", &spins))
-		{
-			if (spins)
-				registry.emplace<Spin>(entity);
-			else
-				registry.remove<Spin>(entity);
-		}
-		if (auto* spin = registry.try_get<Spin>(entity))
-			uiManager.SliderFloat("Spin Speed", &spin->Speed, 0.0f, 5.0f);
+		// "Cube 2" becomes "Cube 5", not "Cube 2 5"
+		std::string& name = registry.get<VizEngine::Name>(m_SelectedObject).Value;
+		name = name.substr(0, name.find_last_not_of("0123456789 ") + 1) + " " + std::to_string(m_NextObjectID++);
 
-		bool hovers = registry.all_of<Hover>(entity);
-		if (uiManager.Checkbox("Hover", &hovers))
-		{
-			if (hovers)
-			{
-				registry.emplace<Hover>(entity);
-			}
-			else
-			{
-				// Put the object back to the height it has without Hover
-				registry.get<VizEngine::Transform>(entity).Position.y -= registry.get<Hover>(entity).Offset;
-				registry.remove<Hover>(entity);
-			}
-		}
-		if (auto* hover = registry.try_get<Hover>(entity))
-		{
-			uiManager.SliderFloat("Hover Height", &hover->Height, 0.0f, 2.0f);
-			uiManager.SliderFloat("Hover Speed", &hover->Speed, 0.0f, 5.0f);
-		}
+		if (auto* transform = registry.try_get<VizEngine::Transform>(m_SelectedObject))
+			transform->Position.x += 2.5f;
 	}
 
 	void DrawLighting(VizEngine::UIManager& uiManager)
@@ -777,8 +728,8 @@ public:
 		uiManager.Separator();
 
 		uiManager.Text("Camera");
-		if (registry.valid(m_CameraEntity))
-			uiManager.DragFloat3("Camera Pos", &registry.get<VizEngine::Transform>(m_CameraEntity).Position.x, 0.1f);
+		if (auto* transform = registry.try_get<VizEngine::Transform>(m_CameraEntity))  // The camera is never deleted
+			uiManager.DragFloat3("Camera Pos", &transform->Position.x, 0.1f);
 		uiManager.Separator();
 
 		uiManager.Text("Normal Mapping");
@@ -1102,7 +1053,6 @@ public:
 			users += object.Surface == surface;
 
 		std::string id = VizEngine::Assets::FindID(surface);
-		uiManager.Text("Material: %s", id.empty() ? "(no ID)" : Shorten(id, 36).c_str());
 		uiManager.Text("Objects with this material: %d", users);
 
 		// A copy or a file would lose its normal map now
@@ -1219,6 +1169,33 @@ public:
 	}
 
 private:
+	// What the components of the Sandbox are called and what is in them (Chapter 58).
+	// The engine shows, copies and saves them with this
+	static void RegisterComponents()
+	{
+		using VizEngine::ComponentRegistry;
+		ComponentRegistry::Register<Spin>("Spin")
+			.Field("Speed", &Spin::Speed, { 0.0f, 5.0f });
+		ComponentRegistry::Register<Hover>("Hover")
+			.Field("Height", &Hover::Height, { 0.0f, 2.0f })
+			.Field("Speed", &Hover::Speed, { 0.0f, 5.0f })
+			.Hidden("Time", &Hover::Time)
+			.Hidden("Offset", &Hover::Offset);  // Is already in the Transform, so both belong together
+		ComponentRegistry::Register<Blink>("Blink")
+			.Field("Interval", &Blink::Interval, { 0.5f, 5.0f })  // Faster flashing can be harmful
+			.Hidden("Time", &Blink::Time);
+		ComponentRegistry::Register<MainLight>("MainLight");
+		ComponentRegistry::Register<SmallLight>("SmallLight").NotInInspector();  // The slider in Lighting counts them
+	}
+
+	// Put the object back to the height it has without Hover (Chapter 58).
+	// EnTT calls this, also when the whole entity goes. Its Transform can be gone first
+	static void OnHoverRemoved(entt::registry& registry, entt::entity entity)
+	{
+		if (auto* transform = registry.try_get<VizEngine::Transform>(entity))
+			transform->Position.y -= registry.get<Hover>(entity).Offset;
+	}
+
 	// =========================================================================
 	// Systems (Chapter 51)
 	// =========================================================================
@@ -1226,7 +1203,8 @@ private:
 	void UpdateCamera(float deltaTime)
 	{
 		auto& registry = m_Scene.GetRegistry();
-		if (!registry.valid(m_CameraEntity)) return;
+		// The inspector can remove its components (Chapter 58)
+		if (!registry.valid(m_CameraEntity) || !registry.all_of<VizEngine::Transform, VizEngine::CameraLens>(m_CameraEntity)) return;
 
 		auto& transform = registry.get<VizEngine::Transform>(m_CameraEntity);
 		auto& lens = registry.get<VizEngine::CameraLens>(m_CameraEntity);
@@ -1290,6 +1268,18 @@ private:
 			// Add only the change, so that the panel can still move the object
 			transform.Position.y += offset - hover.Offset;
 			hover.Offset = offset;
+		}
+	}
+
+	void UpdateBlink(float deltaTime)
+	{
+		for (auto [entity, blink] : m_Scene.GetRegistry().view<Blink>().each())
+		{
+			blink.Time += deltaTime;
+			if (blink.Time < blink.Interval) continue;
+
+			blink.Time = 0.0f;
+			m_Scene.SetEnabled(entity, !m_Scene.IsEnabled(entity));
 		}
 	}
 

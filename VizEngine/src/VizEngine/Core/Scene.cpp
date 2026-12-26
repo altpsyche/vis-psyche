@@ -1,5 +1,7 @@
 #include "Scene.h"
+#include "ComponentRegistry.h"
 #include <cmath>
+#include <map>
 
 namespace VizEngine
 {
@@ -99,6 +101,32 @@ namespace VizEngine
 			}
 		}
 		return root;
+	}
+
+	entt::entity Scene::Duplicate(entt::entity entity)
+	{
+		if (!m_Registry.valid(entity)) return entt::null;
+
+		std::map<entt::entity, entt::entity> copies;
+		for (entt::entity original : GetBranch(entity))
+		{
+			ComponentRegistry::WarnAboutUnknown(m_Registry, original);
+
+			const entt::entity copy = m_Registry.create();
+			for (const ComponentType& type : ComponentRegistry::GetAll())
+			{
+				if (type.Has(m_Registry, original))
+					type.Copy(m_Registry, original, m_Registry, copy);
+			}
+
+			// Parents come first, so theirs is ready. Only the parent of the whole branch has no copy
+			const entt::entity parent = GetParent(original);
+			const auto parentCopy = copies.find(parent);
+			if (parent != entt::null)
+				SetParent(copy, parentCopy != copies.end() ? parentCopy->second : parent, false);
+			copies[original] = copy;
+		}
+		return copies[entity];
 	}
 
 	void Scene::Remove(entt::entity entity)
