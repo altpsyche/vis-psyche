@@ -18,6 +18,28 @@ namespace VizEngine
 		return id;
 	}
 
+	// Every bit of the result depends on every bit of the number. These are the constants of splitmix64
+	static uint64_t Mix(uint64_t x)
+	{
+		x += 0x9E3779B97F4A7C15ull;
+		x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
+		x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
+		return x ^ (x >> 31);
+	}
+
+	UUID UUID::Combine(const UUID& copy, const UUID& part)
+	{
+		// Not copy ^ part: with the same copy twice, that would give the part again
+		UUID id;
+		id.High = Mix(Mix(Mix(Mix(copy.High) ^ copy.Low) ^ part.High) ^ part.Low);
+		id.Low = Mix(id.High ^ copy.High ^ Mix(part.Low));
+
+		// Version 8: the program decides how the number is made
+		id.High = (id.High & 0xFFFFFFFFFFFF0FFFull) | 0x0000000000008000ull;
+		id.Low = (id.Low & 0x3FFFFFFFFFFFFFFFull) | 0x8000000000000000ull;
+		return id;
+	}
+
 	std::string UUID::ToText() const
 	{
 		std::string text;

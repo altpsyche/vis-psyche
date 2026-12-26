@@ -121,7 +121,16 @@ namespace VizEngine
 		{
 			ComponentRegistry::WarnAboutUnknown(m_Registry, original);
 
-			const entt::entity copy = CreateWithID(UUID::Create());
+			// A part of a copied prefab has the ID that fits the new root (Chapter 60).
+			// Parents come first, so the root is ready
+			UUID id = UUID::Create();
+			const auto* part = m_Registry.try_get<PrefabPart>(original);
+			const auto prefabRoot = copies.find(GetPrefabRoot(original));
+			const bool isPart = part && prefabRoot != copies.end();
+			if (isPart)
+				id = UUID::Combine(GetID(prefabRoot->second), part->InFile);
+
+			const entt::entity copy = CreateWithID(id);
 			for (const ComponentType& type : ComponentRegistry::GetAll())
 			{
 				if (type.Has(m_Registry, original))
@@ -134,6 +143,12 @@ namespace VizEngine
 			if (parent != entt::null)
 				SetParent(copy, parentCopy != copies.end() ? parentCopy->second : parent, false);
 			copies[original] = copy;
+
+			// After SetParent(), which does not let a part go to another copy
+			if (isPart)
+				m_Registry.emplace<PrefabPart>(copy, PrefabPart(m_Registry.get<PrefabPart>(original)));
+			if (m_Registry.all_of<PrefabCopy>(original))
+				m_Registry.emplace<PrefabCopy>(copy, PrefabCopy(m_Registry.get<PrefabCopy>(original)));
 		}
 
 		// Now every copy exists, so references inside the branch can move to them (Chapter 59)
@@ -183,6 +198,10 @@ namespace VizEngine
 			if (parent == child || IsBelow(parent, child)) return false;  // This would be a circle
 		}
 		if (parent == GetParent(child)) return true;
+
+		// The next loading would bring the part back, and then it would exist twice (Chapter 60)
+		if (m_Registry.all_of<PrefabPart>(child) && (parent == entt::null || GetPrefabRoot(parent) != GetPrefabRoot(child)))
+			return false;
 
 		const glm::mat4 world = ComputeWorldMatrix(child);
 
@@ -261,6 +280,13 @@ namespace VizEngine
 			}
 		}
 		return children;
+	}
+
+	entt::entity Scene::GetPrefabRoot(entt::entity entity) const
+	{
+		while (entity != entt::null && !m_Registry.all_of<PrefabCopy>(entity))
+			entity = m_Registry.all_of<PrefabPart>(entity) ? GetParent(entity) : entt::null;
+		return entity;
 	}
 
 	bool Scene::IsBelow(entt::entity entity, entt::entity ancestor) const

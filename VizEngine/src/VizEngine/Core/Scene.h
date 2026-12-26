@@ -5,6 +5,7 @@
 // Chapter 53: Systems Architecture — parents and children, and the system for world transforms.
 // Chapter 58: Component Registry — Duplicate.
 // Chapter 59: Scene Files — entities have an ID and an order, and the scene knows its camera.
+// Chapter 60: Prefabs — GetPrefabRoot, and Duplicate copies the link.
 
 #pragma once
 
@@ -72,7 +73,8 @@ namespace VizEngine
 		/**
 		 * Copy an entity and everything below it (Chapter 58). The copy has the same parent and place,
 		 * and uses the same meshes and materials. A reference to an entity inside the branch
-		 * points to the copy of that entity (Chapter 59).
+		 * points to the copy of that entity (Chapter 59). A copy of a prefab stays one, but a single part
+		 * of it becomes an entity of the scene (Chapter 60).
 		 * @return The copy of the entity, or entt::null if the entity is already gone
 		 */
 		entt::entity Duplicate(entt::entity entity);
@@ -94,7 +96,8 @@ namespace VizEngine
 		 * From then on its Transform is relative to the parent. Both need a Transform.
 		 * @param keepWorld true: the entity stays where it is, and its Transform changes.
 		 *                  false: its Transform stays, and the entity moves
-		 * @return false if this is not possible, for example below one of its own children
+		 * @return false if this is not possible, for example below one of its own children, or for a part
+		 *         of a prefab copy that would leave the copy (Chapter 60)
 		 */
 		bool SetParent(entt::entity child, entt::entity parent, bool keepWorld = true);
 
@@ -132,6 +135,12 @@ namespace VizEngine
 
 		/** The entities directly below this one, in the order in which they were attached. */
 		std::vector<entt::entity> GetChildren(entt::entity entity) const;
+
+		/**
+		 * The root of the prefab copy that the entity belongs to, which can be the entity itself (Chapter 60).
+		 * entt::null for an entity of the scene, also if it is below a copy.
+		 */
+		entt::entity GetPrefabRoot(entt::entity entity) const;
 
 		/** True if ancestor is the parent of the entity, or the parent of its parent, and so on. */
 		bool IsBelow(entt::entity entity, entt::entity ancestor) const;

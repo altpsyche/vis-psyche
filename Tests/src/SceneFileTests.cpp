@@ -265,7 +265,7 @@ TEST_CASE_FIXTURE(SceneFileFixture, "A broken file leaves the scene alone")
 	const entt::entity entity = Add("Still here");
 	CHECK_FALSE(LoadScene(File, TestScene));  // There is no file yet
 	for (const char* text : { "", "{ \"Version\": 1, \"Entities\": [", "[]", "{}", "{ \"Version\": 1, \"Entities\": 5 }",
-		"{ \"Entities\": [] }", "{ \"Version\": 2, \"Entities\": [] }" })
+		"{ \"Entities\": [] }", "{ \"Version\": 3, \"Entities\": [] }" })
 	{
 		CAPTURE(text);
 		CHECK_FALSE(Load(text));

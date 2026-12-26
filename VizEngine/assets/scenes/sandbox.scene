@@ -1,5 +1,5 @@
 {
-  "Version": 1,
+  "Version": 2,
   "Camera": "e4e78ecf-1c22-4689-adc7-bd3517cb3ec4",
   "Materials": [],
   "Entities": [
@@ -124,7 +124,7 @@
           "Material": "assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb#material/0"
         },
         "LookAt": {
-          "Target": "0a81099b-5c0f-441d-8542-256f43c00a85",
+          "Target": "4884965e-c492-807f-8689-9bae76bfc9eb",
           "Front": 90.0
         }
       }
@@ -507,76 +507,14 @@
     },
     {
       "ID": "0b5b06fc-9f5c-4fee-a73b-204c00bd4d12",
+      "Prefab": "assets/prefabs/lamp.prefab",
       "Components": {
-        "Name": {
-          "Value": "Lamp Pivot"
-        },
         "Transform": {
           "Position": [
             -1.5,
             -0.6,
             -4.0
-          ],
-          "Rotation": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "Scale": [
-            1.0,
-            1.0,
-            1.0
           ]
-        },
-        "Spin": {
-          "Speed": 0.8
-        }
-      }
-    },
-    {
-      "ID": "0a81099b-5c0f-441d-8542-256f43c00a85",
-      "Parent": "0b5b06fc-9f5c-4fee-a73b-204c00bd4d12",
-      "Components": {
-        "Name": {
-          "Value": "Lamp"
-        },
-        "Transform": {
-          "Position": [
-            0.0,
-            0.0,
-            -1.7
-          ],
-          "Rotation": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "Scale": [
-            0.2,
-            0.2,
-            0.2
-          ]
-        },
-        "MeshRenderer": {
-          "Mesh": "builtin/sphere/1/32",
-          "Material": "assets/materials/lamp.material"
-        },
-        "PointLight": {
-          "Diffuse": [
-            20.0,
-            6.0,
-            1.0
-          ],
-          "Constant": 1.0,
-          "Linear": 0.09,
-          "Quadratic": 0.032,
-          "Range": 8.0
-        },
-        "Hover": {
-          "Height": 1.5,
-          "Speed": 2.0,
-          "Time": 0.0,
-          "Offset": 0.0
         }
       }
     },

@@ -1,6 +1,7 @@
 // VizEngine/src/VizEngine/GUI/Inspector.h
 // Chapter 58: Component Registry — shows and edits any component that is registered.
 // Chapter 59: Scene Files — a list for a field that points to another entity.
+// Chapter 60: Prefabs — a Transform inside a copy cannot be removed.
 
 #pragma once
 

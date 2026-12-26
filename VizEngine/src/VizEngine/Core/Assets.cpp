@@ -1,5 +1,6 @@
 #include "Assets.h"
 #include "VizEngine/Core/FileWatch.h"
+#include "VizEngine/Core/JsonFiles.h"
 #include "VizEngine/Core/MaterialFile.h"
 #include "VizEngine/Core/Paths.h"
 #include "VizEngine/Log.h"
@@ -21,7 +22,9 @@ namespace VizEngine
 	static std::map<std::string, std::shared_ptr<Sky>> s_Skies;         // The same (Chapter 58b)
 	static std::set<std::string> s_MissingSkies;                        // Those that are pink
 
-	// The files behind s_Materials and s_Textures (Chapter 57)
+	static std::map<std::string, std::shared_ptr<const Prefab>> s_Prefabs;  // Also missing ones (Chapter 60)
+
+	// The files behind s_Materials, s_Textures and s_Prefabs (Chapter 57)
 	struct WatchedFile
 	{
 		FileWatch Watch;
@@ -286,6 +289,27 @@ namespace VizEngine
 		return s_Skies[key] = cubemap ? std::make_shared<Sky>(cubemap) : nullptr;
 	}
 
+	std::shared_ptr<const Prefab> Assets::GetPrefab(const std::string& path)
+	{
+		const std::string clean = CleanID(path);
+		const auto known = s_Prefabs.find(clean.empty() ? path : clean);
+		return known != s_Prefabs.end() ? known->second : LoadPrefab(path);
+	}
+
+	std::shared_ptr<const Prefab> Assets::LoadPrefab(const std::string& path)
+	{
+		const std::string clean = CleanID(path);
+		const std::string key = clean.empty() ? path : clean;
+		s_Files.erase(key);
+		WatchedFile& watched = Watch(key);
+
+		auto prefab = std::make_shared<Prefab>();
+		watched.IsBroken = !ReadPrefab(Paths::Resolve(key), *prefab);
+		prefab->Path = key;
+		prefab->IsMissing = watched.IsBroken;
+		return s_Prefabs[key] = prefab;
+	}
+
 	// =========================================================================
 	// Reloading (Chapter 57)
 	// =========================================================================
@@ -314,6 +338,18 @@ namespace VizEngine
 				Material loaded;
 				if (LoadMaterial(Paths::Resolve(path), loaded))
 					*material->second = std::move(loaded);
+				else
+					file.IsBroken = true;
+			}
+
+			// A new object: what a copy has of its own is what differs from the old contents (Chapter 60)
+			const auto prefab = s_Prefabs.find(path);
+			if (prefab != s_Prefabs.end())
+			{
+				auto loaded = std::make_shared<Prefab>();
+				loaded->Path = path;
+				if (ReadPrefab(Paths::Resolve(path), *loaded))
+					prefab->second = std::move(loaded);
 				else
 					file.IsBroken = true;
 			}
@@ -432,12 +468,15 @@ namespace VizEngine
 		{
 			if (sky) list.push_back({ id, sky.use_count() - 1 });
 		}
+		for (const auto& [id, prefab] : s_Prefabs)
+			list.push_back({ id, prefab.use_count() - 1 });
 		return list;
 	}
 
 	void Assets::RemoveUnused()
 	{
-		// Materials first: they are users of textures and models
+		// First what uses other assets: prefabs have materials, and materials have textures
+		std::erase_if(s_Prefabs, [](const auto& entry) { return entry.second.use_count() == 1; });
 		std::erase_if(s_Materials, [](const auto& entry) { return entry.second.use_count() == 1; });
 		std::erase_if(s_Models, [](const auto& entry) { return !entry.second || CountUsers(entry.second) == 0; });
 		std::erase_if(s_Meshes, [](const auto& entry) { return entry.second.use_count() == 1; });
@@ -449,7 +488,7 @@ namespace VizEngine
 		// Files that nothing comes from any more (Chapter 57)
 		std::erase_if(s_Files, [](const auto& entry)
 		{
-			return !s_Materials.contains(entry.first)
+			return !s_Materials.contains(entry.first) && !s_Prefabs.contains(entry.first)
 				&& !s_Textures.contains({ entry.first, TextureUse::Color })
 				&& !s_Textures.contains({ entry.first, TextureUse::Data });
 		});
@@ -457,6 +496,7 @@ namespace VizEngine
 
 	void Assets::Clear()
 	{
+		s_Prefabs.clear();
 		s_Models.clear();
 		s_Meshes.clear();
 		s_Materials.clear();

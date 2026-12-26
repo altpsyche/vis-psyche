@@ -92,6 +92,10 @@ namespace VizEngine
 		ComponentRegistry::Register<UnknownComponents>("UnknownComponents").NotInInspector().NotSaved();
 		ComponentRegistry::Ignore<Identity>();  // A copy gets its own, and a file has it next to the components
 
+		// Scene::Duplicate() and the scene file treat them in their own way (Chapter 60)
+		ComponentRegistry::Ignore<PrefabCopy>();
+		ComponentRegistry::Ignore<PrefabPart>();
+
 		// Scene writes these (Chapter 53)
 		ComponentRegistry::Ignore<Hierarchy>();
 		ComponentRegistry::Ignore<WorldTransform>();

@@ -1,0 +1,81 @@
+{
+  "Version": 2,
+  "Materials": [],
+  "Entities": [
+    {
+      "ID": "0b5b06fc-9f5c-4fee-a73b-204c00bd4d12",
+      "Components": {
+        "Name": {
+          "Value": "Lamp Pivot"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Spin": {
+          "Speed": 0.8
+        }
+      }
+    },
+    {
+      "ID": "0a81099b-5c0f-441d-8542-256f43c00a85",
+      "Parent": "0b5b06fc-9f5c-4fee-a73b-204c00bd4d12",
+      "Components": {
+        "Name": {
+          "Value": "Lamp"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            0.0,
+            -1.7
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            0.2,
+            0.2,
+            0.2
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/sphere/1/32",
+          "Material": "assets/materials/lamp.material"
+        },
+        "PointLight": {
+          "Diffuse": [
+            20.0,
+            6.0,
+            1.0
+          ],
+          "Constant": 1.0,
+          "Linear": 0.09,
+          "Quadratic": 0.032,
+          "Range": 8.0
+        },
+        "Hover": {
+          "Height": 1.5,
+          "Speed": 2.0,
+          "Time": 0.0,
+          "Offset": 0.0
+        }
+      }
+    }
+  ]
+}

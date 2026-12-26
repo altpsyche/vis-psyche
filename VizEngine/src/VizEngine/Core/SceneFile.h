@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Core/SceneFile.h
 // Chapter 59: Scene Files — a whole scene as one JSON file.
+// Chapter 60: Prefabs — copies of a prefab are links, and a scene with a missing one is not saved.
 
 #pragma once
 
@@ -13,6 +14,8 @@ namespace VizEngine
 	/**
 	 * Write all entities except those that are Transient or below one. The scene is saved as it is now.
 	 * Files of materials are not written, see Assets::SaveMaterial().
+	 * A copy of a prefab is saved as a link with the values of its root (Chapter 60). Changes of the entities
+	 * inside are lost. If the prefab file is missing, nothing is saved, because something would get lost.
 	 * @return False if that is not possible. Then the old file is unchanged
 	 */
 	VizEngine_API bool SaveScene(const std::filesystem::path& file, Scene& scene);

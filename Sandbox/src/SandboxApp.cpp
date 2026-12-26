@@ -363,6 +363,20 @@ public:
 		}
 		uiManager.Separator();
 
+		// Copies of a prefab (Chapter 60). The button above, at the selected object, uses the same path
+		uiManager.InputText("Prefab", m_PrefabPath);
+		if (uiManager.Button("Add Prefab"))
+		{
+			const entt::entity copy = VizEngine::AddPrefab(m_Scene, m_PrefabPath);
+			if (copy != entt::null)
+			{
+				m_SelectedObject = copy;
+				if (auto* transform = registry.try_get<VizEngine::Transform>(copy))
+					transform->Position = glm::vec3(0.0f, 0.0f, -7.0f);
+			}
+		}
+		uiManager.Separator();
+
 		uiManager.Text("Outline of the selected object (F5)");
 		uiManager.Checkbox("Enable Outlines", &m_EnableOutlines);
 		uiManager.ColorEdit4("Outline Color", &m_OutlineColor.x);
@@ -417,7 +431,8 @@ public:
 	{
 		const auto* name = m_Scene.GetRegistry().try_get<VizEngine::Name>(entity);
 		// ImGui does not show what follows ##. It makes the labels of two entities with the same name different (Chapter 58)
-		const std::string label = std::string(depth * 4, ' ') + (name ? name->Value : "(no name)")
+		const bool isCopy = m_Scene.GetRegistry().all_of<VizEngine::PrefabCopy>(entity);  // Chapter 60
+		const std::string label = std::string(depth * 4, ' ') + (name ? name->Value : "(no name)") + (isCopy ? " [prefab]" : "")
 			+ "##" + std::to_string(entt::to_integral(entity));
 		if (uiManager.Selectable(label.c_str(), entity == m_SelectedObject))
 			m_SelectedObject = entity;
@@ -448,6 +463,25 @@ public:
 			m_Scene.SetParent(entity, parents[current]);
 	}
 
+	// Where the entity comes from, if not from the scene file (Chapter 60)
+	void DrawPrefab(VizEngine::UIManager& uiManager, entt::entity entity)
+	{
+		const std::string path = VizEngine::GetPrefabPath(m_Scene, entity);
+		if (path.empty())
+		{
+			// The normal maps are missing in the materials while they are off
+			if (m_EnableNormalMaps && uiManager.Button("Save as Prefab"))
+				VizEngine::SaveAsPrefab(m_Scene, entity, m_PrefabPath);
+			return;
+		}
+
+		uiManager.Text("From %s", Shorten(path).c_str());
+		if (m_Scene.GetPrefabRoot(entity) != entity)
+			uiManager.Text("Changes here are lost when the scene is loaded");
+		else if (uiManager.Button("Unpack"))
+			VizEngine::UnpackPrefab(m_Scene, entity);
+	}
+
 	// The inspector of the engine shows the components. What only the Sandbox knows is around it (Chapter 58)
 	void DrawSelectedObject(VizEngine::UIManager& uiManager, entt::entity entity)
 	{
@@ -455,6 +489,7 @@ public:
 		const bool isCamera = entity == m_Scene.GetActiveCamera();
 
 		uiManager.Text("Selected: %s", registry.get<VizEngine::Name>(entity).Value.c_str());
+		DrawPrefab(uiManager, entity);
 
 		if (registry.all_of<VizEngine::CameraLens>(entity) && !isCamera && uiManager.Button("Look Through This Camera"))
 			m_Scene.SetActiveCamera(entity);
@@ -821,6 +856,8 @@ public:
 
 		std::string id = VizEngine::Assets::FindID(surface);
 		uiManager.Text("Objects with this material: %d", users);
+		if (VizEngine::IsPrefabMaterial(m_Scene, entity, surface))  // Chapter 60
+			uiManager.Text("It belongs to the prefab. Changes are lost");
 
 		// A copy or a file would lose its normal map now
 		if (!m_EnableNormalMaps) return;
@@ -1128,6 +1165,20 @@ private:
 	{
 		SetupInstancingDemo();
 		UpdateSmallLights();
+
+		// A pink cube shows where the file of a prefab is missing (Chapter 60)
+		std::vector<entt::entity> missing;
+		for (entt::entity copy : m_Scene.GetRegistry().view<VizEngine::PrefabCopy>())
+		{
+			if (VizEngine::IsPrefabMissing(m_Scene, copy)) missing.push_back(copy);
+		}
+		for (entt::entity copy : missing)
+		{
+			const entt::entity cube = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/cube"), "Missing");
+			m_Scene.GetRegistry().get<VizEngine::MeshRenderer>(cube).Surface->BaseColor = glm::vec4(1.0f, 0.0f, 1.0f, 1.0f);
+			m_Scene.GetRegistry().emplace<VizEngine::Transient>(cube);
+			m_Scene.SetParent(cube, copy, false);
+		}
 	}
 
 	// Chapter 46: many small lights spread over the ground in a spiral
@@ -1259,6 +1310,7 @@ private:
 	// Runtime state
 	float m_AnimationSpeed = 1.0f;  // Factor for the time of all systems
 	entt::entity m_SelectedObject = entt::null;
+	std::string m_PrefabPath = "assets/prefabs/lamp.prefab";  // Chapter 60
 	int m_NextObjectID = 1;  // Numbers new objects, so every name in the list stays unique
 
 	// Engine stats

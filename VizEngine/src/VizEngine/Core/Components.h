@@ -6,6 +6,7 @@
 // Chapter 58c: Sky and Atmosphere — a computed sky.
 // Chapter 58d: Day and Night — the hour, the stars and the moon.
 // Chapter 59: Scene Files — the ID of an entity, and what is not saved.
+// Chapter 60: Prefabs — copies of a prefab, and the entities inside.
 // Transform, PointLight and DirectionalLight are components too. They stay in their own files.
 
 #pragma once
@@ -24,6 +25,7 @@
 namespace VizEngine
 {
 	class Sky;
+	struct Prefab;
 
 	// Display name. The object list of the Sandbox shows the entities that have one
 	struct Name
@@ -134,7 +136,7 @@ namespace VizEngine
 	struct Disabled {};
 
 	// The name of an entity in files (Chapter 59). A handle is only valid while the program runs.
-	// Only Scene writes it
+	// Only Scene and the functions in Prefab.h write it
 	struct Identity
 	{
 		UUID ID;
@@ -149,6 +151,18 @@ namespace VizEngine
 	struct UnknownComponents
 	{
 		std::map<std::string, std::string> Texts;
+	};
+
+	// The root of a copy of a prefab (Chapter 60). A scene file has a link instead of the whole branch
+	struct PrefabCopy
+	{
+		std::shared_ptr<const Prefab> Source;  // What the copy was made from. The file can be newer
+	};
+
+	// An entity inside a copy, below the root. It comes from the prefab file and not from the scene file
+	struct PrefabPart
+	{
+		UUID InFile;  // Its ID in the prefab file
 	};
 
 	// Connects an entity with its parent and its children (Chapter 53).

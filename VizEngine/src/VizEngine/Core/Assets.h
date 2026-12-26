@@ -4,6 +4,7 @@
 // Chapter 57: Hot Reload — ReloadChanged and GetBrokenFiles.
 // Chapter 58b: Environment — skies.
 // Chapter 59: Scene Files — a missing mesh is a pink cube.
+// Chapter 60: Prefabs — GetPrefab and LoadPrefab.
 
 #pragma once
 
@@ -20,6 +21,8 @@
 
 namespace VizEngine
 {
+	struct Prefab;
+
 	/**
 	 * Owns the models, meshes, materials, textures and skies of the program. The ID of an asset is a text:
 	 *   assets/Duck.glb             a file, see Paths (Chapter 55)
@@ -28,6 +31,7 @@ namespace VizEngine
 	 *   assets/Duck.glb#material/0
 	 *   assets/gold.material        a material file (Chapter 56b)
 	 *   assets/evening.hdr          a sky (Chapter 58b)
+	 *   assets/lamp.prefab          a prefab (Chapter 60)
 	 *   builtin/cube                a shape of the engine: cube, pyramid,
 	 *   builtin/plane/20/5          plane with its size and the repeats of the texture,
 	 *   builtin/sphere/1/32         sphere with its radius and segments
@@ -69,6 +73,17 @@ namespace VizEngine
 		static std::shared_ptr<Sky> GetSky(const std::string& id);
 
 		/**
+		 * The contents of a prefab file (Chapter 60). Never nullptr, but it can be marked as missing.
+		 * After a change of the file, this returns a new object. A copy keeps the one it was made from.
+		 */
+		static std::shared_ptr<const Prefab> GetPrefab(const std::string& path);
+
+		/**
+		 * Read the file now, also if it is known already.
+		 */
+		static std::shared_ptr<const Prefab> LoadPrefab(const std::string& path);
+
+		/**
 		 * The other way round. Empty for an object that does not come from here.
 		 */
 		static std::string FindID(const std::shared_ptr<Mesh>& mesh);
@@ -84,14 +99,14 @@ namespace VizEngine
 		static std::vector<Entry> GetList();
 
 		/**
-		 * Load every texture and material again whose file was written. The objects stay the same and
-		 * get new contents. If the new file has an error, the old contents stay (Chapter 57).
+		 * Load every texture, material and prefab again whose file was written. The objects stay the same and
+		 * get new contents, except for prefabs (Chapter 60). If the new file has an error, the old contents stay (Chapter 57).
 		 * Models and skies are not reloaded.
 		 */
 		static void ReloadChanged();
 
 		/**
-		 * Files of textures, materials and skies that are missing or have an error (Chapter 57),
+		 * Files of textures, materials, prefabs and skies that are missing or have an error (Chapter 57),
 		 * and the IDs of missing meshes that somebody uses (Chapter 59).
 		 */
 		static std::set<std::string> GetBrokenFiles();

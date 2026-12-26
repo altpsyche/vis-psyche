@@ -121,7 +121,9 @@ namespace VizEngine
 			}
 
 			// After the fields, because component points to nothing from here on
-			if (type.Removable && uiManager.Button("Remove"))
+			// A copy of a prefab needs its hierarchy, and that needs each Transform (Chapter 60)
+			const bool isNeeded = type.Name == "Transform" && registry.any_of<PrefabCopy, PrefabPart>(entity);
+			if (type.Removable && !isNeeded && uiManager.Button("Remove"))
 				type.Remove(registry, entity);
 			uiManager.EndSection();
 		}

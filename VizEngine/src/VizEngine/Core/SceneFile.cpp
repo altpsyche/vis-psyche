@@ -1,4 +1,5 @@
 #include "SceneFile.h"
+#include "Assets.h"
 #include "Components.h"
 #include "JsonFiles.h"
 #include "Paths.h"
@@ -11,8 +12,8 @@ namespace fs = std::filesystem;
 
 namespace VizEngine
 {
-	// Goes up when an old file can no longer be read as it is
-	static constexpr int s_Version = 1;
+	// Goes up when an older engine would read a new file in the wrong way. 2: links to prefabs (Chapter 60)
+	static constexpr int s_Version = 2;
 
 	// The entity and everything below it, as in the object list. A parent comes before its children
 	static void Collect(const Scene& scene, entt::entity entity, std::vector<entt::entity>& saved)
@@ -24,29 +25,37 @@ namespace VizEngine
 			Collect(scene, child, saved);
 	}
 
-	bool SaveScene(const fs::path& file, Scene& scene)
+	std::vector<entt::entity> CollectSaved(const Scene& scene, entt::entity entity)
+	{
+		std::vector<entt::entity> saved;
+		Collect(scene, entity, saved);
+		return saved;
+	}
+
+	void WriteEntities(json& root, Scene& scene, const std::vector<entt::entity>& saved, FileContext& context)
 	{
 		entt::registry& registry = scene.GetRegistry();
-		for (entt::entity entity : registry.view<entt::entity>())
-			scene.GetID(entity);  // Every entity needs one from here on
-
-		std::vector<entt::entity> saved;
-		for (entt::entity root : scene.GetRoots())
-			Collect(scene, root, saved);
-
-		FileContext context;
 		context.HasMaterials = true;
 		for (entt::entity entity : saved)
-			context.Entities[scene.GetID(entity)] = entity;
+			context.IDs[entity] = scene.GetID(entity);
 
 		json entities = json::array();
 		for (entt::entity entity : saved)
 		{
+			if (registry.all_of<PrefabPart>(entity)) continue;  // The link stands for it (Chapter 60)
+
 			json entry;
 			entry["ID"] = scene.GetID(entity).ToText();
-			if (const entt::entity parent = scene.GetParent(entity); parent != entt::null)
-				entry["Parent"] = scene.GetID(parent).ToText();
-			entry["Components"] = WriteComponents(registry, entity, context);
+			if (const auto parent = context.IDs.find(scene.GetParent(entity)); parent != context.IDs.end())
+				entry["Parent"] = parent->second.ToText();
+
+			if (const auto* copy = registry.try_get<PrefabCopy>(entity))
+			{
+				entry["Prefab"] = copy->Source->Path;
+				WriteDifferences(entry, registry, entity, *copy->Source, context);
+			}
+			else
+				entry["Components"] = WriteComponents(registry, entity, context);
 			entities.push_back(std::move(entry));
 		}
 
@@ -59,34 +68,57 @@ namespace VizEngine
 			materials.push_back(std::move(entry));
 		}
 
+		root["Version"] = s_Version;
+		root["Materials"] = std::move(materials);
+		root["Entities"] = std::move(entities);
+	}
+
+	bool SaveScene(const fs::path& file, Scene& scene)
+	{
+		entt::registry& registry = scene.GetRegistry();
+		for (entt::entity entity : registry.view<entt::entity>())
+			scene.GetID(entity);  // Every entity needs one from here on
+
+		std::vector<entt::entity> saved;
+		for (entt::entity root : scene.GetRoots())
+			Collect(scene, root, saved);
+
+		// Its parts are not there, so references to them would get lost (Chapter 60)
+		for (entt::entity entity : saved)
+		{
+			const auto* copy = registry.try_get<PrefabCopy>(entity);
+			if (!copy || !copy->Source->IsMissing) continue;
+			VP_CORE_ERROR("The scene is not saved, because {} is missing. Repair it and load the scene again, or delete the copy", copy->Source->Path);
+			return false;
+		}
+
 		json root;
 		root["Version"] = s_Version;
 		if (const entt::entity camera = scene.GetActiveCamera(); camera != entt::null)
 			root["Camera"] = scene.GetID(camera).ToText();
-		root["Materials"] = std::move(materials);
-		root["Entities"] = std::move(entities);
+		FileContext context;
+		WriteEntities(root, scene, saved, context);
 		if (!WriteJson(file, root)) return false;
 
-		VP_CORE_INFO("Saved {} entities to {}", saved.size(), Paths::ToUtf8(file));
+		VP_CORE_INFO("Saved {} entities to {}", root["Entities"].size(), Paths::ToUtf8(file));
 		return true;
 	}
 
 	// The ID in an entry of a JSON object. Nothing if it is missing or wrong
-	static std::optional<UUID> ReadID(const json& object, const char* key)
+	std::optional<UUID> ReadID(const json& object, const char* key)
 	{
 		const auto entry = object.find(key);
 		return entry != object.end() && entry->is_string() ? UUID::FromText(entry->get<std::string>()) : std::nullopt;
 	}
 
-	bool LoadScene(const fs::path& file, Scene& scene)
+	bool ReadRoot(const fs::path& file, json& root)
 	{
-		// First look at the text. If something is wrong here, the scene stays as it is
 		const std::string name = Paths::ToUtf8(file);
 		std::ifstream stream(file);
-		const json root = json::parse(stream, nullptr, false);  // false: no exception (Chapter 55)
+		root = json::parse(stream, nullptr, false);  // false: no exception (Chapter 55)
 		if (!root.is_object() || !root.contains("Entities") || !root["Entities"].is_array())
 		{
-			VP_CORE_ERROR("{} is missing or not a scene", name);
+			VP_CORE_ERROR("{} is missing or has no entities", name);
 			return false;
 		}
 		const auto version = root.find("Version");
@@ -95,20 +127,35 @@ namespace VizEngine
 			VP_CORE_ERROR("{} has no version, or comes from a newer engine", name);
 			return false;
 		}
+		return true;
+	}
+
+	void ReadMaterials(const json& root, const std::string& file, FileContext& context)
+	{
+		const auto materials = root.find("Materials");
+		if (materials == root.end() || !materials->is_array()) return;
+
+		for (const json& entry : *materials)
+		{
+			auto material = std::make_shared<Material>();
+			if (const auto text = entry.find("name"); text != entry.end() && text->is_string())
+				material->Name = text->get<std::string>();
+			ReadMaterial(entry, file, *material);
+			context.Materials.push_back(std::move(material));
+		}
+	}
+
+	bool LoadScene(const fs::path& file, Scene& scene)
+	{
+		// First look at the text. If something is wrong here, the scene stays as it is
+		const std::string name = Paths::ToUtf8(file);
+		json root;
+		if (!ReadRoot(file, root)) return false;
 
 		scene.Clear();
+		entt::registry& registry = scene.GetRegistry();
 		FileContext context;
-		if (const auto materials = root.find("Materials"); materials != root.end() && materials->is_array())
-		{
-			for (const json& entry : *materials)
-			{
-				auto material = std::make_shared<Material>();
-				if (const auto text = entry.find("name"); text != entry.end() && text->is_string())
-					material->Name = text->get<std::string>();
-				ReadMaterial(entry, name, *material);
-				context.Materials.push_back(std::move(material));
-			}
-		}
+		ReadMaterials(root, name, context);
 
 		// First all entities, without anything. A component or a child can come before what it points to
 		std::vector<entt::entity> created;
@@ -120,14 +167,26 @@ namespace VizEngine
 				VP_CORE_WARN("{}: \"ID\" of an entity is missing, wrong or used twice. It gets a new one", name);
 				id = UUID::Create();
 			}
-			created.push_back(context.Entities[*id] = scene.CreateWithID(*id));
+
+			const auto link = entry.find("Prefab");
+			if (link == entry.end() || !link->is_string())
+			{
+				created.push_back(context.Entities[*id] = scene.CreateWithID(*id));
+				continue;
+			}
+
+			// The whole copy, because the scene can point to what is inside (Chapter 60)
+			created.push_back(CreateCopy(scene, Assets::GetPrefab(link->get<std::string>()), *id));
+			for (entt::entity part : CollectSaved(scene, created.back()))
+				context.Entities[scene.GetID(part)] = part;
 		}
 
-		entt::registry& registry = scene.GetRegistry();
 		for (size_t i = 0; i < created.size(); i++)
 		{
-			const auto components = root["Entities"][i].find("Components");
-			if (components != root["Entities"][i].end() && components->is_object())
+			const json& entry = root["Entities"][i];
+			if (registry.all_of<PrefabCopy>(created[i]))
+				ReadDifferences(entry, registry, created[i], context);
+			else if (const auto components = entry.find("Components"); components != entry.end() && components->is_object())
 				ReadComponents(*components, registry, created[i], context);
 		}
 
