@@ -13,6 +13,7 @@
 // Chapter 58c: Owns the computed sky, which also decides about the color of the sunlight.
 // Chapter 61: Draws the debug lines on top of the finished picture.
 // Chapter 62: Leaves out the objects that the camera or the sun does not see.
+// Chapter 63: Gets the time of the game, for everything that moves in a shader.
 
 #pragma once
 
@@ -119,6 +120,9 @@ namespace VizEngine
 
 		// In the last frame. The switch alone is not enough, the scene also needs a sky (Chapter 58b)
 		bool IsUsingIBL() const { return m_IsUsingIBL; }
+
+		// Game time in seconds. Without it, the stars do not twinkle (Chapter 63)
+		void SetTime(double seconds) { m_Time = seconds; }
 
 		// Lights of the last frame. To change a light, change its components in the scene (Chapter 52)
 		LightManager* GetLightManager() { return m_LightManager.get(); }
@@ -318,6 +322,7 @@ namespace VizEngine
 		std::unique_ptr<Skybox> m_Skybox;  // Chapter 58b
 		std::unique_ptr<SkyAtmosphere> m_SkyAtmosphere;  // Chapter 58c
 		bool m_ShowSkybox = true;
+		double m_Time = 0.0;               // Chapter 63
 		size_t m_EnvironmentCount = 0;     // Active ones in the last frame
 
 		// Stencil outlines

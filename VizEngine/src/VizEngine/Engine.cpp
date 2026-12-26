@@ -46,6 +46,7 @@ namespace VizEngine
 		}
 
 		m_Running = true;
+		m_Clock = GameClock();  // Before OnCreate(), which may start with a pause (Chapter 63)
 		bool success = true;
 
 		bool appCreated = false;
@@ -88,6 +89,7 @@ namespace VizEngine
 
 				// Input phase (reads fresh state from callbacks)
 				m_Window->ProcessInput();
+				m_Clock.Advance(m_DeltaTime);  // After the input, so that a key for the pause acts at once (Chapter 63)
 				m_CPUTimer.End();
 
 				m_CPUTimer.Begin("Interface");
@@ -96,7 +98,7 @@ namespace VizEngine
 
 				// Application hooks (scroll data is now current-frame)
 				m_CPUTimer.Begin("Update");
-				app->OnUpdate(m_DeltaTime);
+				app->OnUpdate(m_Clock.GetDelta());
 				m_CPUTimer.End();
 
 				m_CPUTimer.Begin("Drawing");

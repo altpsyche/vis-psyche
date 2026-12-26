@@ -5,6 +5,7 @@
 // Chapter 55b: Settings and Quality Levels — loads the settings before the window, saves them at the end.
 // Chapter 57: Hot Reload — looks for changed files a few times per second.
 // Chapter 62: Bounds and Frustum Culling — measures the stages of a frame on the CPU.
+// Chapter 63: Time — owns the clock of the game.
 
 #pragma once
 
@@ -14,6 +15,7 @@
 #include "Core.h"
 #include "Core/Settings.h"
 #include "Core/CPUTimer.h"
+#include "Core/GameClock.h"
 
 namespace VizEngine
 {
@@ -86,9 +88,11 @@ namespace VizEngine
 		Renderer& GetRenderer();
 		UIManager& GetUIManager();
 		CPUTimer& GetCPUTimer() { return m_CPUTimer; }  // Chapter 62
+		GameClock& GetClock() { return m_Clock; }       // Chapter 63
 
 		/**
-		 * Get the delta time (seconds) since the last frame.
+		 * Get the measured time (seconds) since the last frame. It ignores pause, scale and limit.
+		 * For the time of the game, use GetClock() (Chapter 63).
 		 */
 		float GetDeltaTime() const { return m_DeltaTime; }
 
@@ -148,6 +152,7 @@ namespace VizEngine
 		std::unique_ptr<UIManager> m_UIManager;
 
 		CPUTimer m_CPUTimer;  // Chapter 62
+		GameClock m_Clock;    // Chapter 63
 
 		Application* m_App = nullptr;  // Stored for event routing
 		float m_DeltaTime = 0.0f;

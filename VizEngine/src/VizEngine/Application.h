@@ -2,6 +2,7 @@
 // Chapter 4: DLL Architecture — Application base class with Run().
 // Chapter 23: Engine and Game Loop — lifecycle hooks OnCreate, OnUpdate, OnRender, OnImGuiRender and OnDestroy.
 // Chapter 25: Event System — OnEvent added.
+// Chapter 63: Time — OnUpdate() gets game time.
 
 #pragma once
 
@@ -36,7 +37,8 @@ namespace VizEngine
 
 		/**
 		 * Called every frame.
-		 * @param deltaTime Time in seconds since the last frame.
+		 * @param deltaTime Game time in seconds since the last frame: 0 in a pause, and never
+		 * a large jump. For other times, see GameClock (Chapter 63).
 		 * Use for game logic, camera controllers, physics updates.
 		 */
 		virtual void OnUpdate(float deltaTime) { (void)deltaTime; }

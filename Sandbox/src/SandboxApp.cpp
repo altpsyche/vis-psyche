@@ -16,12 +16,14 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <map>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 // Components of the Sandbox (Chapter 51). The engine does not know them, and does not need to
@@ -128,7 +130,7 @@ public:
 		// Engine Stats
 		// =========================================================================
 		m_FpsFrameCount++;
-		m_FpsUpdateTimer += deltaTime;
+		m_FpsUpdateTimer += VizEngine::Engine::Get().GetDeltaTime();  // Measured, so a pause does not stop it (Chapter 63)
 		if (m_FpsUpdateTimer >= 0.5f)  // Average of 0.5 seconds
 		{
 			m_CurrentFPS = m_FpsFrameCount / m_FpsUpdateTimer;
@@ -139,13 +141,16 @@ public:
 		// =========================================================================
 		// Systems (Chapters 51, 53)
 		// =========================================================================
+		// deltaTime is game time. The camera must also fly in a pause, so it asks for another one (Chapter 63)
+		const auto& clock = VizEngine::Engine::Get().GetClock();
+
 		// The order matters: who changes a Transform comes before who reads the result
-		UpdateCamera(deltaTime);                       // Input
-		UpdateSpin(deltaTime * m_AnimationSpeed);      // Animation
-		UpdateHover(deltaTime * m_AnimationSpeed);
-		UpdateBlink(deltaTime * m_AnimationSpeed);
+		UpdateCamera(clock.GetUnscaledDelta());        // Input
+		UpdateSpin(deltaTime);                         // Animation
+		UpdateHover(deltaTime);
+		UpdateBlink(deltaTime);
 		UpdateLookAt();                                // Chapter 59
-		VizEngine::SkyAtmosphere::AdvanceTime(m_Scene, deltaTime * m_AnimationSpeed);  // Chapter 58d
+		VizEngine::SkyAtmosphere::AdvanceTime(m_Scene, deltaTime);  // Chapter 58d
 		if (m_EnableNormalMaps)                        // Changed prefabs. They wait while their materials have no maps (Chapter 60b)
 			VizEngine::UpdatePrefabs(m_Scene);
 		m_Scene.UpdateWorldTransforms();               // Results, for the camera, the lights and all passes
@@ -157,6 +162,7 @@ public:
 		// =========================================================================
 		if (m_SceneRenderer)
 		{
+			m_SceneRenderer->SetTime(clock.GetTime());  // Chapter 63
 			m_SceneRenderer->SetUseIBL(m_UseIBL);
 			m_SceneRenderer->SetShowSkybox(m_ShowSkybox);
 			m_SceneRenderer->SetEnableOutlines(m_EnableOutlines);
@@ -210,6 +216,7 @@ public:
 		}
 		section("Quality", &Sandbox::DrawQuality, true);
 		section("Scene", &Sandbox::DrawScene);
+		section("Time", &Sandbox::DrawTime);
 		section("Comparison", &Sandbox::DrawComparison);
 		section("Scene Objects", &Sandbox::DrawSceneObjects);
 		section("Assets", &Sandbox::DrawAssets);
@@ -446,6 +453,37 @@ public:
 				CreateGenerated();
 			m_SelectedObject = m_Scene.Find(selected);
 		}
+	}
+
+	// The clock of the game (Chapter 63)
+	void DrawTime(VizEngine::UIManager& uiManager)
+	{
+		auto& engine = VizEngine::Engine::Get();
+		auto& clock = engine.GetClock();
+
+		bool paused = clock.IsPaused();
+		if (uiManager.Checkbox("Pause (F8)", &paused))
+			clock.SetPaused(paused);
+		uiManager.SameLine();
+		if (uiManager.Button("One Step (F9)"))
+			clock.Step();
+
+		float scale = clock.GetScale();
+		if (uiManager.SliderFloat("Time Scale", &scale, 0.0f, 5.0f))
+			clock.SetScale(scale);
+		uiManager.Text("Game time: %.2f s", clock.GetTime());
+
+		// To see what a long frame does. The window does not react for this second
+		if (uiManager.Button("Freeze for 1 Second"))
+			std::this_thread::sleep_for(std::chrono::seconds(1));
+
+		// The next frame has other values, so keep them
+		if (engine.GetDeltaTime() > VizEngine::GameClock::MaxFrameTime)
+		{
+			m_LongFrame = engine.GetDeltaTime();
+			m_LongFrameGameTime = clock.GetDelta();
+		}
+		uiManager.Text("Last long frame: %.0f ms, the game moved %.0f ms", m_LongFrame * 1000.0f, m_LongFrameGameTime * 1000.0f);
 	}
 
 	// What is loaded, and how many pointers to it exist (Chapter 56)
@@ -693,10 +731,6 @@ public:
 	void DrawSceneControls(VizEngine::UIManager& uiManager)
 	{
 		auto& registry = m_Scene.GetRegistry();
-
-		uiManager.Text("Animation");
-		uiManager.SliderFloat("Animation Speed", &m_AnimationSpeed, 0.0f, 5.0f);
-		uiManager.Separator();
 
 		uiManager.Text("Camera");
 		const entt::entity camera = m_Scene.GetActiveCamera();
@@ -1082,6 +1116,20 @@ public:
 					VP_INFO("Frozen culling: {}", m_SceneRenderer->GetFreezeCulling() ? "ON" : "OFF");
 					return true;  // Consumed
 				}
+				// F8 pauses the game
+				auto& clock = VizEngine::Engine::Get().GetClock();
+				if (event.GetKeyCode() == VizEngine::KeyCode::F8 && !event.IsRepeat())
+				{
+					clock.SetPaused(!clock.IsPaused());
+					VP_INFO("Pause: {}", clock.IsPaused() ? "ON" : "OFF");
+					return true;  // Consumed
+				}
+				// F9 moves the paused game on by one step. Held down, it repeats
+				if (event.GetKeyCode() == VizEngine::KeyCode::F9)
+				{
+					clock.Step();
+					return true;  // Consumed
+				}
 				return false;
 			}
 		);
@@ -1464,7 +1512,8 @@ private:
 	std::shared_ptr<VizEngine::Shader> m_InstancedShader;
 
 	// Runtime state
-	float m_AnimationSpeed = 1.0f;  // Factor for the time of all systems
+	float m_LongFrame = 0.0f;          // Seconds, for the panel Time (Chapter 63)
+	float m_LongFrameGameTime = 0.0f;
 	entt::entity m_SelectedObject = entt::null;
 	std::string m_PrefabPath = "assets/prefabs/lamp.prefab";  // Chapter 60
 	int m_NextObjectID = 1;  // Numbers new objects, so every name in the list stays unique

@@ -17,7 +17,6 @@
 #include <glad/glad.h>
 #include <gtc/matrix_transform.hpp>
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <exception>
 
@@ -381,7 +380,7 @@ namespace VizEngine
 		}
 	}
 
-	void SkyAtmosphere::Render(const Camera& camera, Renderer& renderer, FullscreenQuad& quad)
+	void SkyAtmosphere::Render(const Camera& camera, Renderer& renderer, FullscreenQuad& quad, double time)
 	{
 		if (!m_IsValid) return;
 
@@ -404,13 +403,12 @@ namespace VizEngine
 		// The night (Chapter 58d)
 		const glm::mat3 axes = GetSkyAxes(a);
 		const glm::vec3 right = glm::cross(axes[2], -m_LastToSun);  // No length if both are parallel
-		const std::chrono::duration<double> time = std::chrono::steady_clock::now().time_since_epoch();
 		m_ScreenShader->SetFloat("u_Night", n.Night);
 		m_ScreenShader->SetMatrix3fv("u_ToStars", glm::transpose(axes));
 		m_ScreenShader->SetFloat("u_Stars", a.Stars);
 		m_ScreenShader->SetFloat("u_StarBrightness", a.StarBrightness);
 		m_ScreenShader->SetFloat("u_Twinkling", a.Twinkling);
-		m_ScreenShader->SetFloat("u_Time", static_cast<float>(std::fmod(time.count(), 3600.0)));  // A float is not exact for large numbers
+		m_ScreenShader->SetFloat("u_Time", static_cast<float>(std::fmod(time, 3600.0)));  // A float is not exact for large numbers
 		m_ScreenShader->SetVec3("u_MoonColor", a.MoonColor * a.MoonBrightness);
 		m_ScreenShader->SetFloat("u_MoonRadius", glm::radians(0.5f * a.MoonSize));
 		m_ScreenShader->SetFloat("u_MoonPhase", a.MoonPhase);

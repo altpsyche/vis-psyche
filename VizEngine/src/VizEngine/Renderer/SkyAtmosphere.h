@@ -1,6 +1,7 @@
 // VizEngine/src/VizEngine/Renderer/SkyAtmosphere.h
 // Chapter 58c: Sky and Atmosphere — a sky that is computed from the direction of the sun.
 // Chapter 58d: Day and Night — the sun follows the hour, and the night has stars and a moon.
+// Chapter 63: Time — the stars twinkle in game time.
 
 #pragma once
 
@@ -65,8 +66,9 @@ namespace VizEngine
 
 		/**
 		 * Draw the sky, the sun, the moon and the stars where no object is.
+		 * @param time Game time in seconds, for the twinkling (Chapter 63)
 		 */
-		void Render(const Camera& camera, Renderer& renderer, FullscreenQuad& quad);
+		void Render(const Camera& camera, Renderer& renderer, FullscreenQuad& quad, double time);
 
 		/**
 		 * The computed sky for image-based lighting. Always the same object, Update() writes into its textures.

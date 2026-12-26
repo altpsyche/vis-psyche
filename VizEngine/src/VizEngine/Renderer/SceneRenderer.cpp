@@ -383,7 +383,7 @@ namespace VizEngine
 		{
 			GPUTimer::Scope scope(side.Timer, "Sky");
 			if (environment.SkyPtr == m_SkyAtmosphere->GetSky())  // Chapter 58c
-				m_SkyAtmosphere->Render(camera, renderer, *m_FullscreenQuad);
+				m_SkyAtmosphere->Render(camera, renderer, *m_FullscreenQuad, m_Time);
 			else if (m_Skybox)
 				m_Skybox->Render(camera, *environment.SkyPtr->GetCubemap());
 		}
