@@ -15,6 +15,7 @@
 // Chapter 62: Leaves out the objects that the camera or the sun does not see.
 // Chapter 63: Gets the time of the game, for everything that moves in a shader.
 // Chapter 65: Can leave out normal maps, and forget the last frame.
+// Chapter 65b: Loads its own shaders. The engine owns the one for the window.
 
 #pragma once
 
@@ -65,8 +66,8 @@ namespace VizEngine
 	 *   7. Post-processing (Bloom -> Tone Mapping -> Color Grading)
 	 *   8. Debug lines (Chapter 61)
 	 *
-	 * SandboxApp creates a SceneRenderer and calls Render() each frame,
-	 * reducing the application to scene setup and UI code.
+	 * The engine has one for the window and calls Render() in each frame, see Engine::GetSceneRenderer()
+	 * (Chapter 65b). It works without any setup.
 	 */
 	class VizEngine_API SceneRenderer
 	{
@@ -108,7 +109,8 @@ namespace VizEngine
 		void OnImGuiDebug();
 
 		// =====================================================================
-		// External resource setters (called by SandboxApp during OnCreate)
+		// Setters for resources and switches. The shaders are there from the start (Chapter 65b), so an
+		// application calls SetPBRMaterial(), SetOutlineShader() or SetInstancedShader() only to replace one
 		// =====================================================================
 
 		void SetPBRMaterial(std::shared_ptr<PBRMaterial> material) { m_PBRMaterial = material; }
@@ -315,7 +317,7 @@ namespace VizEngine
 		std::shared_ptr<Texture> m_HDRDepthTexture;
 		bool m_HDREnabled = true;
 
-		// Shared rendering resources (set externally)
+		// Shared rendering resources
 		std::shared_ptr<PBRMaterial> m_PBRMaterial;
 		std::shared_ptr<FullscreenQuad> m_FullscreenQuad;
 

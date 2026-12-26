@@ -84,49 +84,18 @@ public:
 		RegisterComponents();
 		AddSystems();
 
-		// =========================================================================
-		// Load Assets
-		// =========================================================================
-		m_DefaultLitShader = std::make_shared<VizEngine::Shader>("resources/shaders/defaultlit.shader");
-		m_InstancedShader = std::make_shared<VizEngine::Shader>("resources/shaders/instanced.shader");
-
-		// =========================================================================
-		// Material System Setup (Chapter 42)
-		// =========================================================================
-		m_PBRMaterial = std::make_shared<VizEngine::PBRMaterial>(m_DefaultLitShader, "Scene PBR Material");
-
-		// =========================================================================
-		// Create Scene Renderer (Chapter 43)
-		// =========================================================================
-		m_SceneRenderer = std::make_unique<VizEngine::SceneRenderer>(m_WindowWidth, m_WindowHeight);
-
-		// Wire up external resources
-		m_SceneRenderer->SetPBRMaterial(m_PBRMaterial);
-
-		// Outline settings
-		auto outlineShader = std::make_shared<VizEngine::Shader>("resources/shaders/outline.shader");
-		m_SceneRenderer->SetOutlineShader(outlineShader);
-		m_SceneRenderer->SetEnableOutlines(m_EnableOutlines);
-		m_SceneRenderer->SetOutlineColor(m_OutlineColor);
-		m_SceneRenderer->SetOutlineScale(m_OutlineScale);
-		m_SceneRenderer->SetInstancedShader(m_InstancedShader);
-		m_SceneRenderer->SetCPUTimer(&VizEngine::Engine::Get().GetCPUTimer());  // Chapter 62
+		// The engine draws. The Sandbox only changes settings (Chapter 65b)
+		m_SceneRenderer = &VizEngine::Engine::Get().GetSceneRenderer();
 
 		// Color grading LUT (Chapter 41)
 		if (auto* postProcess = m_SceneRenderer->GetPostProcess())
 			postProcess->SetColorGradingLUT(CreateTealOrangeLUT());
-
-		// Render path and quality level, as the user left them (Chapter 55b)
-		m_SceneRenderer->ApplyGraphics(VizEngine::Engine::Get().GetGraphicsSettings());
-
-		VP_INFO("Scene Renderer initialized: {}", m_SceneRenderer->GetRenderPathName());
 	}
 
-	// What is not in the file, and what still knows the old scene (Chapter 65)
+	// What is not in the file (Chapter 65)
 	void OnSceneLoaded(VizEngine::Scene&) override
 	{
 		CreateGenerated();
-		m_SceneRenderer->ForgetLastFrame();
 
 		// The old handles are invalid, but in the same scene the ID is the same
 		m_SelectedObject = m_Scene.Find(m_SelectedID);
@@ -153,27 +122,8 @@ public:
 		}
 	}
 
-	void OnRender() override
-	{
-		auto& engine = VizEngine::Engine::Get();
-		auto& renderer = engine.GetRenderer();
-
-		// A minimized window has no area, so there is nothing to draw
-		if (m_WindowWidth <= 0 || m_WindowHeight <= 0) return;
-
-		// =========================================================================
-		// Main Rendering Pipeline (Chapter 43: SceneRenderer)
-		// =========================================================================
-		if (m_SceneRenderer)
-		{
-			VizEngine::Camera camera = m_Scene.GetCamera(m_Scene.GetActiveCamera(), GetAspectRatio());
-			m_SceneRenderer->Render(m_Scene, camera, renderer);
-		}
-	}
-
 	void OnImGuiRender() override
 	{
-		if (!m_SceneRenderer) return;
 		auto& uiManager = VizEngine::Engine::Get().GetUIManager();
 
 		// One window with a section for each topic (Chapter 50)
@@ -1058,18 +1008,11 @@ public:
 	{
 		VizEngine::EventDispatcher dispatcher(e);
 
-		// Handle window resize. The camera asks for the size every frame
+		// For the shapes of cameras and for the panel
 		dispatcher.Dispatch<VizEngine::WindowResizeEvent>(
 			[this](VizEngine::WindowResizeEvent& event) {
 				m_WindowWidth = event.GetWidth();
 				m_WindowHeight = event.GetHeight();
-
-				if (m_WindowWidth > 0 && m_WindowHeight > 0)
-				{
-					// Delegate resize to SceneRenderer
-					if (m_SceneRenderer)
-						m_SceneRenderer->OnResize(m_WindowWidth, m_WindowHeight);
-				}
 				return false;  // Don't consume, allow propagation
 			}
 		);
@@ -1146,7 +1089,7 @@ private:
 		runtime.AddSystem("Shapes", Phase::LateUpdate, [this](Scene& scene, float)
 			{
 				VizEngine::DrawEntityShapes(scene, m_ShowShapes ? m_SelectedObject : entt::null, m_ShowAllShapes,
-					GetAspectRatio(), m_SceneRenderer.get());  // Chapter 61
+					GetAspectRatio(), m_SceneRenderer);  // Chapter 61
 			}, RunWhenStopped);
 		runtime.AddSystem("Picture", Phase::LateUpdate, [this](Scene&, float) { UpdatePicture(); }, RunWhenStopped);
 	}
@@ -1154,7 +1097,6 @@ private:
 	// What the renderer needs to know (Chapter 43)
 	void UpdatePicture()
 	{
-		m_SceneRenderer->SetTime(VizEngine::Engine::Get().GetClock().GetTime());  // Chapter 63
 		m_SceneRenderer->SetUseIBL(m_UseIBL);
 		m_SceneRenderer->SetShowSkybox(m_ShowSkybox);
 		m_SceneRenderer->SetEnableOutlines(m_EnableOutlines);
@@ -1525,7 +1467,7 @@ private:
 	}
 
 	// Scene Renderer (Chapter 43)
-	std::unique_ptr<VizEngine::SceneRenderer> m_SceneRenderer;
+	VizEngine::SceneRenderer* m_SceneRenderer = nullptr;  // Belongs to the engine (Chapter 65b)
 
 	// The one of the engine. It stays the same object when another scene is loaded (Chapter 65)
 	VizEngine::Scene& m_Scene = GetRuntime().GetScene();
@@ -1533,9 +1475,6 @@ private:
 	int m_SmallLightCount = 0;         // Chapter 46: stress test for Forward+
 	float m_SmallLightRange = 2.5f;
 	int m_GridCubeCount = 0;           // Chapter 62
-
-	// Assets
-	std::shared_ptr<VizEngine::Shader> m_DefaultLitShader;
 
 	// Shadow map, normals, occlusion and other textures (Chapter 50)
 	bool m_ShowDebugViews = false;
@@ -1548,16 +1487,10 @@ private:
 	bool m_ShowSkybox = true;
 	bool m_UseIBL = true;
 
-	// Material System (Chapter 42)
-	std::shared_ptr<VizEngine::PBRMaterial> m_PBRMaterial;
-
 	// Stencil outlines
 	bool m_EnableOutlines = true;
 	glm::vec4 m_OutlineColor = glm::vec4(1.0f, 0.6f, 0.0f, 1.0f);  // Orange
 	float m_OutlineScale = 1.05f;
-
-	// Chapter 35: Instancing
-	std::shared_ptr<VizEngine::Shader> m_InstancedShader;
 
 	// Runtime state
 	float m_LongFrame = 0.0f;          // Seconds, for the panel Time (Chapter 63)

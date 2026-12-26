@@ -41,6 +41,20 @@
 
 namespace VizEngine
 {
+	// Without one of its shaders, the renderer leaves something out, but the program goes on (Chapter 65b)
+	static std::shared_ptr<Shader> LoadShader(const char* path)
+	{
+		try
+		{
+			return std::make_shared<Shader>(path);
+		}
+		catch (const std::exception& e)
+		{
+			VP_CORE_ERROR("SceneRenderer: {}", e.what());
+			return nullptr;
+		}
+	}
+
 	SceneRenderer::SceneRenderer(int width, int height)
 		: m_Width(width), m_Height(height)
 	{
@@ -87,6 +101,12 @@ namespace VizEngine
 
 		// Create the computed sky (Chapter 58c)
 		m_SkyAtmosphere = std::make_unique<SkyAtmosphere>();
+
+		// Load the shaders for objects (Chapter 65b)
+		if (auto shader = LoadShader("resources/shaders/defaultlit.shader"))
+			m_PBRMaterial = std::make_shared<PBRMaterial>(shader, "Scene PBR Material");
+		m_InstancedShader = LoadShader("resources/shaders/instanced.shader");
+		m_OutlineShader = LoadShader("resources/shaders/outline.shader");
 
 		// Create the default render path
 		m_ActivePath = CreatePath(m_CurrentPathType);

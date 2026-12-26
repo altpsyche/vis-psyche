@@ -48,7 +48,7 @@ namespace VizEngine
 
 		static const std::vector<DebugLine>& GetLines();
 
-		/** Engine::Run() calls this after OnRender(). */
+		/** Engine::Run() calls this when the picture is drawn (Chapter 65b). */
 		static void Clear();
 
 		/** Engine::Run() calls this before each fixed step. Forgets the lines of the last one (Chapter 63b). */

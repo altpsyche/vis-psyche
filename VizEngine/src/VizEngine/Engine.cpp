@@ -16,6 +16,7 @@
 #include "Events/ApplicationEvent.h"
 #include "Renderer/DebugDraw.h"
 #include "Renderer/MaterialFactory.h"
+#include "Renderer/SceneRenderer.h"
 
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
@@ -131,9 +132,13 @@ namespace VizEngine
 				m_CPUTimer.End();
 
 				m_CPUTimer.Begin("Drawing");
+				const bool isDrawn = DrawScene();  // Chapter 65b
+				if (isDrawn)
+					DebugDraw::Clear();  // Not at the end: lines from OnImGuiRender() wait for the next picture (Chapter 61)
 				app->OnRender();
+				if (!isDrawn)
+					DebugDraw::Clear();  // An application with a renderer of its own has drawn them now
 				m_CPUTimer.End();
-				DebugDraw::Clear();  // Not at the end: lines from OnImGuiRender() wait for the next picture (Chapter 61)
 
 				m_CPUTimer.Begin("Interface");
 				app->OnImGuiRender();
@@ -205,11 +210,55 @@ namespace VizEngine
 		DebugDraw::BeginStep();
 		DebugDraw::EndSteps();
 
+		if (m_SceneRenderer)
+			m_SceneRenderer->ForgetLastFrame();  // Chapter 65b
+
 		ShowMissingPrefabs(m_SceneRuntime.GetScene());
 		m_App->OnSceneLoaded(m_SceneRuntime.GetScene());
 
 		// After loading, so that what both scenes use stays in memory
 		Assets::RemoveUnused();
+		return true;
+	}
+
+	SceneRenderer& Engine::GetSceneRenderer()
+	{
+		VP_CORE_ASSERT(m_Window, "Engine not initialized or already shut down!");
+		if (!m_SceneRenderer)
+		{
+			int width = 0, height = 0;
+			glfwGetFramebufferSize(m_Window->GetWindow(), &width, &height);
+			m_SceneRenderer = std::make_unique<SceneRenderer>(std::max(width, 1), std::max(height, 1));  // 0 while minimized
+			m_SceneRenderer->SetCPUTimer(&m_CPUTimer);
+			m_SceneRenderer->ApplyGraphics(m_Settings.Graphics);
+		}
+		return *m_SceneRenderer;
+	}
+
+	bool Engine::DrawScene()
+	{
+		// Without a camera, the window is black
+		const float black[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+		m_Renderer->Clear(black);
+
+		Scene& scene = m_SceneRuntime.GetScene();
+		const entt::entity camera = scene.GetActiveCamera();
+		if (camera == entt::null || !scene.GetRegistry().all_of<WorldTransform, CameraLens>(camera))
+		{
+			if (m_SceneRenderer)
+				m_SceneRenderer->ForgetLastFrame();
+			return false;
+		}
+
+		// A minimized window has no area, so there is nothing to draw
+		int width = 0, height = 0;
+		glfwGetFramebufferSize(m_Window->GetWindow(), &width, &height);
+		if (width <= 0 || height <= 0) return true;
+
+		SceneRenderer& sceneRenderer = GetSceneRenderer();
+		sceneRenderer.SetTime(m_Clock.GetTime());
+		Camera view = scene.GetCamera(camera, static_cast<float>(width) / static_cast<float>(height));
+		sceneRenderer.Render(scene, view, *m_Renderer);
 		return true;
 	}
 
@@ -351,7 +400,12 @@ namespace VizEngine
 	void Engine::OnEvent(Event& e)
 	{
 		if (e.GetEventType() == EventType::WindowResize)
+		{
 			RememberWindowSize();
+			const auto& size = static_cast<const WindowResizeEvent&>(e);
+			if (m_SceneRenderer)
+				m_SceneRenderer->OnResize(size.GetWidth(), size.GetHeight());  // Chapter 65b
+		}
 
 		// Give ImGui first chance to handle events
 		m_UIManager->OnEvent(e);
@@ -372,6 +426,7 @@ namespace VizEngine
 		Assets::Clear();
 
 		// Reset subsystems in reverse order of creation
+		m_SceneRenderer.reset();
 		m_Renderer.reset();
 		m_UIManager.reset();
 		m_Window.reset();

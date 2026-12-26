@@ -9,6 +9,7 @@
 // Chapter 63b: Fixed Time Step — runs the fixed steps of each frame.
 // Chapter 64: Input Actions — owns the actions.
 // Chapter 65: Scene Runtime — owns the active scene and runs its systems.
+// Chapter 65b: The Engine Draws — owns the renderer of the window and draws the active scene.
 
 #pragma once
 
@@ -28,6 +29,7 @@ namespace VizEngine
 	class Application;
 	class GLFWManager;
 	class Renderer;
+	class SceneRenderer;
 	class UIManager;
 	class Event;
 
@@ -98,6 +100,12 @@ namespace VizEngine
 		SceneRuntime& GetSceneRuntime() { return m_SceneRuntime; }    // Chapter 65
 
 		/**
+		 * Draws the active scene into the window, through its active camera (Chapter 65b).
+		 * The first call creates it, from OnCreate() on. An application only needs it to change settings.
+		 */
+		SceneRenderer& GetSceneRenderer();
+
+		/**
 		 * Get the measured time (seconds) since the last frame. It ignores pause, scale and limit.
 		 * For the time of the game, use GetClock() (Chapter 63).
 		 */
@@ -152,6 +160,9 @@ namespace VizEngine
 		// Loads the scene that somebody has asked for (Chapter 65)
 		bool SwitchScene();
 
+		// Draws the active scene (Chapter 65b). False without a camera
+		bool DrawScene();
+
 		// Settings (Chapter 55b)
 		Settings m_Settings;
 		Settings m_DefaultSettings;
@@ -160,6 +171,7 @@ namespace VizEngine
 		std::unique_ptr<GLFWManager> m_Window;
 		std::unique_ptr<Renderer> m_Renderer;
 		std::unique_ptr<UIManager> m_UIManager;
+		std::unique_ptr<SceneRenderer> m_SceneRenderer;  // Chapter 65b
 
 		CPUTimer m_CPUTimer;  // Chapter 62
 		GameClock m_Clock;    // Chapter 63

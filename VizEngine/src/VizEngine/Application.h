@@ -5,6 +5,7 @@
 // Chapter 63: Time — OnUpdate() gets game time.
 // Chapter 63b: Fixed Time Step — OnFixedUpdate added.
 // Chapter 65: Scene Runtime — OnSceneLoaded added.
+// Chapter 65b: The Engine Draws — the scene is there before OnRender().
 
 #pragma once
 
@@ -61,8 +62,8 @@ namespace VizEngine
 		virtual void OnUpdate(float deltaTime) { (void)deltaTime; }
 
 		/**
-		 * Called every frame after OnUpdate.
-		 * Use for rendering the scene.
+		 * Called every frame after the engine has drawn the active scene into the window (Chapter 65b).
+		 * Use for drawing on top of it. Without a camera in the scene, the window is black.
 		 */
 		virtual void OnRender() {}
 
