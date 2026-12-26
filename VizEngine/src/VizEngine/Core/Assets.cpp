@@ -15,12 +15,11 @@
 namespace VizEngine
 {
 	static std::map<std::string, std::shared_ptr<Model>> s_Models;      // nullptr for a file that failed
-	static std::map<std::string, std::shared_ptr<Mesh>> s_Meshes;       // Only shapes. A model owns its meshes
+	static std::map<std::string, std::shared_ptr<Mesh>> s_Meshes;       // Shapes and pink cubes. A model owns its meshes
 	static std::map<std::string, std::shared_ptr<Material>> s_Materials;  // Files, and pink ones
 	static std::map<std::pair<std::string, TextureUse>, std::shared_ptr<Texture>> s_Textures;  // The same
 	static std::map<std::string, std::shared_ptr<Sky>> s_Skies;         // The same (Chapter 58b)
 	static std::set<std::string> s_MissingSkies;                        // Those that are pink
-	static std::set<std::string> s_MissingMeshes;                       // Already in the log
 
 	// The files behind s_Materials and s_Textures (Chapter 57)
 	struct WatchedFile
@@ -140,7 +139,8 @@ namespace VizEngine
 	std::shared_ptr<Mesh> Assets::GetMesh(const std::string& id)
 	{
 		const std::string clean = CleanID(id);
-		const auto known = s_Meshes.find(clean);
+		const std::string key = clean.empty() ? id : clean;
+		const auto known = s_Meshes.find(key);
 		if (known != s_Meshes.end())
 			return known->second;
 
@@ -168,9 +168,11 @@ namespace VizEngine
 			}
 		}
 
-		if (s_MissingMeshes.insert(id).second)
-			VP_CORE_ERROR("There is no mesh \"{}\"", id);
-		return nullptr;
+		// As for textures: one per ID, so that FindID() still knows what is missing (Chapter 59)
+		VP_CORE_ERROR("There is no mesh \"{}\", it will be a pink cube", id);
+		std::shared_ptr<Mesh> cube = Mesh::CreateCube();
+		cube->MarkAsMissing();
+		return s_Meshes[key] = cube;
 	}
 
 	std::shared_ptr<Material> Assets::GetMaterial(const std::string& id)
@@ -330,6 +332,10 @@ namespace VizEngine
 		{
 			if (file.IsBroken) files.insert(path);
 		}
+		for (const auto& [id, mesh] : s_Meshes)  // Chapter 59
+		{
+			if (mesh->IsMissing() && mesh.use_count() > 1) files.insert(id);
+		}
 		return files;
 	}
 
@@ -431,9 +437,6 @@ namespace VizEngine
 
 	void Assets::RemoveUnused()
 	{
-		// Forget failures too, so a repaired file gets a second chance
-		s_MissingMeshes.clear();
-
 		// Materials first: they are users of textures and models
 		std::erase_if(s_Materials, [](const auto& entry) { return entry.second.use_count() == 1; });
 		std::erase_if(s_Models, [](const auto& entry) { return !entry.second || CountUsers(entry.second) == 0; });
@@ -454,7 +457,6 @@ namespace VizEngine
 
 	void Assets::Clear()
 	{
-		s_MissingMeshes.clear();
 		s_Models.clear();
 		s_Meshes.clear();
 		s_Materials.clear();

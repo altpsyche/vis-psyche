@@ -22,6 +22,8 @@ set(VIZENGINE_SOURCES
     src/VizEngine/Core/FileWatch.cpp
     src/VizEngine/Core/ComponentRegistry.cpp
     src/VizEngine/Core/ComponentFile.cpp
+    src/VizEngine/Core/UUID.cpp
+    src/VizEngine/Core/SceneFile.cpp
     
     # OpenGL
     src/VizEngine/OpenGL/glad.c
@@ -91,6 +93,9 @@ set(VIZENGINE_HEADERS
     src/VizEngine/Core/FileWatch.h
     src/VizEngine/Core/ComponentRegistry.h
     src/VizEngine/Core/ComponentFile.h
+    src/VizEngine/Core/UUID.h
+    src/VizEngine/Core/JsonFiles.h
+    src/VizEngine/Core/SceneFile.h
     
     # Events headers
     src/VizEngine/Events/Event.h

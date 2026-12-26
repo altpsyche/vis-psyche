@@ -1,0 +1,744 @@
+{
+  "Version": 1,
+  "Camera": "e4e78ecf-1c22-4689-adc7-bd3517cb3ec4",
+  "Materials": [],
+  "Entities": [
+    {
+      "ID": "3cbcd963-94b4-41fc-ae66-a827fd082b23",
+      "Components": {
+        "Name": {
+          "Value": "Ground"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/plane/20/5",
+          "Material": "assets/materials/marble.material"
+        }
+      }
+    },
+    {
+      "ID": "991a7cc6-07f2-4092-a31d-3adf4a7009b8",
+      "Components": {
+        "Name": {
+          "Value": "Pyramid"
+        },
+        "Transform": {
+          "Position": [
+            -3.0,
+            -1.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            2.0,
+            4.0,
+            2.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/pyramid",
+          "Material": "assets/materials/damask.material"
+        },
+        "Spin": {
+          "Speed": 0.5
+        }
+      }
+    },
+    {
+      "ID": "2b43a58b-688f-488e-8d87-44e10b284024",
+      "Components": {
+        "Name": {
+          "Value": "Cube"
+        },
+        "Transform": {
+          "Position": [
+            3.0,
+            0.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            2.0,
+            2.0,
+            2.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/cube",
+          "Material": "assets/materials/wicker.material"
+        },
+        "Spin": {
+          "Speed": 0.5
+        }
+      }
+    },
+    {
+      "ID": "4e13c676-3593-44ce-b2b4-013ddd5c5160",
+      "Components": {
+        "Name": {
+          "Value": "Duck"
+        },
+        "Transform": {
+          "Position": [
+            -4.6,
+            -1.2,
+            -2.8
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            0.02,
+            0.02,
+            0.02
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb#mesh/0",
+          "Material": "assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb#material/0"
+        },
+        "LookAt": {
+          "Target": "0a81099b-5c0f-441d-8542-256f43c00a85",
+          "Front": 90.0
+        }
+      }
+    },
+    {
+      "ID": "4e6b0654-33e9-4037-90bb-7aa21cfd87d3",
+      "Components": {
+        "Name": {
+          "Value": "Water Bottle"
+        },
+        "Transform": {
+          "Position": [
+            1.5,
+            0.042,
+            -5.0
+          ],
+          "Rotation": [
+            0.0,
+            -80.0,
+            0.0
+          ],
+          "Scale": [
+            8.0,
+            8.0,
+            8.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/gltf-samples/Models/WaterBottle/glTF-Binary/WaterBottle.glb#mesh/0",
+          "Material": "assets/gltf-samples/Models/WaterBottle/glTF-Binary/WaterBottle.glb#material/0"
+        },
+        "Spin": {
+          "Speed": 0.5
+        }
+      }
+    },
+    {
+      "ID": "6bbdb8e4-fb49-4a8b-82cf-c251bc812b7d",
+      "Components": {
+        "Name": {
+          "Value": "Sphere"
+        },
+        "Transform": {
+          "Position": [
+            -1.5,
+            0.0,
+            -4.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/sphere/1/32",
+          "Material": "assets/materials/gold.material"
+        },
+        "Spin": {
+          "Speed": 0.5
+        }
+      }
+    },
+    {
+      "ID": "1f926890-fb5f-42e7-b65f-44cc059f99e6",
+      "Components": {
+        "Name": {
+          "Value": "Glass Pane"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            3.0,
+            -2.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            4.0,
+            4.0,
+            0.1
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/cube",
+          "Material": "assets/materials/glass.material"
+        }
+      }
+    },
+    {
+      "ID": "e8583ef9-c746-40a3-acd2-43851c11f1cf",
+      "Components": {
+        "Name": {
+          "Value": "Sun"
+        },
+        "DirectionalLight": {
+          "Direction": [
+            0.35,
+            -0.2,
+            -0.9
+          ],
+          "Diffuse": [
+            4.0,
+            4.0,
+            3.76
+          ]
+        }
+      }
+    },
+    {
+      "ID": "5f9562d5-20db-4665-819e-bdaabab100f3",
+      "Components": {
+        "Name": {
+          "Value": "Light 1"
+        },
+        "Transform": {
+          "Position": [
+            -10.0,
+            10.0,
+            10.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "PointLight": {
+          "Diffuse": [
+            3.0,
+            3.0,
+            3.0
+          ],
+          "Constant": 1.0,
+          "Linear": 0.09,
+          "Quadratic": 0.032,
+          "Range": 0.0
+        },
+        "MainLight": {}
+      }
+    },
+    {
+      "ID": "80cff49a-92b1-4a5e-91f2-0e8554b24bcf",
+      "Components": {
+        "Name": {
+          "Value": "Light 2"
+        },
+        "Transform": {
+          "Position": [
+            10.0,
+            10.0,
+            10.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "PointLight": {
+          "Diffuse": [
+            3.0,
+            3.0,
+            3.0
+          ],
+          "Constant": 1.0,
+          "Linear": 0.09,
+          "Quadratic": 0.032,
+          "Range": 0.0
+        },
+        "MainLight": {}
+      }
+    },
+    {
+      "ID": "f906872d-236a-4b3f-a753-d3f4b0262ff7",
+      "Components": {
+        "Name": {
+          "Value": "Light 3"
+        },
+        "Transform": {
+          "Position": [
+            -10.0,
+            -10.0,
+            10.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "PointLight": {
+          "Diffuse": [
+            3.0,
+            3.0,
+            3.0
+          ],
+          "Constant": 1.0,
+          "Linear": 0.09,
+          "Quadratic": 0.032,
+          "Range": 0.0
+        },
+        "MainLight": {}
+      }
+    },
+    {
+      "ID": "bceff104-e20b-4185-967d-3abb6061bfea",
+      "Components": {
+        "Name": {
+          "Value": "Light 4"
+        },
+        "Transform": {
+          "Position": [
+            10.0,
+            -10.0,
+            10.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "PointLight": {
+          "Diffuse": [
+            3.0,
+            3.0,
+            3.0
+          ],
+          "Constant": 1.0,
+          "Linear": 0.09,
+          "Quadratic": 0.032,
+          "Range": 0.0
+        },
+        "MainLight": {}
+      }
+    },
+    {
+      "ID": "e4e78ecf-1c22-4689-adc7-bd3517cb3ec4",
+      "Components": {
+        "Name": {
+          "Value": "Camera"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            4.0,
+            -15.0
+          ],
+          "Rotation": [
+            4.5836625,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "CameraLens": {
+          "FOV": 45.0,
+          "NearPlane": 0.1,
+          "FarPlane": 100.0
+        }
+      }
+    },
+    {
+      "ID": "8390ddbf-3d79-42a0-adb7-fe21ffdb5bf6",
+      "Components": {
+        "Name": {
+          "Value": "Flower Vase"
+        },
+        "Transform": {
+          "Position": [
+            4.2,
+            -1.0,
+            -5.5
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            16.0,
+            16.0,
+            16.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "d30da5dc-d108-4e80-9d00-7743ccfc7199",
+      "Parent": "8390ddbf-3d79-42a0-adb7-fe21ffdb5bf6",
+      "Components": {
+        "Name": {
+          "Value": "Flowers1"
+        },
+        "Transform": {
+          "Position": [
+            0.0015717442,
+            0.038042136,
+            -0.0022116927
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/gltf-samples/Models/GlassVaseFlowers/glTF-Binary/GlassVaseFlowers.glb#mesh/0",
+          "Material": "assets/gltf-samples/Models/GlassVaseFlowers/glTF-Binary/GlassVaseFlowers.glb#material/0"
+        }
+      }
+    },
+    {
+      "ID": "77e9af3d-4c65-4558-b034-b7d98e684feb",
+      "Parent": "8390ddbf-3d79-42a0-adb7-fe21ffdb5bf6",
+      "Components": {
+        "Name": {
+          "Value": "GlassAlpha"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Rotation": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            0.99999994,
+            0.99999994
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/gltf-samples/Models/GlassVaseFlowers/glTF-Binary/GlassVaseFlowers.glb#mesh/1",
+          "Material": "assets/gltf-samples/Models/GlassVaseFlowers/glTF-Binary/GlassVaseFlowers.glb#material/1"
+        }
+      }
+    },
+    {
+      "ID": "0b5b06fc-9f5c-4fee-a73b-204c00bd4d12",
+      "Components": {
+        "Name": {
+          "Value": "Lamp Pivot"
+        },
+        "Transform": {
+          "Position": [
+            -1.5,
+            -0.6,
+            -4.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Spin": {
+          "Speed": 0.8
+        }
+      }
+    },
+    {
+      "ID": "0a81099b-5c0f-441d-8542-256f43c00a85",
+      "Parent": "0b5b06fc-9f5c-4fee-a73b-204c00bd4d12",
+      "Components": {
+        "Name": {
+          "Value": "Lamp"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            0.0,
+            -1.7
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            0.2,
+            0.2,
+            0.2
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/sphere/1/32",
+          "Material": "assets/materials/lamp.material"
+        },
+        "PointLight": {
+          "Diffuse": [
+            20.0,
+            6.0,
+            1.0
+          ],
+          "Constant": 1.0,
+          "Linear": 0.09,
+          "Quadratic": 0.032,
+          "Range": 8.0
+        },
+        "Hover": {
+          "Height": 1.5,
+          "Speed": 2.0,
+          "Time": 0.0,
+          "Offset": 0.0
+        }
+      }
+    },
+    {
+      "ID": "b75a283b-f11b-4ed3-be4a-601aedac5e69",
+      "Components": {
+        "Name": {
+          "Value": "Environment"
+        },
+        "Environment": {
+          "IBLIntensity": 1.0,
+          "GroundColor": [
+            0.15,
+            0.15,
+            0.2
+          ],
+          "GroundIntensity": 0.5,
+          "Background": [
+            0.1,
+            0.1,
+            0.15
+          ]
+        },
+        "Atmosphere": {
+          "UseTime": true,
+          "Hour": 17.0,
+          "DayMinutes": 0.0,
+          "NoonHeight": 50.0,
+          "North": 59.0,
+          "SkyColor": [
+            0.175,
+            0.41,
+            1.0
+          ],
+          "Air": 1.0,
+          "HazeColor": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "Haze": 1.0,
+          "GroundColor": [
+            0.3,
+            0.3,
+            0.3
+          ],
+          "SunSize": 0.53,
+          "Brightness": 1.0,
+          "SunsetColor": [
+            1.0,
+            0.42,
+            0.1
+          ],
+          "Sunset": 0.0,
+          "NightColor": [
+            0.004,
+            0.008,
+            0.022
+          ],
+          "Stars": 0.5,
+          "StarBrightness": 1.0,
+          "Twinkling": 0.5,
+          "MoonColor": [
+            0.75,
+            0.85,
+            1.0
+          ],
+          "MoonBrightness": 1.0,
+          "MoonSize": 0.53,
+          "MoonPhase": 1.0
+        },
+        "PostProcessing": {
+          "Exposure": 2.0,
+          "ToneMapping": "ACES Filmic",
+          "WhitePoint": 4.0,
+          "BloomThreshold": 1.5,
+          "BloomKnee": 0.5,
+          "BloomIntensity": 0.04,
+          "BloomBlurPasses": 5,
+          "ColorGrading": false,
+          "LUTContribution": 1.0,
+          "Saturation": 1.0,
+          "Contrast": 1.0,
+          "Brightness": 0.0
+        }
+      }
+    },
+    {
+      "ID": "f4491ad6-209e-4bca-93b2-8b5f50513bd3",
+      "Components": {
+        "Name": {
+          "Value": "Dusk Environment"
+        },
+        "Environment": {
+          "Sky": "resources/textures/environments/qwantani_dusk_2_puresky_2k.hdr",
+          "IBLIntensity": 0.3,
+          "GroundColor": [
+            0.15,
+            0.15,
+            0.2
+          ],
+          "GroundIntensity": 0.5,
+          "Background": [
+            0.1,
+            0.1,
+            0.15
+          ]
+        },
+        "PostProcessing": {
+          "Exposure": 1.0,
+          "ToneMapping": "ACES Filmic",
+          "WhitePoint": 4.0,
+          "BloomThreshold": 1.5,
+          "BloomKnee": 0.5,
+          "BloomIntensity": 0.04,
+          "BloomBlurPasses": 5,
+          "ColorGrading": false,
+          "LUTContribution": 1.0,
+          "Saturation": 1.0,
+          "Contrast": 1.0,
+          "Brightness": 0.0
+        },
+        "Disabled": {}
+      }
+    },
+    {
+      "ID": "f82d6f01-01c7-4d96-b9c8-db8c516dc2f6",
+      "Components": {
+        "Name": {
+          "Value": "Overcast Environment"
+        },
+        "Environment": {
+          "Sky": "resources/textures/environments/qwantani_dusk_2_puresky_2k.hdr",
+          "IBLIntensity": 0.6,
+          "GroundColor": [
+            0.15,
+            0.15,
+            0.15
+          ],
+          "GroundIntensity": 0.5,
+          "Background": [
+            0.1,
+            0.1,
+            0.15
+          ]
+        },
+        "PostProcessing": {
+          "Exposure": 0.6,
+          "ToneMapping": "ACES Filmic",
+          "WhitePoint": 4.0,
+          "BloomThreshold": 1.5,
+          "BloomKnee": 0.5,
+          "BloomIntensity": 0.04,
+          "BloomBlurPasses": 5,
+          "ColorGrading": true,
+          "LUTContribution": 0.0,
+          "Saturation": 0.3,
+          "Contrast": 0.9,
+          "Brightness": 0.0
+        },
+        "Disabled": {}
+      }
+    }
+  ]
+}

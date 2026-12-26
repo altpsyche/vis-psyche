@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/GUI/Inspector.h
 // Chapter 58: Component Registry — shows and edits any component that is registered.
+// Chapter 59: Scene Files — a list for a field that points to another entity.
 
 #pragma once
 
@@ -16,7 +17,7 @@ namespace VizEngine
 	VizEngine_API void DrawInspector(UIManager& uiManager, entt::registry& registry, entt::entity entity);
 
 	/**
-	 * The widget for one value.
+	 * The widget for one value. The registry is the one that an entity in it belongs to (Chapter 59).
 	 */
-	VizEngine_API void DrawField(UIManager& uiManager, const ComponentField& field, const FieldValue& value);
+	VizEngine_API void DrawField(UIManager& uiManager, entt::registry& registry, const ComponentField& field, const FieldValue& value);
 }

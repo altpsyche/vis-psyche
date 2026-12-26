@@ -3,6 +3,7 @@
 // Chapter 56b: Shared Materials — materials, and textures as color or data.
 // Chapter 57: Hot Reload — ReloadChanged and GetBrokenFiles.
 // Chapter 58b: Environment — skies.
+// Chapter 59: Scene Files — a missing mesh is a pink cube.
 
 #pragma once
 
@@ -41,7 +42,7 @@ namespace VizEngine
 		static std::shared_ptr<Model> GetModel(const std::string& path);
 
 		/**
-		 * nullptr if there is no such mesh. The renderer leaves it out.
+		 * Never nullptr: a pink cube shows where a mesh is missing (Chapter 59). See Mesh::IsMissing().
 		 */
 		static std::shared_ptr<Mesh> GetMesh(const std::string& id);
 
@@ -90,7 +91,8 @@ namespace VizEngine
 		static void ReloadChanged();
 
 		/**
-		 * Files of textures, materials and skies that are missing or have an error (Chapter 57).
+		 * Files of textures, materials and skies that are missing or have an error (Chapter 57),
+		 * and the IDs of missing meshes that somebody uses (Chapter 59).
 		 */
 		static std::set<std::string> GetBrokenFiles();
 

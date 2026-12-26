@@ -4,6 +4,7 @@
 // Chapter 52: Core Components — entities are built from small components. The scene has cameras.
 // Chapter 53: Systems Architecture — parents and children, and the system for world transforms.
 // Chapter 58: Component Registry — Duplicate.
+// Chapter 59: Scene Files — entities have an ID and an order, and the scene knows its camera.
 
 #pragma once
 
@@ -50,6 +51,11 @@ namespace VizEngine
 		entt::entity Create(const std::string& name);
 
 		/**
+		 * Create an entity without components that has this ID, for loading (Chapter 59).
+		 */
+		entt::entity CreateWithID(const UUID& id);
+
+		/**
 		 * Add a new entity with a Transform and a MeshRenderer.
 		 * @param mesh The mesh to use (shared ownership)
 		 * @param name Optional display name for UI
@@ -65,7 +71,8 @@ namespace VizEngine
 
 		/**
 		 * Copy an entity and everything below it (Chapter 58). The copy has the same parent and place,
-		 * and uses the same meshes and materials.
+		 * and uses the same meshes and materials. A reference to an entity inside the branch
+		 * points to the copy of that entity (Chapter 59).
 		 * @return The copy of the entity, or entt::null if the entity is already gone
 		 */
 		entt::entity Duplicate(entt::entity entity);
@@ -104,6 +111,22 @@ namespace VizEngine
 		entt::registry& GetRegistry() { return m_Registry; }
 		const entt::registry& GetRegistry() const { return m_Registry; }
 
+		/**
+		 * The name of the entity in files (Chapter 59). It gets one now if it has none,
+		 * because somebody has created it directly in the registry.
+		 */
+		UUID GetID(entt::entity entity);
+
+		/** The other way round. entt::null if there is no such entity. Looks at all of them. */
+		entt::entity Find(const UUID& id) const;
+
+		/** All entities with an ID and without a parent, in the order in which they were created (Chapter 59). */
+		std::vector<entt::entity> GetRoots() const;
+
+		/** The entity through which the scene is seen. entt::null if there is none, or if it is gone (Chapter 59). */
+		entt::entity GetActiveCamera() const { return m_Registry.valid(m_ActiveCamera) ? m_ActiveCamera : entt::null; }
+		void SetActiveCamera(entt::entity camera) { m_ActiveCamera = camera; }
+
 		/** entt::null if the entity has no parent (Chapter 53). */
 		entt::entity GetParent(entt::entity entity) const;
 
@@ -138,6 +161,8 @@ namespace VizEngine
 		std::vector<entt::entity> GetBranch(entt::entity entity) const;
 
 		entt::registry m_Registry;
+		entt::entity m_ActiveCamera = entt::null;
+		uint64_t m_NextOrder = 0;
 	};
 }
 

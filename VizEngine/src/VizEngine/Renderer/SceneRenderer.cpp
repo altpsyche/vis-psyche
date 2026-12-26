@@ -581,7 +581,7 @@ namespace VizEngine
 
 		const glm::mat4 model = registry.get<WorldTransform>(m_SelectedObject).Matrix;
 		const auto& mesh = registry.get<MeshRenderer>(m_SelectedObject).MeshPtr;
-		const Material& surface = *registry.get<MeshRenderer>(m_SelectedObject).Surface;
+		const Material& surface = registry.get<MeshRenderer>(m_SelectedObject).GetSurface();
 		if (!mesh) return;
 
 		// The same faces and fragments as in the main pass (Chapter 42c)

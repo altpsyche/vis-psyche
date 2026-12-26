@@ -1,23 +1,23 @@
 #include "ComponentFile.h"
 #include "Assets.h"
 #include "ComponentRegistry.h"
+#include "Components.h"
+#include "JsonFiles.h"
 #include "VizEngine/Log.h"
 
-#include "json.hpp"  // Comes with tinygltf
-
 #include <algorithm>
+#include <set>
 
 namespace VizEngine
 {
-	// The same as for materials: keeps the order, and writes 0.3 as 0.3 (Chapter 56b)
-	using json = nlohmann::basic_json<nlohmann::ordered_map, std::vector, std::string, bool, int64_t, uint64_t, float>;
-
 	// One function for each type in FieldValue. std::visit() calls the right one,
 	// and the program does not compile if one is missing
 	struct FieldWriter
 	{
 		const ComponentField& Field;
 		json& Object;
+		const entt::registry& Registry;
+		FileContext& Context;
 
 		void operator()(const float* value) const { Object[Field.Name] = *value; }
 		void operator()(const int* value) const
@@ -38,6 +38,18 @@ namespace VizEngine
 			Object[Field.Name] = { numbers.x, numbers.y, numbers.z };
 		}
 
+		// The ID of the other entity (Chapter 59). No entry if there is none, or if it was deleted
+		void operator()(const entt::entity* value) const
+		{
+			if (!Registry.valid(*value)) return;
+
+			const auto* identity = Registry.try_get<Identity>(*value);
+			if (identity && Context.Entities.contains(identity->ID))
+				Object[Field.Name] = identity->ID.ToText();
+			else
+				VP_CORE_WARN("\"{}\" points to an entity that is not saved", Field.Name);
+		}
+
 		template <typename Asset>  // Mesh, Material or Sky
 		void operator()(const std::shared_ptr<Asset>* value) const
 		{
@@ -45,9 +57,29 @@ namespace VizEngine
 
 			const std::string id = Assets::FindID(*value);
 			if (!id.empty())
+			{
 				Object[Field.Name] = id;
-			else
-				VP_CORE_WARN("\"{}\" does not come from Assets, so it cannot be saved", Field.Name);
+				return;
+			}
+			if constexpr (std::is_same_v<Asset, Material>)
+			{
+				if (Context.HasMaterials)
+				{
+					Object[Field.Name] = AddMaterial(*value);
+					return;
+				}
+			}
+			VP_CORE_WARN("\"{}\" does not come from Assets, so it cannot be saved", Field.Name);
+		}
+
+		// The number of a material in the scene file. Entities that share it get the same one (Chapter 59)
+		size_t AddMaterial(const std::shared_ptr<Material>& material) const
+		{
+			auto& list = Context.Materials;
+			const auto known = std::find(list.begin(), list.end(), material);
+			if (known != list.end()) return known - list.begin();
+			list.push_back(material);
+			return list.size() - 1;
 		}
 	};
 
@@ -55,6 +87,7 @@ namespace VizEngine
 	{
 		const ComponentField& Field;
 		const json& Entry;
+		const FileContext& Context;
 
 		void Warn(const char* expected) const
 		{
@@ -110,7 +143,10 @@ namespace VizEngine
 
 		void operator()(std::shared_ptr<Material>* value) const
 		{
+			// A number stands for a material in the same file (Chapter 59)
 			if (Entry.is_string()) *value = Assets::GetMaterial(Entry.get<std::string>());
+			else if (Entry.is_number_unsigned() && Entry.get<size_t>() < Context.Materials.size())
+				*value = Context.Materials[Entry.get<size_t>()];
 			else Warn("the ID of a material");
 		}
 
@@ -119,9 +155,17 @@ namespace VizEngine
 			if (Entry.is_string()) *value = Assets::GetSky(Entry.get<std::string>());
 			else Warn("the ID of a sky");
 		}
+
+		void operator()(entt::entity* value) const
+		{
+			const auto id = Entry.is_string() ? UUID::FromText(Entry.get<std::string>()) : std::nullopt;
+			const auto target = id ? Context.Entities.find(*id) : Context.Entities.end();
+			if (target != Context.Entities.end()) *value = target->second;
+			else Warn("the ID of an entity in this scene");
+		}
 	};
 
-	std::string ToJson(entt::registry& registry, entt::entity entity)
+	json WriteComponents(entt::registry& registry, entt::entity entity, FileContext& context)
 	{
 		ComponentRegistry::WarnAboutUnknown(registry, entity);
 
@@ -133,25 +177,33 @@ namespace VizEngine
 			json object = json::object();  // Stays empty for a type without data
 			void* component = type.Find(registry, entity);
 			for (const ComponentField& field : type.Fields)
-				std::visit(FieldWriter{ field, object }, field.Get(component));
+				std::visit(FieldWriter{ field, object, registry, context }, field.Get(component));
 			root[type.Name] = object;
 		}
-		return root.dump(2);
+
+		// What we could not read goes back as it was
+		if (const auto* unknown = registry.try_get<UnknownComponents>(entity))
+		{
+			for (const auto& [name, text] : unknown->Texts)
+				root[name] = json::parse(text);
+		}
+		return root;
 	}
 
-	bool FromJson(const std::string& text, entt::registry& registry, entt::entity entity)
+	void ReadComponents(const json& components, entt::registry& registry, entt::entity entity, const FileContext& context)
 	{
-		const json root = json::parse(text, nullptr, false);  // false: no exception (Chapter 55)
-		if (!root.is_object())
-		{
-			VP_CORE_ERROR("The components of an entity must be a JSON object");
-			return false;
-		}
-
-		for (const auto& [name, object] : root.items())
+		for (const auto& [name, object] : components.items())
 		{
 			const ComponentType* type = ComponentRegistry::Find(name);
-			if (!type || !type->Saved || !object.is_object())
+			if (!type)
+			{
+				static std::set<std::string> s_Warned;  // Once per name, a scene can have thousands
+				if (s_Warned.insert(name).second)
+					VP_CORE_WARN("Nobody has registered the component \"{}\". It has no effect, but it is kept", name);
+				registry.get_or_emplace<UnknownComponents>(entity).Texts[name] = object.dump();
+				continue;
+			}
+			if (!type->Saved || !object.is_object())
 			{
 				VP_CORE_WARN("\"{}\" is not a component that can be loaded", name);
 				continue;
@@ -165,9 +217,40 @@ namespace VizEngine
 			{
 				const auto entry = object.find(field.Name);
 				if (entry != object.end())
-					std::visit(FieldReader{ field, *entry }, field.Get(component));
+					std::visit(FieldReader{ field, *entry, context }, field.Get(component));
 			}
 		}
+	}
+
+	// =========================================================================
+	// One entity (Chapter 58)
+	// =========================================================================
+
+	// A single entity can point to all others in its registry (Chapter 59)
+	static FileContext MakeContext(entt::registry& registry)
+	{
+		FileContext context;
+		for (auto [entity, identity] : registry.view<Identity>().each())
+			context.Entities[identity.ID] = entity;
+		return context;
+	}
+
+	std::string ToJson(entt::registry& registry, entt::entity entity)
+	{
+		FileContext context = MakeContext(registry);
+		return WriteComponents(registry, entity, context).dump(2);
+	}
+
+	bool FromJson(const std::string& text, entt::registry& registry, entt::entity entity)
+	{
+		const json root = json::parse(text, nullptr, false);  // false: no exception (Chapter 55)
+		if (!root.is_object())
+		{
+			VP_CORE_ERROR("The components of an entity must be a JSON object");
+			return false;
+		}
+
+		ReadComponents(root, registry, entity, MakeContext(registry));
 		return true;
 	}
 }

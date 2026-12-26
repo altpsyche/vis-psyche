@@ -13,6 +13,7 @@
 #include <VizEngine/Renderer/SSREffect.h>
 #include <VizEngine/Renderer/RenderPath.h>
 
+#include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <cstdint>
@@ -51,6 +52,14 @@ struct Blink
 	float Time = 0.0f;      // Since the last change
 };
 
+// Turns an object around its vertical axis, so that it looks at another entity (Chapter 59)
+struct LookAt
+{
+	entt::entity Target = entt::null;
+	float Front = 0.0f;  // Where its face is, in degrees. 0: along +Z, as the camera
+};
+
+static const char* const SceneFile = "assets/scenes/sandbox.scene";
 static const char* const DuckFile = "assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb";
 
 class Sandbox : public VizEngine::Application
@@ -59,122 +68,16 @@ public:
 	void OnCreate() override
 	{
 		// =========================================================================
-		// Build Scene
+		// Scene
 		// =========================================================================
 		RegisterComponents();
-		auto& registry = m_Scene.GetRegistry();
-		registry.on_destroy<Hover>().connect<&Sandbox::OnHoverRemoved>();
+		m_Scene.GetRegistry().on_destroy<Hover>().connect<&Sandbox::OnHoverRemoved>();
 
-		// Add a ground plane
-		const entt::entity groundEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/plane/20/5"), "Ground");
-		registry.get<VizEngine::Transform>(groundEntity).Position = glm::vec3(0.0f, -1.0f, 0.0f);
-		registry.get<VizEngine::MeshRenderer>(groundEntity).Surface = GetMaterial("marble");
-
-		m_SelectedObject = groundEntity;
-
-		// Add a pyramid
-		const entt::entity pyramidEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/pyramid"), "Pyramid");
-		auto& pyramid = registry.get<VizEngine::Transform>(pyramidEntity);
-		registry.emplace<Spin>(pyramidEntity);
-		pyramid.Position = glm::vec3(-3.0f, -1.0f, 0.0f);
-		pyramid.Scale = glm::vec3(2.0f, 4.0f, 2.0f);
-		registry.get<VizEngine::MeshRenderer>(pyramidEntity).Surface = GetMaterial("damask");
-
-		// Add a cube
-		const entt::entity cubeEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/cube"), "Cube");
-		auto& cube = registry.get<VizEngine::Transform>(cubeEntity);
-		registry.emplace<Spin>(cubeEntity);
-		cube.Position = glm::vec3(3.0f, 0.0f, 0.0f);
-		cube.Scale = glm::vec3(2.0f);
-		registry.get<VizEngine::MeshRenderer>(cubeEntity).Surface = GetMaterial("wicker");
-
-		// =========================================================================
-		// Load glTF Model
-		// =========================================================================
-		auto duckModel = VizEngine::Assets::GetModel(DuckFile);
-		if (duckModel)
-		{
-			VP_INFO("Duck model loaded: {} meshes", duckModel->GetMeshCount());
-
-			// Add initial duck to scene
-			for (size_t i = 0; i < duckModel->GetMeshCount(); i++)
-			{
-				const entt::entity duckEntity = m_Scene.Add(duckModel->GetMeshes()[i], "Duck");
-				auto& duckTransform = registry.get<VizEngine::Transform>(duckEntity);
-				registry.emplace<Spin>(duckEntity);
-				duckTransform.Position = glm::vec3(0.0f, -1.2f, 3.0f);  // Its lowest point is 0.2 above its origin
-				duckTransform.Scale = glm::vec3(0.02f);
-
-				// The material of the file, for all ducks together (Chapter 56b)
-				registry.get<VizEngine::MeshRenderer>(duckEntity).Surface = duckModel->GetMaterialForMesh(i);
-			}
-		}
-		else
-		{
-			VP_ERROR("Failed to load Duck model!");
-		}
-
-		// Add a water bottle, which uses every glTF material map
-		auto bottleModel = VizEngine::Assets::GetModel("assets/gltf-samples/Models/WaterBottle/glTF-Binary/WaterBottle.glb");
-		if (bottleModel && bottleModel->GetMeshCount() > 0)
-		{
-			const entt::entity bottleEntity = m_Scene.Add(bottleModel->GetMeshes()[0], "Water Bottle");
-			auto& bottle = registry.get<VizEngine::Transform>(bottleEntity);
-			registry.emplace<Spin>(bottleEntity);
-			bottle.Position = glm::vec3(1.5f, 0.042f, -5.0f);
-			bottle.Scale = glm::vec3(8.0f);
-			bottle.Rotation.y = glm::radians(-80.0f);  // Logo and display towards the camera
-			registry.get<VizEngine::MeshRenderer>(bottleEntity).Surface = bottleModel->GetMaterialForMesh(0);
-		}
-		else
-		{
-			VP_ERROR("Failed to load Water Bottle model!");
-		}
-
-		// Add a sphere
-		const entt::entity sphereEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/sphere"), "Sphere");
-		auto& sphere = registry.get<VizEngine::Transform>(sphereEntity);
-		registry.emplace<Spin>(sphereEntity);
-		sphere.Position = glm::vec3(-1.5f, 0.0f, -4.0f);
-		registry.get<VizEngine::MeshRenderer>(sphereEntity).Surface = GetMaterial("gold");
-
-		// Add a transparent glass pane
-		const entt::entity glassEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/cube"), "Glass Pane");
-		auto& glassTransform = registry.get<VizEngine::Transform>(glassEntity);
-		glassTransform.Position = glm::vec3(0.0f, 3.0f, -2.0f);
-		glassTransform.Scale = glm::vec3(4.0f, 4.0f, 0.1f);
-		registry.get<VizEngine::MeshRenderer>(glassEntity).Surface = GetMaterial("glass");
-
-		// =========================================================================
-		// Lighting
-		// =========================================================================
-		// The sun is far away: it has a direction, but no Transform
-		auto& sun = registry.emplace<VizEngine::DirectionalLight>(m_Scene.Create("Sun"));
-		sun.Direction = glm::vec3(0.35f, -0.2f, -0.9f);  // Low, in front of the camera (Chapter 58c)
-		sun.Diffuse = m_SunColor * m_SunIntensity;
-
-		const glm::vec3 lightPositions[] = {
-			glm::vec3(-10.0f,  10.0f, 10.0f),
-			glm::vec3( 10.0f,  10.0f, 10.0f),
-			glm::vec3(-10.0f, -10.0f, 10.0f),
-			glm::vec3( 10.0f, -10.0f, 10.0f)
-		};
-		for (const glm::vec3& position : lightPositions)
-		{
-			const entt::entity lightEntity = m_Scene.Create("Light " + std::to_string(registry.view<MainLight>().size() + 1));
-			registry.emplace<MainLight>(lightEntity);
-			registry.emplace<VizEngine::Transform>(lightEntity, position);
-			registry.emplace<VizEngine::PointLight>(lightEntity).Diffuse = m_PBRLightColor * m_PBRLightIntensity;
-		}
-
-		// =========================================================================
-		// Camera
-		// =========================================================================
-		m_CameraEntity = m_Scene.Create("Camera");
-		registry.emplace<VizEngine::CameraLens>(m_CameraEntity);
-		auto& cameraTransform = registry.emplace<VizEngine::Transform>(m_CameraEntity);
-		cameraTransform.Position = glm::vec3(0.0f, 4.0f, -15.0f);
-		cameraTransform.Rotation.x = 0.08f;  // Look slightly down, in radians
+		// Everything else that is in the scene is in this file (Chapter 59)
+		VizEngine::LoadScene(VizEngine::Paths::Resolve(SceneFile), m_Scene);
+		CreateGenerated();
+		if (const auto roots = m_Scene.GetRoots(); !roots.empty())
+			m_SelectedObject = roots.front();
 
 		// =========================================================================
 		// Load Assets
@@ -212,26 +115,6 @@ public:
 		m_SceneRenderer->ApplyGraphics(VizEngine::Engine::Get().GetGraphicsSettings());
 
 		VP_INFO("Scene Renderer initialized: {}", m_SceneRenderer->GetRenderPathName());
-
-		// =========================================================================
-		// Chapter 35: Instancing Demo Setup
-		// =========================================================================
-		SetupInstancingDemo();
-
-		// =========================================================================
-		// Chapter 42c: Cut-out leaves in a glass vase
-		// =========================================================================
-		CreateVase();
-
-		// =========================================================================
-		// Chapter 52: An object that is also a light
-		// =========================================================================
-		CreateLamp();
-
-		// =========================================================================
-		// Chapter 58b: The sky and the look of the scene
-		// =========================================================================
-		CreateEnvironments();
 	}
 
 	void OnUpdate(float deltaTime) override
@@ -256,6 +139,7 @@ public:
 		UpdateSpin(deltaTime * m_AnimationSpeed);      // Animation
 		UpdateHover(deltaTime * m_AnimationSpeed);
 		UpdateBlink(deltaTime * m_AnimationSpeed);
+		UpdateLookAt();                                // Chapter 59
 		VizEngine::SkyAtmosphere::AdvanceTime(m_Scene, deltaTime * m_AnimationSpeed);  // Chapter 58d
 		m_Scene.UpdateWorldTransforms();               // Results, for the camera, the lights and all passes
 
@@ -286,7 +170,7 @@ public:
 		// =========================================================================
 		if (m_SceneRenderer)
 		{
-			VizEngine::Camera camera = m_Scene.GetCamera(m_CameraEntity, GetAspectRatio());
+			VizEngine::Camera camera = m_Scene.GetCamera(m_Scene.GetActiveCamera(), GetAspectRatio());
 			m_SceneRenderer->Render(m_Scene, camera, renderer);
 		}
 	}
@@ -316,6 +200,7 @@ public:
 				uiManager.ErrorText("Error in %s", Shorten(file).c_str());
 		}
 		section("Quality", &Sandbox::DrawQuality, true);
+		section("Scene", &Sandbox::DrawScene);
 		section("Comparison", &Sandbox::DrawComparison);
 		section("Scene Objects", &Sandbox::DrawSceneObjects);
 		section("Assets", &Sandbox::DrawAssets);
@@ -421,22 +306,17 @@ public:
 		auto& registry = m_Scene.GetRegistry();
 
 		// Everything with a Name, also lights and the camera (Chapter 52)
-		auto objects = registry.view<VizEngine::Name>();
-		uiManager.Text("Entities (%zu)", objects.size());
+		uiManager.Text("Entities (%zu)", registry.view<VizEngine::Name>().size());
 		uiManager.Separator();
 
-		// A view starts with the newest entity, so go backwards to see the oldest first.
-		// Children follow their parent (Chapter 53)
-		for (auto it = objects.rbegin(); it != objects.rend(); ++it)
-		{
-			if (m_Scene.GetParent(*it) == entt::null)
-				DrawBranch(uiManager, *it, 0);
-		}
+		// In the order in which they were created (Chapter 59). Children follow their parent (Chapter 53)
+		for (entt::entity root : m_Scene.GetRoots())
+			DrawBranch(uiManager, root, 0);
 
 		uiManager.Separator();
 
-		// Edit selected object
-		if (registry.valid(m_SelectedObject))
+		// Edit selected object. In a file, an entity can be without a name (Chapter 59)
+		if (registry.valid(m_SelectedObject) && registry.all_of<VizEngine::Name>(m_SelectedObject))
 		{
 			DrawSelectedObject(uiManager, m_SelectedObject);
 		}
@@ -487,6 +367,32 @@ public:
 		uiManager.Checkbox("Enable Outlines", &m_EnableOutlines);
 		uiManager.ColorEdit4("Outline Color", &m_OutlineColor.x);
 		uiManager.SliderFloat("Outline Scale", &m_OutlineScale, 1.01f, 1.3f);
+	}
+
+	// The scene as a file (Chapter 59)
+	void DrawScene(VizEngine::UIManager& uiManager)
+	{
+		uiManager.Text("%s", SceneFile);
+
+		// The switch in Scene Controls has taken the normal maps out of the materials
+		if (!m_EnableNormalMaps)
+		{
+			uiManager.Text("Not possible while the normal maps are off");
+			return;
+		}
+
+		const std::filesystem::path file = VizEngine::Paths::Resolve(SceneFile);
+		if (uiManager.Button("Save Scene"))
+			VizEngine::SaveScene(file, m_Scene);
+		uiManager.SameLine();
+		if (uiManager.Button("Load Scene"))
+		{
+			// The handle will be invalid, but the ID stays
+			const VizEngine::UUID selected = m_Scene.GetRegistry().valid(m_SelectedObject) ? m_Scene.GetID(m_SelectedObject) : VizEngine::UUID();
+			if (VizEngine::LoadScene(file, m_Scene))
+				CreateGenerated();
+			m_SelectedObject = m_Scene.Find(selected);
+		}
 	}
 
 	// What is loaded, and how many pointers to it exist (Chapter 56)
@@ -546,9 +452,12 @@ public:
 	void DrawSelectedObject(VizEngine::UIManager& uiManager, entt::entity entity)
 	{
 		auto& registry = m_Scene.GetRegistry();
-		const bool isCamera = entity == m_CameraEntity;
+		const bool isCamera = entity == m_Scene.GetActiveCamera();
 
 		uiManager.Text("Selected: %s", registry.get<VizEngine::Name>(entity).Value.c_str());
+
+		if (registry.all_of<VizEngine::CameraLens>(entity) && !isCamera && uiManager.Button("Look Through This Camera"))
+			m_Scene.SetActiveCamera(entity);
 
 		// We always need a camera, so it cannot be switched off or deleted
 		bool active = m_Scene.IsEnabled(entity);
@@ -594,8 +503,8 @@ public:
 		if (uiManager.Button("Delete Object"))
 		{
 			// Everything below the entity goes too, but we always need the camera (Chapter 53)
-			if (m_Scene.IsBelow(m_CameraEntity, entity))
-				m_Scene.SetParent(m_CameraEntity, entt::null);
+			if (m_Scene.IsBelow(m_Scene.GetActiveCamera(), entity))
+				m_Scene.SetParent(m_Scene.GetActiveCamera(), entt::null);
 			m_Scene.Remove(entity);
 			m_SelectedObject = entt::null;
 		}
@@ -633,20 +542,21 @@ public:
 				uiManager.SliderFloat("Hour", hour, 0.0f, 24.0f);
 			else
 				uiManager.DragFloat3("Direction", &sun.Direction.x, 0.01f, -1.0f, 1.0f);
-			bool sunChanged = uiManager.SliderFloat("Sun Intensity", &m_SunIntensity, 0.0f, 20.0f);
-			sunChanged |= uiManager.ColorEdit3("Dir Color", &m_SunColor.x);
-			if (sunChanged)
-				sun.Diffuse = m_SunColor * m_SunIntensity;
+			EditLight(uiManager, "Sun Intensity", "Dir Color", sun.Diffuse, 20.0f);
 			uiManager.Separator();
 		}
 
 		uiManager.Text("All main lights (%zu)", registry.view<MainLight>().size());
-		bool lightsChanged = uiManager.SliderFloat("Intensity", &m_PBRLightIntensity, 0.0f, 100.0f);
-		lightsChanged |= uiManager.ColorEdit3("Point Color", &m_PBRLightColor.x);
-		if (lightsChanged)
+		auto mainLights = registry.view<VizEngine::PointLight, MainLight>();
+		if (mainLights.begin() != mainLights.end())
 		{
-			for (auto [entity, light] : registry.view<VizEngine::PointLight, MainLight>().each())
-				light.Diffuse = m_PBRLightColor * m_PBRLightIntensity;
+			// Shows the values of one of them, and changes all
+			glm::vec3 diffuse = registry.get<VizEngine::PointLight>(*mainLights.begin()).Diffuse;
+			if (EditLight(uiManager, "Intensity", "Point Color", diffuse, 100.0f))
+			{
+				for (auto [entity, light] : mainLights.each())
+					light.Diffuse = diffuse;
+			}
 		}
 		uiManager.Separator();
 
@@ -654,6 +564,21 @@ public:
 		smallLightsChanged |= uiManager.SliderFloat("Small Light Range", &m_SmallLightRange, 0.5f, 10.0f);
 		if (smallLightsChanged)
 			UpdateSmallLights();
+	}
+
+	// Diffuse = color * intensity. The panel keeps no copy of the two: after loading it would be wrong (Chapter 59)
+	static bool EditLight(VizEngine::UIManager& uiManager, const char* intensityLabel, const char* colorLabel,
+		glm::vec3& diffuse, float max)
+	{
+		float intensity = std::max({ diffuse.r, diffuse.g, diffuse.b });
+		glm::vec3 color = intensity > 0.0f ? diffuse / intensity : glm::vec3(1.0f);
+
+		// Not down to 0, where the color would be lost
+		bool changed = uiManager.SliderFloat(intensityLabel, &intensity, 0.01f, max);
+		changed |= uiManager.ColorEdit3(colorLabel, &color.x);
+		if (changed)
+			diffuse = color * intensity;
+		return changed;
 	}
 
 	void DrawSceneControls(VizEngine::UIManager& uiManager)
@@ -665,7 +590,8 @@ public:
 		uiManager.Separator();
 
 		uiManager.Text("Camera");
-		if (auto* transform = registry.try_get<VizEngine::Transform>(m_CameraEntity))  // The camera is never deleted
+		const entt::entity camera = m_Scene.GetActiveCamera();
+		if (auto* transform = registry.valid(camera) ? registry.try_get<VizEngine::Transform>(camera) : nullptr)
 			uiManager.DragFloat3("Camera Pos", &transform->Position.x, 0.1f);
 		uiManager.Separator();
 
@@ -1025,6 +951,9 @@ private:
 		ComponentRegistry::Register<Blink>("Blink")
 			.Field("Interval", &Blink::Interval, { 0.5f, 5.0f })  // Faster flashing can be harmful
 			.Hidden("Time", &Blink::Time);
+		ComponentRegistry::Register<LookAt>("LookAt")
+			.Field("Target", &LookAt::Target)
+			.Field("Front", &LookAt::Front, { -180.0f, 180.0f });
 		ComponentRegistry::Register<MainLight>("MainLight");
 		ComponentRegistry::Register<SmallLight>("SmallLight").NotInInspector();  // The slider in Lighting counts them
 	}
@@ -1045,10 +974,11 @@ private:
 	{
 		auto& registry = m_Scene.GetRegistry();
 		// The inspector can remove its components (Chapter 58)
-		if (!registry.valid(m_CameraEntity) || !registry.all_of<VizEngine::Transform, VizEngine::CameraLens>(m_CameraEntity)) return;
+		const entt::entity camera = m_Scene.GetActiveCamera();
+		if (!registry.valid(camera) || !registry.all_of<VizEngine::Transform, VizEngine::CameraLens>(camera)) return;
 
-		auto& transform = registry.get<VizEngine::Transform>(m_CameraEntity);
-		auto& lens = registry.get<VizEngine::CameraLens>(m_CameraEntity);
+		auto& transform = registry.get<VizEngine::Transform>(camera);
+		auto& lens = registry.get<VizEngine::CameraLens>(camera);
 
 		// Input is polled, so ask whether ImGui uses it (Chapter 26)
 		auto& uiManager = VizEngine::Engine::Get().GetUIManager();
@@ -1124,6 +1054,26 @@ private:
 		}
 	}
 
+	// Reads the world transforms of the last frame: this frame has none yet, and nobody sees the delay (Chapter 59)
+	void UpdateLookAt()
+	{
+		auto& registry = m_Scene.GetRegistry();
+		for (auto [entity, transform, lookAt] : registry.view<VizEngine::Transform, LookAt>().each())
+		{
+			// The target can be deleted at any time. valid() also knows null
+			if (!registry.valid(lookAt.Target) || !registry.all_of<VizEngine::WorldTransform>(lookAt.Target)) continue;
+
+			// Into the space in which our own Transform is: that of the parent
+			glm::vec4 target = glm::vec4(registry.get<VizEngine::WorldTransform>(lookAt.Target).GetPosition(), 1.0f);
+			const entt::entity parent = m_Scene.GetParent(entity);
+			if (parent != entt::null && registry.all_of<VizEngine::WorldTransform>(parent))
+				target = glm::inverse(registry.get<VizEngine::WorldTransform>(parent).Matrix) * target;
+
+			const glm::vec3 direction = glm::vec3(target) - transform.Position;
+			transform.Rotation.y = std::atan2(direction.x, direction.z) - glm::radians(lookAt.Front);
+		}
+	}
+
 	// =========================================================================
 	// Helpers
 	// =========================================================================
@@ -1173,6 +1123,13 @@ private:
 		return std::make_unique<VizEngine::Texture3D>(size, size, size, data.data());
 	}
 
+	// What is not in the scene file, because code makes it (Chapter 59)
+	void CreateGenerated()
+	{
+		SetupInstancingDemo();
+		UpdateSmallLights();
+	}
+
 	// Chapter 46: many small lights spread over the ground in a spiral
 	void UpdateSmallLights()
 	{
@@ -1188,6 +1145,7 @@ private:
 			// Without a Name, so that they do not fill the object list
 			const entt::entity entity = registry.create();
 			registry.emplace<SmallLight>(entity);
+			registry.emplace<VizEngine::Transient>(entity);  // The slider makes them (Chapter 59)
 			registry.emplace<VizEngine::Transform>(entity);
 			registry.emplace<VizEngine::PointLight>(entity);
 		}
@@ -1204,94 +1162,6 @@ private:
 			light.Range = m_SmallLightRange;
 			++i;
 		}
-	}
-
-	// Chapter 42c: one model with both kinds of alpha. The leaves are cut out, the glass is blended
-	void CreateVase()
-	{
-		auto model = VizEngine::Assets::GetModel("assets/gltf-samples/Models/GlassVaseFlowers/glTF-Binary/GlassVaseFlowers.glb");
-		if (!model)
-		{
-			VP_ERROR("Failed to load Glass Vase model!");
-			return;
-		}
-
-		// The parts keep their place below one entity, so this moves all of them (Chapter 53)
-		auto& registry = m_Scene.GetRegistry();
-		const entt::entity vase = m_Scene.Add(*model, "Flower Vase");
-		auto& transform = registry.get<VizEngine::Transform>(vase);
-		transform.Position = glm::vec3(4.2f, -1.0f, -5.5f);
-		transform.Scale = glm::vec3(16.0f);
-
-		// The file has a second vase, whose glass needs light transmission. Our shaders cannot do that
-		for (entt::entity part : m_Scene.GetChildren(vase))
-		{
-			const std::string& name = registry.get<VizEngine::Name>(part).Value;
-			if (name == "Flowers2" || name == "GlassTransmission")
-				m_Scene.Remove(part);
-		}
-	}
-
-	// Chapter 52: a sphere that glows, lights its surroundings and hovers, all on one entity
-	void CreateLamp()
-	{
-		auto& registry = m_Scene.GetRegistry();
-		const glm::vec3 color(1.0f, 0.3f, 0.05f);
-
-		const entt::entity lamp = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/sphere"), "Lamp");
-		auto& transform = registry.get<VizEngine::Transform>(lamp);
-		transform.Position = glm::vec3(0.0f, 0.0f, -1.7f);  // Relative to the pivot
-		transform.Scale = glm::vec3(0.2f);
-
-		// The light sits inside the sphere, where it cannot light the surface. Emission does that,
-		// but weaker than the light, or the sphere would look white
-		registry.get<VizEngine::MeshRenderer>(lamp).Surface = GetMaterial("lamp");
-
-		auto& light = registry.emplace<VizEngine::PointLight>(lamp);
-		light.Diffuse = color * 20.0f;
-		light.Range = 8.0f;
-
-		registry.emplace<Hover>(lamp).Height = 1.5f;
-
-		// Nobody sees the pivot. It turns inside the sphere, and carries the lamp around it (Chapter 53)
-		const entt::entity pivot = m_Scene.Create("Lamp Pivot");
-		registry.emplace<VizEngine::Transform>(pivot).Position = glm::vec3(-1.5f, -0.6f, -4.0f);
-		registry.emplace<Spin>(pivot).Speed = 0.8f;
-		m_Scene.SetParent(lamp, pivot, false);
-	}
-
-	// Chapter 58b: one sky, two looks. Switch them with the checkbox Active
-	void CreateEnvironments()
-	{
-		auto& registry = m_Scene.GetRegistry();
-		const auto sky = VizEngine::Assets::GetSky("resources/textures/environments/qwantani_dusk_2_puresky_2k.hdr");
-
-		// A sky that follows the sun (Chapter 58c)
-		const entt::entity computed = m_Scene.Create("Environment");
-		registry.emplace<VizEngine::Environment>(computed).IBLIntensity = 1.0f;
-		auto& atmosphere = registry.emplace<VizEngine::Atmosphere>(computed);
-		atmosphere.UseTime = true;  // Shortly before sunset, in front of the camera (Chapter 58d)
-		atmosphere.North = 59.0f;
-		registry.emplace<VizEngine::PostProcessing>(computed).Exposure = 2.0f;
-
-		const entt::entity dusk = m_Scene.Create("Dusk Environment");
-		registry.emplace<VizEngine::Environment>(dusk).SkyPtr = sky;
-		registry.emplace<VizEngine::PostProcessing>(dusk);
-		m_Scene.SetEnabled(dusk, false);  // Only one at a time
-
-		// Weaker colors and shadows, and a darker picture
-		const entt::entity overcast = m_Scene.Create("Overcast Environment");
-		auto& environment = registry.emplace<VizEngine::Environment>(overcast);
-		environment.SkyPtr = sky;
-		environment.IBLIntensity = 0.6f;
-		environment.GroundColor = glm::vec3(0.15f);
-		auto& look = registry.emplace<VizEngine::PostProcessing>(overcast);
-		look.Exposure = 0.6f;
-		look.ColorGrading = true;
-		look.LUTContribution = 0.0f;  // The color table of the Sandbox is a warm one
-		look.Saturation = 0.3f;
-		look.Contrast = 0.9f;
-		m_Scene.SetEnabled(overcast, false);
 	}
 
 	// Create a grid of instanced cubes
@@ -1343,6 +1213,7 @@ private:
 		// The entity is the only owner of mesh and buffer, so both go when it is deleted (Chapter 52)
 		auto& registry = m_Scene.GetRegistry();
 		const entt::entity entity = m_Scene.Create("Instanced Cubes");
+		registry.emplace<VizEngine::Transient>(entity);  // The matrices are only on the GPU (Chapter 59)
 		registry.emplace<VizEngine::Instances>(entity, instanceCount, matrices);
 		auto& object = registry.emplace<VizEngine::MeshRenderer>(entity, mesh);
 		object.Surface->BaseColor = glm::vec4(0.4f, 0.7f, 0.9f, 1.0f);  // Light blue
@@ -1356,17 +1227,9 @@ private:
 
 	// Scene
 	VizEngine::Scene m_Scene;
-	entt::entity m_CameraEntity = entt::null;  // Chapter 52
 
-	// Point lights (Chapter 37): Diffuse = color * intensity
-	float m_PBRLightIntensity = 3.0f;
 	int m_SmallLightCount = 0;         // Chapter 46: stress test for Forward+
 	float m_SmallLightRange = 2.5f;
-	glm::vec3 m_PBRLightColor = glm::vec3(1.0f);
-
-	// Directional light: Diffuse = color * intensity
-	glm::vec3 m_SunColor = glm::vec3(1.0f, 1.0f, 0.94f);
-	float m_SunIntensity = 4.0f;
 
 	// Assets
 	std::shared_ptr<VizEngine::Shader> m_DefaultLitShader;

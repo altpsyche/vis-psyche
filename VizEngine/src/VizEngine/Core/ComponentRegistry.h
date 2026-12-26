@@ -1,6 +1,7 @@
 // VizEngine/src/VizEngine/Core/ComponentRegistry.h
 // Chapter 58: Component Registry — what each type of component is called and which fields it has.
 // Chapter 58b: Environment — fields for a sky, a color and a choice from a list.
+// Chapter 59: Scene Files — a field that points to another entity.
 
 #pragma once
 
@@ -24,7 +25,7 @@ namespace VizEngine
 
 	// Points to one field of one component. These are the types that a field can have
 	using FieldValue = std::variant<float*, int*, bool*, std::string*, glm::vec3*,
-		std::shared_ptr<Mesh>*, std::shared_ptr<Material>*, std::shared_ptr<Sky>*>;
+		std::shared_ptr<Mesh>*, std::shared_ptr<Material>*, std::shared_ptr<Sky>*, entt::entity*>;
 
 	// Limits for the mouse in the inspector. Code and files can set other values
 	struct FieldRange

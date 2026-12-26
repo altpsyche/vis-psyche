@@ -93,19 +93,20 @@ namespace VizEngine
 		for (auto [entity, world, object] :
 			scene.GetRegistry().view<WorldTransform, MeshRenderer>(entt::exclude<Instances, Inactive>).each())
 		{
-			if (!object.MeshPtr || object.Surface->IsTransparent()) continue;
+			const Material& surface = object.GetSurface();  // Pink for a missing mesh (Chapter 59)
+			if (!object.MeshPtr || surface.IsTransparent()) continue;
 
 			const glm::mat4& model = world.Matrix;
 			m_Shader->SetMatrix4fv("u_Model", model);
 			m_Shader->SetMatrix3fv("u_NormalMatrix", glm::transpose(glm::inverse(glm::mat3(model))));
 
-			m_Shader->SetBool("u_UseNormalMap", object.Surface->NormalTexture != nullptr);
-			if (object.Surface->NormalTexture)
-				object.Surface->NormalTexture->Bind(TextureSlots::Normal);
+			m_Shader->SetBool("u_UseNormalMap", surface.NormalTexture != nullptr);
+			if (surface.NormalTexture)
+				surface.NormalTexture->Bind(TextureSlots::Normal);
 
 			// The main pass draws the same fragments and faces (Chapter 42c)
-			object.Surface->BindAlpha(*m_Shader);
-			object.Surface->DoubleSided ? renderer.DisableFaceCulling() : renderer.EnableFaceCulling();
+			surface.BindAlpha(*m_Shader);
+			surface.DoubleSided ? renderer.DisableFaceCulling() : renderer.EnableFaceCulling();
 
 			object.MeshPtr->Bind();
 			renderer.Draw(object.MeshPtr->GetVertexArray(), object.MeshPtr->GetIndexBuffer(), *m_Shader);

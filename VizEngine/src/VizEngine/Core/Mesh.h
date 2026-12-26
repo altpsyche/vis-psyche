@@ -1,6 +1,7 @@
 // VizEngine/src/VizEngine/Core/Mesh.h
 // Chapter 13: Transform and Mesh — Vertex struct, Mesh class, factory shapes (Pyramid, Cube, Plane).
 // Chapter 34: Normal Mapping — Tangent and Bitangent added to Vertex for TBN matrix, CreateSphere added.
+// Chapter 59: Scene Files — a mesh can stand for one that is missing.
 
 #pragma once
 
@@ -56,6 +57,10 @@ namespace VizEngine
 		const VertexArray& GetVertexArray() const { return *m_VertexArray; }
 		const IndexBuffer& GetIndexBuffer() const { return *m_IndexBuffer; }
 
+		// It is a cube in the place of a mesh that could not be loaded (Chapter 59)
+		bool IsMissing() const { return m_IsMissing; }
+		void MarkAsMissing() { m_IsMissing = true; }
+
 		// Factory methods for common shapes
 		static std::unique_ptr<Mesh> CreatePyramid();
 		static std::unique_ptr<Mesh> CreateCube();
@@ -66,6 +71,7 @@ namespace VizEngine
 		std::unique_ptr<VertexArray> m_VertexArray;
 		std::unique_ptr<VertexBuffer> m_VertexBuffer;
 		std::unique_ptr<IndexBuffer> m_IndexBuffer;
+		bool m_IsMissing = false;
 	};
 }
 

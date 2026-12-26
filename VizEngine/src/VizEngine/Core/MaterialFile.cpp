@@ -1,10 +1,9 @@
 #include "MaterialFile.h"
 #include "Assets.h"
+#include "JsonFiles.h"
 #include "Material.h"
 #include "Paths.h"
 #include "VizEngine/Log.h"
-
-#include "json.hpp"  // Comes with tinygltf
 
 #include <algorithm>
 #include <fstream>
@@ -15,9 +14,6 @@ namespace fs = std::filesystem;
 
 namespace VizEngine
 {
-	// Keeps the order of the entries. With float instead of double, 0.3 is written as 0.3 and not as 0.30000001192092896
-	using json = nlohmann::basic_json<nlohmann::ordered_map, std::vector, std::string, bool, int64_t, uint64_t, float>;
-
 	// The words in the file, in the order of the enum
 	static const char* const s_AlphaNames[] = { "Opaque", "Mask", "Blend" };
 
@@ -92,7 +88,6 @@ namespace VizEngine
 
 	bool LoadMaterial(const fs::path& file, Material& material)
 	{
-		const std::string name = Paths::ToUtf8(file.filename());
 		std::ifstream stream(file);
 		const json root = json::parse(stream, nullptr, false);  // false: no exception (Chapter 55)
 		if (!root.is_object())
@@ -102,8 +97,13 @@ namespace VizEngine
 		}
 
 		material.Name = Paths::ToUtf8(file.stem());
+		ReadMaterial(root, Paths::ToUtf8(file.filename()), material);
+		return true;
+	}
 
-		const MaterialReader reader{ root, name };
+	void ReadMaterial(const json& root, const std::string& file, Material& material)
+	{
+		const MaterialReader reader{ root, file };
 		reader.Read("baseColor", &material.BaseColor.x, 4);
 		reader.Read("metallic", &material.Metallic, 1);
 		reader.Read("roughness", &material.Roughness, 1);
@@ -118,7 +118,6 @@ namespace VizEngine
 		reader.Read("normalTexture", material.NormalTexture, TextureUse::Data);
 		reader.Read("occlusionTexture", material.OcclusionTexture, TextureUse::Data);
 		reader.Read("emissiveTexture", material.EmissiveTexture, TextureUse::Color);
-		return true;
 	}
 
 	static void WriteTexture(json& root, const char* key, const std::shared_ptr<Texture>& texture)
@@ -132,7 +131,7 @@ namespace VizEngine
 			VP_CORE_WARN("The texture for \"{}\" does not come from Assets, so it cannot be saved", key);
 	}
 
-	bool SaveMaterial(const fs::path& file, const Material& material)
+	json WriteMaterial(const Material& material)
 	{
 		const glm::vec4& color = material.BaseColor;
 		const glm::vec3& emissive = material.EmissiveFactor;
@@ -152,8 +151,16 @@ namespace VizEngine
 		WriteTexture(root, "normalTexture", material.NormalTexture);
 		WriteTexture(root, "occlusionTexture", material.OcclusionTexture);
 		WriteTexture(root, "emissiveTexture", material.EmissiveTexture);
+		return root;
+	}
 
-		// First into a second file: if this fails halfway, the old one is still there (Chapter 55b)
+	bool SaveMaterial(const fs::path& file, const Material& material)
+	{
+		return WriteJson(file, WriteMaterial(material));
+	}
+
+	bool WriteJson(const fs::path& file, const json& root)
+	{
 		std::error_code error;
 		fs::create_directories(file.parent_path(), error);
 		fs::path temporary = file;
@@ -166,7 +173,7 @@ namespace VizEngine
 			fs::rename(temporary, file, error);
 		if (!stream || error)
 		{
-			VP_CORE_ERROR("Cannot save the material to {}", Paths::ToUtf8(file));
+			VP_CORE_ERROR("Cannot write {}", Paths::ToUtf8(file));
 			return false;
 		}
 		return true;

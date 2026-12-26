@@ -1,6 +1,7 @@
 #include "Inspector.h"
 #include "UIManager.h"
 #include "VizEngine/Core/Assets.h"
+#include "VizEngine/Core/Components.h"
 
 namespace VizEngine
 {
@@ -8,6 +9,7 @@ namespace VizEngine
 	struct FieldDrawer
 	{
 		UIManager& UI;
+		entt::registry& Registry;
 		const ComponentField& Field;
 
 		void operator()(float* value) const
@@ -55,7 +57,8 @@ namespace VizEngine
 		{
 			std::string id = Assets::FindID(*value);
 			if (!UI.InputID(Field.Name.c_str(), id)) return;
-			if (auto mesh = Assets::GetMesh(id))  // The log says so if there is none
+			auto mesh = Assets::GetMesh(id);  // The log says so if there is none
+			if (!mesh->IsMissing())           // After a typing error, the old mesh stays
 				*value = mesh;
 		}
 
@@ -72,11 +75,27 @@ namespace VizEngine
 			if (UI.InputID(Field.Name.c_str(), id))
 				*value = Assets::GetSky(id);  // No sky for an empty text (Chapter 58b)
 		}
+
+		// All entities that have a name (Chapter 59)
+		void operator()(entt::entity* value) const
+		{
+			std::vector<entt::entity> targets = { entt::null };
+			std::vector<const char*> names = { "None" };
+			int current = 0;
+			for (auto [target, name] : Registry.view<Name>().each())
+			{
+				if (target == *value) current = static_cast<int>(targets.size());
+				targets.push_back(target);
+				names.push_back(name.Value.c_str());
+			}
+			if (UI.Combo(Field.Name.c_str(), &current, names.data(), static_cast<int>(names.size())))
+				*value = targets[current];
+		}
 	};
 
-	void DrawField(UIManager& uiManager, const ComponentField& field, const FieldValue& value)
+	void DrawField(UIManager& uiManager, entt::registry& registry, const ComponentField& field, const FieldValue& value)
 	{
-		std::visit(FieldDrawer{ uiManager, field }, value);
+		std::visit(FieldDrawer{ uiManager, registry, field }, value);
 	}
 
 	void DrawInspector(UIManager& uiManager, entt::registry& registry, entt::entity entity)
@@ -98,7 +117,7 @@ namespace VizEngine
 			for (const ComponentField& field : type.Fields)
 			{
 				if (!field.Hidden)
-					DrawField(uiManager, field, field.Get(component));
+					DrawField(uiManager, registry, field, field.Get(component));
 			}
 
 			// After the fields, because component points to nothing from here on

@@ -87,6 +87,11 @@ namespace VizEngine
 		// Its matrices are only on the GPU. A copy uses the same buffer
 		ComponentRegistry::Register<Instances>("Instances").NotInInspector().NotSaved();
 
+		// Chapter 59
+		ComponentRegistry::Register<Transient>("Transient").NotSaved();
+		ComponentRegistry::Register<UnknownComponents>("UnknownComponents").NotInInspector().NotSaved();
+		ComponentRegistry::Ignore<Identity>();  // A copy gets its own, and a file has it next to the components
+
 		// Scene writes these (Chapter 53)
 		ComponentRegistry::Ignore<Hierarchy>();
 		ComponentRegistry::Ignore<WorldTransform>();

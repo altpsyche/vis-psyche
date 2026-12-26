@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Core/ComponentFile.h
 // Chapter 58: Component Registry — writes the components of an entity as JSON and reads them again.
+// Chapter 59: Scene Files — components that nobody has registered are kept.
 
 #pragma once
 
@@ -10,7 +11,7 @@
 namespace VizEngine
 {
 	/**
-	 * All components of an entity that can be saved. Its parent and children are not part of it.
+	 * All components of an entity that can be saved. Its ID, parent and children are not part of it.
 	 */
 	VizEngine_API std::string ToJson(entt::registry& registry, entt::entity entity);
 

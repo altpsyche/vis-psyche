@@ -5,6 +5,7 @@
 // Chapter 58b: Environment — the sky, and how the picture is finished.
 // Chapter 58c: Sky and Atmosphere — a computed sky.
 // Chapter 58d: Day and Night — the hour, the stars and the moon.
+// Chapter 59: Scene Files — the ID of an entity, and what is not saved.
 // Transform, PointLight and DirectionalLight are components too. They stay in their own files.
 
 #pragma once
@@ -12,8 +13,11 @@
 #include "VizEngine/Core/Material.h"
 #include "VizEngine/Core/Mesh.h"
 #include "VizEngine/Core/Transform.h"
+#include "VizEngine/Core/UUID.h"
 #include "VizEngine/OpenGL/VertexBuffer.h"
 #include <entt/entity/entity.hpp>
+#include <cstdint>
+#include <map>
 #include <memory>
 #include <string>
 
@@ -33,6 +37,13 @@ namespace VizEngine
 		// Both are shared. A change of the material affects every entity that uses it (Chapter 56b)
 		std::shared_ptr<Mesh> MeshPtr;
 		std::shared_ptr<Material> Surface = std::make_shared<Material>();  // Never nullptr
+
+		// What the renderer draws with: pink for a missing mesh. Surface stays, so that it is saved (Chapter 59)
+		const Material& GetSurface() const
+		{
+			static const Material pink(glm::vec4(1.0f, 0.0f, 1.0f, 1.0f));
+			return MeshPtr && MeshPtr->IsMissing() ? pink : *Surface;
+		}
 	};
 
 	// Draws the mesh of the MeshRenderer once per matrix in the buffer (Chapter 35).
@@ -121,6 +132,24 @@ namespace VizEngine
 	// Without data: it only matters whether an entity has it.
 	// The renderer leaves out meshes and lights that are disabled, and everything below them
 	struct Disabled {};
+
+	// The name of an entity in files (Chapter 59). A handle is only valid while the program runs.
+	// Only Scene writes it
+	struct Identity
+	{
+		UUID ID;
+		uint64_t Order = 0;  // Counts up. Random IDs say nothing about which entity was first
+	};
+
+	// The entity and everything below it are not saved, because code makes them (Chapter 59)
+	struct Transient {};
+
+	// Components from a file that this program does not know, by name and as JSON (Chapter 59).
+	// They are kept, so that saving does not delete them
+	struct UnknownComponents
+	{
+		std::map<std::string, std::string> Texts;
+	};
 
 	// Connects an entity with its parent and its children (Chapter 53).
 	// Only Scene::SetParent() writes it, because each link has a counterpart in another entity

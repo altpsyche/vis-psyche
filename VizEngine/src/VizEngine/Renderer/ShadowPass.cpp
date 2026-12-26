@@ -117,13 +117,14 @@ namespace VizEngine
 			scene.GetRegistry().view<WorldTransform, MeshRenderer>(entt::exclude<Instances, Inactive>).each())
 		{
 			if (!object.MeshPtr) continue;
+			const Material& surface = object.GetSurface();  // Pink for a missing mesh (Chapter 59)
 
 			const glm::mat4& model = world.Matrix;
 			m_ShadowDepthShader->SetMatrix4fv("u_Model", model);
 
 			// Depth is all or nothing, so a blended surface casts a shadow from half opacity on (Chapter 42c)
-			object.Surface->BindAlpha(*m_ShadowDepthShader);
-			if (object.Surface->IsTransparent())
+			surface.BindAlpha(*m_ShadowDepthShader);
+			if (surface.IsTransparent())
 				m_ShadowDepthShader->SetFloat("u_AlphaCutoff", 0.5f);
 
 			object.MeshPtr->Bind();

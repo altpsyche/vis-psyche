@@ -1,7 +1,9 @@
 #include "Scene.h"
 #include "ComponentRegistry.h"
+#include <algorithm>
 #include <cmath>
 #include <map>
+#include <utility>
 
 namespace VizEngine
 {
@@ -49,8 +51,15 @@ namespace VizEngine
 
 	entt::entity Scene::Create(const std::string& name)
 	{
-		const entt::entity entity = m_Registry.create();
+		const entt::entity entity = CreateWithID(UUID::Create());
 		m_Registry.emplace<Name>(entity, name);
+		return entity;
+	}
+
+	entt::entity Scene::CreateWithID(const UUID& id)
+	{
+		const entt::entity entity = m_Registry.create();
+		m_Registry.emplace<Identity>(entity, id, m_NextOrder++);
 		return entity;
 	}
 
@@ -112,7 +121,7 @@ namespace VizEngine
 		{
 			ComponentRegistry::WarnAboutUnknown(m_Registry, original);
 
-			const entt::entity copy = m_Registry.create();
+			const entt::entity copy = CreateWithID(UUID::Create());
 			for (const ComponentType& type : ComponentRegistry::GetAll())
 			{
 				if (type.Has(m_Registry, original))
@@ -125,6 +134,25 @@ namespace VizEngine
 			if (parent != entt::null)
 				SetParent(copy, parentCopy != copies.end() ? parentCopy->second : parent, false);
 			copies[original] = copy;
+		}
+
+		// Now every copy exists, so references inside the branch can move to them (Chapter 59)
+		for (const auto& [original, copy] : copies)
+		{
+			for (const ComponentType& type : ComponentRegistry::GetAll())
+			{
+				void* component = type.Find(m_Registry, copy);
+				if (!component) continue;
+				for (const ComponentField& field : type.Fields)
+				{
+					const FieldValue value = field.Get(component);
+					auto* const* reference = std::get_if<entt::entity*>(&value);
+					if (!reference) continue;
+
+					const auto target = copies.find(**reference);
+					if (target != copies.end()) **reference = target->second;
+				}
+			}
 		}
 		return copies[entity];
 	}
@@ -182,6 +210,37 @@ namespace VizEngine
 		if (keepWorld && glm::determinant(parentWorld) != 0.0f)
 			m_Registry.get<Transform>(child) = Transform::FromMatrix(glm::inverse(parentWorld) * world);
 		return true;
+	}
+
+	UUID Scene::GetID(entt::entity entity)
+	{
+		if (!m_Registry.all_of<Identity>(entity))
+			m_Registry.emplace<Identity>(entity, UUID::Create(), m_NextOrder++);
+		return m_Registry.get<Identity>(entity).ID;
+	}
+
+	entt::entity Scene::Find(const UUID& id) const
+	{
+		for (auto [entity, identity] : m_Registry.view<Identity>().each())
+		{
+			if (identity.ID == id) return entity;
+		}
+		return entt::null;
+	}
+
+	std::vector<entt::entity> Scene::GetRoots() const
+	{
+		std::vector<std::pair<uint64_t, entt::entity>> sorted;
+		for (auto [entity, identity] : m_Registry.view<Identity>().each())
+		{
+			if (GetParent(entity) == entt::null) sorted.push_back({ identity.Order, entity });
+		}
+		std::sort(sorted.begin(), sorted.end());
+
+		std::vector<entt::entity> roots;
+		for (const auto& [order, entity] : sorted)
+			roots.push_back(entity);
+		return roots;
 	}
 
 	entt::entity Scene::GetParent(entt::entity entity) const
@@ -305,6 +364,7 @@ namespace VizEngine
 	{
 		// Not m_Registry = {}: a new registry would count from the start, and old handles would seem valid again
 		m_Registry.clear();
+		m_ActiveCamera = entt::null;
 	}
 }
 

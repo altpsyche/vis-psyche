@@ -1,0 +1,26 @@
+// VizEngine/src/VizEngine/Core/SceneFile.h
+// Chapter 59: Scene Files — a whole scene as one JSON file.
+
+#pragma once
+
+#include "VizEngine/Core.h"
+#include <filesystem>
+
+namespace VizEngine
+{
+	class Scene;
+
+	/**
+	 * Write all entities except those that are Transient or below one. The scene is saved as it is now.
+	 * Files of materials are not written, see Assets::SaveMaterial().
+	 * @return False if that is not possible. Then the old file is unchanged
+	 */
+	VizEngine_API bool SaveScene(const std::filesystem::path& file, Scene& scene);
+
+	/**
+	 * Replace everything in the scene by the contents of the file. All handles are invalid after this.
+	 * What makes no sense in the file is left out, and the log says why.
+	 * @return False if there is no such file, or if it is not a scene. Then the scene is unchanged
+	 */
+	VizEngine_API bool LoadScene(const std::filesystem::path& file, Scene& scene);
+}
