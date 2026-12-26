@@ -3,6 +3,7 @@
 // Chapter 21: Input System — connects Input, scroll callback added.
 // Chapter 25: Event System — GLFW callbacks dispatch events.
 // Chapter 54: Debug and Release Builds — debug context on request.
+// Chapter 64: Input Actions — Escape no longer closes the window, Input hears of each press.
 
 #pragma once
 

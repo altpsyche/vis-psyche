@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Core/Input.h
 // Chapter 21: Input System — static polling for keyboard state, mouse position, and scroll delta.
+// Chapter 64: Input Actions — gamepad, captured cursor, and very short presses are no longer lost.
 
 #pragma once
 
@@ -97,6 +98,19 @@ namespace VizEngine
 		Middle = Button2
 	};
 
+	// The first gamepad, with the names of an Xbox controller (Chapter 64). Same order as in GLFW
+	enum class GamepadButton : int
+	{
+		A, B, X, Y,
+		LeftBumper, RightBumper,
+		Back, Start, Guide,
+		LeftStick, RightStick,  // Pressed down
+		DpadUp, DpadRight, DpadDown, DpadLeft
+	};
+
+	enum class GamepadStick : int { Left, Right };
+	enum class GamepadTrigger : int { Left, Right };
+
 	// Static input class for keyboard and mouse polling
 	class VizEngine_API Input
 	{
@@ -145,10 +159,34 @@ namespace VizEngine
 		// Get scroll wheel delta since last frame (positive = up)
 		static float GetScrollDelta();
 
+		// --- Cursor (Chapter 64) ---
+
+		// Hide the cursor and keep it in the window, so that the mouse can move on forever.
+		static void SetCursorCaptured(bool captured);
+		static bool IsCursorCaptured() { return s_CursorCaptured; }
+
+		// --- Gamepad (Chapter 64) ---
+
+		// A stick never rests exactly in the middle. Closer than this counts as the middle
+		static constexpr float DeadZone = 0.2f;
+
+		static bool IsGamepadConnected() { return s_GamepadConnected; }
+		static bool IsGamepadButtonHeld(GamepadButton button);
+		// Right and up are positive, and the length is at most 1
+		static glm::vec2 GetGamepadStick(GamepadStick stick);
+		// From 0 to 1
+		static float GetGamepadTrigger(GamepadTrigger trigger);
+
+		static glm::vec2 ApplyDeadZone(const glm::vec2& stick);
+
 		// GLFW callback (called by GLFWManager)
 		static void ScrollCallback(GLFWwindow* window, double xoffset, double yoffset);
+		static void KeyCallback(int key, int action);             // Chapter 64
+		static void MouseButtonCallback(int button, int action);  // Chapter 64
 
 	private:
+		static void UpdateGamepad();
+
 		static GLFWwindow* s_Window;
 		
 		// Key state tracking for edge detection
@@ -166,5 +204,16 @@ namespace VizEngine
 		
 		// Scroll wheel
 		static float s_ScrollDelta;
+
+		// Pressed since the last frame, even if it is already released again (Chapter 64)
+		static bool s_NewKeys[512];
+		static bool s_NewMouseButtons[8];
+
+		static bool s_CursorCaptured;
+
+		// Gamepad (Chapter 64)
+		static bool s_GamepadConnected;
+		static bool s_GamepadButtons[15];
+		static float s_GamepadAxes[6];  // Two for each stick, one for each trigger
 	};
 }

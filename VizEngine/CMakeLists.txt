@@ -13,6 +13,7 @@ set(VIZENGINE_SOURCES
     src/VizEngine/Core/CPUTimer.cpp
     src/VizEngine/Core/TimeAverages.cpp
     src/VizEngine/Core/GameClock.cpp
+    src/VizEngine/Core/InputActions.cpp
     src/VizEngine/Core/Mesh.cpp
     src/VizEngine/Core/Scene.cpp
     src/VizEngine/Core/Model.cpp
@@ -90,6 +91,7 @@ set(VIZENGINE_HEADERS
     src/VizEngine/Core/CPUTimer.h
     src/VizEngine/Core/TimeAverages.h
     src/VizEngine/Core/GameClock.h
+    src/VizEngine/Core/InputActions.h
     src/VizEngine/Core/Mesh.h
     src/VizEngine/Core/Transform.h
     src/VizEngine/Core/Scene.h

@@ -58,6 +58,7 @@
 #include "VizEngine/Core/Mesh.h"
 #include "VizEngine/Core/Light.h"
 #include "VizEngine/Core/Input.h"
+#include "VizEngine/Core/InputActions.h"
 
 // Asset loading
 #include "VizEngine/Core/Assets.h"

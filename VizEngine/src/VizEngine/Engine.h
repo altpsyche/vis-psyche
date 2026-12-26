@@ -7,6 +7,7 @@
 // Chapter 62: Bounds and Frustum Culling — measures the stages of a frame on the CPU.
 // Chapter 63: Time — owns the clock of the game.
 // Chapter 63b: Fixed Time Step — runs the fixed steps of each frame.
+// Chapter 64: Input Actions — owns the actions.
 
 #pragma once
 
@@ -17,6 +18,7 @@
 #include "Core/Settings.h"
 #include "Core/CPUTimer.h"
 #include "Core/GameClock.h"
+#include "Core/InputActions.h"
 
 namespace VizEngine
 {
@@ -50,7 +52,7 @@ namespace VizEngine
 		// Stop inside the wrong OpenGL call. Use it with a debugger, without one the program ends
 		bool BreakOnGraphicsError = false;
 
-		// Load shaders, textures and materials again when their files change (Chapter 57)
+		// Load shaders, textures, materials and input actions again when their files change (Chapter 57)
 		bool HotReload = true;
 	};
 
@@ -90,6 +92,7 @@ namespace VizEngine
 		UIManager& GetUIManager();
 		CPUTimer& GetCPUTimer() { return m_CPUTimer; }  // Chapter 62
 		GameClock& GetClock() { return m_Clock; }       // Chapter 63
+		const InputActions& GetActions() const { return m_Actions; }  // Chapter 64, from assets/input.json
 
 		/**
 		 * Get the measured time (seconds) since the last frame. It ignores pause, scale and limit.
@@ -154,6 +157,7 @@ namespace VizEngine
 
 		CPUTimer m_CPUTimer;  // Chapter 62
 		GameClock m_Clock;    // Chapter 63
+		InputActions m_Actions;  // Chapter 64
 
 		Application* m_App = nullptr;  // Stored for event routing
 		float m_DeltaTime = 0.0f;

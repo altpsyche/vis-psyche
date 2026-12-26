@@ -85,6 +85,7 @@ namespace VizEngine
 					nextFileCheck = currentTime + 0.25;
 					Shader::ReloadChanged();
 					Assets::ReloadChanged();
+					m_Actions.ReloadChanged();  // Chapter 64
 				}
 
 				// Input phase (reads fresh state from callbacks)
@@ -94,6 +95,10 @@ namespace VizEngine
 
 				m_CPUTimer.Begin("Interface");
 				m_UIManager->BeginFrame();
+
+				// Only now ImGui knows whether it needs the keyboard and the mouse (Chapter 64)
+				m_Actions.Update({ m_Clock.GetUnscaledDelta(), m_Clock.GetDelta() > 0.0f,
+					m_UIManager->WantsKeyboard(), m_UIManager->WantsMouse(), InputActions::ReadDevice });
 				m_CPUTimer.End();
 
 				// None, one or several, so that they keep up with the time of the game (Chapter 63b)
@@ -101,9 +106,11 @@ namespace VizEngine
 				while (m_Clock.TakeStep())
 				{
 					DebugDraw::BeginStep();
+					m_Actions.BeginStep();
 					app->OnFixedUpdate(static_cast<float>(GameClock::StepTime));
 				}
 				DebugDraw::EndSteps();
+				m_Actions.EndSteps();
 				m_CPUTimer.End();
 
 				// Application hooks (scroll data is now current-frame)
@@ -271,6 +278,7 @@ namespace VizEngine
 		// Create subsystems
 		m_UIManager = std::make_unique<UIManager>(m_Window->GetWindow());
 		m_Renderer = std::make_unique<Renderer>();
+		m_Actions.Load(Paths::Resolve("assets/input.json"));  // Chapter 64
 
 		VP_CORE_INFO("Engine initialized successfully");
 		return true;

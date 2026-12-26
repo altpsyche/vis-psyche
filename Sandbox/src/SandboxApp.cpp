@@ -164,7 +164,8 @@ public:
 		const auto& clock = VizEngine::Engine::Get().GetClock();
 
 		// The order matters: who changes a Transform comes before who reads the result
-		UpdateCamera(clock.GetUnscaledDelta());        // Input
+		UpdateHotkeys();                               // Input
+		UpdateCamera(clock.GetUnscaledDelta());
 		UpdateSpin(deltaTime);                         // Animation
 		UpdateHover(deltaTime);
 		UpdateBlink(deltaTime);
@@ -229,15 +230,21 @@ public:
 		uiManager.SetNextWindowPlace(10.0f, 10.0f, 380.0f, 700.0f);
 		uiManager.StartWindow("Settings");
 		uiManager.Text("F1 stats, F2 compare, F3 debug views");
+		uiManager.SameLine();
+		if (uiManager.Button("Quit"))  // Escape lets go of the selected object instead (Chapter 64)
+			VizEngine::Engine::Get().Quit();
 		// The picture does not show these errors, because the old version stays (Chapter 57)
 		for (const auto& files : { VizEngine::Shader::GetBrokenFiles(), VizEngine::Assets::GetBrokenFiles() })
 		{
 			for (const std::string& file : files)
 				uiManager.ErrorText("Error in %s", Shorten(file).c_str());
 		}
+		if (VizEngine::Engine::Get().GetActions().IsFileBroken())  // Chapter 64
+			uiManager.ErrorText("Error in assets/input.json");
 		section("Quality", &Sandbox::DrawQuality, true);
 		section("Scene", &Sandbox::DrawScene);
 		section("Time", &Sandbox::DrawTime);
+		section("Input", &Sandbox::DrawInput);
 		section("Comparison", &Sandbox::DrawComparison);
 		section("Scene Objects", &Sandbox::DrawSceneObjects);
 		section("Assets", &Sandbox::DrawAssets);
@@ -515,6 +522,22 @@ public:
 		uiManager.SliderInt("Slow Frames (ms)", &m_SlowFrames, 0, 80);
 		uiManager.Checkbox("Smooth Motion", &m_SmoothMotion);
 		uiManager.Checkbox("Speed as an Arrow", &m_ShowSpeed);
+	}
+
+	// All actions and what the player does with them (Chapter 64)
+	void DrawInput(VizEngine::UIManager& uiManager)
+	{
+		uiManager.Text("Gamepad: %s", VizEngine::Input::IsGamepadConnected() ? "connected" : "not connected");
+		for (const auto& [name, action] : VizEngine::Engine::Get().GetActions().GetAll())
+		{
+			const glm::vec2 value = action.Frame.Value;
+			if (action.Type == VizEngine::ActionType::Button)
+				uiManager.Text("%-15s %s", name.c_str(), action.Frame.Held ? "held" : "-");
+			else if (action.Type == VizEngine::ActionType::Axis)
+				uiManager.Text("%-15s %6.2f", name.c_str(), value.x);
+			else
+				uiManager.Text("%-15s %6.2f %6.2f", name.c_str(), value.x, value.y);
+		}
 	}
 
 	// What is loaded, and how many pointers to it exist (Chapter 56)
@@ -1095,75 +1118,6 @@ public:
 				return false;  // Don't consume, allow propagation
 			}
 		);
-
-		// Hotkeys
-		dispatcher.Dispatch<VizEngine::KeyPressedEvent>(
-			[this](VizEngine::KeyPressedEvent& event) {
-				if (event.GetKeyCode() == VizEngine::KeyCode::F1 && !event.IsRepeat())
-				{
-					m_ShowEngineStats = !m_ShowEngineStats;
-					VP_INFO("Engine Stats: {}", m_ShowEngineStats ? "ON" : "OFF");
-					return true;  // Consumed
-				}
-				// F2 toggles the comparison of two render paths
-				if (event.GetKeyCode() == VizEngine::KeyCode::F2 && !event.IsRepeat() && m_SceneRenderer)
-				{
-					m_SceneRenderer->SetEnableComparison(!m_SceneRenderer->GetEnableComparison());
-					VP_INFO("Comparison: {}", m_SceneRenderer->GetEnableComparison() ? "ON" : "OFF");
-					return true;  // Consumed
-				}
-				// F3 toggles the debug views
-				if (event.GetKeyCode() == VizEngine::KeyCode::F3 && !event.IsRepeat())
-				{
-					m_ShowDebugViews = !m_ShowDebugViews;
-					VP_INFO("Debug Views: {}", m_ShowDebugViews ? "ON" : "OFF");
-					return true;  // Consumed
-				}
-				// F4 toggles Skybox
-				if (event.GetKeyCode() == VizEngine::KeyCode::F4 && !event.IsRepeat())
-				{
-					m_ShowSkybox = !m_ShowSkybox;
-					VP_INFO("Skybox: {}", m_ShowSkybox ? "ON" : "OFF");
-					return true;  // Consumed
-				}
-				// F5 toggles Stencil Outlines
-				if (event.GetKeyCode() == VizEngine::KeyCode::F5 && !event.IsRepeat())
-				{
-					m_EnableOutlines = !m_EnableOutlines;
-					VP_INFO("Stencil Outlines: {}", m_EnableOutlines ? "ON" : "OFF");
-					return true;  // Consumed
-				}
-				// F6 toggles the shapes of all lights and cameras
-				if (event.GetKeyCode() == VizEngine::KeyCode::F6 && !event.IsRepeat())
-				{
-					m_ShowAllShapes = !m_ShowAllShapes;
-					VP_INFO("Shapes of all lights and cameras: {}", m_ShowAllShapes ? "ON" : "OFF");
-					return true;  // Consumed
-				}
-				// F7 freezes the view that the culling tests against
-				if (event.GetKeyCode() == VizEngine::KeyCode::F7 && !event.IsRepeat() && m_SceneRenderer)
-				{
-					m_SceneRenderer->SetFreezeCulling(!m_SceneRenderer->GetFreezeCulling());
-					VP_INFO("Frozen culling: {}", m_SceneRenderer->GetFreezeCulling() ? "ON" : "OFF");
-					return true;  // Consumed
-				}
-				// F8 pauses the game
-				auto& clock = VizEngine::Engine::Get().GetClock();
-				if (event.GetKeyCode() == VizEngine::KeyCode::F8 && !event.IsRepeat())
-				{
-					clock.SetPaused(!clock.IsPaused());
-					VP_INFO("Pause: {}", clock.IsPaused() ? "ON" : "OFF");
-					return true;  // Consumed
-				}
-				// F9 moves the paused game on by one step. Held down, it repeats
-				if (event.GetKeyCode() == VizEngine::KeyCode::F9)
-				{
-					clock.Step();
-					return true;  // Consumed
-				}
-				return false;
-			}
-		);
 	}
 
 	void OnDestroy() override
@@ -1209,9 +1163,49 @@ private:
 	// =========================================================================
 	// Systems (Chapter 51)
 	// =========================================================================
-	// Moves the camera with keys and mouse (Chapter 53)
+	// What used to be in OnEvent(). The keys are in assets/input.json (Chapter 64)
+	void UpdateHotkeys()
+	{
+		auto& engine = VizEngine::Engine::Get();
+		const auto& actions = engine.GetActions();
+
+		const auto toggle = [&](const char* action, bool& value)
+		{
+			if (!actions.IsPressed(action)) return;
+			value = !value;
+			VP_INFO("{}: {}", action, value ? "ON" : "OFF");
+		};
+		toggle("ShowStats", m_ShowEngineStats);
+		toggle("ShowDebugViews", m_ShowDebugViews);
+		toggle("ShowSkybox", m_ShowSkybox);
+		toggle("ShowOutlines", m_EnableOutlines);
+		toggle("ShowShapes", m_ShowAllShapes);
+
+		bool compare = m_SceneRenderer->GetEnableComparison();
+		toggle("Compare", compare);
+		m_SceneRenderer->SetEnableComparison(compare);
+
+		bool freeze = m_SceneRenderer->GetFreezeCulling();
+		toggle("FreezeCulling", freeze);
+		m_SceneRenderer->SetFreezeCulling(freeze);
+
+		bool paused = engine.GetClock().IsPaused();
+		toggle("Pause", paused);
+		engine.GetClock().SetPaused(paused);
+		if (actions.IsPressed("OneStep"))
+			engine.GetClock().Step();
+
+		if (actions.IsPressed("Cancel"))
+			m_SelectedObject = entt::null;
+	}
+
+	// Moves the camera with keys, mouse and gamepad (Chapters 53, 64)
 	void UpdateCamera(float deltaTime)
 	{
+		// While the right mouse button is held, the mouse turns the camera and not the cursor (Chapter 64)
+		const auto& actions = VizEngine::Engine::Get().GetActions();
+		VizEngine::Input::SetCursorCaptured(actions.IsHeld("LookAround"));
+
 		auto& registry = m_Scene.GetRegistry();
 		// The inspector can remove its components (Chapter 58)
 		const entt::entity camera = m_Scene.GetActiveCamera();
@@ -1220,14 +1214,10 @@ private:
 		auto& transform = registry.get<VizEngine::Transform>(camera);
 		auto& lens = registry.get<VizEngine::CameraLens>(camera);
 
-		// Input is polled, so ask whether ImGui uses it (Chapter 26)
-		auto& uiManager = VizEngine::Engine::Get().GetUIManager();
-
+		// The actions know whether a panel uses the input (Chapter 64)
 		float speed = m_MoveSpeed * deltaTime;
-		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::LeftShift))
+		if (actions.IsHeld("Sprint"))
 			speed *= m_SprintMultiplier;
-		if (uiManager.WantsKeyboard())
-			speed = 0.0f;  // The keys belong to a panel
 
 		// The camera looks along its Z axis, and its right side is -X (Chapter 53).
 		// Relative to the parent, like everything in a Transform
@@ -1236,27 +1226,20 @@ private:
 		const glm::vec3 right(-local[0]);
 		const glm::vec3 up(local[1]);
 
-		// WASD movement
-		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::W)) transform.Position += forward * speed;
-		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::S)) transform.Position -= forward * speed;
-		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::A)) transform.Position -= right * speed;
-		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::D)) transform.Position += right * speed;
-		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::E)) transform.Position += up * speed;
-		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::Q)) transform.Position -= up * speed;
+		const glm::vec2 move = actions.GetVector("Move");
+		transform.Position += (right * move.x + forward * move.y + up * actions.GetAxis("Lift")) * speed;
 
-		// Mouse look (hold right mouse button)
-		if (!uiManager.WantsMouse() && VizEngine::Input::IsMouseButtonHeld(VizEngine::MouseCode::Right))
+		// A distance already, so without the time
+		const glm::vec2 look = actions.GetVector("Look") * m_LookSensitivity;
+		if (look != glm::vec2(0.0f))
 		{
-			glm::vec2 delta = VizEngine::Input::GetMouseDelta();
-			transform.Rotation.y -= delta.x * m_LookSensitivity;
-			transform.Rotation.x += delta.y * m_LookSensitivity;  // Positive turns the camera down
-			transform.Rotation.x = glm::clamp(transform.Rotation.x, -1.5f, 1.5f);
+			transform.Rotation.y -= look.x;
+			transform.Rotation.x = glm::clamp(transform.Rotation.x - look.y, -1.5f, 1.5f);  // Positive turns the camera down
 		}
 
-		// Scroll zoom
-		float scroll = uiManager.WantsMouse() ? 0.0f : VizEngine::Input::GetScrollDelta();
-		if (scroll != 0.0f)
-			lens.FOV = glm::clamp(lens.FOV - scroll * 2.0f, 10.0f, 90.0f);
+		const float zoom = actions.GetVector("Zoom").y;
+		if (zoom != 0.0f)
+			lens.FOV = glm::clamp(lens.FOV - zoom * 2.0f, 10.0f, 90.0f);
 	}
 
 	// The others visit the entities that have all the components in their view, in no special order.
@@ -1300,6 +1283,10 @@ private:
 		for (auto [entity, transform, bounce] : m_Scene.GetRegistry().view<VizEngine::Transform, Bounce>().each())
 		{
 			if (bounce.InFixedSteps != inFixedSteps) continue;
+
+			// In a fixed step too, each press counts once (Chapter 64)
+			if (VizEngine::Engine::Get().GetActions().IsPressed("Jump"))
+				bounce.Velocity += 4.0f;
 
 			bounce.Velocity -= 9.81f * deltaTime;
 			transform.Position.y += bounce.Velocity * deltaTime;

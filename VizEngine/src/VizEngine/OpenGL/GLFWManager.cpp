@@ -102,20 +102,15 @@ namespace VizEngine
 
 	void GLFWManager::ProcessInput()
 	{
-		// Update input state first
+		// What Escape does is a decision of the application (Chapter 64)
 		Input::Update();
-
-		// Handle escape key to close window
-		if (Input::IsKeyPressed(KeyCode::Escape))
-		{
-			glfwSetWindowShouldClose(m_Window, true);
-		}
 	}
 
 	void GLFWManager::KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods)
 	{
 		(void)scancode;
 		(void)mods;
+		Input::KeyCallback(key, action);
 
 		auto* manager = static_cast<GLFWManager*>(glfwGetWindowUserPointer(window));
 		if (!manager || !manager->m_EventCallback)
@@ -147,6 +142,7 @@ namespace VizEngine
 	void GLFWManager::MouseButtonCallback(GLFWwindow* window, int button, int action, int mods)
 	{
 		(void)mods;
+		Input::MouseButtonCallback(button, action);
 
 		auto* manager = static_cast<GLFWManager*>(glfwGetWindowUserPointer(window));
 		if (!manager || !manager->m_EventCallback)

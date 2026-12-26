@@ -1,0 +1,22 @@
+{
+  "Move": { "type": "vector", "bindings": [ { "up": "W", "down": "S", "left": "A", "right": "D" }, "LeftStick" ] },
+  "Lift": { "type": "axis", "bindings": [ { "negative": "Q", "positive": "E" }, { "negative": "LeftBumper", "positive": "RightBumper" } ] },
+  "Sprint": { "type": "button", "bindings": [ "LeftShift", "LeftStickPress" ] },
+
+  "LookAround": { "type": "button", "bindings": [ "MouseRight" ] },
+  "Look": { "type": "motion", "bindings": [ "MouseMove", { "control": "RightStick", "speed": 600 } ] },
+  "Zoom": { "type": "motion", "bindings": [ "MouseWheel" ] },
+
+  "Jump": { "type": "button", "bindings": [ "Space", "GamepadA" ] },
+  "Cancel": { "type": "button", "bindings": [ "Escape", "GamepadB" ] },
+
+  "ShowStats": { "type": "button", "bindings": [ "F1" ] },
+  "Compare": { "type": "button", "bindings": [ "F2" ] },
+  "ShowDebugViews": { "type": "button", "bindings": [ "F3" ] },
+  "ShowSkybox": { "type": "button", "bindings": [ "F4" ] },
+  "ShowOutlines": { "type": "button", "bindings": [ "F5" ] },
+  "ShowShapes": { "type": "button", "bindings": [ "F6" ] },
+  "FreezeCulling": { "type": "button", "bindings": [ "F7" ] },
+  "Pause": { "type": "button", "bindings": [ "F8" ] },
+  "OneStep": { "type": "button", "bindings": [ "F9" ] }
+}
