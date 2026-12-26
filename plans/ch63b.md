@@ -1,6 +1,6 @@
 # Ch 63b: Fixed Time Step
 
-Status: engine and chapter done, not committed
+Status: done
 
 ## Goal
 Code that adds up small steps, such as a falling ball, gives the same result at every frame rate, and still moves smoothly on every screen. The idea to keep: **a simulation has its own rhythm, and the picture shows a moment between two of its steps.**
