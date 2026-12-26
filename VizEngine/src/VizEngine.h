@@ -39,6 +39,10 @@
 #include "VizEngine/Renderer/RenderPath.h"
 #include "VizEngine/Renderer/SceneRenderer.h"
 
+// Debug drawing (Chapter 61)
+#include "VizEngine/Renderer/DebugDraw.h"
+#include "VizEngine/Renderer/EntityShapes.h"
+
 // Core types
 #include "VizEngine/Core/Camera.h"
 #include "VizEngine/Core/Transform.h"

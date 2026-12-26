@@ -1,0 +1,25 @@
+// VizEngine/src/VizEngine/Renderer/EntityShapes.h
+// Chapter 61: Debug Drawing — shows what an entity without a mesh is, and how far it reaches.
+
+#pragma once
+
+#include "VizEngine/Core.h"
+#include <entt/entity/entity.hpp>
+
+namespace VizEngine
+{
+	class Scene;
+	class SceneRenderer;
+
+	/**
+	 * Adds lines to DebugDraw: the range of a point light, the view of a camera, the direction of the sun
+	 * and the box of its shadow map, and axes for the selected entity if it has no mesh.
+	 * Call it once per frame, after Scene::UpdateWorldTransforms().
+	 * @param selected Can be entt::null, or gone
+	 * @param all The lights and cameras that are not selected too
+	 * @param aspectRatio Of the window, for the views of the cameras
+	 * @param renderer Knows where the sunlight really comes from. nullptr: no shape for the sun
+	 */
+	VizEngine_API void DrawEntityShapes(const Scene& scene, entt::entity selected, bool all,
+		float aspectRatio, const SceneRenderer* renderer);
+}

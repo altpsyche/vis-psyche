@@ -1,6 +1,6 @@
 ## VizPsyche Engine Book
 
-Pedagogical C++ OpenGL renderer book. Each chapter = compilable engine state. Docs live in `VizEngine/docs/vis-psyche-docs/chapters/`. Ch0-60, Ch42b, Ch42c, Ch55b, Ch56b, Ch58b, Ch58c, Ch58d and Ch60b are written.
+Pedagogical C++ OpenGL renderer book. Each chapter = compilable engine state. Docs live in `VizEngine/docs/vis-psyche-docs/chapters/`. Ch0-61, Ch42b, Ch42c, Ch55b, Ch56b, Ch58b, Ch58c, Ch58d and Ch60b are written.
 
 ### Alignment Rules (Code ↔ Docs ↔ Roadmap)
 

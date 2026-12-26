@@ -61,6 +61,9 @@ set(VIZENGINE_SOURCES
     src/VizEngine/Renderer/ForwardPlusRenderPath.cpp
     src/VizEngine/Renderer/DeferredRenderPath.cpp
     src/VizEngine/Renderer/LightManager.cpp
+    src/VizEngine/Renderer/DebugDraw.cpp
+    src/VizEngine/Renderer/DebugLinePass.cpp
+    src/VizEngine/Renderer/EntityShapes.cpp
     src/VizEngine/Renderer/SceneRenderer.cpp
     
     # GUI
@@ -144,6 +147,9 @@ set(VIZENGINE_HEADERS
     src/VizEngine/Renderer/ForwardPlusRenderPath.h
     src/VizEngine/Renderer/DeferredRenderPath.h
     src/VizEngine/Renderer/LightManager.h
+    src/VizEngine/Renderer/DebugDraw.h
+    src/VizEngine/Renderer/DebugLinePass.h
+    src/VizEngine/Renderer/EntityShapes.h
     src/VizEngine/Renderer/SceneRenderer.h
     
     # GUI headers

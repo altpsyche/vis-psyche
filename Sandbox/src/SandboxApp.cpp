@@ -5,6 +5,7 @@
 #include <VizEngine/OpenGL/Texture3D.h>
 #include <VizEngine/OpenGL/GPUTimer.h>
 #include <VizEngine/Renderer/SceneRenderer.h>
+#include <VizEngine/Renderer/DebugLinePass.h>
 #include <VizEngine/Renderer/PostProcessPipeline.h>
 #include <VizEngine/Renderer/LightManager.h>
 #include <VizEngine/Renderer/ShadowPass.h>
@@ -144,6 +145,8 @@ public:
 		if (m_EnableNormalMaps)                        // Changed prefabs. They wait while their materials have no maps (Chapter 60b)
 			VizEngine::UpdatePrefabs(m_Scene);
 		m_Scene.UpdateWorldTransforms();               // Results, for the camera, the lights and all passes
+		VizEngine::DrawEntityShapes(m_Scene, m_ShowShapes ? m_SelectedObject : entt::null, m_ShowAllShapes,
+			GetAspectRatio(), m_SceneRenderer.get());  // Chapter 61
 
 		// =========================================================================
 		// Sync settings to SceneRenderer (in case ImGui changed them)
@@ -215,6 +218,7 @@ public:
 		section("Depth Prepass", &Sandbox::DrawDepthPrepass);
 		section("SSAO", &Sandbox::DrawSSAO);
 		section("SSR", &Sandbox::DrawSSR);
+		section("Debug Drawing", &Sandbox::DrawDebugDrawing);
 		uiManager.EndWindow();
 
 		if (m_ShowDebugViews)
@@ -266,7 +270,7 @@ public:
 
 		// The names that the engine gives to its passes, in the order of a frame
 		for (const char* name : { "Atmosphere", "Shadow", "Prepass", "G-buffer", "Light culling", "SSAO", "SSR", "Lighting",
-			"Sky", "Transparent", "Outline", "Bloom", "Tone mapping" })
+			"Sky", "Transparent", "Outline", "Bloom", "Tone mapping", "Debug lines" })
 		{
 			row(name, timer->GetMilliseconds(name), compareTimer ? compareTimer->GetMilliseconds(name) : 0.0f);
 		}
@@ -362,6 +366,21 @@ public:
 			surface.BaseColor = glm::vec4(0.8f, 0.2f, 0.2f, 1.0f);
 			surface.Metallic = 0.5f;
 			surface.Roughness = 0.3f;
+		}
+
+		// A second camera, where the active one is (Chapter 61). The inspector can take components away
+		const entt::entity activeCamera = m_Scene.GetActiveCamera();
+		if (registry.valid(activeCamera) && registry.all_of<VizEngine::Transform, VizEngine::CameraLens>(activeCamera)
+			&& uiManager.Button("Add Camera"))
+		{
+			// Copies first: emplace() can move the originals
+			const VizEngine::Transform transform = registry.get<VizEngine::Transform>(activeCamera);
+			const VizEngine::CameraLens lens = registry.get<VizEngine::CameraLens>(activeCamera);
+
+			m_SelectedObject = m_Scene.Create("Camera " + std::to_string(m_NextObjectID++));
+			registry.emplace<VizEngine::Transform>(m_SelectedObject, transform);
+			registry.emplace<VizEngine::CameraLens>(m_SelectedObject, lens);
+			m_Scene.SetParent(m_SelectedObject, m_Scene.GetParent(activeCamera), false);
 		}
 		uiManager.Separator();
 
@@ -801,6 +820,21 @@ public:
 			ssr->SetThickness(thickness);
 	}
 
+	// What an entity without a mesh is, and how far it reaches (Chapter 61)
+	void DrawDebugDrawing(VizEngine::UIManager& uiManager)
+	{
+		uiManager.Checkbox("Selected Entity", &m_ShowShapes);
+		uiManager.Checkbox("All Lights and Cameras (F6)", &m_ShowAllShapes);
+
+		auto* lines = m_SceneRenderer->GetDebugLines();
+		float width = lines->GetWidth();
+		float hidden = lines->GetHiddenOpacity();
+		if (uiManager.SliderFloat("Line Width", &width, 1.0f, 10.0f))
+			lines->SetWidth(width);
+		if (uiManager.SliderFloat("Hidden Parts", &hidden, 0.0f, 1.0f))
+			lines->SetHiddenOpacity(hidden);
+	}
+
 	// The settings that the engine saves (Chapter 55b). The other sections are for experiments
 	void DrawQuality(VizEngine::UIManager& uiManager)
 	{
@@ -997,6 +1031,13 @@ public:
 				{
 					m_EnableOutlines = !m_EnableOutlines;
 					VP_INFO("Stencil Outlines: {}", m_EnableOutlines ? "ON" : "OFF");
+					return true;  // Consumed
+				}
+				// F6 toggles the shapes of all lights and cameras
+				if (event.GetKeyCode() == VizEngine::KeyCode::F6 && !event.IsRepeat())
+				{
+					m_ShowAllShapes = !m_ShowAllShapes;
+					VP_INFO("Shapes of all lights and cameras: {}", m_ShowAllShapes ? "ON" : "OFF");
 					return true;  // Consumed
 				}
 				return false;
@@ -1324,6 +1365,10 @@ private:
 
 	// Shadow map, normals, occlusion and other textures (Chapter 50)
 	bool m_ShowDebugViews = false;
+
+	// Debug drawing (Chapter 61)
+	bool m_ShowShapes = true;      // Of the selected entity
+	bool m_ShowAllShapes = false;  // Of all lights and cameras
 
 	// Switches for experiments. What the sky looks like is in the scene (Chapter 58b)
 	bool m_ShowSkybox = true;

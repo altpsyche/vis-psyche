@@ -160,6 +160,7 @@ namespace VizEngine
 		result.ShadowMap = m_ShadowMapDepth;
 		result.LightSpaceMatrix = lightSpaceMatrix;
 		result.Valid = true;
+		m_LastResult = result;
 		return result;
 	}
 

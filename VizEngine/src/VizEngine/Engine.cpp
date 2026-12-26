@@ -12,6 +12,7 @@
 #include "Core/Input.h"
 #include "Core/Paths.h"
 #include "Events/ApplicationEvent.h"
+#include "Renderer/DebugDraw.h"
 #include "Renderer/MaterialFactory.h"
 
 #include <glad/glad.h>
@@ -90,6 +91,7 @@ namespace VizEngine
 				// Application hooks (scroll data is now current-frame)
 				app->OnUpdate(m_DeltaTime);
 				app->OnRender();
+				DebugDraw::Clear();  // Not at the end: lines from OnImGuiRender() wait for the next picture (Chapter 61)
 				app->OnImGuiRender();
 
 				// Present phase

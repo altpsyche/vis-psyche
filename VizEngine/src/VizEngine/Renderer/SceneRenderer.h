@@ -11,6 +11,7 @@
 // Chapter 55b: Takes the graphics settings of the user.
 // Chapter 58b: The sky and the post-processing come from the scene. Owns the skybox and the BRDF table.
 // Chapter 58c: Owns the computed sky, which also decides about the color of the sunlight.
+// Chapter 61: Draws the debug lines on top of the finished picture.
 
 #pragma once
 
@@ -23,6 +24,7 @@ namespace VizEngine
 {
 	class RenderPath;
 	class ShadowPass;
+	class DebugLinePass;
 	class DepthNormalPrepass;
 	class SSAOEffect;
 	class SSREffect;
@@ -54,6 +56,7 @@ namespace VizEngine
 	 *   5. Transparent objects
 	 *   6. Stencil outlines
 	 *   7. Post-processing (Bloom -> Tone Mapping -> Color Grading)
+	 *   8. Debug lines (Chapter 61)
 	 *
 	 * SandboxApp creates a SceneRenderer and calls Render() each frame,
 	 * reducing the application to scene setup and UI code.
@@ -114,6 +117,7 @@ namespace VizEngine
 
 		// Lights of the last frame. To change a light, change its components in the scene (Chapter 52)
 		LightManager* GetLightManager() { return m_LightManager.get(); }
+		const LightManager* GetLightManager() const { return m_LightManager.get(); }  // Chapter 61
 
 		// Stencil outlines
 		void SetOutlineShader(std::shared_ptr<Shader> shader) { m_OutlineShader = shader; }
@@ -134,6 +138,10 @@ namespace VizEngine
 
 		// Shadow pass access
 		ShadowPass* GetShadowPass() { return m_ShadowPass.get(); }
+		const ShadowPass* GetShadowPass() const { return m_ShadowPass.get(); }  // Chapter 61
+
+		// Debug lines (Chapter 61). What they show comes from DebugDraw
+		DebugLinePass* GetDebugLines() { return m_DebugLines.get(); }
 
 		// Depth/normal prepass (Chapter 45). It always runs for a path that needs it;
 		// this switch turns it on for the other paths too
@@ -233,6 +241,7 @@ namespace VizEngine
 		std::unique_ptr<SSREffect> m_SSR;                    // Chapter 49
 		bool m_EnableSSR = true;
 		std::unique_ptr<PostProcessPipeline> m_PostProcess;
+		std::unique_ptr<DebugLinePass> m_DebugLines;         // Chapter 61
 
 		RenderPathType m_CurrentPathType = RenderPathType::ForwardPlus;  // Chapter 50
 		std::unique_ptr<GPUTimer> m_Timer;                             // Chapter 50

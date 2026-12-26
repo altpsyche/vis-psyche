@@ -6,6 +6,7 @@
 #include "ForwardPlusRenderPath.h"
 #include "DeferredRenderPath.h"
 #include "ShadowPass.h"
+#include "DebugLinePass.h"
 #include "DepthNormalPrepass.h"
 #include "SSAOEffect.h"
 #include "SSREffect.h"
@@ -60,6 +61,9 @@ namespace VizEngine
 
 		// Create post-processing pipeline
 		m_PostProcess = std::make_unique<PostProcessPipeline>(width, height);
+
+		// Create the pass for debug lines (Chapter 61)
+		m_DebugLines = std::make_unique<DebugLinePass>();
 
 		// Create light manager (Chapter 44)
 		m_LightManager = std::make_unique<LightManager>();
@@ -175,11 +179,22 @@ namespace VizEngine
 
 			// Side B first: the sides share their framebuffers, and debug views should show side A
 			RenderSide(compareSide, scene, camera, renderer, shadowData, environment, look);
-			m_CompareTimer->EndFrame();
 		}
 
 		RenderSide(side, scene, camera, renderer, shadowData, environment, look);
+
+		// =====================================================================
+		// 8. Debug lines, once for both sides: each side fills the whole depth texture (Chapter 61)
+		// =====================================================================
+		{
+			GPUTimer::Scope scope(m_Timer.get(), "Debug lines");
+			GPUTimer::Scope compareScope(m_CompareTimer.get(), "Debug lines");
+			m_DebugLines->Render(camera, renderer, *m_HDRDepthTexture);
+		}
+
 		m_Timer->EndFrame();
+		if (m_CompareTimer)
+			m_CompareTimer->EndFrame();
 	}
 
 	void SceneRenderer::ApplyAtmosphere(const Atmosphere& atmosphere, Environment& environment, Renderer& renderer)
