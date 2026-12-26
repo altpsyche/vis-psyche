@@ -2,12 +2,15 @@
 // Chapter 43: Encapsulates shadow map generation (extracted from SandboxApp).
 // Chapter 55b: The resolution can change at runtime.
 // Chapter 61: Keeps its last result, so that debug drawing can show the box of the shadow map.
+// Chapter 62: Draws only the objects that it gets, instead of the whole scene.
 
 #pragma once
 
 #include "VizEngine/Core.h"
 #include "RenderPassData.h"
+#include <entt/entity/entity.hpp>
 #include <memory>
+#include <vector>
 
 namespace VizEngine
 {
@@ -35,13 +38,19 @@ namespace VizEngine
 		/**
 		 * Render the scene from the light's perspective to generate shadow map.
 		 * @param scene The scene to render
+		 * @param casters The objects that can throw a shadow into the map, all with a mesh (Chapter 62)
 		 * @param light The directional light to cast shadows from
 		 * @param renderer The renderer for draw calls
 		 * @param drawInstanced False when instanced objects are not drawn, so they cast no shadow
 		 * @return ShadowData with the depth texture and light-space matrix
 		 */
-		ShadowData Process(Scene& scene, const DirectionalLight& light, Renderer& renderer,
-		                   bool drawInstanced = true);
+		ShadowData Process(Scene& scene, const std::vector<entt::entity>& casters,
+		                   const DirectionalLight& light, Renderer& renderer, bool drawInstanced = true);
+
+		/**
+		 * What the shadow map of this light will see (Chapter 62).
+		 */
+		glm::mat4 ComputeLightSpaceMatrix(const DirectionalLight& light) const;
 
 		bool IsValid() const { return m_IsValid; }
 
@@ -59,7 +68,6 @@ namespace VizEngine
 
 	private:
 		bool CreateShadowMap();
-		glm::mat4 ComputeLightSpaceMatrix(const DirectionalLight& light) const;
 
 		std::shared_ptr<Framebuffer> m_ShadowMapFramebuffer;
 		std::shared_ptr<Texture> m_ShadowMapDepth;

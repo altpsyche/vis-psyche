@@ -6,6 +6,7 @@
 #include "ForwardPlusRenderPath.h"
 #include "DeferredRenderPath.h"
 #include "ShadowPass.h"
+#include "DebugDraw.h"
 #include "DebugLinePass.h"
 #include "DepthNormalPrepass.h"
 #include "SSAOEffect.h"
@@ -24,7 +25,9 @@
 #include "VizEngine/OpenGL/FullscreenQuad.h"
 #include "VizEngine/OpenGL/GPUTimer.h"
 #include "VizEngine/Core/Scene.h"
+#include "VizEngine/Core/Bounds.h"
 #include "VizEngine/Core/Camera.h"
+#include "VizEngine/Core/CPUTimer.h"
 #include "VizEngine/Core/Light.h"
 #include "VizEngine/Core/Mesh.h"
 #include "VizEngine/Core/Settings.h"
@@ -128,18 +131,37 @@ namespace VizEngine
 		m_IsUsingIBL = m_UseIBL && m_BRDFLut && sky && sky->GetIrradianceMap() && sky->GetPrefilteredMap();
 
 		// =====================================================================
+		// Find the objects that the camera and the sun can see (Chapter 62)
+		// =====================================================================
+		const bool drawShadows = m_ShadowPass && m_ShadowPass->IsValid() && m_LightManager->HasDirectionalLight();
+		{
+			CPUTimer::Scope scope(m_CPUTimer, "Object culling");
+
+			if (!m_FreezeCulling)
+				m_CullingView = camera.GetProjectionMatrix() * camera.GetViewMatrix();
+			const Frustum cameraView(m_CullingView);
+			m_VisibleObjects = CollectVisible(scene, cameraView);
+			DrawCullingShapes(scene, cameraView);
+
+			// An object between the sun and the box still throws a shadow into it (Chapter 35), so no near plane
+			m_ShadowCasters.clear();
+			if (drawShadows)
+				m_ShadowCasters = CollectVisible(scene, Frustum(m_ShadowPass->ComputeLightSpaceMatrix(m_LightManager->GetDirectionalLight()), false));
+		}
+
+		// =====================================================================
 		// 1. Shadow Pass (shared across all render paths)
 		// =====================================================================
 		// Without an instanced shader the main pass skips instanced objects, so no other pass may draw them
 		const bool drawInstanced = m_InstancedShader != nullptr;
 
 		ShadowData shadowData;
-		if (m_ShadowPass && m_ShadowPass->IsValid() && m_LightManager->HasDirectionalLight())
+		if (drawShadows)
 		{
 			// Both sides use this shadow map, so it counts for both (Chapter 50)
 			GPUTimer::Scope scope(m_Timer.get(), "Shadow");
 			GPUTimer::Scope compareScope(m_CompareTimer.get(), "Shadow");
-			shadowData = m_ShadowPass->Process(scene, m_LightManager->GetDirectionalLight(), renderer, drawInstanced);
+			shadowData = m_ShadowPass->Process(scene, m_ShadowCasters, m_LightManager->GetDirectionalLight(), renderer, drawInstanced);
 		}
 
 		// =====================================================================
@@ -195,6 +217,39 @@ namespace VizEngine
 		m_Timer->EndFrame();
 		if (m_CompareTimer)
 			m_CompareTimer->EndFrame();
+	}
+
+	std::vector<entt::entity> SceneRenderer::CollectVisible(const Scene& scene, const Frustum& frustum)
+	{
+		std::vector<entt::entity> visible;
+		m_ObjectCount = 0;
+		for (auto [entity, world, object] :
+			scene.GetRegistry().view<const WorldTransform, const MeshRenderer>(entt::exclude<Instances, Inactive>).each())
+		{
+			if (!object.MeshPtr) continue;
+			m_ObjectCount++;
+			if (!m_EnableCulling || frustum.Intersects(object.MeshPtr->GetBounds(), world.Matrix))
+				visible.push_back(entity);
+		}
+		return visible;
+	}
+
+	void SceneRenderer::DrawCullingShapes(const Scene& scene, const Frustum& frustum) const
+	{
+		if (m_FreezeCulling)
+			DebugDraw::Frustum(m_CullingView, glm::vec4(1.0f, 1.0f, 0.0f, 1.0f));
+		if (!m_ShowObjectBoxes) return;
+
+		const glm::vec4 green(0.1f, 1.0f, 0.1f, 1.0f);
+		const glm::vec4 red(1.0f, 0.1f, 0.1f, 1.0f);
+		for (auto [entity, world, object] :
+			scene.GetRegistry().view<const WorldTransform, const MeshRenderer>(entt::exclude<Instances, Inactive>).each())
+		{
+			if (!object.MeshPtr) continue;
+			const Bounds& bounds = object.MeshPtr->GetBounds();
+			const bool isVisible = !m_EnableCulling || frustum.Intersects(bounds, world.Matrix);
+			DebugDraw::Box(bounds.GetMatrix(world.Matrix), isVisible ? green : red);
+		}
 	}
 
 	void SceneRenderer::ApplyAtmosphere(const Atmosphere& atmosphere, Environment& environment, Renderer& renderer)
@@ -276,7 +331,7 @@ namespace VizEngine
 			&& m_DepthPrepass && m_DepthPrepass->IsValid())
 		{
 			GPUTimer::Scope scope(side.Timer, "Prepass");
-			prepassOutput = m_DepthPrepass->Process(scene, camera, renderer, drawInstanced);
+			prepassOutput = m_DepthPrepass->Process(scene, m_VisibleObjects, camera, renderer, drawInstanced);
 		}
 
 		// =====================================================================
@@ -288,6 +343,7 @@ namespace VizEngine
 			passData.ScenePtr = &scene;
 			passData.CameraPtr = &camera;
 			passData.RendererPtr = &renderer;
+			passData.VisibleObjects = &m_VisibleObjects;
 			passData.Shadow = shadowData;
 			passData.Prepass = prepassOutput.Valid ? &prepassOutput : nullptr;
 			passData.TargetFramebuffer = m_HDRFramebuffer;

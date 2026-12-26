@@ -1,11 +1,14 @@
 // VizEngine/src/VizEngine/Renderer/DepthNormalPrepass.h
 // Chapter 45: Writes depth and world-space normals of opaque objects before the main pass.
+// Chapter 62: Draws only the objects that it gets, instead of the whole scene.
 
 #pragma once
 
 #include "VizEngine/Core.h"
 #include "RenderPassData.h"
+#include <entt/entity/entity.hpp>
 #include <memory>
+#include <vector>
 
 namespace VizEngine
 {
@@ -28,10 +31,12 @@ namespace VizEngine
 
 		/**
 		 * Render the scene from the camera. Clears depth, stencil and normals first.
+		 * @param objects The objects in the view, all with a mesh (Chapter 62)
 		 * @param drawInstanced False when the main pass does not draw instanced objects
 		 * @return Depth and normal textures. Normals are in world space, alpha is 0 for the background
 		 */
-		PrepassOutput Process(Scene& scene, Camera& camera, Renderer& renderer, bool drawInstanced = true);
+		PrepassOutput Process(Scene& scene, const std::vector<entt::entity>& objects, Camera& camera,
+			Renderer& renderer, bool drawInstanced = true);
 
 		/**
 		 * Recreate the size-dependent resources.

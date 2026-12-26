@@ -110,7 +110,7 @@ namespace VizEngine
 
 	void DeferredRenderPath::Execute(const RenderPassData& data)
 	{
-		if (!data.ScenePtr || !data.CameraPtr || !data.RendererPtr || !data.Material || !data.Quad) return;
+		if (!data.ScenePtr || !data.CameraPtr || !data.RendererPtr || !data.Material || !data.Quad || !data.VisibleObjects) return;
 
 		if (!UpdateFramebuffers(data))
 		{
@@ -169,11 +169,12 @@ namespace VizEngine
 				texture->Bind(slot);
 		};
 
-		for (auto [entity, world, object] :
-			scene.GetRegistry().view<WorldTransform, MeshRenderer>(entt::exclude<Instances, Inactive>).each())
+		const entt::registry& registry = scene.GetRegistry();
+		for (entt::entity entity : *data.VisibleObjects)
 		{
+			const auto [world, object] = registry.get<WorldTransform, MeshRenderer>(entity);
 			const Material& material = object.GetSurface();
-			if (!object.MeshPtr || material.IsTransparent()) continue;
+			if (material.IsTransparent()) continue;
 
 			// Same limits as PBRMaterial
 			shader.SetVec3("u_Albedo", glm::vec3(material.BaseColor));

@@ -69,54 +69,10 @@ namespace VizEngine
 			{
 				const double begin = ReadTimestamp(pass.BeginQuery);
 				const double end = ReadTimestamp(pass.EndQuery);
-				AddTime(pass.Name, end - begin);
+				m_Averages.Add(pass.Name, end - begin);
 			}
 			m_WaitingFrames.pop_front();
-			m_FrameCount++;
+			m_Averages.EndFrame();
 		}
-
-		// Single frames vary too much to read, so show an average
-		const auto now = std::chrono::steady_clock::now();
-		if (m_FrameCount > 0 && now - m_AverageStart >= std::chrono::milliseconds(500))
-		{
-			for (Time& time : m_Sums)
-				time.Milliseconds /= m_FrameCount;
-
-			m_Averages = std::move(m_Sums);
-			m_Sums.clear();
-			m_FrameCount = 0;
-			m_AverageStart = now;
-		}
-	}
-
-	void GPUTimer::AddTime(const std::string& name, double milliseconds)
-	{
-		for (Time& time : m_Sums)
-		{
-			if (time.Name == name)
-			{
-				time.Milliseconds += milliseconds;
-				return;
-			}
-		}
-		m_Sums.push_back({ name, milliseconds });
-	}
-
-	float GPUTimer::GetMilliseconds(const std::string& name) const
-	{
-		for (const Time& time : m_Averages)
-		{
-			if (time.Name == name)
-				return static_cast<float>(time.Milliseconds);
-		}
-		return 0.0f;
-	}
-
-	float GPUTimer::GetTotalMilliseconds() const
-	{
-		double total = 0.0;
-		for (const Time& time : m_Averages)
-			total += time.Milliseconds;
-		return static_cast<float>(total);
 	}
 }

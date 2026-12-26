@@ -77,8 +77,8 @@ namespace VizEngine
 		return true;
 	}
 
-	ShadowData ShadowPass::Process(Scene& scene, const DirectionalLight& light, Renderer& renderer,
-	                               bool drawInstanced)
+	ShadowData ShadowPass::Process(Scene& scene, const std::vector<entt::entity>& casters,
+	                               const DirectionalLight& light, Renderer& renderer, bool drawInstanced)
 	{
 		ShadowData result;
 
@@ -113,10 +113,10 @@ namespace VizEngine
 		m_ShadowDepthShader->SetMatrix4fv("u_LightSpaceMatrix", lightSpaceMatrix);
 
 		// Regular objects: one u_Model per draw
-		for (auto [entity, world, object] :
-			scene.GetRegistry().view<WorldTransform, MeshRenderer>(entt::exclude<Instances, Inactive>).each())
+		const entt::registry& registry = scene.GetRegistry();
+		for (entt::entity entity : casters)
 		{
-			if (!object.MeshPtr) continue;
+			const auto [world, object] = registry.get<WorldTransform, MeshRenderer>(entity);
 			const Material& surface = object.GetSurface();  // Pink for a missing mesh (Chapter 59)
 
 			const glm::mat4& model = world.Matrix;

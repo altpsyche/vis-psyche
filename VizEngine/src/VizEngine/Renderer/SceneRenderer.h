@@ -12,6 +12,7 @@
 // Chapter 58b: The sky and the post-processing come from the scene. Owns the skybox and the BRDF table.
 // Chapter 58c: Owns the computed sky, which also decides about the color of the sunlight.
 // Chapter 61: Draws the debug lines on top of the finished picture.
+// Chapter 62: Leaves out the objects that the camera or the sun does not see.
 
 #pragma once
 
@@ -19,6 +20,7 @@
 #include "RenderPassData.h"
 #include <entt/entity/entity.hpp>
 #include <memory>
+#include <vector>
 
 namespace VizEngine
 {
@@ -31,6 +33,8 @@ namespace VizEngine
 	class PostProcessPipeline;
 	class LightManager;
 	class GPUTimer;
+	class CPUTimer;
+	class Frustum;
 	struct ScreenRegion;
 	class Scene;
 	class Camera;
@@ -49,6 +53,7 @@ namespace VizEngine
 
 	/**
 	 * SceneRenderer orchestrates the full rendering pipeline:
+	 *   0. Lights, and the lists of visible objects (Chapter 62)
 	 *   1. Shadow pass (shared)
 	 *   2. Depth/normal prepass (when the path or the application asks for it)
 	 *   3. Main render path (Forward / Forward+ / Deferred), including SSAO and SSR before the lighting
@@ -143,6 +148,26 @@ namespace VizEngine
 		// Debug lines (Chapter 61). What they show comes from DebugDraw
 		DebugLinePass* GetDebugLines() { return m_DebugLines.get(); }
 
+		// Frustum culling (Chapter 62)
+		void SetEnableCulling(bool enable) { m_EnableCulling = enable; }
+		bool GetEnableCulling() const { return m_EnableCulling; }
+
+		// Keep testing against the view of this moment, while the camera moves on. Shows what is left out
+		void SetFreezeCulling(bool freeze) { m_FreezeCulling = freeze; }
+		bool GetFreezeCulling() const { return m_FreezeCulling; }
+
+		// Boxes of all objects: green in the list of the camera, red outside of it
+		void SetShowObjectBoxes(bool show) { m_ShowObjectBoxes = show; }
+		bool GetShowObjectBoxes() const { return m_ShowObjectBoxes; }
+
+		// In the last frame, without instanced objects
+		size_t GetObjectCount() const { return m_ObjectCount; }
+		size_t GetVisibleCount() const { return m_VisibleObjects.size(); }
+		size_t GetShadowCasterCount() const { return m_ShadowCasters.size(); }
+
+		// The timer of the engine. May be null
+		void SetCPUTimer(CPUTimer* timer) { m_CPUTimer = timer; }
+
 		// Depth/normal prepass (Chapter 45). It always runs for a path that needs it;
 		// this switch turns it on for the other paths too
 		void SetEnableDepthPrepass(bool enable) { m_EnableDepthPrepass = enable; }
@@ -214,6 +239,13 @@ namespace VizEngine
 			const Environment& environment, const PostProcessing& look);
 
 		/**
+		 * All objects with a mesh whose box is at least partly inside (Chapter 62).
+		 */
+		std::vector<entt::entity> CollectVisible(const Scene& scene, const Frustum& frustum);
+
+		void DrawCullingShapes(const Scene& scene, const Frustum& frustum) const;
+
+		/**
 		 * The entity that decides how the picture looks, or entt::null (Chapter 58b).
 		 */
 		entt::entity FindEnvironment(const Scene& scene);
@@ -242,6 +274,16 @@ namespace VizEngine
 		bool m_EnableSSR = true;
 		std::unique_ptr<PostProcessPipeline> m_PostProcess;
 		std::unique_ptr<DebugLinePass> m_DebugLines;         // Chapter 61
+
+		// Culling (Chapter 62). The lists are made again in each frame
+		std::vector<entt::entity> m_VisibleObjects;  // In the view of the camera
+		std::vector<entt::entity> m_ShadowCasters;   // In the box of the sun
+		size_t m_ObjectCount = 0;
+		glm::mat4 m_CullingView = glm::mat4(1.0f);   // View and projection of the camera. Frozen, it stays
+		bool m_EnableCulling = true;
+		bool m_FreezeCulling = false;
+		bool m_ShowObjectBoxes = false;
+		CPUTimer* m_CPUTimer = nullptr;
 
 		RenderPathType m_CurrentPathType = RenderPathType::ForwardPlus;  // Chapter 50
 		std::unique_ptr<GPUTimer> m_Timer;                             // Chapter 50

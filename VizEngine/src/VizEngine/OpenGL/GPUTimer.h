@@ -1,11 +1,12 @@
 // VizEngine/src/VizEngine/OpenGL/GPUTimer.h
 // Chapter 50: Render Path Comparison — measures how long the GPU needs for each pass.
 // Chapter 54: Debug and Release Builds — the passes are also groups in tools such as RenderDoc.
+// Chapter 62: Bounds and Frustum Culling — the averages are a class of their own.
 
 #pragma once
 
 #include "VizEngine/Core.h"
-#include <chrono>
+#include "VizEngine/Core/TimeAverages.h"
 #include <deque>
 #include <string>
 #include <vector>
@@ -63,12 +64,12 @@ namespace VizEngine
 		/**
 		 * Average time per frame over the last half second. 0 for a pass that did not run.
 		 */
-		float GetMilliseconds(const std::string& name) const;
+		float GetMilliseconds(const std::string& name) const { return m_Averages.Get(name); }
 
 		/**
 		 * The sum of all passes.
 		 */
-		float GetTotalMilliseconds() const;
+		float GetTotalMilliseconds() const { return m_Averages.GetTotal(); }
 
 	private:
 		struct Pass
@@ -78,15 +79,8 @@ namespace VizEngine
 			unsigned int EndQuery = 0;
 		};
 
-		struct Time
-		{
-			std::string Name;
-			double Milliseconds = 0.0;
-		};
-
 		unsigned int WriteTimestamp();
 		double ReadTimestamp(unsigned int query);
-		void AddTime(const std::string& name, double milliseconds);
 
 		std::vector<Pass> m_CurrentFrame;
 		std::deque<std::vector<Pass>> m_WaitingFrames;  // Sent to the GPU, oldest first
@@ -94,9 +88,6 @@ namespace VizEngine
 		std::vector<unsigned int> m_Queries;      // All of them, for the destructor
 		std::vector<unsigned int> m_FreeQueries;  // Already read, so they can be used again
 
-		std::vector<Time> m_Sums;      // Since m_AverageStart
-		std::vector<Time> m_Averages;  // Of the last finished half second
-		int m_FrameCount = 0;
-		std::chrono::steady_clock::time_point m_AverageStart = std::chrono::steady_clock::now();
+		TimeAverages m_Averages;  // Chapter 62
 	};
 }

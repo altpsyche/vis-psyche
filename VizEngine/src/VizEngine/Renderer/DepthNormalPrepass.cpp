@@ -66,7 +66,8 @@ namespace VizEngine
 		m_IsValid = CreateFramebuffer(width, height, depthTexture);
 	}
 
-	PrepassOutput DepthNormalPrepass::Process(Scene& scene, Camera& camera, Renderer& renderer, bool drawInstanced)
+	PrepassOutput DepthNormalPrepass::Process(Scene& scene, const std::vector<entt::entity>& objects, Camera& camera,
+		Renderer& renderer, bool drawInstanced)
 	{
 		PrepassOutput result;
 
@@ -90,11 +91,12 @@ namespace VizEngine
 		m_Shader->SetMatrix4fv("u_Projection", projection);
 
 		// Transparent objects are left out: they would hide the opaque objects behind them
-		for (auto [entity, world, object] :
-			scene.GetRegistry().view<WorldTransform, MeshRenderer>(entt::exclude<Instances, Inactive>).each())
+		const entt::registry& registry = scene.GetRegistry();
+		for (entt::entity entity : objects)
 		{
+			const auto [world, object] = registry.get<WorldTransform, MeshRenderer>(entity);
 			const Material& surface = object.GetSurface();  // Pink for a missing mesh (Chapter 59)
-			if (!object.MeshPtr || surface.IsTransparent()) continue;
+			if (surface.IsTransparent()) continue;
 
 			const glm::mat4& model = world.Matrix;
 			m_Shader->SetMatrix4fv("u_Model", model);

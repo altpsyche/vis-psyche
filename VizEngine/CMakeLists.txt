@@ -9,6 +9,9 @@ set(VIZENGINE_SOURCES
     src/VizEngine/Engine.cpp
     src/VizEngine/Log.cpp
     src/VizEngine/Core/Camera.cpp
+    src/VizEngine/Core/Bounds.cpp
+    src/VizEngine/Core/CPUTimer.cpp
+    src/VizEngine/Core/TimeAverages.cpp
     src/VizEngine/Core/Mesh.cpp
     src/VizEngine/Core/Scene.cpp
     src/VizEngine/Core/Model.cpp
@@ -82,6 +85,9 @@ set(VIZENGINE_HEADERS
     
     # Core headers
     src/VizEngine/Core/Camera.h
+    src/VizEngine/Core/Bounds.h
+    src/VizEngine/Core/CPUTimer.h
+    src/VizEngine/Core/TimeAverages.h
     src/VizEngine/Core/Mesh.h
     src/VizEngine/Core/Transform.h
     src/VizEngine/Core/Scene.h

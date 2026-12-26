@@ -77,8 +77,8 @@ namespace VizEngine
 	bool SaveScene(const fs::path& file, Scene& scene)
 	{
 		entt::registry& registry = scene.GetRegistry();
-		for (entt::entity entity : registry.view<entt::entity>())
-			scene.GetID(entity);  // Every entity needs one from here on
+		for (entt::entity entity : registry.view<entt::entity>(entt::exclude<Transient>))
+			scene.GetID(entity);  // Every entity that we save needs one from here on (Chapter 62)
 
 		std::vector<entt::entity> saved;
 		for (entt::entity root : scene.GetRoots())

@@ -2,11 +2,13 @@
 // Chapter 13: Transform and Mesh — Vertex struct, Mesh class, factory shapes (Pyramid, Cube, Plane).
 // Chapter 34: Normal Mapping — Tangent and Bitangent added to Vertex for TBN matrix, CreateSphere added.
 // Chapter 59: Scene Files — a mesh can stand for one that is missing.
+// Chapter 62: Bounds and Frustum Culling — a mesh knows the box around it.
 
 #pragma once
 
 #include "VizEngine/Core.h"
 #include "glm.hpp"
+#include "Bounds.h"
 #include "VizEngine/OpenGL/VertexArray.h"
 #include "VizEngine/OpenGL/VertexBuffer.h"
 #include "VizEngine/OpenGL/IndexBuffer.h"
@@ -57,6 +59,9 @@ namespace VizEngine
 		const VertexArray& GetVertexArray() const { return *m_VertexArray; }
 		const IndexBuffer& GetIndexBuffer() const { return *m_IndexBuffer; }
 
+		// The box around all vertices, in the space of the mesh (Chapter 62)
+		const Bounds& GetBounds() const { return m_Bounds; }
+
 		// It is a cube in the place of a mesh that could not be loaded (Chapter 59)
 		bool IsMissing() const { return m_IsMissing; }
 		void MarkAsMissing() { m_IsMissing = true; }
@@ -71,6 +76,7 @@ namespace VizEngine
 		std::unique_ptr<VertexArray> m_VertexArray;
 		std::unique_ptr<VertexBuffer> m_VertexBuffer;
 		std::unique_ptr<IndexBuffer> m_IndexBuffer;
+		Bounds m_Bounds;  // Chapter 62
 		bool m_IsMissing = false;
 	};
 }

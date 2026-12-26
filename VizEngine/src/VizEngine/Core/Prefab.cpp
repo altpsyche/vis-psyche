@@ -521,7 +521,7 @@ namespace VizEngine
 		}
 		if (old.empty()) return;
 
-		for (entt::entity entity : registry.view<entt::entity>())
+		for (entt::entity entity : registry.view<entt::entity>(entt::exclude<Transient>))  // Chapter 62
 			scene.GetID(entity);  // The roots can point to all of them
 		FileContext context = MakeSceneContext(registry);
 		for (entt::entity root : old)

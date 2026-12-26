@@ -73,6 +73,8 @@ namespace VizEngine
 				m_DeltaTime = static_cast<float>(currentTime - prevTime);
 				prevTime = currentTime;
 
+				m_CPUTimer.Begin("Update");  // Chapter 62
+
 				// Poll events first to get fresh input data
 				m_Window->PollEvents();
 
@@ -86,18 +88,34 @@ namespace VizEngine
 
 				// Input phase (reads fresh state from callbacks)
 				m_Window->ProcessInput();
+				m_CPUTimer.End();
+
+				m_CPUTimer.Begin("Interface");
 				m_UIManager->BeginFrame();
+				m_CPUTimer.End();
 
 				// Application hooks (scroll data is now current-frame)
+				m_CPUTimer.Begin("Update");
 				app->OnUpdate(m_DeltaTime);
+				m_CPUTimer.End();
+
+				m_CPUTimer.Begin("Drawing");
 				app->OnRender();
+				m_CPUTimer.End();
 				DebugDraw::Clear();  // Not at the end: lines from OnImGuiRender() wait for the next picture (Chapter 61)
+
+				m_CPUTimer.Begin("Interface");
 				app->OnImGuiRender();
 
 				// Present phase
 				m_UIManager->Render();
+				m_CPUTimer.End();
+
+				m_CPUTimer.Begin("Waiting for screen");
 				m_Window->SwapBuffers();
+				m_CPUTimer.End();
 				Input::EndFrame();  // Reset scroll delta for next frame
+				m_CPUTimer.EndFrame();
 			}
 		}
 		catch (const std::exception& e)

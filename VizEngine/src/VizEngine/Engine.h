@@ -4,6 +4,7 @@
 // Chapter 54: Debug and Release Builds — result of Run(), debug context.
 // Chapter 55b: Settings and Quality Levels — loads the settings before the window, saves them at the end.
 // Chapter 57: Hot Reload — looks for changed files a few times per second.
+// Chapter 62: Bounds and Frustum Culling — measures the stages of a frame on the CPU.
 
 #pragma once
 
@@ -12,6 +13,7 @@
 #include <cstdint>
 #include "Core.h"
 #include "Core/Settings.h"
+#include "Core/CPUTimer.h"
 
 namespace VizEngine
 {
@@ -83,6 +85,7 @@ namespace VizEngine
 		GLFWManager& GetWindow();
 		Renderer& GetRenderer();
 		UIManager& GetUIManager();
+		CPUTimer& GetCPUTimer() { return m_CPUTimer; }  // Chapter 62
 
 		/**
 		 * Get the delta time (seconds) since the last frame.
@@ -143,6 +146,8 @@ namespace VizEngine
 		std::unique_ptr<GLFWManager> m_Window;
 		std::unique_ptr<Renderer> m_Renderer;
 		std::unique_ptr<UIManager> m_UIManager;
+
+		CPUTimer m_CPUTimer;  // Chapter 62
 
 		Application* m_App = nullptr;  // Stored for event routing
 		float m_DeltaTime = 0.0f;

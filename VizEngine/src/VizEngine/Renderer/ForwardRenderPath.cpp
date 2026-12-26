@@ -38,7 +38,7 @@ namespace VizEngine
 
 	void ForwardRenderPath::Execute(const RenderPassData& data)
 	{
-		if (!data.ScenePtr || !data.CameraPtr || !data.RendererPtr || !data.Material) return;
+		if (!data.ScenePtr || !data.CameraPtr || !data.RendererPtr || !data.Material || !data.VisibleObjects) return;
 		if (!data.TargetFramebuffer) return;
 
 		// SSAO and SSR draw into framebuffers of their own, so they come before we bind ours (Chapters 48, 49)
@@ -181,10 +181,11 @@ namespace VizEngine
 	void ForwardRenderPath::RenderOpaqueObjects(const RenderPassData& data)
 	{
 		// Opaque objects first (transparent ones wait for ExecuteTransparent)
-		for (auto [entity, world, object] :
-			data.ScenePtr->GetRegistry().view<WorldTransform, MeshRenderer>(entt::exclude<Instances, Inactive>).each())
+		const entt::registry& registry = data.ScenePtr->GetRegistry();
+		for (entt::entity entity : *data.VisibleObjects)
 		{
-			if (object.MeshPtr && !object.GetSurface().IsTransparent())
+			const auto [world, object] = registry.get<WorldTransform, MeshRenderer>(entity);
+			if (!object.GetSurface().IsTransparent())
 				RenderSingleObject(world.Matrix, object, data);
 		}
 		data.RendererPtr->DisableFaceCulling();  // RenderSingleObject() may leave it on (Chapter 42c)
@@ -204,7 +205,7 @@ namespace VizEngine
 
 	void ForwardRenderPath::ExecuteTransparent(const RenderPassData& data)
 	{
-		if (!data.ScenePtr || !data.CameraPtr || !data.RendererPtr || !data.Material) return;
+		if (!data.ScenePtr || !data.CameraPtr || !data.RendererPtr || !data.Material || !data.VisibleObjects) return;
 
 		auto& renderer = *data.RendererPtr;
 
@@ -217,10 +218,9 @@ namespace VizEngine
 
 		auto& registry = data.ScenePtr->GetRegistry();
 		std::vector<entt::entity> transparentObjects;
-		for (auto [entity, world, object] :
-			registry.view<WorldTransform, MeshRenderer>(entt::exclude<Instances, Inactive>).each())
+		for (entt::entity entity : *data.VisibleObjects)
 		{
-			if (object.MeshPtr && object.GetSurface().IsTransparent())
+			if (registry.get<MeshRenderer>(entity).GetSurface().IsTransparent())
 				transparentObjects.push_back(entity);
 		}
 

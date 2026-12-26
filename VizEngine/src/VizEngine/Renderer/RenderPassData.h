@@ -5,12 +5,15 @@
 // Chapter 48: SSAO, which each path runs as soon as it has depth and normals.
 // Chapter 49: SSR, at the same moment.
 // Chapter 50: A timer, so that the paths can measure their passes.
+// Chapter 62: The list of the objects in the view.
 
 #pragma once
 
 #include "VizEngine/Core.h"
 #include "glm.hpp"
+#include <entt/entity/entity.hpp>
 #include <memory>
+#include <vector>
 
 namespace VizEngine
 {
@@ -69,6 +72,9 @@ namespace VizEngine
 		Scene* ScenePtr = nullptr;
 		Camera* CameraPtr = nullptr;
 		Renderer* RendererPtr = nullptr;
+
+		// The objects in the view of the camera, all with a mesh. Without the instanced ones (Chapter 62)
+		const std::vector<entt::entity>* VisibleObjects = nullptr;
 
 		// Shared resources
 		ShadowData Shadow;

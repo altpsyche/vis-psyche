@@ -207,6 +207,17 @@ TEST_CASE_FIXTURE(SceneFileFixture, "What is transient is not in the file")
 	CHECK(Registry.get<TestPointer>(Find("Kept")).Target == entt::entity(entt::null));
 }
 
+TEST_CASE_FIXTURE(SceneFileFixture, "Saving does not put generated entities into the object list")
+{
+	Add("Kept");
+	const entt::entity made = Registry.create();  // No name, no ID, like the grid (Chapter 62)
+	Registry.emplace<Transient>(made);
+
+	REQUIRE(SaveScene(File, TestScene));
+	CHECK(TestScene.GetRoots().size() == 1);
+	CHECK_FALSE(Registry.all_of<Identity>(made));
+}
+
 TEST_CASE_FIXTURE(SceneFileFixture, "Entities still share a material after loading")
 {
 	auto shared = std::make_shared<Material>(glm::vec4(0.1f, 0.2f, 0.3f, 1.0f), 0.6f, 0.7f);

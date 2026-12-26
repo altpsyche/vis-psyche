@@ -46,6 +46,9 @@ struct Hover
 struct MainLight {};
 struct SmallLight {};
 
+// One of the many cubes of the grid (Chapter 62)
+struct GridCube {};
+
 // Switches an object off and on again (Chapter 58)
 struct Blink
 {
@@ -107,6 +110,7 @@ public:
 		m_SceneRenderer->SetOutlineScale(m_OutlineScale);
 		m_SceneRenderer->SetSelectedObject(m_SelectedObject);
 		m_SceneRenderer->SetInstancedShader(m_InstancedShader);
+		m_SceneRenderer->SetCPUTimer(&VizEngine::Engine::Get().GetCPUTimer());  // Chapter 62
 
 		// Color grading LUT (Chapter 41)
 		if (auto* postProcess = m_SceneRenderer->GetPostProcess())
@@ -219,6 +223,7 @@ public:
 		section("SSAO", &Sandbox::DrawSSAO);
 		section("SSR", &Sandbox::DrawSSR);
 		section("Debug Drawing", &Sandbox::DrawDebugDrawing);
+		section("Culling", &Sandbox::DrawCulling);
 		uiManager.EndWindow();
 
 		if (m_ShowDebugViews)
@@ -276,6 +281,19 @@ public:
 		}
 		uiManager.Separator();
 		row("Total", timer->GetTotalMilliseconds(), compareTimer ? compareTimer->GetTotalMilliseconds() : 0.0f);
+		uiManager.Separator();
+
+		// The stages of the whole frame. A comparison counts both sides (Chapter 62)
+		const auto& cpuTimer = VizEngine::Engine::Get().GetCPUTimer();
+		uiManager.Text("%-18s %8s", "CPU ms", "");
+		for (const char* name : { "Update", "Object culling", "Drawing", "Interface", "Waiting for screen" })
+			uiManager.Text("%-18s %8.3f", name, cpuTimer.GetMilliseconds(name));
+		uiManager.Text("%-18s %8.3f", "Total", cpuTimer.GetTotalMilliseconds());
+		uiManager.Separator();
+
+		const size_t count = m_SceneRenderer->GetObjectCount();
+		uiManager.Text("Camera draws %zu of %zu objects", m_SceneRenderer->GetVisibleCount(), count);
+		uiManager.Text("Sun draws %zu of %zu objects", m_SceneRenderer->GetShadowCasterCount(), count);
 	}
 
 	// The textures between the passes (Chapter 50). With a comparison they belong to side A
@@ -835,6 +853,23 @@ public:
 			lines->SetHiddenOpacity(hidden);
 	}
 
+	// What the renderer leaves out (Chapter 62)
+	void DrawCulling(VizEngine::UIManager& uiManager)
+	{
+		bool enable = m_SceneRenderer->GetEnableCulling();
+		if (uiManager.Checkbox("Enable Culling", &enable))
+			m_SceneRenderer->SetEnableCulling(enable);
+		bool freeze = m_SceneRenderer->GetFreezeCulling();
+		if (uiManager.Checkbox("Freeze the View (F7)", &freeze))
+			m_SceneRenderer->SetFreezeCulling(freeze);
+		bool boxes = m_SceneRenderer->GetShowObjectBoxes();
+		if (uiManager.Checkbox("Object Boxes", &boxes))
+			m_SceneRenderer->SetShowObjectBoxes(boxes);
+
+		if (uiManager.SliderInt("Grid of Cubes", &m_GridCubeCount, 0, 10000))
+			UpdateGrid();
+	}
+
 	// The settings that the engine saves (Chapter 55b). The other sections are for experiments
 	void DrawQuality(VizEngine::UIManager& uiManager)
 	{
@@ -1040,6 +1075,13 @@ public:
 					VP_INFO("Shapes of all lights and cameras: {}", m_ShowAllShapes ? "ON" : "OFF");
 					return true;  // Consumed
 				}
+				// F7 freezes the view that the culling tests against
+				if (event.GetKeyCode() == VizEngine::KeyCode::F7 && !event.IsRepeat() && m_SceneRenderer)
+				{
+					m_SceneRenderer->SetFreezeCulling(!m_SceneRenderer->GetFreezeCulling());
+					VP_INFO("Frozen culling: {}", m_SceneRenderer->GetFreezeCulling() ? "ON" : "OFF");
+					return true;  // Consumed
+				}
 				return false;
 			}
 		);
@@ -1071,6 +1113,7 @@ private:
 			.Field("Front", &LookAt::Front, { -180.0f, 180.0f });
 		ComponentRegistry::Register<MainLight>("MainLight");
 		ComponentRegistry::Register<SmallLight>("SmallLight").NotInInspector();  // The slider in Lighting counts them
+		ComponentRegistry::Register<GridCube>("GridCube").NotInInspector();      // The slider in Culling too
 	}
 
 	// Put the object back to the height it has without Hover (Chapter 58).
@@ -1243,6 +1286,7 @@ private:
 	{
 		SetupInstancingDemo();
 		UpdateSmallLights();
+		UpdateGrid();
 
 		// A pink cube shows where the file of a prefab is missing (Chapter 60)
 		std::vector<entt::entity> missing;
@@ -1290,6 +1334,35 @@ private:
 			light.Diffuse = 2.0f * (0.5f + 0.5f * glm::cos(glm::vec3(0.0f, 2.1f, 4.2f) + i * 1.7f));
 			light.Range = m_SmallLightRange;
 			++i;
+		}
+	}
+
+	// Chapter 62: many separate objects with the same mesh and material, around the scene
+	void UpdateGrid()
+	{
+		auto& registry = m_Scene.GetRegistry();
+		auto cubes = registry.view<GridCube>();
+		const auto wanted = static_cast<size_t>(m_GridCubeCount);
+		while (cubes.size() > wanted)
+			registry.destroy(cubes.front());
+		while (cubes.size() < wanted)
+		{
+			// Like the small lights: without a Name and an ID, so they are in no list and in no file
+			const entt::entity entity = registry.create();
+			registry.emplace<GridCube>(entity);
+			registry.emplace<VizEngine::Transient>(entity);
+			registry.emplace<VizEngine::Transform>(entity);
+			registry.emplace<VizEngine::MeshRenderer>(entity, VizEngine::Assets::GetMesh("builtin/cube")).Surface = GetMaterial("wicker");
+		}
+
+		const int side = static_cast<int>(std::ceil(std::sqrt(static_cast<float>(m_GridCubeCount))));
+		int i = 0;
+		for (auto [entity, transform] : registry.view<VizEngine::Transform, GridCube>().each())
+		{
+			const float x = static_cast<float>(i % side) - (side - 1) * 0.5f;
+			const float z = static_cast<float>(i / side) - (side - 1) * 0.5f;
+			transform.Position = glm::vec3(x, -1.0f, z) * 3.0f;
+			i++;
 		}
 	}
 
@@ -1359,6 +1432,7 @@ private:
 
 	int m_SmallLightCount = 0;         // Chapter 46: stress test for Forward+
 	float m_SmallLightRange = 2.5f;
+	int m_GridCubeCount = 0;           // Chapter 62
 
 	// Assets
 	std::shared_ptr<VizEngine::Shader> m_DefaultLitShader;
