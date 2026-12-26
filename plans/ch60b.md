@@ -1,6 +1,6 @@
 # Ch 60b: Editing Prefabs
 
-Status: engine done, chapter text open (reviewed by a second agent, approved 2026-12-26)
+Status: done (reviewed by a second agent, approved 2026-12-26)
 
 First half: `plans/ch60.md`. The decisions 3, 4 and 5 there are built here.
 
@@ -112,4 +112,6 @@ Measured (release build; the first two rows without meshes and OpenGL):
 
 Checked in the program: 100 changes of the file keep the number of entities and the target of the duck. A change found by the file watch and an Apply reach all ten lamps. Save and load. Three render paths with resize to 1x1 and 0x0, no OpenGL errors. Panel at a part, an inner root, an outer root and an added entity.
 
-Not tested: Windows, real clicks on the buttons, memory use.
+The "Check it" steps of the chapter were carried out in the program, through the functions behind the buttons.
+
+Not tested: Windows, real clicks on the buttons, memory use, the download links (they need a push).
