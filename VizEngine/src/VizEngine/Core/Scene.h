@@ -6,6 +6,7 @@
 // Chapter 58: Component Registry — Duplicate.
 // Chapter 59: Scene Files — entities have an ID and an order, and the scene knows its camera.
 // Chapter 60: Prefabs — GetPrefabRoot, and Duplicate copies the link.
+// Chapter 60b: Editing Prefabs — the same for copies inside of copies.
 
 #pragma once
 
@@ -138,6 +139,7 @@ namespace VizEngine
 
 		/**
 		 * The root of the prefab copy that the entity belongs to, which can be the entity itself (Chapter 60).
+		 * With copies inside of copies, it is the innermost one. See GetPrefabCopies() (Chapter 60b).
 		 * entt::null for an entity of the scene, also if it is below a copy.
 		 */
 		entt::entity GetPrefabRoot(entt::entity entity) const;

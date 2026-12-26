@@ -141,6 +141,8 @@ public:
 		UpdateBlink(deltaTime * m_AnimationSpeed);
 		UpdateLookAt();                                // Chapter 59
 		VizEngine::SkyAtmosphere::AdvanceTime(m_Scene, deltaTime * m_AnimationSpeed);  // Chapter 58d
+		if (m_EnableNormalMaps)                        // Changed prefabs. They wait while their materials have no maps (Chapter 60b)
+			VizEngine::UpdatePrefabs(m_Scene);
 		m_Scene.UpdateWorldTransforms();               // Results, for the camera, the lights and all passes
 
 		// =========================================================================
@@ -463,22 +465,57 @@ public:
 			m_Scene.SetParent(entity, parents[current]);
 	}
 
-	// Where the entity comes from, if not from the scene file (Chapter 60)
+	// Where the entity comes from, if not from the scene file (Chapter 60), and the way back into that file (Chapter 60b)
 	void DrawPrefab(VizEngine::UIManager& uiManager, entt::entity entity)
 	{
-		const std::string path = VizEngine::GetPrefabPath(m_Scene, entity);
-		if (path.empty())
+		// As for the scene: a file or a copy would lose the normal maps now
+		if (!m_EnableNormalMaps)
 		{
-			// The normal maps are missing in the materials while they are off
-			if (m_EnableNormalMaps && uiManager.Button("Save as Prefab"))
-				VizEngine::SaveAsPrefab(m_Scene, entity, m_PrefabPath);
+			uiManager.Text("Prefabs: not possible while the normal maps are off");
 			return;
 		}
 
-		uiManager.Text("From %s", Shorten(path).c_str());
-		if (m_Scene.GetPrefabRoot(entity) != entity)
-			uiManager.Text("Changes here are lost when the scene is loaded");
-		else if (uiManager.Button("Unpack"))
+		auto& registry = m_Scene.GetRegistry();
+		const bool isCopy = registry.all_of<VizEngine::PrefabCopy>(entity);
+		const bool isPart = registry.all_of<VizEngine::PrefabPart>(entity);  // The root of a copy inside another one is both
+		const std::vector<entt::entity> copies = VizEngine::GetPrefabCopies(m_Scene, entity);
+
+		if (copies.empty() && uiManager.Button("Save as Prefab"))
+			VizEngine::SaveAsPrefab(m_Scene, entity, m_PrefabPath);
+
+		// An entity of the scene that is directly below a copy
+		const std::string parentPath = VizEngine::GetPrefabPath(m_Scene, m_Scene.GetParent(entity));
+		if (!isPart && !parentPath.empty() && uiManager.Button("Add to Prefab"))
+			VizEngine::AddToPrefab(m_Scene, entity);
+
+		// One line for each file, from the inside to the outside
+		for (entt::entity root : copies)
+		{
+			const std::string label = "Apply to Prefab##" + std::to_string(entt::to_integral(root));
+			if (uiManager.Button(label.c_str()))
+				VizEngine::ApplyToPrefab(m_Scene, root);
+			uiManager.SameLine();
+			uiManager.Text("%s", Shorten(VizEngine::GetPrefabPath(m_Scene, root)).c_str());
+		}
+
+		// The values of an inner root are in the file around it
+		if (isPart)
+			uiManager.Text("Changes here are lost without Apply to\n%s", Shorten(isCopy ? parentPath : VizEngine::GetPrefabPath(m_Scene, entity)).c_str());
+		if (!isCopy) return;
+
+		// What this copy has for itself. Other copies get it only on request
+		const std::vector<std::string> ownValues = VizEngine::GetOwnValues(m_Scene, entity);
+		for (const std::string& value : ownValues)
+			uiManager.Text("Own value: %s", value.c_str());
+		if (!ownValues.empty() && uiManager.Button("Apply Root Values"))
+			VizEngine::ApplyToPrefab(m_Scene, entity, true);
+
+		// Only for the outermost copy. This entity stays, but parts below it can go
+		if (isPart) return;
+		if (uiManager.Button("Revert"))
+			VizEngine::RevertPrefab(m_Scene, entity);
+		uiManager.SameLine();
+		if (uiManager.Button("Unpack"))
 			VizEngine::UnpackPrefab(m_Scene, entity);
 	}
 
@@ -857,7 +894,7 @@ public:
 		std::string id = VizEngine::Assets::FindID(surface);
 		uiManager.Text("Objects with this material: %d", users);
 		if (VizEngine::IsPrefabMaterial(m_Scene, entity, surface))  // Chapter 60
-			uiManager.Text("It belongs to the prefab. Changes are lost");
+			uiManager.Text("It belongs to the prefab. Changes are lost without Apply");
 
 		// A copy or a file would lose its normal map now
 		if (!m_EnableNormalMaps) return;

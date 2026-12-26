@@ -289,6 +289,18 @@ namespace VizEngine
 		return s_Skies[key] = cubemap ? std::make_shared<Sky>(cubemap) : nullptr;
 	}
 
+	// Everything that contains it gets a new object too, with its old text and the new contents inside (Chapter 60b)
+	static void SetPrefab(const std::shared_ptr<const Prefab>& prefab)
+	{
+		s_Prefabs[prefab->Path] = prefab;
+		for (const auto& [path, other] : s_Prefabs)
+		{
+			if (!other->Nested.contains(prefab->Path)) continue;
+			auto connected = std::make_shared<Prefab>(*other);
+			if (ConnectPrefab(*connected)) SetPrefab(connected);
+		}
+	}
+
 	std::shared_ptr<const Prefab> Assets::GetPrefab(const std::string& path)
 	{
 		const std::string clean = CleanID(path);
@@ -303,11 +315,18 @@ namespace VizEngine
 		s_Files.erase(key);
 		WatchedFile& watched = Watch(key);
 
+		// Until it is read, it counts as missing. Otherwise a circle would never end (Chapter 60b)
+		Prefab missing;
+		missing.Path = key;
+		missing.IsMissing = true;
+		s_Prefabs.try_emplace(key, std::make_shared<Prefab>(missing));
+
 		auto prefab = std::make_shared<Prefab>();
-		watched.IsBroken = !ReadPrefab(Paths::Resolve(key), *prefab);
 		prefab->Path = key;
-		prefab->IsMissing = watched.IsBroken;
-		return s_Prefabs[key] = prefab;
+		watched.IsBroken = !ReadPrefab(Paths::Resolve(key), *prefab);
+		if (watched.IsBroken) *prefab = missing;
+		SetPrefab(prefab);
+		return prefab;
 	}
 
 	// =========================================================================
@@ -343,13 +362,12 @@ namespace VizEngine
 			}
 
 			// A new object: what a copy has of its own is what differs from the old contents (Chapter 60)
-			const auto prefab = s_Prefabs.find(path);
-			if (prefab != s_Prefabs.end())
+			if (s_Prefabs.contains(path))
 			{
 				auto loaded = std::make_shared<Prefab>();
 				loaded->Path = path;
 				if (ReadPrefab(Paths::Resolve(path), *loaded))
-					prefab->second = std::move(loaded);
+					SetPrefab(loaded);
 				else
 					file.IsBroken = true;
 			}
@@ -476,7 +494,8 @@ namespace VizEngine
 	void Assets::RemoveUnused()
 	{
 		// First what uses other assets: prefabs have materials, and materials have textures
-		std::erase_if(s_Prefabs, [](const auto& entry) { return entry.second.use_count() == 1; });
+		// Until nothing is left to do, because a prefab can use another one (Chapter 60b)
+		while (std::erase_if(s_Prefabs, [](const auto& entry) { return entry.second.use_count() == 1; }) > 0) {}
 		std::erase_if(s_Materials, [](const auto& entry) { return entry.second.use_count() == 1; });
 		std::erase_if(s_Models, [](const auto& entry) { return !entry.second || CountUsers(entry.second) == 0; });
 		std::erase_if(s_Meshes, [](const auto& entry) { return entry.second.use_count() == 1; });

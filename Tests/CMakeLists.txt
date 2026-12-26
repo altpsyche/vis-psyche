@@ -16,6 +16,7 @@ add_executable(VizEngineTests
     src/SkyAtmosphereTests.cpp
     src/SceneFileTests.cpp
     src/PrefabTests.cpp
+    src/PrefabEditingTests.cpp
 )
 
 target_link_libraries(VizEngineTests PRIVATE VizEngine)

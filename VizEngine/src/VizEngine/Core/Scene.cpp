@@ -1,5 +1,7 @@
 #include "Scene.h"
 #include "ComponentRegistry.h"
+#include "JsonFiles.h"
+#include "Prefab.h"
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -123,14 +125,15 @@ namespace VizEngine
 
 			// A part of a copied prefab has the ID that fits the new root (Chapter 60).
 			// Parents come first, so the root is ready
-			UUID id = UUID::Create();
-			const auto* part = m_Registry.try_get<PrefabPart>(original);
-			const auto prefabRoot = copies.find(GetPrefabRoot(original));
-			const bool isPart = part && prefabRoot != copies.end();
-			if (isPart)
-				id = UUID::Combine(GetID(prefabRoot->second), part->InFile);
+			PrefabPart part;
+			if (const auto* link = m_Registry.try_get<PrefabPart>(original); link && copies.contains(link->Copy))
+			{
+				part = *link;
+				part.Copy = copies[link->Copy];
+			}
+			const bool isPart = part.Copy != entt::null;
 
-			const entt::entity copy = CreateWithID(id);
+			const entt::entity copy = CreateWithID(isPart ? GetPartID(m_Registry, part) : UUID::Create());
 			for (const ComponentType& type : ComponentRegistry::GetAll())
 			{
 				if (type.Has(m_Registry, original))
@@ -146,7 +149,7 @@ namespace VizEngine
 
 			// After SetParent(), which does not let a part go to another copy
 			if (isPart)
-				m_Registry.emplace<PrefabPart>(copy, PrefabPart(m_Registry.get<PrefabPart>(original)));
+				m_Registry.emplace<PrefabPart>(copy, part);
 			if (m_Registry.all_of<PrefabCopy>(original))
 				m_Registry.emplace<PrefabCopy>(copy, PrefabCopy(m_Registry.get<PrefabCopy>(original)));
 		}
@@ -199,9 +202,13 @@ namespace VizEngine
 		}
 		if (parent == GetParent(child)) return true;
 
-		// The next loading would bring the part back, and then it would exist twice (Chapter 60)
-		if (m_Registry.all_of<PrefabPart>(child) && (parent == entt::null || GetPrefabRoot(parent) != GetPrefabRoot(child)))
-			return false;
+		// The next loading would bring the part back, and then it would exist twice (Chapter 60).
+		// Below a copy that is inside its own copy is fine (Chapter 60b)
+		if (const auto* part = m_Registry.try_get<PrefabPart>(child))
+		{
+			const std::vector<entt::entity> copies = GetPrefabCopies(*this, parent);
+			if (std::find(copies.begin(), copies.end(), part->Copy) == copies.end()) return false;
+		}
 
 		const glm::mat4 world = ComputeWorldMatrix(child);
 
@@ -284,9 +291,9 @@ namespace VizEngine
 
 	entt::entity Scene::GetPrefabRoot(entt::entity entity) const
 	{
-		while (entity != entt::null && !m_Registry.all_of<PrefabCopy>(entity))
-			entity = m_Registry.all_of<PrefabPart>(entity) ? GetParent(entity) : entt::null;
-		return entity;
+		if (entity == entt::null || m_Registry.all_of<PrefabCopy>(entity)) return entity;
+		const auto* part = m_Registry.try_get<PrefabPart>(entity);
+		return part && m_Registry.valid(part->Copy) ? part->Copy : entt::null;
 	}
 
 	bool Scene::IsBelow(entt::entity entity, entt::entity ancestor) const

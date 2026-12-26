@@ -32,27 +32,28 @@ namespace VizEngine
 		return saved;
 	}
 
-	void WriteEntities(json& root, Scene& scene, const std::vector<entt::entity>& saved, FileContext& context)
+	void WriteEntities(json& root, Scene& scene, const std::vector<entt::entity>& saved, FileContext& context, entt::entity copy)
 	{
 		entt::registry& registry = scene.GetRegistry();
 		context.HasMaterials = true;
 		for (entt::entity entity : saved)
-			context.IDs[entity] = scene.GetID(entity);
+			context.IDs.try_emplace(entity, scene.GetID(entity));  // A part can have its ID already (Chapter 60b)
 
 		json entities = json::array();
 		for (entt::entity entity : saved)
 		{
-			if (registry.all_of<PrefabPart>(entity)) continue;  // The link stands for it (Chapter 60)
+			// The link stands for it (Chapter 60)
+			if (const auto* part = registry.try_get<PrefabPart>(entity); part && part->Copy != copy) continue;
 
 			json entry;
-			entry["ID"] = scene.GetID(entity).ToText();
+			entry["ID"] = context.IDs[entity].ToText();
 			if (const auto parent = context.IDs.find(scene.GetParent(entity)); parent != context.IDs.end())
 				entry["Parent"] = parent->second.ToText();
 
-			if (const auto* copy = registry.try_get<PrefabCopy>(entity))
+			if (const auto* link = registry.try_get<PrefabCopy>(entity))
 			{
-				entry["Prefab"] = copy->Source->Path;
-				WriteDifferences(entry, registry, entity, *copy->Source, context);
+				entry["Prefab"] = link->Source->Path;
+				WriteDifferences(entry, registry, entity, *link->Source, context);
 			}
 			else
 				entry["Components"] = WriteComponents(registry, entity, context);
@@ -92,6 +93,15 @@ namespace VizEngine
 			return false;
 		}
 
+		// They would be in neither of the two files (Chapter 60b)
+		for (entt::entity entity : saved)
+		{
+			const auto* part = registry.try_get<PrefabPart>(entity);
+			if (!part || !part->IsNew) continue;
+			VP_CORE_ERROR("The scene is not saved, because {} has new parts. Apply them to the prefab, or revert the copy", registry.get<PrefabCopy>(part->Copy).Source->Path);
+			return false;
+		}
+
 		json root;
 		root["Version"] = s_Version;
 		if (const entt::entity camera = scene.GetActiveCamera(); camera != entt::null)
@@ -109,6 +119,13 @@ namespace VizEngine
 	{
 		const auto entry = object.find(key);
 		return entry != object.end() && entry->is_string() ? UUID::FromText(entry->get<std::string>()) : std::nullopt;
+	}
+
+	const json& GetObject(const json& entry, const char* key)
+	{
+		static const json s_Empty = json::object();
+		const auto object = entry.find(key);
+		return object != entry.end() && object->is_object() ? *object : s_Empty;
 	}
 
 	bool ReadRoot(const fs::path& file, json& root)

@@ -7,6 +7,7 @@
 // Chapter 58d: Day and Night — the hour, the stars and the moon.
 // Chapter 59: Scene Files — the ID of an entity, and what is not saved.
 // Chapter 60: Prefabs — copies of a prefab, and the entities inside.
+// Chapter 60b: Editing Prefabs — a part knows its copy.
 // Transform, PointLight and DirectionalLight are components too. They stay in their own files.
 
 #pragma once
@@ -159,10 +160,13 @@ namespace VizEngine
 		std::shared_ptr<const Prefab> Source;  // What the copy was made from. The file can be newer
 	};
 
-	// An entity inside a copy, below the root. It comes from the prefab file and not from the scene file
+	// An entity inside a copy, below the root. It comes from the prefab file and not from the scene file.
+	// The root of a copy inside another copy has both components (Chapter 60b)
 	struct PrefabPart
 	{
 		UUID InFile;  // Its ID in the prefab file
+		entt::entity Copy = entt::null;  // The root of the copy. The parents do not tell which one it is (Chapter 60b)
+		bool IsNew = false;              // From AddToPrefab(), and not in the file yet (Chapter 60b)
 	};
 
 	// Connects an entity with its parent and its children (Chapter 53).

@@ -1,6 +1,6 @@
 # Ch 60b: Editing Prefabs
 
-Status: ready (reviewed by a second agent, approved 2026-12-26)
+Status: engine done, chapter text open (reviewed by a second agent, approved 2026-12-26)
 
 First half: `plans/ch60.md`. The decisions 3, 4 and 5 there are built here.
 
@@ -83,3 +83,33 @@ Roadmap: Ch 65 takes over the call per frame. Ch 73 needs Apply as a command.
 ## Open
 
 Nothing.
+
+## Results (engine half)
+
+Changes against the plan:
+
+- `PrefabPart` also stores the root of its copy (`Copy`). The parents cannot tell it: a part of the outer prefab can be below a part of an inner one.
+- The hash of the IDs is not associative. Where the nesting changes (Unpack, Save as Prefab, Add to Prefab, Duplicate of an inner copy), the parts of inner copies get new IDs. References between entities are handles, so they survive.
+- `Scene::SetParent()` lets a part, also an inner copy, move anywhere inside its own outer copy.
+- An update removes components of the root before it compares the own values. The result is the same as in the plan, with one comparison instead of two.
+- After "Add to Prefab" and before Apply, the scene cannot be saved (`PrefabPart::IsNew`). Otherwise the entity would be in neither file. Revert, an update or Apply of an inner copy gives it back to the scene, with a new ID.
+- If the active camera is a part and the file drops it, it becomes an entity of the scene.
+- Apply calls `UpdatePrefabs()` itself. It is refused if a file is missing, or has changed since the last update.
+- A material of the prefab that is edited in place is not an own value, and every Apply writes it.
+- No button "Add Three Lamps": the path field of Chapter 60 is enough.
+- While the normal maps are off, there are no updates and no prefab buttons.
+
+Limits to name in the chapter, besides those above: with a missing inner file, the outer copy is not updated when the file comes back. "Load Scene" repairs it. Two files that contain each other: after repairing only the inner one, the outer one has to be written or loaded again.
+
+Measured (release build; the first two rows without meshes and OpenGL):
+
+| What | Time |
+|---|---|
+| Update of 1000 lamps / 1000 desks with two lamps each | 4.7 ms / 14 ms |
+| `UpdatePrefabs()` without a change, same scenes | 0.003 ms / 0.005 ms |
+| `GetOwnValues()`, each frame for a selected root, same scenes | 0.4 ms / 1.1 ms |
+| Update in the Sandbox with ten lamps, slowest of 100 | 0.2 ms |
+
+Checked in the program: 100 changes of the file keep the number of entities and the target of the duck. A change found by the file watch and an Apply reach all ten lamps. Save and load. Three render paths with resize to 1x1 and 0x0, no OpenGL errors. Panel at a part, an inner root, an outer root and an added entity.
+
+Not tested: Windows, real clicks on the buttons, memory use.

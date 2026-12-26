@@ -5,6 +5,7 @@
 // Chapter 58b: Environment — skies.
 // Chapter 59: Scene Files — a missing mesh is a pink cube.
 // Chapter 60: Prefabs — GetPrefab and LoadPrefab.
+// Chapter 60b: Editing Prefabs — a change reaches the prefabs that contain the changed one.
 
 #pragma once
 
@@ -74,7 +75,8 @@ namespace VizEngine
 
 		/**
 		 * The contents of a prefab file (Chapter 60). Never nullptr, but it can be marked as missing.
-		 * After a change of the file, this returns a new object. A copy keeps the one it was made from.
+		 * After a change of the file, or of a prefab inside (Chapter 60b), this returns a new object.
+		 * A copy keeps the one it was made from until UpdatePrefabs().
 		 */
 		static std::shared_ptr<const Prefab> GetPrefab(const std::string& path);
 

@@ -1,0 +1,81 @@
+{
+  "Version": 2,
+  "Materials": [],
+  "Entities": [
+    {
+      "ID": "9826b544-8052-46cd-99ca-d650b51abfbc",
+      "Components": {
+        "Name": {
+          "Value": "Lamps"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "16d869d8-0090-4a7a-90eb-88de9fbeca3d",
+      "Parent": "9826b544-8052-46cd-99ca-d650b51abfbc",
+      "Prefab": "assets/prefabs/lamp.prefab",
+      "Components": {
+        "Name": {
+          "Value": "Low"
+        },
+        "Spin": {
+          "Speed": 0.4
+        }
+      }
+    },
+    {
+      "ID": "2d8506e4-5dc5-488d-83da-b128f49bb4c0",
+      "Parent": "9826b544-8052-46cd-99ca-d650b51abfbc",
+      "Prefab": "assets/prefabs/lamp.prefab",
+      "Components": {
+        "Name": {
+          "Value": "Middle"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            0.8,
+            0.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "f5aa7862-4a2f-47b9-8b3e-3ffc133641fb",
+      "Parent": "9826b544-8052-46cd-99ca-d650b51abfbc",
+      "Prefab": "assets/prefabs/lamp.prefab",
+      "Components": {
+        "Name": {
+          "Value": "High"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            1.6,
+            0.0
+          ]
+        },
+        "Spin": {
+          "Speed": 1.6
+        }
+      }
+    }
+  ]
+}

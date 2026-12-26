@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Core/Prefab.h
 // Chapter 60: Prefabs — a branch of a scene as a file, and copies that stay linked to it.
+// Chapter 60b: Editing Prefabs — copies follow their file, changes go back into it, and a prefab can contain others.
 
 #pragma once
 
@@ -7,6 +8,7 @@
 #include <entt/entity/entity.hpp>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace VizEngine
 {
@@ -15,7 +17,8 @@ namespace VizEngine
 
 	/**
 	 * Write an entity and everything below it to a new file, and turn the branch into a copy of it.
-	 * The entities stay the same. Refused if the file exists, or if there is already a copy of a prefab in the branch.
+	 * The entities stay the same. Refused if the file exists, or if the entity is already a copy or a part of one.
+	 * Copies further down stay linked (Chapter 60b).
 	 * @param path Such as "assets/prefabs/lamp.prefab"
 	 */
 	VizEngine_API bool SaveAsPrefab(Scene& scene, entt::entity entity, const std::string& path);
@@ -28,9 +31,46 @@ namespace VizEngine
 
 	/**
 	 * Cut the link: from now on the scene file contains the whole branch. The entities keep their IDs.
-	 * @param root The root of a copy
+	 * Copies inside stay linked, and the parts of those get new IDs, because an ID starts at the outermost copy (Chapter 60b).
+	 * @param root The root of a copy that is not inside another one (Chapter 60b)
 	 */
 	VizEngine_API void UnpackPrefab(Scene& scene, entt::entity root);
+
+	/**
+	 * Bring all copies up to date whose file has changed, or a file inside of it (Chapter 60b). Call it once per frame,
+	 * before Scene::UpdateWorldTransforms(). Entities that are still in the file keep their handle,
+	 * and the roots keep their own values. Other changes of the parts are lost.
+	 */
+	VizEngine_API void UpdatePrefabs(Scene& scene);
+
+	/**
+	 * Write the parts of a copy into its file. All other copies follow with the next UpdatePrefabs() (Chapter 60b).
+	 * Entities of the scene below the copy are left out, see AddToPrefab().
+	 * @param root The root of any copy, also of one inside another copy
+	 * @param withRootValues Also write the own values of the root. Never its Name, Transform, Disabled and hidden fields
+	 * @return False if that is not possible, for example because the prefab would contain itself
+	 */
+	VizEngine_API bool ApplyToPrefab(Scene& scene, entt::entity root, bool withRootValues = false);
+
+	/**
+	 * Throw away all changes of a copy, except for the Name, Transform, Disabled and hidden fields of its root (Chapter 60b).
+	 * What AddToPrefab() has added and ApplyToPrefab() has not written goes back to the scene.
+	 * @param root The root of a copy that is not inside another one
+	 */
+	VizEngine_API void RevertPrefab(Scene& scene, entt::entity root);
+
+	/**
+	 * Make an entity of the scene that is directly below a copy a part of it, with everything below (Chapter 60b).
+	 * ApplyToPrefab() then writes it into the file. Until then, the scene cannot be saved.
+	 * @return False if that is not possible, for example for the active camera
+	 */
+	VizEngine_API bool AddToPrefab(Scene& scene, entt::entity entity);
+
+	/** The roots of all copies that the entity belongs to, from the inside to the outside (Chapter 60b). Can start with the entity itself. */
+	VizEngine_API std::vector<entt::entity> GetPrefabCopies(const Scene& scene, entt::entity entity);
+
+	/** What ApplyToPrefab() with withRootValues would write for the root, such as "Spin.Speed" (Chapter 60b). */
+	VizEngine_API std::vector<std::string> GetOwnValues(Scene& scene, entt::entity root);
 
 	/** The file that the entity comes from. Empty for an entity of the scene. */
 	VizEngine_API std::string GetPrefabPath(const Scene& scene, entt::entity entity);

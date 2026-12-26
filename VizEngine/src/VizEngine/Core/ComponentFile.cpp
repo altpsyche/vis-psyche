@@ -46,7 +46,7 @@ namespace VizEngine
 			const auto id = Context.IDs.find(*value);
 			if (id != Context.IDs.end())
 				Object[Field.Name] = id->second.ToText();
-			else
+			else if (!Context.IsQuiet)
 				VP_CORE_WARN("\"{}\" points to an entity that is not saved", Field.Name);
 		}
 
@@ -69,7 +69,7 @@ namespace VizEngine
 					return;
 				}
 			}
-			VP_CORE_WARN("\"{}\" does not come from Assets, so it cannot be saved", Field.Name);
+			if (!Context.IsQuiet) VP_CORE_WARN("\"{}\" does not come from Assets, so it cannot be saved", Field.Name);
 		}
 
 		// The number of a material in the scene file. Entities that share it get the same one (Chapter 59)
@@ -239,7 +239,7 @@ namespace VizEngine
 
 	void WriteDifferences(json& entry, entt::registry& registry, entt::entity root, const Prefab& prefab, FileContext& context)
 	{
-		ComponentRegistry::WarnAboutUnknown(registry, root);
+		if (!context.IsQuiet) ComponentRegistry::WarnAboutUnknown(registry, root);
 		json components = json::object(), added = json::object(), removed = json::array();
 
 		// While we compare, a material of the prefab has the number that it has there
@@ -267,14 +267,15 @@ namespace VizEngine
 					std::visit(FieldWriter{ field, mine, registry, context }, value);
 					std::swap(context.Materials, prefabMaterials);
 
-					// A reference to an entity of the prefab has another ID in each copy
-					json file = inFile->value(field.Name, json());
-					if (std::holds_alternative<entt::entity*>(value) && file.is_string())
+					// An entity of the prefab has another ID in each copy, so compare the one from the prefab file
+					if (auto* const* target = std::get_if<entt::entity*>(&value); target && registry.valid(**target))
 					{
-						const UUID id = *UUID::FromText(file.get<std::string>());
-						file = (id == prefab.RootID ? context.IDs[root] : UUID::Combine(context.IDs[root], id)).ToText();
+						if (**target == root)
+							mine[field.Name] = prefab.RootID.ToText();
+						else if (const auto* part = registry.try_get<PrefabPart>(**target))
+							mine[field.Name] = GetPartID(registry, *part, root).ToText();
 					}
-					if (mine.value(field.Name, json()) == file) continue;
+					if (mine.value(field.Name, json()) == inFile->value(field.Name, json())) continue;
 					object[field.Name] = nullptr;  // Stays if there is nothing to write, such as no sky
 				}
 				std::visit(FieldWriter{ field, object, registry, context }, value);
@@ -353,7 +354,7 @@ namespace VizEngine
 	// =========================================================================
 
 	// A single entity can point to all others in its registry (Chapter 59)
-	static FileContext MakeContext(entt::registry& registry)
+	FileContext MakeContext(entt::registry& registry)
 	{
 		FileContext context;
 		for (auto [entity, identity] : registry.view<Identity>().each())
