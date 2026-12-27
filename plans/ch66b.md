@@ -61,5 +61,39 @@ Roadmap: row 66b, note for 75 (triggers). Class lists in `A_Reference.md`.
 ## To try
 - Range of a switch: large enough for the flying camera, and never both posts at once
 
+## Results
+Engine done on 2026-12-27. Chapter, pictures, `shots/ch66b.py` and roadmap are open.
+
+- 203 tests pass, 23 of them new, in Debug, Release, and with AddressSanitizer and UBSan. The only leak report has 183 bytes, all inside the NVIDIA driver, as in Ch 66.
+- No new warnings with `-Wall -Wextra -Wpedantic` (GCC for everything, Clang for the changed engine files, without building).
+- Bit-identical to the version before, in Forward, Forward+ and Deferred: the test scene (frame 30), and the street with all ten lamps on, with the two new posts removed for the comparison (frame 60). So the dark head inside the glowing one is never seen while the lamp is on.
+- 41 switches between the two scenes with AddressSanitizer and UBSan, each time in the street with messages, copies of barrier, switches and lamps, a reload of all three prefab files and `Remove()`: no errors.
+- The street, loaded and saved again, is the same file, except for the angle of the turning duck.
+- One `Send()`: 25 ns in Release, 33 ns by name, 3 ns for a direct call. In Debug 1.1, 1.2 and 0.18 microseconds. 10000 receivers with one component each.
+- I removed or changed 24 single lines of the engine, one after the other. Each time a test fails or hangs, for two of them only after I had made a test stricter. Without the rule that everything is dropped after the first error, the test with two sends per function does not come to an end.
+
+To try, settled:
+- The range is 4 m, measured from the foot of the post to the camera. From the usual height of 1.7 m that is 3.6 m on the ground. The posts are 9.8 m apart, so never both at once. From the start camera (9.6 m), F does nothing.
+- "Barrier Switch" at (2.7, 0, 2.4), next to the post of the barrier. "Lamp Switch" at (-2.9, 0, 10.4), behind the barrier, for Left Lamp 3.
+
+Decided while building:
+- `Range` is gone from `Barrier` and `barrier.prefab` (Review 8). It would be a slider without effect. A file that still has it can be loaded, the value is ignored.
+- `Messages::Send(scene, receiver, message, sender)`. `Send()` is no function of `Behaviour`, so each call says who sends.
+- "Stopped" is now only in `Scene`. `SceneRuntime::SetRunning()` and `IsRunning()` forward to it, so there are not two values that can differ.
+- Decisions 2 and 7 together: while the scene is being cleared, `Send()` gives 0 for everybody. When a single entity or behaviour ends, or a prefab changes, receivers that are on still get messages from `OnDisable()` and `OnDestroy()`, but nobody starts. So an enemy can tell a counter that it is gone. The rule is in `Behaviour::End()` and not in the three callers, because `RemoveBehaviour()` and the inspector do not go through `EndBehaviours()`.
+- An unknown name is in the log once, from `Messages::Find()`, when a file is read or when somebody sends it.
+- `Switch` works in `OnFixedUpdate()`, as the barrier did, so F does nothing in a pause.
+- `Lamp` also has an `OnUpdate()`, so that the checkbox `IsOn` in the inspector works. `OnEnable()` is still needed, or the light comes one frame late.
+- In `street_lamp.prefab`, the old "Head" is now called "Glow" and keeps its ID. The new "Head" is the dark one.
+
+Limits for the text:
+- Two messages need two function names, because `&Door::OnMessage` with two versions has no clear address. `Send()` counts functions: a class that receives the same message with two of them counts twice.
+- A receiver that is New or Off while another behaviour ends does not get the message, and nobody sends it later.
+- A circle is stopped, not undone: the first 32 calls have happened.
+- A lamp or barrier that is saved with `Enabled` off still shines after loading. It has never started, so `OnDisable()` does not run (from reading the code, not tried). The light of a switch is `Disabled` in its prefab and does not have this problem.
+- Two switches in range at the same time both send.
+
+Not tested: Windows and MSVC, a real key press and a gamepad (the capture feeds the key F into `InputActions`), choosing a message by a click in the list.
+
 ## Open
 Nothing.

@@ -71,12 +71,21 @@ struct Bounce
 	float Velocity = 0.0f;     // Upwards, in meters per second
 };
 
-// A barrier across the road that the player opens and closes (Chapter 66)
+// Somebody has used a switch. The receiver decides what that means (Chapter 66b)
+struct Activate {};
+
+// Shows or hides a part of a prefab, if there is one (Chapter 66b)
+static void ShowPart(VizEngine::Scene& scene, entt::entity part, bool show)
+{
+	if (scene.GetRegistry().valid(part))
+		scene.SetEnabled(part, show);
+}
+
+// A barrier across the road (Chapter 66). A message opens and closes it (Chapter 66b)
 class Barrier : public VizEngine::Behaviour
 {
 public:
 	bool IsOpen = false;  // The arm follows. In the file, so an open barrier is open again after loading
-	float Range = 8.0f;   // How close the camera has to be, in meters
 	float Speed = 1.2f;   // Of the arm, in radians per second
 	entt::entity Arm = entt::null;
 	entt::entity Signal = entt::null;  // A light that says that the barrier works
@@ -88,27 +97,41 @@ public:
 			arm->Rotation.z = GetWantedAngle();
 	}
 
-	void OnEnable() override { ShowSignal(true); }
-	void OnDisable() override { ShowSignal(false); }
+	void OnEnable() override { ShowPart(GetScene(), Signal, true); }
+	void OnDisable() override { ShowPart(GetScene(), Signal, false); }
+
+	void OnActivate(const Activate&, entt::entity) { IsOpen = !IsOpen; }
 
 	void OnFixedUpdate(float step) override
 	{
-		if (VizEngine::Engine::Get().GetActions().IsPressed("Interact") && IsCameraNear())
-			IsOpen = !IsOpen;
-
 		if (auto* arm = Find<VizEngine::Transform>(Arm))
 			arm->Rotation.z += glm::clamp(GetWantedAngle() - arm->Rotation.z, -Speed * step, Speed * step);
 	}
 
 private:
 	float GetWantedAngle() const { return IsOpen ? glm::radians(80.0f) : 0.0f; }
+};
 
-	void ShowSignal(bool show)
+// A post with a switch. It tells its target that somebody has used it, and does not know what the target is (Chapter 66b)
+class Switch : public VizEngine::Behaviour
+{
+public:
+	float Range = 4.0f;  // How close the camera has to be, in meters
+	entt::entity Target = entt::null;
+	VizEngine::MessageName Message;
+	entt::entity Light = entt::null;  // On while the camera is near enough
+
+	void OnDisable() override { ShowPart(GetScene(), Light, false); }
+
+	void OnFixedUpdate(float) override
 	{
-		if (GetScene().GetRegistry().valid(Signal))
-			GetScene().SetEnabled(Signal, show);
+		const bool isNear = IsCameraNear();
+		ShowPart(GetScene(), Light, isNear);
+		if (isNear && VizEngine::Engine::Get().GetActions().IsPressed("Interact"))
+			VizEngine::Messages::Send(GetScene(), Target, Message, GetEntity());
 	}
 
+private:
 	bool IsCameraNear() const
 	{
 		const entt::entity camera = GetScene().GetActiveCamera();
@@ -116,6 +139,20 @@ private:
 		const glm::mat4 offset = GetScene().ComputeWorldMatrix(camera) - GetScene().ComputeWorldMatrix(GetEntity());
 		return glm::length(glm::vec3(offset[3])) < Range;
 	}
+};
+
+// A lamp that a message turns on and off (Chapter 66b)
+class Lamp : public VizEngine::Behaviour
+{
+public:
+	bool IsOn = true;  // Not Enabled: a behaviour that is off gets no messages
+	entt::entity Glow = entt::null;  // The light, and what is bright because of it
+
+	void OnEnable() override { ShowPart(GetScene(), Glow, IsOn); }
+	void OnUpdate(float) override { ShowPart(GetScene(), Glow, IsOn); }  // Also after a change in the inspector
+	void OnDisable() override { ShowPart(GetScene(), Glow, false); }
+
+	void OnActivate(const Activate&, entt::entity) { IsOn = !IsOn; }
 };
 
 static const char* const DuckFile = "assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb";
@@ -1112,12 +1149,22 @@ private:
 		ComponentRegistry::Register<Bounce>("Bounce")
 			.Field("InFixedSteps", &Bounce::InFixedSteps)
 			.Hidden("Velocity", &Bounce::Velocity);
+		VizEngine::Messages::Register<Activate>("Activate");  // Chapter 66b
 		ComponentRegistry::Register<Barrier>("Barrier")
 			.Field("IsOpen", &Barrier::IsOpen)
-			.Field("Range", &Barrier::Range, { 0.0f, 20.0f })
 			.Field("Speed", &Barrier::Speed, { 0.1f, 5.0f })
 			.Field("Arm", &Barrier::Arm)
-			.Field("Signal", &Barrier::Signal);
+			.Field("Signal", &Barrier::Signal)
+			.Receives<&Barrier::OnActivate>();
+		ComponentRegistry::Register<Switch>("Switch")
+			.Field("Range", &Switch::Range, { 0.0f, 20.0f })
+			.Field("Target", &Switch::Target)
+			.Field("Message", &Switch::Message)
+			.Field("Light", &Switch::Light);
+		ComponentRegistry::Register<Lamp>("Lamp")
+			.Field("IsOn", &Lamp::IsOn)
+			.Field("Glow", &Lamp::Glow)
+			.Receives<&Lamp::OnActivate>();
 		ComponentRegistry::Register<MainLight>("MainLight");
 		ComponentRegistry::Register<SmallLight>("SmallLight").NotInInspector();  // The slider in Lighting counts them
 		ComponentRegistry::Register<GridCube>("GridCube").NotInInspector();      // The slider in Culling too

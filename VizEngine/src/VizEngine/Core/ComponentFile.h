@@ -1,6 +1,7 @@
 // VizEngine/src/VizEngine/Core/ComponentFile.h
 // Chapter 58: Component Registry — writes the components of an entity as JSON and reads them again.
 // Chapter 59: Scene Files — components that nobody has registered are kept.
+// Chapter 66b: Messages — so are messages.
 
 #pragma once
 

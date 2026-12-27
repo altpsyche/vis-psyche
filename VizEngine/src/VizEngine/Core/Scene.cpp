@@ -235,6 +235,8 @@ namespace VizEngine
 
 	void Scene::EndBehaviours()
 	{
+		// Until the end, also after an exception. Who gets a message would depend on the order (Chapter 66b)
+		struct Clearing { bool& Flag; ~Clearing() { Flag = false; } } clearing{ m_IsClearing = true };
 		const auto all = m_Registry.view<entt::entity>();
 		EndBehaviours({ all.begin(), all.end() });
 	}

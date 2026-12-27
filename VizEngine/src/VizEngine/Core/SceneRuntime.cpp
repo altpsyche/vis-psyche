@@ -45,7 +45,7 @@ namespace VizEngine
 
 	void SceneRuntime::SwitchBehaviours(CPUTimer* timer)
 	{
-		if (!m_IsRunning) return;
+		if (!IsRunning()) return;
 		{
 			const Scene::HoldRemovals hold(m_Scene);
 			for (const ComponentType& type : ComponentRegistry::GetAll())
@@ -86,13 +86,13 @@ namespace VizEngine
 
 	void SceneRuntime::RunSystems(Phase phase, float deltaTime, CPUTimer* timer)
 	{
-		if (m_IsRunning)
+		if (IsRunning())
 			RunBehaviours(phase, deltaTime, timer);  // Chapter 66
 		m_Scene.RemoveWaiting();
 
 		for (const System& system : m_Systems)
 		{
-			if (system.When != phase || !system.Enabled || !(m_IsRunning || system.WhenStopped)) continue;
+			if (system.When != phase || !system.Enabled || !(IsRunning() || system.WhenStopped)) continue;
 
 			CPUTimer::Scope scope(timer, system.Stage.c_str());
 			system.Run(m_Scene, deltaTime);
@@ -102,7 +102,7 @@ namespace VizEngine
 	void SceneRuntime::Update(float deltaTime, float stepFraction, CPUTimer* timer)
 	{
 		RunSystems(Phase::Update, deltaTime, timer);
-		if (m_IsRunning)
+		if (IsRunning())
 			SkyAtmosphere::AdvanceTime(m_Scene, deltaTime);  // Chapter 58d
 
 		// Who changes a Transform comes before who reads the result
@@ -128,7 +128,7 @@ namespace VizEngine
 		m_Scene.Clear();
 		m_ScenePath.clear();
 		m_WantedPath.clear();
-		m_IsRunning = true;
+		SetRunning(true);
 		m_SmoothMotion = true;
 	}
 }

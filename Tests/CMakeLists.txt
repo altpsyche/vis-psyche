@@ -24,6 +24,7 @@ add_executable(VizEngineTests
     src/InputActionsTests.cpp
     src/SceneRuntimeTests.cpp
     src/BehaviourTests.cpp
+    src/MessageTests.cpp
 )
 
 target_link_libraries(VizEngineTests PRIVATE VizEngine)

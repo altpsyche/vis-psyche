@@ -36,6 +36,11 @@
             1.0,
             1.0
           ]
+        },
+        "Lamp": {
+          "Enabled": true,
+          "IsOn": true,
+          "Glow": "ed4392a7-8d1f-4291-b16e-d94c875a9fb5"
         }
       }
     },
@@ -70,11 +75,41 @@
       }
     },
     {
-      "ID": "ed4392a7-8d1f-4291-b16e-d94c875a9fb5",
+      "ID": "b8d5f4ea-af6a-426b-af5f-061674a6773a",
       "Parent": "83a52df2-49a6-47ec-89f1-b6106a2ca9a3",
       "Components": {
         "Name": {
           "Value": "Head"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            3.15,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            0.2,
+            0.2,
+            0.2
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/sphere/1/32",
+          "Material": 0
+        }
+      }
+    },
+    {
+      "ID": "ed4392a7-8d1f-4291-b16e-d94c875a9fb5",
+      "Parent": "83a52df2-49a6-47ec-89f1-b6106a2ca9a3",
+      "Components": {
+        "Name": {
+          "Value": "Glow"
         },
         "Transform": {
           "Position": [

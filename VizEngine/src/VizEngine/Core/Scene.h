@@ -9,6 +9,7 @@
 // Chapter 60b: Editing Prefabs — the same for copies inside of copies.
 // Chapter 63b: Fixed Time Step — smooth motion between two fixed steps.
 // Chapter 66: Behaviours — IsActive, and removing while a behaviour runs.
+// Chapter 66b: Messages — the scene knows whether somebody can get one now.
 
 #pragma once
 
@@ -200,18 +201,30 @@ namespace VizEngine
 		// Behaviours, for the engine (Chapter 66)
 		// =====================================================================
 
-		/** As long as one of these exists, nothing is removed, only noted. */
+		/**
+		 * As long as one of these exists, nothing is removed, only noted.
+		 * With isEnding, a message starts nobody (Chapter 66b)
+		 */
 		class HoldRemovals
 		{
 		public:
-			explicit HoldRemovals(Scene& scene) : m_Scene(scene) { m_Scene.m_Holds++; }
-			~HoldRemovals() { m_Scene.m_Holds--; }
+			explicit HoldRemovals(Scene& scene, bool isEnding = false) : m_Scene(scene), m_IsEnding(isEnding)
+			{
+				m_Scene.m_Holds++;
+				m_Scene.m_Endings += m_IsEnding;
+			}
+			~HoldRemovals()
+			{
+				m_Scene.m_Holds--;
+				m_Scene.m_Endings -= m_IsEnding;
+			}
 
 			HoldRemovals(const HoldRemovals&) = delete;
 			HoldRemovals& operator=(const HoldRemovals&) = delete;
 
 		private:
 			Scene& m_Scene;
+			bool m_IsEnding;
 		};
 
 		/** Remove what behaviours have asked for. */
@@ -224,6 +237,12 @@ namespace VizEngine
 		 */
 		bool EndBehaviours(const std::vector<entt::entity>& entities, bool restart = false);
 		void EndBehaviours();
+
+		// Messages (Chapter 66b). SceneRuntime::SetRunning() is the function for everybody else
+		void SetRunning(bool running) { m_IsRunning = running; }
+		bool IsRunning() const { return m_IsRunning; }
+		bool TakesMessages() const { return m_IsRunning && !m_IsClearing; }
+		bool CanStart() const { return m_Endings == 0; }  // Else a behaviour that has just ended would start again
 
 		template <typename Class>
 		static void EndNow(entt::registry& registry, entt::entity entity) { registry.get<Class>(entity).End(); }
@@ -252,6 +271,9 @@ namespace VizEngine
 		uint64_t m_NextOrder = 0;
 		std::deque<Removal> m_Waiting;
 		int m_Holds = 0;
+		int m_Endings = 0;
+		bool m_IsClearing = false;
+		bool m_IsRunning = true;
 	};
 }
 

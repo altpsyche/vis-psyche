@@ -91,6 +91,29 @@ namespace VizEngine
 			if (UI.Combo(Field.Name.c_str(), &current, names.data(), static_cast<int>(names.size())))
 				*value = targets[current];
 		}
+
+		// All messages that have a name (Chapter 66b)
+		void operator()(MessageName* value) const
+		{
+			const std::vector<MessageType>& types = Messages::GetAll();
+			std::vector<const char*> names = { "None" };
+			int current = 0;
+			for (const MessageType& type : types)
+			{
+				if (type.Name == value->Value) current = static_cast<int>(names.size());
+				names.push_back(type.Name.c_str());
+			}
+
+			// From a file. It stays until somebody chooses another one
+			const std::string unknown = value->Value + " (unknown)";
+			if (current == 0 && !value->Value.empty())
+			{
+				current = static_cast<int>(names.size());
+				names.push_back(unknown.c_str());
+			}
+			if (UI.Combo(Field.Name.c_str(), &current, names.data(), static_cast<int>(names.size())) && current <= static_cast<int>(types.size()))
+				value->Value = current == 0 ? "" : types[current - 1].Name;
+		}
 	};
 
 	void DrawField(UIManager& uiManager, entt::registry& registry, const ComponentField& field, const FieldValue& value)

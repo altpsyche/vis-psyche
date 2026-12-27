@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Core/Behaviour.h
 // Chapter 66: Behaviours — game logic for a single entity, with functions that the engine calls.
+// Chapter 66b: Messages — they can start a behaviour, except while one ends.
 
 #pragma once
 
@@ -23,7 +24,7 @@ namespace VizEngine
 	 *
 	 * The engine changes between on and off only at two points of a frame: before the fixed steps, and before the
 	 * world transforms. While the game is stopped, it calls none of the functions, except for the last two
-	 * if somebody removes a behaviour that has started.
+	 * if somebody removes a behaviour that has started. A message can switch one on earlier (Chapter 66b).
 	 *
 	 * What has to survive saving and a change of the prefab file is a registered field. OnStart() sets up everything else.
 	 *

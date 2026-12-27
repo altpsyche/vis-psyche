@@ -30,7 +30,7 @@ namespace VizEngine
 		const bool hasStarted = before == BehaviourState::On || before == BehaviourState::Off;
 		if (hasStarted)
 		{
-			const Scene::HoldRemovals hold(*m_Scene);
+			const Scene::HoldRemovals hold(*m_Scene, true);
 			if (before == BehaviourState::On) OnDisable();
 			OnDestroy();
 		}

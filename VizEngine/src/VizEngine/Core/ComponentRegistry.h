@@ -4,11 +4,13 @@
 // Chapter 59: Scene Files — a field that points to another entity.
 // Chapter 65: Scene Runtime — a function for removed components.
 // Chapter 66: Behaviours — which functions a class has, and the field Enabled.
+// Chapter 66b: Messages — which messages a class receives, and a field that chooses one.
 
 #pragma once
 
 #include "VizEngine/Core.h"
 #include "VizEngine/Core/Behaviour.h"
+#include "VizEngine/Core/Messages.h"
 #include "glm.hpp"
 #include <entt/core/type_info.hpp>
 #include <entt/entity/registry.hpp>
@@ -29,7 +31,7 @@ namespace VizEngine
 
 	// Points to one field of one component. These are the types that a field can have
 	using FieldValue = std::variant<float*, int*, bool*, std::string*, glm::vec3*,
-		std::shared_ptr<Mesh>*, std::shared_ptr<Material>*, std::shared_ptr<Sky>*, entt::entity*>;
+		std::shared_ptr<Mesh>*, std::shared_ptr<Material>*, std::shared_ptr<Sky>*, entt::entity*, MessageName*>;
 
 	// Limits for the mouse in the inspector. Code and files can set other values
 	struct FieldRange
@@ -48,6 +50,13 @@ namespace VizEngine
 		bool Hidden = false;  // Not in the inspector, but copied and saved
 		bool Color = false;   // From 0 to 1, with a color picker (Chapter 58b)
 		std::vector<std::string> Choices = {};  // Names for the values 0, 1, 2... of an int (Chapter 58b)
+	};
+
+	// A function of a behaviour that gets a message (Chapter 66b)
+	struct MessageReceiver
+	{
+		entt::id_type Message = 0;  // The number that EnTT gives to the type of the message
+		void (*Call)(Behaviour& behaviour, const void* message, entt::entity sender) = nullptr;
 	};
 
 	/**
@@ -78,6 +87,7 @@ namespace VizEngine
 		bool HasUpdate = false;
 		bool HasLateUpdate = false;
 		std::string Stage;            // Its name in the CPUTimer
+		std::vector<MessageReceiver> Receivers;  // Chapter 66b
 	};
 
 	/**
@@ -144,11 +154,30 @@ namespace VizEngine
 			return *this;
 		}
 
+		// A public function of a behaviour: void OnActivate(const Activate& message, entt::entity sender) (Chapter 66b)
+		template <auto Function>
+		ComponentBuilder& Receives()
+		{
+			static_assert(std::is_base_of_v<Behaviour, Component>, "Only a behaviour can receive messages");
+			AddReceiver<Function>(Function);
+			return *this;
+		}
+
 		ComponentBuilder& NotInInspector() { m_Type.InInspector = false; return *this; }
 		ComponentBuilder& NotRemovable() { m_Type.Removable = false; return *this; }
 		ComponentBuilder& NotSaved() { m_Type.Saved = false; return *this; }
 
 	private:
+		// The compiler takes the type of the message from the function
+		template <auto Function, typename Owner, typename Message>
+		void AddReceiver(void (Owner::*)(const Message&, entt::entity))
+		{
+			m_Type.Receivers.push_back({ entt::type_hash<Message>::value(), [](Behaviour& behaviour, const void* message, entt::entity sender)
+			{
+				(static_cast<Component&>(behaviour).*Function)(*static_cast<const Message*>(message), sender);
+			} });
+		}
+
 		ComponentType& m_Type;
 	};
 

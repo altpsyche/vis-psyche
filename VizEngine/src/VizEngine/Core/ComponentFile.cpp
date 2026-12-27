@@ -31,6 +31,7 @@ namespace VizEngine
 
 		void operator()(const bool* value) const { Object[Field.Name] = *value; }
 		void operator()(const std::string* value) const { Object[Field.Name] = *value; }
+		void operator()(const MessageName* value) const { Object[Field.Name] = value->Value; }  // Chapter 66b
 
 		void operator()(const glm::vec3* value) const
 		{
@@ -121,6 +122,12 @@ namespace VizEngine
 		{
 			if (Entry.is_string()) *value = Entry.get<std::string>();
 			else Warn("a text");
+		}
+
+		void operator()(MessageName* value) const
+		{
+			(*this)(&value->Value);
+			if (!value->Value.empty()) Messages::Find(value->Value);  // The log says so if there is none (Chapter 66b)
 		}
 
 		void operator()(glm::vec3* value) const

@@ -51,6 +51,7 @@
 #include "VizEngine/Core/Components.h"
 #include "VizEngine/Core/ComponentRegistry.h"
 #include "VizEngine/Core/Behaviour.h"
+#include "VizEngine/Core/Messages.h"
 #include "VizEngine/Core/ComponentFile.h"
 #include "VizEngine/Core/Scene.h"
 #include "VizEngine/Core/SceneFile.h"

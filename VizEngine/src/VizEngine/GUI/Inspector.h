@@ -2,6 +2,7 @@
 // Chapter 58: Component Registry — shows and edits any component that is registered.
 // Chapter 59: Scene Files — a list for a field that points to another entity.
 // Chapter 60: Prefabs — a Transform inside a copy cannot be removed.
+// Chapter 66b: Messages — a list for a field that chooses a message.
 
 #pragma once
 
