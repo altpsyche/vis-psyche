@@ -1,0 +1,55 @@
+# Better lighting and assets
+
+Status: waits until Ch 66 to 66e are finished. Then a grill, before anything is changed
+
+## What the user wants (2026-12-27)
+The pictures and the assets of the last chapters do not look good. Finish all chapters of 66 first. Then: better lighting, better assets, update the engine, take the pictures of the last few chapters again, and change a little text around them.
+
+## What is wrong with the street, seen in `65-street.png`
+- Every lamp has the same strong orange, so walls and ground have one color. The moonlight hardly shows, and there is no cool color against the warm one
+- The lamps give no shadows, because only the sun and the moon have a shadow map. Lamps, duck and barrier seem to float
+- The ground is bright marble with one material for 40 m. It reflects too much light and has no curb and no road
+- The houses are cubes with the fabric of a chair and with wicker, both far too large. No windows, doors or roofs
+- The bulbs are flat discs in one color, with almost no glow around them
+- Lamps, barrier and switches are plain cubes and spheres
+- No anti-aliasing, the edges of the arm and the posts are jagged
+
+## Facts for the grill
+- Used by Ch 65, 66, 66b and following. Ch 65 introduces the street, so a new street has to start there
+- The chapters download scenes and prefabs from a fixed commit. New files need a new commit and new links in each of these chapters
+- Art rule so far: matching texture sets from the Khronos samples, no checker. They have hardly any buildings or street furniture, so another source may be needed. Check the license, and that it is not AI-generated
+- Planned later: spot lights and their shadows (80), better sun shadow (81), anti-aliasing (92). Moving one of them forward changes the roadmap
+- Checkpoint begins in Ch 73c and needs a road, a booth, a fence and a barrier too
+
+## Answers of the user (2026-12-27)
+1. Both scenes, the street and the test scene. All pictures should be beautiful
+2. Better assets and values only. No new engine features, so no lamp shadows and no anti-aliasing
+3. Look for open source assets. Sponza is allowed as the fallback
+4. Pictures from Ch 55 on
+
+## Sources that were checked
+| Source | License | Result |
+|---|---|---|
+| Poly Haven | CC0, files may be shared again. The page for contributors forbids generative AI | **Recommended.** The collection "Hidden Alley" is a realistic street: apartment and factory fronts, street lamps, concrete barriers, hydrant, utility boxes, manhole cover, bench, trash can, roller shutters, fire escape, fence. Also asphalt, pavement and brick materials. As glTF with JPG |
+| Sponza of Khronos | CRYENGINE agreement, not a free license | No street. Fallback only |
+| New Sponza of Intel | CC BY 4.0 with an added line about use, read it first | 3.7 GB, no street |
+| Bistro (ORCA) | CC BY 4.0 according to copies, not checked at NVIDIA | A real street, but about 1 GB |
+| Khronos VirtualCity | 3DRT license for tests only | No |
+
+Sizes at 1K textures: street_lamp_01 2.2 MB, modular_urban_apartments_facade 16.5, modular_factory_facade 17.6, concrete_road_barrier_02 2.9, fire_hydrant 5.5, utility_box_01 2.0, water_manhole_cover 2.3, modular_street_seating 7.6, metal_trash_can 5.0, asphalt_02 4.9, concrete_pavement 5.3. About 70 MB together. 2K is about three times as much.
+
+## Pictures from Ch 55 on
+128 files for Ch 55 to 66b, and `A-panels.png`. Seen in small size, all of them:
+- Terminals, panels alone and lookup tables do not depend on the scene. Panels only change where the list of objects does
+- The test scene: the milky glass pane stands in the middle and hides the duck, the brown empty ground behind the table, damask and wicker on a pyramid and a cube, one orange lamp that is too strong
+- The street: Ch 65, 66, 66b
+- Before and after pairs must still show their effect in the new scene
+
+## To try first
+- Load the facade, lamp and barrier with the `Model` class of the engine, and look at one test capture of the street
+- A new test scene changes the code or the scene file of an earlier chapter. Up to Ch 58 the scene is made in C++ code, from Ch 59 on it is a file. Find the first chapter to change, and whether Ch 55 to 58 can get a new look without changes before Ch 55
+
+## Open
+- How the reader gets the assets: files in the repository, or a script that downloads them
+- 1K or 2K
+- The duck: keep it, or only in the test scene

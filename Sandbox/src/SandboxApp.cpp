@@ -81,12 +81,13 @@ static void ShowPart(VizEngine::Scene& scene, entt::entity part, bool show)
 		scene.SetEnabled(part, show);
 }
 
-// A barrier across the road (Chapter 66). A message opens and closes it (Chapter 66b)
+// A barrier across the road (Chapter 66). A message opens it (Chapter 66b), and after a while it closes (Chapter 66c)
 class Barrier : public VizEngine::Behaviour
 {
 public:
-	bool IsOpen = false;  // The arm follows. In the file, so an open barrier is open again after loading
+	bool IsOpen = false;  // In the file, so an open barrier is open again after loading
 	float Speed = 1.2f;   // Of the arm, in radians per second
+	float Range = 1.5f;   // It does not close while the camera is closer to the arm, in meters
 	entt::entity Arm = entt::null;
 	entt::entity Signal = entt::null;  // A light that says that the barrier works
 
@@ -95,21 +96,85 @@ public:
 	{
 		if (auto* arm = Find<VizEngine::Transform>(Arm))
 			arm->Rotation.z = GetWantedAngle();
+		if (IsOpen)
+			m_Story = Run(OpenAndClose());  // Waiting is not in the file
 	}
 
 	void OnEnable() override { ShowPart(GetScene(), Signal, true); }
 	void OnDisable() override { ShowPart(GetScene(), Signal, false); }
 
-	void OnActivate(const Activate&, entt::entity) { IsOpen = !IsOpen; }
-
-	void OnFixedUpdate(float step) override
+	// Also while it is open or moves. Then it begins again
+	void OnActivate(const Activate&, entt::entity)
 	{
-		if (auto* arm = Find<VizEngine::Transform>(Arm))
-			arm->Rotation.z += glm::clamp(GetWantedAngle() - arm->Rotation.z, -Speed * step, Speed * step);
+		Stop(m_Story);
+		IsOpen = true;
+		m_Story = Run(OpenAndClose());
 	}
 
 private:
+	// The whole story of the barrier (Chapter 66c)
+	VizEngine::Task OpenAndClose()
+	{
+		co_await MoveArm();
+		co_await VizEngine::Seconds{ 3.0f };
+		co_await VizEngine::Until{ [this] { return !IsCameraInTheWay(); } };
+		IsOpen = false;
+		co_await MoveArm();
+	}
+
+	VizEngine::Task MoveArm()
+	{
+		const Blinking blinking(*this);
+		while (TurnArm())
+			co_await VizEngine::NextStep{};
+	}
+
+	// One step to where IsOpen wants the arm. False if it is already there, or gone
+	bool TurnArm()
+	{
+		auto* arm = Find<VizEngine::Transform>(Arm);
+		if (!arm || arm->Rotation.z == GetWantedAngle()) return false;
+		const float most = Speed * static_cast<float>(VizEngine::GameClock::StepTime);
+		arm->Rotation.z += glm::clamp(GetWantedAngle() - arm->Rotation.z, -most, most);
+		return true;
+	}
+
+	// The signal blinks as long as this object exists. So it also ends if somebody stops the story
+	struct Blinking
+	{
+		Barrier& Owner;
+		bool IsLit = true;
+		int Timer = 0;
+
+		explicit Blinking(Barrier& owner) : Owner(owner)
+		{
+			Timer = Owner.Every(0.3f, [this]
+			{
+				IsLit = !IsLit;
+				ShowPart(Owner.GetScene(), Owner.Signal, IsLit);
+			});
+		}
+		~Blinking()
+		{
+			Owner.Stop(Timer);
+			if (Owner.GetState() == VizEngine::BehaviourState::On)  // Not after OnDisable()
+				ShowPart(Owner.GetScene(), Owner.Signal, true);
+		}
+		Blinking(const Blinking&) = delete;
+	};
+
+	bool IsCameraInTheWay() const
+	{
+		const entt::entity camera = GetScene().GetActiveCamera();
+		if (!Find<VizEngine::Transform>(camera)) return false;
+		// Seen from the barrier, its closed arm goes from 0 to 5 along X
+		const glm::vec3 place = glm::inverse(GetScene().ComputeWorldMatrix(GetEntity())) * GetScene().ComputeWorldMatrix(camera)[3];
+		return place.x > -Range && place.x < 5.0f + Range && std::abs(place.z) < Range;
+	}
+
 	float GetWantedAngle() const { return IsOpen ? glm::radians(80.0f) : 0.0f; }
+
+	int m_Story = 0;
 };
 
 // A post with a switch. It tells its target that somebody has used it, and does not know what the target is (Chapter 66b)
@@ -1153,6 +1218,7 @@ private:
 		ComponentRegistry::Register<Barrier>("Barrier")
 			.Field("IsOpen", &Barrier::IsOpen)
 			.Field("Speed", &Barrier::Speed, { 0.1f, 5.0f })
+			.Field("Range", &Barrier::Range, { 0.0f, 10.0f })
 			.Field("Arm", &Barrier::Arm)
 			.Field("Signal", &Barrier::Signal)
 			.Receives<&Barrier::OnActivate>();

@@ -2,6 +2,7 @@
 // Chapter 65: Scene Runtime — the active scene, and the systems that run in each frame.
 // Chapter 66: Behaviours — starts them, and runs them before the systems.
 // Chapter 66b: Messages — the scene has to know that the game is stopped.
+// Chapter 66c: Timers and Coroutines — what waits in a behaviour goes on before its update.
 
 #pragma once
 
@@ -90,7 +91,7 @@ namespace VizEngine
 		 */
 		void SwitchBehaviours(CPUTimer* timer = nullptr);
 
-		/** First the behaviours, then the systems. */
+		/** First the behaviours, each one after what waits in it (Chapter 66c), then the systems. */
 		void RunSystems(Phase phase, float deltaTime, CPUTimer* timer = nullptr);
 
 		/** Everything between the input and the picture, except for the fixed steps. */

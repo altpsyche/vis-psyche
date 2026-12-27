@@ -72,11 +72,14 @@ namespace VizEngine
 		{
 			const bool hasFunction = phase == Phase::FixedStep ? type.HasFixedUpdate
 				: phase == Phase::Update ? type.HasUpdate : type.HasLateUpdate;
-			if (!hasFunction) continue;
+			// If something waits anywhere, look at every class (Chapter 66c)
+			const bool canWait = type.FindBehaviour && phase != Phase::LateUpdate && Behaviour::IsAnyWaiting();
+			if (!hasFunction && !canWait) continue;
 
 			ForEachBehaviour(m_Scene, type, timer, [phase, deltaTime](Behaviour& behaviour, entt::entity)
 			{
 				if (behaviour.GetState() != BehaviourState::On) return;
+				if (phase != Phase::LateUpdate) behaviour.GoOn(deltaTime, phase == Phase::FixedStep);
 				if (phase == Phase::FixedStep) behaviour.OnFixedUpdate(deltaTime);
 				else if (phase == Phase::Update) behaviour.OnUpdate(deltaTime);
 				else behaviour.OnLateUpdate(deltaTime);

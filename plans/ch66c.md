@@ -70,5 +70,59 @@ Roadmap: row 66c, note for 91 (waiting is not saved), note for 66d.
 ## To try
 - Compile time and binary size do not matter, but the error messages of a wrong `co_await` do: GCC and Clang should name what is missing
 
+## Results
+Engine done on 2026-12-27. Chapter, pictures, `shots/ch66c.py` and roadmap are open.
+
+- 231 tests pass, 28 of them new, with GCC and Clang, each in Debug with AddressSanitizer and UBSan, and in Release. Also GCC Debug without them. The only leak report has 183 bytes, all inside the NVIDIA driver, as before.
+- No new warnings with `-Wall -Wextra -Wpedantic`, GCC and Clang.
+- Bit-identical to the version before, at frame 30: the test scene in Forward, Forward+ and Deferred, and the street in Forward.
+- 41 switches between the two scenes with AddressSanitizer and UBSan, with messages, copies, a reload of the prefab files and `Remove()` while stories run: no errors.
+- The real barrier, 60 frames per second, message at frame 20: up until frame 90, waits exactly 180 frames, down from 272 to 341, and the light blinks only while the arm moves. Also tried: a second message at 200 (closes at 383), a camera under the arm (stays open until it is free), off for 100 frames in the middle of the movement (everything 100 frames later), a changed prefab file while it waits (starts the 3 seconds again).
+- I removed or changed 40 single lines, one after the other. A test notices 38 of them, five only after I had added checks. The other two only save time: that nobody is visited while nothing waits, and not in `LateUpdate`.
+
+Cost, GCC Release (Debug), 10000 behaviours:
+| What | Time |
+|---|---|
+| A coroutine that is called, runs and ends | 8 ns (83 ns), with one allocation of about 100 bytes. A virtual call: 1 ns |
+| `co_await` of a task that ends at once | 9 ns (138 ns) |
+| One that waits, per frame | 9 ns (500 ns), and the same again per fixed step |
+| `Run()` | 30 to 90 ns, 224 bytes in 3 allocations. `After()`: 112 bytes in 2 |
+| 10000 behaviours without a function while one other waits | 0.06 ms (3.7 ms) per phase. 0 if nothing waits |
+- A behaviour without a story pays 8 bytes. `Behaviour` has 40.
+- 60000 tasks that end at once, awaited in one loop, work with GCC in Debug, 100000 crash. With Clang, and with GCC in Release, a million work.
+
+Wrong `co_await`:
+- `co_await 3.0f`: GCC and Clang name all five types that work.
+- `co_await task` with a variable: "expects an rvalue" (Clang), "cannot bind rvalue reference" (GCC). `std::move(task)` works, but only once.
+- `MoveArm();` without `co_await`: warning from both. `Seconds{ 3.0f };` without `co_await`: warning only from Clang.
+- A function with `co_await` that returns `void`: "unable to find the promise type for this coroutine" (GCC).
+
+Decided while building:
+- `Task::GoOn(deltaTime, isFixedStep)` knows itself when it goes on. So `Task` works alone, without a behaviour, and the state of the outermost task is in its promise.
+- "Something waits" is one number for the whole program, not per class. Per class would need a behaviour to know its class. The search for on and off already visits all of them twice per frame, and costs more.
+- A task always starts before `OnUpdate()`, also if its first line waits for `NextStep`.
+- `Seconds{ 0 }`, `After(0, ...)` and `Every(0, ...)` mean the next frame, also in a pause.
+- `Every()` keeps the rest, but if a frame was longer than the interval, it forgets the missed calls. Otherwise it would call in each frame afterwards, also in a pause.
+- Numbers are unique in the whole program, so a copy with the number of its original cannot stop anything of its own. `Stop(0)` does nothing.
+- In state Ended, `After()`, `Every()` and `Run()` do nothing and return 0.
+- First the content of an entry goes, then its place in the list: a local object can stop the next one, as `Blinking` does.
+- An exception ends the task or timer that it comes from.
+- If `OnDisable()` throws at the end, what waits is destroyed a little later, when the component goes, but still before the behaviour itself.
+- The barrier: `Range` is 1.5 m, measured in front of and behind the arm, along its whole length. A distance from the post would not know the other end of the arm, or would contain the switch.
+- `Blinking` switches the light on at its end only in state On. Otherwise a removed barrier would keep its light, because stories end after `OnDisable()`.
+- The light changes every 0.3 s, about 1.7 flashes per second.
+
+Limits for the text:
+- `IsOpen` in the inspector no longer moves the arm. It counts at the next start.
+- A message always opens the barrier. Nobody can close it early.
+- An endless loop without `co_await` stops the whole program.
+- `Until` asks for the first time in the next frame, also if the condition is already true.
+- `Seconds` does not keep the rest of the time. A loop with it gets slower than `Every()`.
+- After a fixed step, `Seconds` already counts the frame of this step. So it can be up to one frame short.
+- A pointer to a component must not live across a `co_await`. `TurnArm()` therefore looks for the arm in each step.
+- If a system calls a function of a behaviour that uses `Stop()`, the local objects go at once, without the protection for removing that a phase gives (from reading the code).
+
+Not tested: Windows and MSVC, a real key press.
+
 ## Open
 Nothing.

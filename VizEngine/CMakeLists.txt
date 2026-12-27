@@ -111,6 +111,7 @@ set(VIZENGINE_HEADERS
     src/VizEngine/Core/ComponentRegistry.h
     src/VizEngine/Core/Behaviour.h
     src/VizEngine/Core/Messages.h
+    src/VizEngine/Core/Task.h
     src/VizEngine/Core/ComponentFile.h
     src/VizEngine/Core/UUID.h
     src/VizEngine/Core/JsonFiles.h

@@ -1,6 +1,6 @@
 # Ch 66b: Messages
 
-Status: ready (the user approved it with the grill of Ch 66 on 2026-12-27: smaller decisions are made without asking)
+Status: done
 
 ## Goal
 A switch that opens a barrier or turns on a lamp, without knowing which one. The idea to keep: **the sender says what happened, the receiver decides what it means.**
