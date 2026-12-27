@@ -24,7 +24,7 @@ A real engine to build games with, and a book that is fully aligned with it. The
 | 4 | The book builds like bricks: no chapter names, promises or prepares something that a later one brings. Placeholders for Forward+ and Deferred moved from Ch 43 to 45, 46 and 47, `Roughness` from Ch 15 to 17, and about 80 sentences in Ch 2 to 47 changed. `build/forward.py` in the book demands it from now on, also on GitHub | done |
 | 5 | Versions of scene files: a chapter that changes a scene or prefab shows the change as a diff. A whole file is downloaded only when it is new, and twice for `sandbox.scene` (Ch 59, 60), where the reader makes the change in the program and our file is only an offer | done |
 | 6 | Book: the introduction says what the engine can do and what is missing, who the book is for, and lists all chapters. Part XIV has three groups in the index, the introduction and the roadmap. The 33 chapters from 42b on that end with limits have two or three exercises each, made from these limits. The diffs in Ch 30, 32 and 33 fit in only one place. Nobody has solved the exercises yet | done |
-| 7 | Book: Ch 9, 10, 13, 14, 17, 19, 21 and 23 get background, reasons and a "Check it" | open |
+| 7 | Book: Ch 9, 10, 13, 14, 17, 19, 21 and 23 have a background, reasons next to the code and a "Check it", with seven new pictures. The code did not change. The checks that change the code were run in the program of the reader, except those of Ch 21, which need a person at the keyboard, and the ones for flying around | done |
 | 8 | A tiny complete game in MyGame: a goal, win or lose, start again. Only with what exists. Needs a grill | open |
 
 ## For Ch 67 and later
