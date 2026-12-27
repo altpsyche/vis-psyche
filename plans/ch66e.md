@@ -1,6 +1,6 @@
 # Ch 66e: Reloading the Game
 
-Status: ready (the user approved it on 2026-12-27: smaller decisions are made without asking)
+Status: done
 
 ## Goal
 Change the code of the game, build it, and see the change in the window that is already open. The idea to keep: **reloading code is unloading and loading. The hard part is to know when, and whether the new one fits.**
@@ -71,7 +71,7 @@ Roadmap: row 66e, Part XIV and Phase 3 complete. Note for 67: keep the state, us
 Nothing.
 
 ## Results
-Engine done on 2026-12-27. Chapter, pictures, `shots/ch66e.py` and roadmap are open.
+Engine, chapter, pictures, `shots/ch66e.py` and roadmap done on 2026-12-27.
 
 - 244 tests pass, 6 of them new, in GCC Debug, GCC Release, and GCC and Clang with AddressSanitizer and UBSan. The only leak report has the known 183 bytes.
 - Bit-identical to 592eb3e at frame 30: the test scene in Forward, Forward+ and Deferred, and the street in Forward.

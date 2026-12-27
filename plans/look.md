@@ -1,6 +1,6 @@
 # Better lighting and assets
 
-Status: waits until Ch 66 to 66e are finished. Then a grill, before anything is changed
+Status: decided. Work in the project starts when Ch 66e is committed
 
 ## What the user wants (2026-12-27)
 The pictures and the assets of the last chapters do not look good. Finish all chapters of 66 first. Then: better lighting, better assets, update the engine, take the pictures of the last few chapters again, and change a little text around them.
@@ -49,7 +49,23 @@ Sizes at 1K textures: street_lamp_01 2.2 MB, modular_urban_apartments_facade 16.
 - Load the facade, lamp and barrier with the `Model` class of the engine, and look at one test capture of the street
 - A new test scene changes the code or the scene file of an earlier chapter. Up to Ch 58 the scene is made in C++ code, from Ch 59 on it is a file. Find the first chapter to change, and whether Ch 55 to 58 can get a new look without changes before Ch 55
 
+## Trial (2026-12-27)
+A street and a test scene with Poly Haven assets load in the engine without warnings. The user saw the captures and decided:
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Street | Take the new look and fix the weak spots: dark far end, hard edge of the moon shadow, plain boxes on barrier, posts and curb, fewer house parts for speed. No new engine features |
+| 2 | Start of the new look | Ch 56b. The pictures of Ch 55, 55b and 56 stay as they are, and 56b explains the change |
+| 3 | Test scene | Stone floor and open sky up to Ch 59, after one more round of work. House fronts behind it from Ch 60 |
+| 4 | Assets | Not in the repository, no LFS. The book names each asset with its link, and says that readers can use their own instead |
+
+Smaller decisions, made by Claude:
+- 1K textures. The duck in the street stays small, on the concrete block
+- The files go to one folder below `VizEngine/assets`, and git ignores it. Scenes, prefabs and materials are small text files and stay in the repository
+- Without the assets the engine still runs: a missing mesh is a pink cube and a missing texture is pink, with an error in the log (`Assets.cpp`). The book has to say this
+- `*.png` is stored with LFS (`.gitattributes`), so no new PNG files in the engine repository
+
+Values that matter: lamp falloff 1/0/1 with range 7 and diffuse 36/23/12, exposure 1.9, bloom threshold 1.0, moon low and ahead.
+
 ## Open
-- How the reader gets the assets: files in the repository, or a script that downloads them
-- 1K or 2K
-- The duck: keep it, or only in the test scene
+Nothing that needs the user
