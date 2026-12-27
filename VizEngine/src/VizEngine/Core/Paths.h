@@ -14,7 +14,7 @@ namespace VizEngine
 {
 	/**
 	 * Every file belongs to one of three folders, wherever the program was started:
-	 *   resources/...  the shaders and textures of the engine
+	 *   resources/...  the shaders of the engine
 	 *   assets/...     the models and textures of the project
 	 *   user folder    what the program writes, such as the log
 	 */

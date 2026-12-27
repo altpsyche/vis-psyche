@@ -175,7 +175,13 @@ This command downloads the files from the Khronos Group, about 13 MB. Run it in 
 curl -L --create-dirs -o "Sandbox/assets/gltf-samples/Models/#1" "https://github.com/KhronosGroup/glTF-Sample-Assets/raw/5109ab2a499c5a2c784b86e460fa491d52256e25/Models/{Duck/glTF-Binary/Duck.glb,WaterBottle/glTF-Binary/WaterBottle.glb,GlassVaseFlowers/glTF-Binary/GlassVaseFlowers.glb,IridescentDishWithOlives/glTF/goldleaf_col.png,IridescentDishWithOlives/glTF/goldleaf_nrm.png,IridescentDishWithOlives/glTF/goldleaf_orm.png}"
 ```
 
-The stones, bricks and houses are from Poly Haven. Download each set in the last row of the table under [License](#license) as glTF with 1K textures, and unpack it into a folder with its name, for example `Sandbox/assets/polyhaven/street_lamp_01/`.
+The sky is from Poly Haven, 4.5 MB:
+
+```bash
+curl -L --create-dirs -o Sandbox/assets/polyhaven/qwantani_dusk_2_puresky_2k.hdr https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/qwantani_dusk_2_puresky_2k.hdr
+```
+
+The stones, bricks and houses are from there too. Download each set in the last row of the table under [License](#license) as glTF with 1K textures, and unpack it into a folder with its name, for example `Sandbox/assets/polyhaven/street_lamp_01/`.
 
 You can also use assets of your own: change the paths in `Sandbox/assets/materials` and `Sandbox/assets/prefabs`.
 
@@ -269,4 +275,4 @@ The Sandbox uses these assets:
 | Qwantani Dusk 2 Puresky (HDRI) | [Poly Haven](https://polyhaven.com/a/qwantani_dusk_2_puresky) | CC0 |
 | Ground, bricks, houses and street | Poly Haven: [large_grey_tiles](https://polyhaven.com/a/large_grey_tiles), [medieval_red_brick](https://polyhaven.com/a/medieval_red_brick), [white_sandstone_bricks_03](https://polyhaven.com/a/white_sandstone_bricks_03), [modular_factory_facade](https://polyhaven.com/a/modular_factory_facade), [modular_urban_apartments_facade](https://polyhaven.com/a/modular_urban_apartments_facade), [cobblestone_floor_04](https://polyhaven.com/a/cobblestone_floor_04), [concrete_pavement](https://polyhaven.com/a/concrete_pavement), [street_lamp_01](https://polyhaven.com/a/street_lamp_01), [utility_box_01](https://polyhaven.com/a/utility_box_01) | [CC0](https://polyhaven.com/license) |
 
-Only the sky image is in this repository. **Assets of the Sandbox** above says how to get the others.
+None of them is in this repository. **Assets of the Sandbox** above says how to get them.
