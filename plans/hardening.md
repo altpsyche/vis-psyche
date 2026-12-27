@@ -26,7 +26,7 @@ A real engine to build games with, and a book that is fully aligned with it. The
 | 6 | Book: the introduction says what the engine can do and what is missing, who the book is for, and lists all chapters. Part XIV has three groups in the index, the introduction and the roadmap. The 33 chapters from 42b on that end with limits have two or three exercises each, made from these limits. The diffs in Ch 30, 32 and 33 fit in only one place. | done |
 | 7 | Book: Ch 9, 10, 13, 14, 17, 19, 21 and 23 have a background, reasons next to the code and a "Check it", with seven new pictures. The code did not change. The checks that change the code were run in the program of the reader, with simulated input for keys, wheel and flying | done |
 | 7b | Proof of what nobody had tried. All 67 exercises were solved and run on Linux: 22 had a wrong or misleading text, and are corrected. The engine compiles for Windows with Clang and passes its tests in Wine, after two repairs. HTML, EPUB and PDF of the book are built and repaired. Not proven: MSVC, a real Windows, and the checks on GitHub (step 1) | done |
-| 8 | A tiny complete game in MyGame: a goal, win or lose, start again. Only with what exists. Needs a grill | open |
+| 8 | A tiny complete game in MyGame, as Ch 66f (the rules) and Ch 66g (life). See `plans/ch66f.md` | written, the user has not played it yet |
 
 ## For Ch 67 and later
 - A small public header for games. Today `VizEngine.h` includes nearly the whole engine
