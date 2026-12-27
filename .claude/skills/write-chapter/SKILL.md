@@ -49,6 +49,7 @@ Follow the newest chapters. `48_SSAO.md` is the reference:
 
 - Plain English, short sentences, "we" for the engine and "you" for the reader.
 - No forward references. "Chapter 49 will" belongs only in What's Next. `BOOK/build/forward.py` must find nothing.
+- A change to a scene, prefab or material is a diff, like code. Only a new file is a download.
 - No code that waits for a later chapter: no reserved fields, enum values, hooks or placeholders. A thing appears in the chapter that needs it, with the problem it solves.
 - Refer back by chapter: "**Chapter 38**" for an idea the reader may want to look up.
 - Say when something is an estimate or a simplification. Give numbers only if you measured them.

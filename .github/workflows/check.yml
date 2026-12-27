@@ -82,6 +82,9 @@ jobs:
           used=$(grep -rhoE 'Models/[A-Za-z0-9]+/' $chapters | sort -u)
           git -C $samples sparse-checkout set $used
           git -C $samples checkout --quiet $commit
+          # The build of Chapters 30 to 54 copies the sky, so it has to be there
+          sky=$(grep -hoE 'https://dl.polyhaven.org/\S+\.hdr' $chapters/30_*.md | head -n 1)
+          curl -fL --retry 3 --create-dirs -o "Sandbox/assets/polyhaven/$(basename "$sky")" "$sky"
 
       - name: Get the packages for GLFW
         run: |
