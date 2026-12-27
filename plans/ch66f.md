@@ -87,9 +87,12 @@ The user: "Looks much better. Think how can we make it more lively." Tried in th
 
 ## Result
 - No fault in the engine was found, and no line of it has changed.
-- All sets with 1K: about 31 MB. The two prefabs, the garden and the second level are in `files/MyGame/` of the book.
+- All sets with 1K: about 31 MB. The two prefabs, the garden and the second level are in `files/DuckDuckRun/` of the book.
 - Measured (debug build, RTX 5080, 1280x720): Ch 66f 2.5 and 2.9 ms, Ch 66g 4.0 and 4.4 ms. The plant alone costs 1.3 ms, all headlights 0.1 ms.
 - The six exercises were solved and tested before they went into the book.
+
+## Name
+The user named the game **DuckDuckRun**. MyGame stays the plain project of Ch 55 to 66e. Step 1 of Ch 66f renames folder, project and code file. The user's own copy is in `../DuckDuckRun`.
 
 ## Open
 Nothing.
