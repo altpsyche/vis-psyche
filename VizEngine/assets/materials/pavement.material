@@ -1,0 +1,9 @@
+{
+  "metallic": 0.0,
+  "roughness": 0.8,
+  "baseColorTexture": "assets/polyhaven/concrete_pavement/textures/concrete_pavement_diff_1k.jpg",
+  "metallicRoughnessTexture": "assets/polyhaven/concrete_pavement/textures/concrete_pavement_arm_1k.jpg",
+  "occlusionTexture": "assets/polyhaven/concrete_pavement/textures/concrete_pavement_arm_1k.jpg",
+  "normalTexture": "assets/polyhaven/concrete_pavement/textures/concrete_pavement_nor_gl_1k.jpg",
+  "baseColor": [0.55, 0.6, 0.68, 1.0]
+}

@@ -2,15 +2,35 @@
   "Version": 2,
   "Materials": [
     {
-      "name": "Post",
+      "name": "Bulb",
       "baseColor": [
-        0.05,
-        0.05,
-        0.06,
-        1.0
+        0,
+        0,
+        0,
+        1
       ],
+      "emissive": [
+        30,
+        21,
+        12
+      ]
+    },
+    {
+      "name": "Bright glass",
+      "baseColor": [
+        0.9,
+        0.7,
+        0.4,
+        0.5
+      ],
+      "alphaMode": "Blend",
+      "roughness": 0.4,
       "metallic": 0.0,
-      "roughness": 0.6
+      "emissive": [
+        5,
+        3.1,
+        1.5
+      ]
     }
   ],
   "Entities": [
@@ -36,25 +56,20 @@
             1.0,
             1.0
           ]
-        },
-        "Lamp": {
-          "Enabled": true,
-          "IsOn": true,
-          "Glow": "ed4392a7-8d1f-4291-b16e-d94c875a9fb5"
         }
       }
     },
     {
-      "ID": "755d2835-719a-4a40-b84e-79cfd83f117e",
+      "ID": "ed49c451-017b-5756-b383-2f1422f14e4f",
       "Parent": "83a52df2-49a6-47ec-89f1-b6106a2ca9a3",
       "Components": {
         "Name": {
-          "Value": "Post"
+          "Value": "street_lamp_01"
         },
         "Transform": {
           "Position": [
             0.0,
-            1.5,
+            0.0,
             0.0
           ],
           "Rotation": [
@@ -63,44 +78,14 @@
             0.0
           ],
           "Scale": [
-            0.12,
-            3.0,
-            0.12
+            1.0,
+            1.0,
+            1.0
           ]
         },
         "MeshRenderer": {
-          "Mesh": "builtin/cube",
-          "Material": 0
-        }
-      }
-    },
-    {
-      "ID": "b8d5f4ea-af6a-426b-af5f-061674a6773a",
-      "Parent": "83a52df2-49a6-47ec-89f1-b6106a2ca9a3",
-      "Components": {
-        "Name": {
-          "Value": "Head"
-        },
-        "Transform": {
-          "Position": [
-            0.0,
-            3.15,
-            0.0
-          ],
-          "Rotation": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "Scale": [
-            0.2,
-            0.2,
-            0.2
-          ]
-        },
-        "MeshRenderer": {
-          "Mesh": "builtin/sphere/1/32",
-          "Material": 0
+          "Mesh": "assets/polyhaven/street_lamp_01/street_lamp_01_1k.gltf#mesh/0",
+          "Material": "assets/polyhaven/street_lamp_01/street_lamp_01_1k.gltf#material/0"
         }
       }
     },
@@ -114,7 +99,7 @@
         "Transform": {
           "Position": [
             0.0,
-            3.15,
+            3.33,
             0.0
           ],
           "Rotation": [
@@ -123,25 +108,81 @@
             0.0
           ],
           "Scale": [
-            0.22,
-            0.22,
-            0.22
+            1.0,
+            1.0,
+            1.0
           ]
-        },
-        "MeshRenderer": {
-          "Mesh": "builtin/sphere/1/32",
-          "Material": "assets/materials/lamp.material"
         },
         "PointLight": {
           "Diffuse": [
-            6.0,
-            2.6,
-            0.8
+            38,
+            25,
+            13.5
           ],
           "Constant": 1.0,
-          "Linear": 0.09,
-          "Quadratic": 0.032,
-          "Range": 12.0
+          "Linear": 0.0,
+          "Quadratic": 1.0,
+          "Range": 9.0
+        }
+      }
+    },
+    {
+      "ID": "66b10341-63df-5657-ab1b-84512f51f0ea",
+      "Parent": "ed4392a7-8d1f-4291-b16e-d94c875a9fb5",
+      "Components": {
+        "Name": {
+          "Value": "Bulb"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            0.075,
+            0.1,
+            0.075
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/sphere/1/16",
+          "Material": 0
+        }
+      }
+    },
+    {
+      "ID": "2e3da0e4-05f1-5792-bce2-98adf28b916d",
+      "Parent": "ed4392a7-8d1f-4291-b16e-d94c875a9fb5",
+      "Components": {
+        "Name": {
+          "Value": "Bright Glass"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            -3.33,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/street_lamp_01/street_lamp_01_1k.gltf#mesh/0/1",
+          "Material": 1
         }
       }
     }

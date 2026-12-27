@@ -1,0 +1,8 @@
+{
+  "metallic": 0.0,
+  "roughness": 0.6,
+  "baseColorTexture": "assets/polyhaven/cobblestone_floor_04/textures/cobblestone_floor_04_diff_1k.jpg",
+  "metallicRoughnessTexture": "assets/polyhaven/cobblestone_floor_04/textures/cobblestone_floor_04_rough_1k.jpg",
+  "normalTexture": "assets/polyhaven/cobblestone_floor_04/textures/cobblestone_floor_04_nor_gl_1k.jpg",
+  "baseColor": [0.62, 0.68, 0.78, 1.0]
+}

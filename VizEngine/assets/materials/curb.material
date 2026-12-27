@@ -1,0 +1,9 @@
+{
+  "metallic": 0.0,
+  "roughness": 1.0,
+  "baseColorTexture": "assets/polyhaven/modular_factory_facade/textures/modular_factory_facade_trim_01_diff_1k.jpg",
+  "metallicRoughnessTexture": "assets/polyhaven/modular_factory_facade/textures/modular_factory_facade_trim_01_arm_1k.jpg",
+  "occlusionTexture": "assets/polyhaven/modular_factory_facade/textures/modular_factory_facade_trim_01_arm_1k.jpg",
+  "normalTexture": "assets/polyhaven/modular_factory_facade/textures/modular_factory_facade_trim_01_nor_gl_1k.jpg",
+  "baseColor": [0.6, 0.63, 0.68, 1.0]
+}

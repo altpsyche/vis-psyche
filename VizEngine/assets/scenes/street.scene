@@ -10,13 +10,13 @@
           "Value": "Environment"
         },
         "Environment": {
-          "IBLIntensity": 1.0,
+          "IBLIntensity": 1.6,
           "GroundColor": [
-            0.15,
-            0.15,
-            0.2
+            0.06,
+            0.085,
+            0.15
           ],
-          "GroundIntensity": 0.5,
+          "GroundIntensity": 0.9,
           "Background": [
             0.1,
             0.1,
@@ -27,8 +27,8 @@
           "UseTime": true,
           "Hour": 22.5,
           "DayMinutes": 0.0,
-          "NoonHeight": 50.0,
-          "North": 59.0,
+          "NoonHeight": 25.0,
+          "North": -22.5,
           "SkyColor": [
             0.175,
             0.41,
@@ -55,30 +55,30 @@
           ],
           "Sunset": 0.0,
           "NightColor": [
-            0.004,
-            0.008,
-            0.022
+            0.0045,
+            0.0105,
+            0.029
           ],
           "Stars": 0.7,
           "StarBrightness": 1.0,
           "Twinkling": 0.5,
           "MoonColor": [
-            0.75,
-            0.85,
+            0.38,
+            0.6,
             1.0
           ],
-          "MoonBrightness": 1.0,
-          "MoonSize": 0.53,
+          "MoonBrightness": 9.0,
+          "MoonSize": 1.2,
           "MoonPhase": 1.0
         },
         "PostProcessing": {
-          "Exposure": 1.5,
+          "Exposure": 1.9,
           "ToneMapping": "ACES Filmic",
           "WhitePoint": 4.0,
-          "BloomThreshold": 1.5,
-          "BloomKnee": 0.5,
-          "BloomIntensity": 0.04,
-          "BloomBlurPasses": 5,
+          "BloomThreshold": 1.0,
+          "BloomKnee": 0.6,
+          "BloomIntensity": 0.16,
+          "BloomBlurPasses": 10,
           "ColorGrading": false,
           "LUTContribution": 1.0,
           "Saturation": 1.0,
@@ -97,7 +97,7 @@
           "Position": [
             0.0,
             0.0,
-            14.0
+            12.0
           ],
           "Rotation": [
             0.0,
@@ -111,40 +111,320 @@
           ]
         },
         "MeshRenderer": {
-          "Mesh": "builtin/plane/40/13",
-          "Material": "assets/materials/marble.material"
+          "Mesh": "builtin/plane/80/53.333",
+          "Material": "assets/materials/cobblestones.material"
         }
       }
     },
     {
-      "ID": "6fbc5701-a3b5-4c07-936d-788956c259fe",
+      "ID": "12d1e5b5-6e1c-4812-bc91-8e372c066e63",
+      "Prefab": "assets/prefabs/house_brick.prefab",
       "Components": {
         "Name": {
-          "Value": "Duck"
+          "Value": "Left House 1"
         },
         "Transform": {
           "Position": [
-            -0.3,
-            -0.12,
-            0.5
+            -5.2,
+            0.15,
+            -7.0
           ],
           "Rotation": [
             0.0,
-            60.0,
+            90.0,
             0.0
           ],
           "Scale": [
-            0.012,
-            0.012,
-            0.012
+            1.0,
+            1.0,
+            1.0
           ]
+        }
+      }
+    },
+    {
+      "ID": "ce026938-d165-4a33-aeb5-a6da02624ff7",
+      "Prefab": "assets/prefabs/house_cream.prefab",
+      "Components": {
+        "Name": {
+          "Value": "Left House 2"
         },
-        "MeshRenderer": {
-          "Mesh": "assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb#mesh/0",
-          "Material": "assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb#material/0"
+        "Transform": {
+          "Position": [
+            -5.2,
+            0.15,
+            3.5
+          ],
+          "Rotation": [
+            0.0,
+            90.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "840cbec9-21bc-4db8-ae1c-ab4d6ec8078c",
+      "Prefab": "assets/prefabs/house_ochre.prefab",
+      "Components": {
+        "Name": {
+          "Value": "Left House 3"
         },
-        "Spin": {
-          "Speed": 0.5
+        "Transform": {
+          "Position": [
+            -5.2,
+            0.15,
+            14.0
+          ],
+          "Rotation": [
+            0.0,
+            90.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "39466173-528b-4b8b-bd78-9287fa737e4b",
+      "Prefab": "assets/prefabs/house_green.prefab",
+      "Components": {
+        "Name": {
+          "Value": "Left House 4"
+        },
+        "Transform": {
+          "Position": [
+            -5.2,
+            0.15,
+            24.5
+          ],
+          "Rotation": [
+            0.0,
+            90.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "8c1d8fad-e0a9-46a2-b7f6-c5c842b5af15",
+      "Prefab": "assets/prefabs/house_ochre.prefab",
+      "Components": {
+        "Name": {
+          "Value": "Right House 1"
+        },
+        "Transform": {
+          "Position": [
+            5.2,
+            0.15,
+            -8.0
+          ],
+          "Rotation": [
+            0.0,
+            -90.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "89bc23bb-cfd4-4422-92af-d181297071e6",
+      "Prefab": "assets/prefabs/house_green.prefab",
+      "Components": {
+        "Name": {
+          "Value": "Right House 2"
+        },
+        "Transform": {
+          "Position": [
+            5.2,
+            0.15,
+            2.5
+          ],
+          "Rotation": [
+            0.0,
+            -90.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "bda95021-6b43-4056-834a-c664fc40b0b4",
+      "Prefab": "assets/prefabs/house_brick.prefab",
+      "Components": {
+        "Name": {
+          "Value": "Right House 3"
+        },
+        "Transform": {
+          "Position": [
+            5.2,
+            0.15,
+            13.0
+          ],
+          "Rotation": [
+            0.0,
+            -90.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "5af10d6d-8e26-4166-8c23-49c83cdb386b",
+      "Prefab": "assets/prefabs/house_cream.prefab",
+      "Components": {
+        "Name": {
+          "Value": "Right House 4"
+        },
+        "Transform": {
+          "Position": [
+            5.2,
+            0.15,
+            23.5
+          ],
+          "Rotation": [
+            0.0,
+            -90.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "61122f52-fbee-52c1-bc98-710ef7ec05fc",
+      "Prefab": "assets/prefabs/house_low.prefab",
+      "Components": {
+        "Name": {
+          "Value": "Start House"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            0.15,
+            -22.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "e64a87df-4a6e-5584-9bc7-56186d14c2b4",
+      "Prefab": "assets/prefabs/house_low.prefab",
+      "Components": {
+        "Name": {
+          "Value": "End House"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            0.15,
+            30.5
+          ],
+          "Rotation": [
+            0.0,
+            180.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "a58b0ccb-8da4-5ffb-8ec7-d87a8ab41e8d",
+      "Prefab": "assets/prefabs/pavement.prefab",
+      "Components": {
+        "Name": {
+          "Value": "Left Pavement"
+        },
+        "Transform": {
+          "Position": [
+            -2.6,
+            0.0,
+            7.0
+          ],
+          "Rotation": [
+            0.0,
+            180.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "4312ad13-530f-5fb0-8b55-7e5fb6d97814",
+      "Prefab": "assets/prefabs/pavement.prefab",
+      "Components": {
+        "Name": {
+          "Value": "Right Pavement"
+        },
+        "Transform": {
+          "Position": [
+            2.6,
+            0.0,
+            7.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
         }
       }
     },
@@ -157,9 +437,19 @@
         },
         "Transform": {
           "Position": [
-            -3.0,
+            -2.95,
+            0.15,
+            -3.5
+          ],
+          "Rotation": [
             0.0,
+            90.0,
             0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
           ]
         }
       }
@@ -173,9 +463,19 @@
         },
         "Transform": {
           "Position": [
-            3.0,
-            0.0,
+            2.95,
+            0.15,
             0.0
+          ],
+          "Rotation": [
+            0.0,
+            90.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
           ]
         }
       }
@@ -189,9 +489,19 @@
         },
         "Transform": {
           "Position": [
-            -3.0,
+            -2.95,
+            0.15,
+            3.5
+          ],
+          "Rotation": [
             0.0,
-            6.0
+            90.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
           ]
         }
       }
@@ -205,9 +515,19 @@
         },
         "Transform": {
           "Position": [
-            3.0,
+            2.95,
+            0.15,
+            7.0
+          ],
+          "Rotation": [
             0.0,
-            6.0
+            90.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
           ]
         }
       }
@@ -221,9 +541,19 @@
         },
         "Transform": {
           "Position": [
-            -3.0,
+            -2.95,
+            0.15,
+            10.5
+          ],
+          "Rotation": [
             0.0,
-            12.0
+            90.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
           ]
         }
       }
@@ -237,9 +567,19 @@
         },
         "Transform": {
           "Position": [
-            3.0,
+            2.95,
+            0.15,
+            14.0
+          ],
+          "Rotation": [
             0.0,
-            12.0
+            90.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
           ]
         }
       }
@@ -253,9 +593,19 @@
         },
         "Transform": {
           "Position": [
-            -3.0,
+            -2.95,
+            0.15,
+            17.5
+          ],
+          "Rotation": [
             0.0,
-            18.0
+            90.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
           ]
         }
       }
@@ -269,9 +619,19 @@
         },
         "Transform": {
           "Position": [
-            3.0,
+            2.95,
+            0.15,
+            21.0
+          ],
+          "Rotation": [
             0.0,
-            18.0
+            90.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
           ]
         }
       }
@@ -285,9 +645,19 @@
         },
         "Transform": {
           "Position": [
-            -3.0,
+            -2.95,
+            0.15,
+            24.5
+          ],
+          "Rotation": [
             0.0,
-            24.0
+            90.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
           ]
         }
       }
@@ -301,80 +671,60 @@
         },
         "Transform": {
           "Position": [
-            3.0,
-            0.0,
-            24.0
-          ]
-        }
-      }
-    },
-    {
-      "ID": "99b4bdda-9aa4-4afe-8781-9678ca2c62ea",
-      "Prefab": "assets/prefabs/barrier.prefab",
-      "Components": {
-        "Transform": {
-          "Position": [
-            2.5,
-            0.0,
-            4.0
+            2.95,
+            0.15,
+            28.0
           ],
           "Rotation": [
             0.0,
-            180.0,
+            90.0,
             0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
           ]
         }
       }
     },
     {
-      "ID": "f587bb65-f8c1-4c34-9676-3a08161143a3",
-      "Prefab": "assets/prefabs/switch.prefab",
+      "ID": "a2b21334-0ff6-5870-a524-605ed1818d5e",
       "Components": {
         "Name": {
-          "Value": "Barrier Switch"
+          "Value": "Utility Box 1"
         },
         "Transform": {
           "Position": [
-            2.7,
+            -3.3,
+            0.15,
+            1.9
+          ],
+          "Rotation": [
             0.0,
-            2.4
+            90.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
           ]
-        },
-        "Switch": {
-          "Target": "99b4bdda-9aa4-4afe-8781-9678ca2c62ea"
         }
       }
     },
     {
-      "ID": "f97b4abe-de16-4350-8eb9-4e24510d6590",
-      "Prefab": "assets/prefabs/switch.prefab",
+      "ID": "5c6275d5-b8b2-56c1-b52e-96a63e50b86b",
+      "Parent": "a2b21334-0ff6-5870-a524-605ed1818d5e",
       "Components": {
         "Name": {
-          "Value": "Lamp Switch"
+          "Value": "box"
         },
         "Transform": {
           "Position": [
-            -2.9,
             0.0,
-            10.4
-          ]
-        },
-        "Switch": {
-          "Target": "df0a3485-ec0d-4cab-bb6e-f5ac3b0cb802"
-        }
-      }
-    },
-    {
-      "ID": "12d1e5b5-6e1c-4812-bc91-8e372c066e63",
-      "Components": {
-        "Name": {
-          "Value": "Left House 1"
-        },
-        "Transform": {
-          "Position": [
-            -7.0,
-            2.5,
-            3.0
+            0.0,
+            0.0
           ],
           "Rotation": [
             0.0,
@@ -382,28 +732,54 @@
             0.0
           ],
           "Scale": [
-            5.0,
-            5.0,
-            5.5
+            1.0,
+            1.0,
+            1.0
           ]
         },
         "MeshRenderer": {
-          "Mesh": "builtin/cube",
-          "Material": "assets/materials/damask.material"
+          "Mesh": "assets/polyhaven/utility_box_01/utility_box_01_1k.gltf#mesh/0",
+          "Material": "assets/polyhaven/utility_box_01/utility_box_01_1k.gltf#material/0"
         }
       }
     },
     {
-      "ID": "8c1d8fad-e0a9-46a2-b7f6-c5c842b5af15",
+      "ID": "a04c3fc0-31bb-5915-8e67-fc57402705c7",
       "Components": {
         "Name": {
-          "Value": "Right House 1"
+          "Value": "Utility Box 2"
         },
         "Transform": {
           "Position": [
-            7.0,
-            3.5,
-            3.0
+            4.8,
+            0.15,
+            -2.0
+          ],
+          "Rotation": [
+            0.0,
+            -90.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "78e424bf-df80-5404-bc14-0b887cafda20",
+      "Parent": "a04c3fc0-31bb-5915-8e67-fc57402705c7",
+      "Components": {
+        "Name": {
+          "Value": "box"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            0.0,
+            0.0
           ],
           "Rotation": [
             0.0,
@@ -411,28 +787,54 @@
             0.0
           ],
           "Scale": [
-            5.0,
-            7.0,
-            5.5
+            1.0,
+            1.0,
+            1.0
           ]
         },
         "MeshRenderer": {
-          "Mesh": "builtin/cube",
-          "Material": "assets/materials/wicker.material"
+          "Mesh": "assets/polyhaven/utility_box_01/utility_box_01_1k.gltf#mesh/0",
+          "Material": "assets/polyhaven/utility_box_01/utility_box_01_1k.gltf#material/0"
         }
       }
     },
     {
-      "ID": "ce026938-d165-4a33-aeb5-a6da02624ff7",
+      "ID": "fc6feb5a-6402-5e21-895e-70a8b5b5cb47",
       "Components": {
         "Name": {
-          "Value": "Left House 2"
+          "Value": "Utility Box 3"
         },
         "Transform": {
           "Position": [
-            -7.0,
-            2.0,
-            9.5
+            4.8,
+            0.15,
+            10.6
+          ],
+          "Rotation": [
+            0.0,
+            -90.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "afe443ca-9c5b-564a-b25c-75a8113ab76e",
+      "Parent": "fc6feb5a-6402-5e21-895e-70a8b5b5cb47",
+      "Components": {
+        "Name": {
+          "Value": "box"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            0.0,
+            0.0
           ],
           "Rotation": [
             0.0,
@@ -440,28 +842,54 @@
             0.0
           ],
           "Scale": [
-            5.0,
-            4.0,
-            5.5
+            1.0,
+            1.0,
+            1.0
           ]
         },
         "MeshRenderer": {
-          "Mesh": "builtin/cube",
-          "Material": "assets/materials/wicker.material"
+          "Mesh": "assets/polyhaven/utility_box_01/utility_box_01_1k.gltf#mesh/0",
+          "Material": "assets/polyhaven/utility_box_01/utility_box_01_1k.gltf#material/0"
         }
       }
     },
     {
-      "ID": "89bc23bb-cfd4-4422-92af-d181297071e6",
+      "ID": "68d9a485-6fa3-5687-81ac-eeb1035d2fb0",
       "Components": {
         "Name": {
-          "Value": "Right House 2"
+          "Value": "Utility Box 4"
         },
         "Transform": {
           "Position": [
-            7.0,
-            3.0,
-            9.5
+            -4.8,
+            0.15,
+            14.6
+          ],
+          "Rotation": [
+            0.0,
+            90.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "29372d82-2f82-515c-a65f-5bc44db015ce",
+      "Parent": "68d9a485-6fa3-5687-81ac-eeb1035d2fb0",
+      "Components": {
+        "Name": {
+          "Value": "box"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            0.0,
+            0.0
           ],
           "Rotation": [
             0.0,
@@ -469,130 +897,46 @@
             0.0
           ],
           "Scale": [
-            5.0,
-            6.0,
-            5.5
+            1.0,
+            1.0,
+            1.0
           ]
         },
         "MeshRenderer": {
-          "Mesh": "builtin/cube",
-          "Material": "assets/materials/damask.material"
+          "Mesh": "assets/polyhaven/utility_box_01/utility_box_01_1k.gltf#mesh/0",
+          "Material": "assets/polyhaven/utility_box_01/utility_box_01_1k.gltf#material/0"
         }
       }
     },
     {
-      "ID": "840cbec9-21bc-4db8-ae1c-ab4d6ec8078c",
+      "ID": "6fbc5701-a3b5-4c07-936d-788956c259fe",
       "Components": {
         "Name": {
-          "Value": "Left House 3"
+          "Value": "Duck"
         },
         "Transform": {
           "Position": [
-            -7.0,
-            3.0,
-            16.0
+            -3.3,
+            1.25,
+            1.9
           ],
           "Rotation": [
             0.0,
-            0.0,
+            25.0,
             0.0
           ],
           "Scale": [
-            5.0,
-            6.0,
-            5.5
+            0.002,
+            0.002,
+            0.002
           ]
         },
         "MeshRenderer": {
-          "Mesh": "builtin/cube",
-          "Material": "assets/materials/damask.material"
-        }
-      }
-    },
-    {
-      "ID": "bda95021-6b43-4056-834a-c664fc40b0b4",
-      "Components": {
-        "Name": {
-          "Value": "Right House 3"
+          "Mesh": "assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb#mesh/0",
+          "Material": "assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb#material/0"
         },
-        "Transform": {
-          "Position": [
-            7.0,
-            2.0,
-            16.0
-          ],
-          "Rotation": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "Scale": [
-            5.0,
-            4.0,
-            5.5
-          ]
-        },
-        "MeshRenderer": {
-          "Mesh": "builtin/cube",
-          "Material": "assets/materials/wicker.material"
-        }
-      }
-    },
-    {
-      "ID": "39466173-528b-4b8b-bd78-9287fa737e4b",
-      "Components": {
-        "Name": {
-          "Value": "Left House 4"
-        },
-        "Transform": {
-          "Position": [
-            -7.0,
-            3.5,
-            22.5
-          ],
-          "Rotation": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "Scale": [
-            5.0,
-            7.0,
-            5.5
-          ]
-        },
-        "MeshRenderer": {
-          "Mesh": "builtin/cube",
-          "Material": "assets/materials/wicker.material"
-        }
-      }
-    },
-    {
-      "ID": "5af10d6d-8e26-4166-8c23-49c83cdb386b",
-      "Components": {
-        "Name": {
-          "Value": "Right House 4"
-        },
-        "Transform": {
-          "Position": [
-            7.0,
-            2.5,
-            22.5
-          ],
-          "Rotation": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "Scale": [
-            5.0,
-            5.0,
-            5.5
-          ]
-        },
-        "MeshRenderer": {
-          "Mesh": "builtin/cube",
-          "Material": "assets/materials/damask.material"
+        "Spin": {
+          "Speed": 0.5
         }
       }
     },
@@ -609,8 +953,8 @@
             -0.9
           ],
           "Diffuse": [
-            4.0,
-            4.0,
+            4,
+            4,
             3.76
           ]
         }
@@ -624,13 +968,13 @@
         },
         "Transform": {
           "Position": [
-            1.6,
+            1.0,
             1.7,
             -7.0
           ],
           "Rotation": [
             0.0,
-            -6.0,
+            -3.0,
             0.0
           ],
           "Scale": [

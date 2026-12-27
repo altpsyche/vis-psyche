@@ -1,0 +1,421 @@
+{
+  "Version": 2,
+  "Materials": [],
+  "Entities": [
+    {
+      "ID": "9ab2f029-8154-54a5-9c85-34e271c28e42",
+      "Components": {
+        "Name": {
+          "Value": "Pavement"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "a2d39cc4-ad32-5da9-97ac-341cb8b24f4a",
+      "Parent": "9ab2f029-8154-54a5-9c85-34e271c28e42",
+      "Components": {
+        "Name": {
+          "Value": "Slabs"
+        },
+        "Transform": {
+          "Position": [
+            24.02,
+            0.15,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/plane/48/20",
+          "Material": "assets/materials/pavement.material"
+        }
+      }
+    },
+    {
+      "ID": "c5eb863d-21e0-5f2c-ad20-f516664d5426",
+      "Parent": "9ab2f029-8154-54a5-9c85-34e271c28e42",
+      "Components": {
+        "Name": {
+          "Value": "Curb 1"
+        },
+        "Transform": {
+          "Position": [
+            0.06,
+            -0.004,
+            -19.98
+          ],
+          "Rotation": [
+            0.0,
+            -90.0,
+            0.0
+          ],
+          "Scale": [
+            1.34,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_factory_facade/modular_factory_facade_1k.gltf#mesh/0",
+          "Material": "assets/materials/curb.material"
+        }
+      }
+    },
+    {
+      "ID": "74f6ffb0-9904-5e37-8ca0-fe92b8c9d6c3",
+      "Parent": "9ab2f029-8154-54a5-9c85-34e271c28e42",
+      "Components": {
+        "Name": {
+          "Value": "Curb 2"
+        },
+        "Transform": {
+          "Position": [
+            0.06,
+            -0.004,
+            -15.98
+          ],
+          "Rotation": [
+            0.0,
+            -90.0,
+            0.0
+          ],
+          "Scale": [
+            1.34,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_factory_facade/modular_factory_facade_1k.gltf#mesh/0",
+          "Material": "assets/materials/curb.material"
+        }
+      }
+    },
+    {
+      "ID": "6e248e49-45ce-56a7-8df0-d95f966faa4d",
+      "Parent": "9ab2f029-8154-54a5-9c85-34e271c28e42",
+      "Components": {
+        "Name": {
+          "Value": "Curb 3"
+        },
+        "Transform": {
+          "Position": [
+            0.06,
+            -0.004,
+            -11.98
+          ],
+          "Rotation": [
+            0.0,
+            -90.0,
+            0.0
+          ],
+          "Scale": [
+            1.34,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_factory_facade/modular_factory_facade_1k.gltf#mesh/0",
+          "Material": "assets/materials/curb.material"
+        }
+      }
+    },
+    {
+      "ID": "fde84540-7262-5197-9721-c0c34dfa1ca6",
+      "Parent": "9ab2f029-8154-54a5-9c85-34e271c28e42",
+      "Components": {
+        "Name": {
+          "Value": "Curb 4"
+        },
+        "Transform": {
+          "Position": [
+            0.06,
+            -0.004,
+            -7.98
+          ],
+          "Rotation": [
+            0.0,
+            -90.0,
+            0.0
+          ],
+          "Scale": [
+            1.34,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_factory_facade/modular_factory_facade_1k.gltf#mesh/0",
+          "Material": "assets/materials/curb.material"
+        }
+      }
+    },
+    {
+      "ID": "fcbb2bad-f1c1-5fb2-92a5-2ee626103930",
+      "Parent": "9ab2f029-8154-54a5-9c85-34e271c28e42",
+      "Components": {
+        "Name": {
+          "Value": "Curb 5"
+        },
+        "Transform": {
+          "Position": [
+            0.06,
+            -0.004,
+            -3.98
+          ],
+          "Rotation": [
+            0.0,
+            -90.0,
+            0.0
+          ],
+          "Scale": [
+            1.34,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_factory_facade/modular_factory_facade_1k.gltf#mesh/0",
+          "Material": "assets/materials/curb.material"
+        }
+      }
+    },
+    {
+      "ID": "e9ea92c0-a066-5e70-95f7-d1caa862a1be",
+      "Parent": "9ab2f029-8154-54a5-9c85-34e271c28e42",
+      "Components": {
+        "Name": {
+          "Value": "Curb 6"
+        },
+        "Transform": {
+          "Position": [
+            0.06,
+            -0.004,
+            0.02
+          ],
+          "Rotation": [
+            0.0,
+            -90.0,
+            0.0
+          ],
+          "Scale": [
+            1.34,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_factory_facade/modular_factory_facade_1k.gltf#mesh/0",
+          "Material": "assets/materials/curb.material"
+        }
+      }
+    },
+    {
+      "ID": "ed7c8ef3-f04d-5cbd-957a-d4bac0c1561a",
+      "Parent": "9ab2f029-8154-54a5-9c85-34e271c28e42",
+      "Components": {
+        "Name": {
+          "Value": "Curb 7"
+        },
+        "Transform": {
+          "Position": [
+            0.06,
+            -0.004,
+            4.02
+          ],
+          "Rotation": [
+            0.0,
+            -90.0,
+            0.0
+          ],
+          "Scale": [
+            1.34,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_factory_facade/modular_factory_facade_1k.gltf#mesh/0",
+          "Material": "assets/materials/curb.material"
+        }
+      }
+    },
+    {
+      "ID": "bf38ce9d-41f4-5256-ad43-a9c3e33e3fbd",
+      "Parent": "9ab2f029-8154-54a5-9c85-34e271c28e42",
+      "Components": {
+        "Name": {
+          "Value": "Curb 8"
+        },
+        "Transform": {
+          "Position": [
+            0.06,
+            -0.004,
+            8.02
+          ],
+          "Rotation": [
+            0.0,
+            -90.0,
+            0.0
+          ],
+          "Scale": [
+            1.34,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_factory_facade/modular_factory_facade_1k.gltf#mesh/0",
+          "Material": "assets/materials/curb.material"
+        }
+      }
+    },
+    {
+      "ID": "7064f870-050d-5bc8-9cd8-549e288f18f1",
+      "Parent": "9ab2f029-8154-54a5-9c85-34e271c28e42",
+      "Components": {
+        "Name": {
+          "Value": "Curb 9"
+        },
+        "Transform": {
+          "Position": [
+            0.06,
+            -0.004,
+            12.02
+          ],
+          "Rotation": [
+            0.0,
+            -90.0,
+            0.0
+          ],
+          "Scale": [
+            1.34,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_factory_facade/modular_factory_facade_1k.gltf#mesh/0",
+          "Material": "assets/materials/curb.material"
+        }
+      }
+    },
+    {
+      "ID": "eaf6234d-5729-5368-ac61-ada2f5e4b011",
+      "Parent": "9ab2f029-8154-54a5-9c85-34e271c28e42",
+      "Components": {
+        "Name": {
+          "Value": "Curb 10"
+        },
+        "Transform": {
+          "Position": [
+            0.06,
+            -0.004,
+            16.02
+          ],
+          "Rotation": [
+            0.0,
+            -90.0,
+            0.0
+          ],
+          "Scale": [
+            1.34,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_factory_facade/modular_factory_facade_1k.gltf#mesh/0",
+          "Material": "assets/materials/curb.material"
+        }
+      }
+    },
+    {
+      "ID": "69af0f2e-16cd-5ac7-88f4-a58669091e06",
+      "Parent": "9ab2f029-8154-54a5-9c85-34e271c28e42",
+      "Components": {
+        "Name": {
+          "Value": "Curb 11"
+        },
+        "Transform": {
+          "Position": [
+            0.06,
+            -0.004,
+            20.02
+          ],
+          "Rotation": [
+            0.0,
+            -90.0,
+            0.0
+          ],
+          "Scale": [
+            1.34,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_factory_facade/modular_factory_facade_1k.gltf#mesh/0",
+          "Material": "assets/materials/curb.material"
+        }
+      }
+    },
+    {
+      "ID": "0a2ac4d1-2593-5946-b2a9-5da68ef71099",
+      "Parent": "9ab2f029-8154-54a5-9c85-34e271c28e42",
+      "Components": {
+        "Name": {
+          "Value": "Curb 12"
+        },
+        "Transform": {
+          "Position": [
+            0.06,
+            -0.004,
+            24.02
+          ],
+          "Rotation": [
+            0.0,
+            -90.0,
+            0.0
+          ],
+          "Scale": [
+            1.34,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_factory_facade/modular_factory_facade_1k.gltf#mesh/0",
+          "Material": "assets/materials/curb.material"
+        }
+      }
+    }
+  ]
+}

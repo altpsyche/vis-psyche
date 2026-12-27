@@ -1,0 +1,1051 @@
+{
+  "Version": 2,
+  "Materials": [],
+  "Entities": [
+    {
+      "ID": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "House Low"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "ID": "ddf8b202-19e3-5705-b9ff-d6e9041f1c56",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "Body"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            3.15,
+            -3.05
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            12.0,
+            6.3,
+            5.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/cube",
+          "Material": "assets/materials/roof.material"
+        }
+      }
+    },
+    {
+      "ID": "89fecbfa-6039-5671-be05-c321e3e12bd3",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "wall_window_centered_large_01"
+        },
+        "Transform": {
+          "Position": [
+            -3.0,
+            0.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/73",
+          "Material": "assets/materials/plaster_grey.material"
+        }
+      }
+    },
+    {
+      "ID": "de0a4f98-fd64-5cd9-ae66-aeaca212f55a",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "window_centered_large_01"
+        },
+        "Transform": {
+          "Position": [
+            -3.0,
+            0.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/131",
+          "Material": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#material/0"
+        }
+      }
+    },
+    {
+      "ID": "767b93c7-42cd-58c5-bdf3-36c3fa9cae95",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "window_centered_large_01 1"
+        },
+        "Transform": {
+          "Position": [
+            -3.0,
+            0.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/131/1",
+          "Material": "assets/materials/window_warm.material"
+        }
+      }
+    },
+    {
+      "ID": "3c265d78-a7c0-5476-951c-6ce551599941",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "dado_standard_standard_01"
+        },
+        "Transform": {
+          "Position": [
+            -3.0,
+            -0.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/57",
+          "Material": "assets/materials/trim.material"
+        }
+      }
+    },
+    {
+      "ID": "7e022c9e-f2f2-5f88-9d10-0f90132dbe5d",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "Panes"
+        },
+        "Transform": {
+          "Position": [
+            -4.5,
+            1.5,
+            -0.235
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            3.0,
+            3.0,
+            0.2
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/cube",
+          "Material": "assets/materials/window_dark.material"
+        }
+      }
+    },
+    {
+      "ID": "28e570fc-b4d4-501a-a480-9cf76b0de96f",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "wall_door_centered_large_01"
+        },
+        "Transform": {
+          "Position": [
+            -0.0,
+            0.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/68",
+          "Material": "assets/materials/plaster_grey.material"
+        }
+      }
+    },
+    {
+      "ID": "641f8b2f-dd22-5532-9f73-6b5f5fbda907",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "door_centered_large_01"
+        },
+        "Transform": {
+          "Position": [
+            -0.0,
+            0.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/2",
+          "Material": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#material/0"
+        }
+      }
+    },
+    {
+      "ID": "4cf9ab56-b9be-5172-8443-3b70d0401a5d",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "door_centered_large_01 1"
+        },
+        "Transform": {
+          "Position": [
+            -0.0,
+            0.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/2/1",
+          "Material": "assets/materials/window_dark.material"
+        }
+      }
+    },
+    {
+      "ID": "b7ce0607-dbdc-5b3f-bd3c-76c4739428b9",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "dado_door_centered_large_01"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            -0.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/49",
+          "Material": "assets/materials/trim.material"
+        }
+      }
+    },
+    {
+      "ID": "8c1f88d2-2918-56dc-9acc-dd15fbc270eb",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "wall_window_centered_large_01"
+        },
+        "Transform": {
+          "Position": [
+            3.0,
+            0.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/73",
+          "Material": "assets/materials/plaster_grey.material"
+        }
+      }
+    },
+    {
+      "ID": "87c7b16a-240f-5d18-9c67-c332b807dc7c",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "window_centered_large_01"
+        },
+        "Transform": {
+          "Position": [
+            3.0,
+            0.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/131",
+          "Material": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#material/0"
+        }
+      }
+    },
+    {
+      "ID": "19d8de5c-cc98-5c37-b46b-0f86285f41a7",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "dado_standard_standard_01"
+        },
+        "Transform": {
+          "Position": [
+            3.0,
+            -0.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/57",
+          "Material": "assets/materials/trim.material"
+        }
+      }
+    },
+    {
+      "ID": "b44ac036-55f9-512e-aabb-9112faeff91b",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "wall_window_centered_large_01"
+        },
+        "Transform": {
+          "Position": [
+            6.0,
+            0.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/73",
+          "Material": "assets/materials/plaster_grey.material"
+        }
+      }
+    },
+    {
+      "ID": "c86e2af1-7aa1-5002-a632-4cafd6e81c26",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "window_centered_large_01"
+        },
+        "Transform": {
+          "Position": [
+            6.0,
+            0.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/131",
+          "Material": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#material/0"
+        }
+      }
+    },
+    {
+      "ID": "bdf7396a-51d5-5039-9bc0-eb80222edcc4",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "window_centered_large_01 1"
+        },
+        "Transform": {
+          "Position": [
+            6.0,
+            0.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/131/1",
+          "Material": "assets/materials/window_dim.material"
+        }
+      }
+    },
+    {
+      "ID": "61596412-a1b5-5d2c-8f7e-3feec9b59787",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "dado_standard_standard_01"
+        },
+        "Transform": {
+          "Position": [
+            6.0,
+            -0.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/57",
+          "Material": "assets/materials/trim.material"
+        }
+      }
+    },
+    {
+      "ID": "ed4f0770-b77f-5ba1-919a-0c8e29655fdf",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "Panes"
+        },
+        "Transform": {
+          "Position": [
+            3.0,
+            1.5,
+            -0.235
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            6.0,
+            3.0,
+            0.2
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/cube",
+          "Material": "assets/materials/window_dark.material"
+        }
+      }
+    },
+    {
+      "ID": "ed9531f2-5615-5085-a1f0-dcfce3be82ae",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "cornice_standard_standard_01"
+        },
+        "Transform": {
+          "Position": [
+            6.0,
+            2.9,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            4.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/23",
+          "Material": "assets/materials/trim.material"
+        }
+      }
+    },
+    {
+      "ID": "8b3c5483-787b-54b6-94ae-2ffcd86ee997",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "wall_window_centered_large_02"
+        },
+        "Transform": {
+          "Position": [
+            -3.0,
+            3.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/74",
+          "Material": "assets/materials/plaster_grey.material"
+        }
+      }
+    },
+    {
+      "ID": "d1f9a56e-2836-5124-976a-d6e58b79a97c",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "window_centered_large_02"
+        },
+        "Transform": {
+          "Position": [
+            -3.0,
+            3.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/128",
+          "Material": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#material/0"
+        }
+      }
+    },
+    {
+      "ID": "0915d412-ea72-50fe-9291-fc78867fbb77",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "window_centered_large_02 1"
+        },
+        "Transform": {
+          "Position": [
+            -3.0,
+            3.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/128/1",
+          "Material": "assets/materials/window_dim.material"
+        }
+      }
+    },
+    {
+      "ID": "02434fc0-72c1-5f8e-bf6b-45713012f86b",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "wall_window_centered_small_02"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            3.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/83",
+          "Material": "assets/materials/plaster_grey.material"
+        }
+      }
+    },
+    {
+      "ID": "96c1e1b2-f348-551b-bce0-6e57c85baa92",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "window_centered_small_02"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            3.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/144",
+          "Material": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#material/0"
+        }
+      }
+    },
+    {
+      "ID": "e163e897-6e56-5310-8456-8b5a37cf58e1",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "wall_window_centered_small_02"
+        },
+        "Transform": {
+          "Position": [
+            3.0,
+            3.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/83",
+          "Material": "assets/materials/plaster_grey.material"
+        }
+      }
+    },
+    {
+      "ID": "b1f574bc-e9cf-5777-9f7f-eb470c1468e8",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "window_centered_small_02"
+        },
+        "Transform": {
+          "Position": [
+            3.0,
+            3.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/144",
+          "Material": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#material/0"
+        }
+      }
+    },
+    {
+      "ID": "ced91447-4884-5dcf-9bca-25d77dc6d3df",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "window_centered_small_02 1"
+        },
+        "Transform": {
+          "Position": [
+            3.0,
+            3.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/144/1",
+          "Material": "assets/materials/window_warm.material"
+        }
+      }
+    },
+    {
+      "ID": "8331f96f-c585-5609-a7d9-536210eeb161",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "wall_window_centered_large_02"
+        },
+        "Transform": {
+          "Position": [
+            6.0,
+            3.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/74",
+          "Material": "assets/materials/plaster_grey.material"
+        }
+      }
+    },
+    {
+      "ID": "dbd43a4f-1316-5067-b844-19e1b103a30f",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "window_centered_large_02"
+        },
+        "Transform": {
+          "Position": [
+            6.0,
+            3.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/128",
+          "Material": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#material/0"
+        }
+      }
+    },
+    {
+      "ID": "ed11f363-911f-5cdd-912e-c05ae7dc4739",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "Panes"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            4.5,
+            -0.235
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            12.0,
+            3.0,
+            0.2
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/cube",
+          "Material": "assets/materials/window_dark.material"
+        }
+      }
+    },
+    {
+      "ID": "358d13fa-16f7-5a0e-96c7-5f9e949cad13",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "crown_standard_standard_01"
+        },
+        "Transform": {
+          "Position": [
+            -3.0,
+            6.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/35",
+          "Material": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#material/3"
+        }
+      }
+    },
+    {
+      "ID": "dc7b7e7d-5f5d-58e2-901a-92fd1484bcaf",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "crown_standard_standard_01"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            6.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/35",
+          "Material": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#material/3"
+        }
+      }
+    },
+    {
+      "ID": "8b1e5568-4c50-517e-be10-30db34ee1f58",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "crown_standard_standard_01"
+        },
+        "Transform": {
+          "Position": [
+            3.0,
+            6.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/35",
+          "Material": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#material/3"
+        }
+      }
+    },
+    {
+      "ID": "9886030d-1b85-54bd-a198-5e8bfcdaa05d",
+      "Parent": "5b8e39a3-4e34-54a9-b48d-fe4d2b74634f",
+      "Components": {
+        "Name": {
+          "Value": "crown_standard_standard_01"
+        },
+        "Transform": {
+          "Position": [
+            6.0,
+            6.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#mesh/35",
+          "Material": "assets/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf#material/3"
+        }
+      }
+    }
+  ]
+}
