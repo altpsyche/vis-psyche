@@ -49,9 +49,9 @@
             0.0
           ],
           "Scale": [
-            0.2,
-            0.2,
-            0.2
+            0.15,
+            0.15,
+            0.15
           ]
         },
         "MeshRenderer": {
@@ -60,14 +60,14 @@
         },
         "PointLight": {
           "Diffuse": [
-            20.0,
-            6.0,
-            1.0
+            8.0,
+            5.2,
+            2.7
           ],
           "Constant": 1.0,
-          "Linear": 0.09,
-          "Quadratic": 0.032,
-          "Range": 8.0
+          "Linear": 0.0,
+          "Quadratic": 0.5,
+          "Range": 7.0
         },
         "Hover": {
           "Height": 1.5,
