@@ -2,52 +2,50 @@
   "Version": 2,
   "Materials": [
     {
-      "name": "Post",
-      "baseColor": [
-        0.05,
-        0.05,
-        0.06,
-        1.0
-      ],
-      "metallic": 0.0,
-      "roughness": 0.6
-    },
-    {
       "name": "Red",
       "baseColor": [
-        0.7,
-        0.02,
-        0.02,
-        1.0
+        0.5,
+        0.012,
+        0.012,
+        1
       ],
       "metallic": 0.0,
-      "roughness": 0.6
+      "roughness": 0.35
     },
     {
       "name": "White",
       "baseColor": [
-        0.9,
-        0.9,
-        0.9,
-        1.0
+        0.75,
+        0.75,
+        0.73,
+        1
       ],
       "metallic": 0.0,
-      "roughness": 0.6
+      "roughness": 0.35
+    },
+    {
+      "name": "Dark",
+      "baseColor": [
+        0.035,
+        0.04,
+        0.045,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.42
     },
     {
       "name": "Signal",
       "baseColor": [
-        0.0,
-        0.0,
-        0.0,
-        1.0
+        0,
+        0,
+        0,
+        1
       ],
-      "metallic": 0.0,
-      "roughness": 0.6,
       "emissive": [
-        2.0,
-        0.05,
-        0.02
+        1.0,
+        0,
+        0
       ]
     }
   ],
@@ -79,23 +77,23 @@
           "Enabled": true,
           "IsOpen": false,
           "Speed": 1.2,
-          "Range": 1.5,
+          "Range": 8.0,
           "Arm": "62a74c92-0760-45ce-b035-33c69a951af6",
           "Signal": "f85d524b-6071-4ab5-864e-93d5ded2d899"
         }
       }
     },
     {
-      "ID": "c3e82321-8064-4bba-9af4-0a42d3819dab",
+      "ID": "36ecb275-aa58-5125-8292-1e994cd3878f",
       "Parent": "a51498ad-03d0-48d5-b062-0885826b550c",
       "Components": {
         "Name": {
-          "Value": "Post"
+          "Value": "box"
         },
         "Transform": {
           "Position": [
             0.0,
-            0.6,
+            0.0,
             0.0
           ],
           "Rotation": [
@@ -104,14 +102,14 @@
             0.0
           ],
           "Scale": [
-            0.3,
-            1.2,
-            0.3
+            1.0,
+            1.0,
+            1.0
           ]
         },
         "MeshRenderer": {
-          "Mesh": "builtin/cube",
-          "Material": 0
+          "Mesh": "assets/polyhaven/utility_box_01/utility_box_01_1k.gltf#mesh/0",
+          "Material": "assets/polyhaven/utility_box_01/utility_box_01_1k.gltf#material/0"
         }
       }
     },
@@ -125,8 +123,8 @@
         "Transform": {
           "Position": [
             0.0,
-            1.0,
-            0.25
+            0.95,
+            0.3
           ],
           "Rotation": [
             0.0,
@@ -143,11 +141,101 @@
       }
     },
     {
-      "ID": "9fcd88f3-7265-47b0-853f-6d5b01d11b64",
+      "ID": "24e90742-73a5-58a9-a6f8-97feb7b58cae",
       "Parent": "62a74c92-0760-45ce-b035-33c69a951af6",
       "Components": {
         "Name": {
-          "Value": "Bar"
+          "Value": "Hub"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            0.13,
+            0.13,
+            0.075
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/sphere/1/32",
+          "Material": 2
+        }
+      }
+    },
+    {
+      "ID": "6d35cd23-2137-5dba-b580-a5a66d992414",
+      "Parent": "62a74c92-0760-45ce-b035-33c69a951af6",
+      "Components": {
+        "Name": {
+          "Value": "Shaft"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            0.0,
+            -0.06
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            0.09,
+            0.09,
+            0.1
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/cube",
+          "Material": 2
+        }
+      }
+    },
+    {
+      "ID": "5c5b6468-8b60-5bb9-8963-8155fccee4c6",
+      "Parent": "62a74c92-0760-45ce-b035-33c69a951af6",
+      "Components": {
+        "Name": {
+          "Value": "Weight"
+        },
+        "Transform": {
+          "Position": [
+            -0.4,
+            0.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            0.24,
+            0.17,
+            0.08
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/cube",
+          "Material": 2
+        }
+      }
+    },
+    {
+      "ID": "58a9bd9f-6794-53d7-b907-afda9f84ab3d",
+      "Parent": "62a74c92-0760-45ce-b035-33c69a951af6",
+      "Components": {
+        "Name": {
+          "Value": "Beam"
         },
         "Transform": {
           "Position": [
@@ -161,9 +249,9 @@
             0.0
           ],
           "Scale": [
-            5.2,
-            0.2,
-            0.1
+            5.4,
+            0.1,
+            0.035
           ]
         },
         "MeshRenderer": {
@@ -173,7 +261,7 @@
       }
     },
     {
-      "ID": "31f55279-2556-44e9-9048-ee4d6363e1e4",
+      "ID": "c28c1cda-66e8-539e-b6e1-66d5255b1853",
       "Parent": "62a74c92-0760-45ce-b035-33c69a951af6",
       "Components": {
         "Name": {
@@ -181,7 +269,7 @@
         },
         "Transform": {
           "Position": [
-            1.0,
+            0.3,
             0.0,
             0.0
           ],
@@ -191,19 +279,19 @@
             0.0
           ],
           "Scale": [
-            0.6,
-            0.21,
-            0.11
+            0.55,
+            0.104,
+            0.039
           ]
         },
         "MeshRenderer": {
           "Mesh": "builtin/cube",
-          "Material": 2
+          "Material": 0
         }
       }
     },
     {
-      "ID": "692ba019-1189-4b66-b997-25ea6df99057",
+      "ID": "700a7351-2b5d-51d3-9310-ac0918354285",
       "Parent": "62a74c92-0760-45ce-b035-33c69a951af6",
       "Components": {
         "Name": {
@@ -211,7 +299,7 @@
         },
         "Transform": {
           "Position": [
-            2.4,
+            1.4,
             0.0,
             0.0
           ],
@@ -221,19 +309,19 @@
             0.0
           ],
           "Scale": [
-            0.6,
-            0.21,
-            0.11
+            0.55,
+            0.104,
+            0.039
           ]
         },
         "MeshRenderer": {
           "Mesh": "builtin/cube",
-          "Material": 2
+          "Material": 0
         }
       }
     },
     {
-      "ID": "d621deb3-a36a-4fc7-bb77-dddd6b4ece59",
+      "ID": "8d4ca5df-5ae6-5f22-a507-8d81800d56cc",
       "Parent": "62a74c92-0760-45ce-b035-33c69a951af6",
       "Components": {
         "Name": {
@@ -241,7 +329,7 @@
         },
         "Transform": {
           "Position": [
-            3.8,
+            2.5,
             0.0,
             0.0
           ],
@@ -251,28 +339,28 @@
             0.0
           ],
           "Scale": [
-            0.6,
-            0.21,
-            0.11
+            0.55,
+            0.104,
+            0.039
           ]
         },
         "MeshRenderer": {
           "Mesh": "builtin/cube",
-          "Material": 2
+          "Material": 0
         }
       }
     },
     {
-      "ID": "830e4cdf-f39e-4ac1-89bc-a2c8349218b2",
-      "Parent": "a51498ad-03d0-48d5-b062-0885826b550c",
+      "ID": "2648a271-c12a-5f6e-a798-a7cc9831ebd7",
+      "Parent": "62a74c92-0760-45ce-b035-33c69a951af6",
       "Components": {
         "Name": {
-          "Value": "Lamp"
+          "Value": "Stripe 4"
         },
         "Transform": {
           "Position": [
+            3.6,
             0.0,
-            1.38,
             0.0
           ],
           "Rotation": [
@@ -281,14 +369,104 @@
             0.0
           ],
           "Scale": [
-            0.2,
-            0.2,
-            0.2
+            0.55,
+            0.104,
+            0.039
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/cube",
+          "Material": 0
+        }
+      }
+    },
+    {
+      "ID": "93629b57-7fd9-5d1d-9edb-6f79b9c7716a",
+      "Parent": "62a74c92-0760-45ce-b035-33c69a951af6",
+      "Components": {
+        "Name": {
+          "Value": "Stripe 5"
+        },
+        "Transform": {
+          "Position": [
+            4.7,
+            0.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            0.55,
+            0.104,
+            0.039
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/cube",
+          "Material": 0
+        }
+      }
+    },
+    {
+      "ID": "8d76a7f3-3f8c-5ad8-b870-9303e682b81c",
+      "Parent": "62a74c92-0760-45ce-b035-33c69a951af6",
+      "Components": {
+        "Name": {
+          "Value": "End"
+        },
+        "Transform": {
+          "Position": [
+            5.1,
+            0.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            0.05,
+            0.052,
+            0.02
           ]
         },
         "MeshRenderer": {
           "Mesh": "builtin/sphere/1/32",
           "Material": 0
+        }
+      }
+    },
+    {
+      "ID": "a48227fc-d82d-53ed-85b3-af2c2cd7e5b6",
+      "Parent": "a51498ad-03d0-48d5-b062-0885826b550c",
+      "Components": {
+        "Name": {
+          "Value": "Socket"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            1.13,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            0.075,
+            0.05,
+            0.075
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/sphere/1/32",
+          "Material": 2
         }
       }
     },
@@ -302,7 +480,7 @@
         "Transform": {
           "Position": [
             0.0,
-            1.38,
+            1.2,
             0.0
           ],
           "Rotation": [
@@ -311,9 +489,9 @@
             0.0
           ],
           "Scale": [
-            0.24,
-            0.24,
-            0.24
+            0.06,
+            0.075,
+            0.06
           ]
         },
         "MeshRenderer": {
@@ -322,14 +500,14 @@
         },
         "PointLight": {
           "Diffuse": [
-            6.0,
-            0.2,
-            0.1
+            5,
+            0.05,
+            0.03
           ],
           "Constant": 1.0,
-          "Linear": 0.09,
-          "Quadratic": 0.032,
-          "Range": 4.0
+          "Linear": 0.0,
+          "Quadratic": 1.0,
+          "Range": 3.5
         }
       }
     }
