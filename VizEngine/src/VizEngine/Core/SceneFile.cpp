@@ -121,7 +121,7 @@ namespace VizEngine
 		return entry != object.end() && entry->is_string() ? UUID::FromText(entry->get<std::string>()) : std::nullopt;
 	}
 
-	const json& GetObject(const json& entry, const char* key)
+	const json& FindObject(const json& entry, const char* key)
 	{
 		static const json s_Empty = json::object();
 		const auto object = entry.find(key);

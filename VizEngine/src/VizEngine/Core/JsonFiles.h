@@ -73,7 +73,7 @@ namespace VizEngine
 	bool ReadRoot(const std::filesystem::path& file, json& root);
 	void ReadMaterials(const json& root, const std::string& file, FileContext& context);
 	std::optional<UUID> ReadID(const json& object, const char* key);
-	const json& GetObject(const json& entry, const char* key);  // Empty if there is none (Chapter 60b)
+	const json& FindObject(const json& entry, const char* key);  // Empty if there is none (Chapter 60b)
 	entt::entity CreateCopy(Scene& scene, const std::shared_ptr<const Prefab>& prefab, const UUID& id);
 
 	json WriteMaterial(const Material& material);

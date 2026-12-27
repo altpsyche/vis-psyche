@@ -70,6 +70,7 @@ struct GameFixture
 	~GameFixture()
 	{
 		VizEngine::Log::GetCoreLogger()->sinks().pop_back();
+		Game.Unload();  // Windows does not delete a loaded library
 		fs::remove_all(Folder);
 	}
 

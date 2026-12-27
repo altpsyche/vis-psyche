@@ -256,7 +256,7 @@ namespace VizEngine
 		// Not the text in the file: an angle can come back with another last digit (Chapter 58),
 		// and what the file leaves out has a default
 		const entt::entity first = context.Entities[prefab.RootID];
-		ReadComponents(GetObject(prefab.Entities[0], "Components"), registry, first, context);
+		ReadComponents(FindObject(prefab.Entities[0], "Components"), registry, first, context);
 		prefab.Root = WriteComponents(registry, first, context);
 		return true;
 	}
@@ -305,7 +305,7 @@ namespace VizEngine
 			registry.emplace_or_replace<PrefabPart>(entity, part);
 
 			const auto nested = GetNested(*prefab, entry);
-			RemoveOthers(registry, entity, nested ? nested->Root : GetObject(entry, "Components"), GetObject(entry, "Added"));
+			RemoveOthers(registry, entity, nested ? nested->Root : FindObject(entry, "Components"), FindObject(entry, "Added"));
 			registry.remove<PrefabCopy>(entity);
 			if (!nested) continue;
 			for (const auto& [inside, each] : FillCopy(scene, entity, nested, existing))
@@ -324,7 +324,7 @@ namespace VizEngine
 			}
 
 			// What the file leaves out has its default, also at an entity that exists already
-			const json& components = GetObject(entry, "Components");
+			const json& components = FindObject(entry, "Components");
 			for (const auto& [name, object] : components.items())
 			{
 				const ComponentType* type = ComponentRegistry::Find(name);
@@ -406,7 +406,7 @@ namespace VizEngine
 		for (const char* group : { "Components", "Added" })
 		{
 			json filtered = json::object();
-			for (const auto& [name, object] : GetObject(own, group).items())
+			for (const auto& [name, object] : FindObject(own, group).items())
 			{
 				const ComponentType* type = ComponentRegistry::Find(name);
 				if (!type || IsPersonal(name))
