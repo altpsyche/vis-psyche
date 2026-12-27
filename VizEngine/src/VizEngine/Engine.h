@@ -12,6 +12,7 @@
 // Chapter 65b: The Engine Draws — owns the renderer of the window and draws the active scene.
 // Chapter 66: Behaviours — starts them before the fixed steps, and ends them before the application.
 // Chapter 66d: The Game as a Library — loads the game before the first scene, and unloads it after the last frame.
+// Chapter 66e: Reloading the Game — looks for a new build of the game too.
 
 #pragma once
 
@@ -59,7 +60,8 @@ namespace VizEngine
 		// Stop inside the wrong OpenGL call. Use it with a debugger, without one the program ends
 		bool BreakOnGraphicsError = false;
 
-		// Load shaders, textures, materials and input actions again when their files change (Chapter 57)
+		// Load shaders, textures, materials and input actions again when their files change (Chapter 57),
+		// and the game after a new build (Chapter 66e)
 		bool HotReload = true;
 	};
 
@@ -105,6 +107,7 @@ namespace VizEngine
 		/**
 		 * Draws the active scene into the window, through its active camera (Chapter 65b).
 		 * The first call creates it, from OnCreate() on. An application only needs it to change settings.
+		 * If the game is loaded again, it starts with the default ones, before OnSceneLoaded() (Chapter 66e).
 		 */
 		SceneRenderer& GetSceneRenderer();
 
@@ -166,6 +169,9 @@ namespace VizEngine
 		// Draws the active scene (Chapter 65b). False without a camera
 		bool DrawScene();
 
+		// A new renderer at the same address, because somebody can have a pointer to it (Chapter 66e)
+		void RenewSceneRenderer();
+
 		// Settings (Chapter 55b)
 		Settings m_Settings;
 		Settings m_DefaultSettings;
@@ -182,7 +188,8 @@ namespace VizEngine
 
 		// Not a pointer as above: an application can use it in its constructor, before Init() (Chapter 65)
 		SceneRuntime m_SceneRuntime;
-		GameLibrary m_Game{ m_SceneRuntime };  // Chapter 66d
+		// Chapter 66d. The renderer keeps the maps of the last sky, and shaders that the game has given to it
+		GameLibrary m_Game{ m_SceneRuntime, [this] { RenewSceneRenderer(); } };
 
 		Application* m_App = nullptr;  // Stored for event routing
 		float m_DeltaTime = 0.0f;

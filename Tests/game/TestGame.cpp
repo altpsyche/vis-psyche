@@ -1,5 +1,6 @@
 // Tests/game/TestGame.cpp
 // Chapter 66d: A game that leaves something in every place where the engine keeps something.
+// Chapter 66e: Compiled twice, as version 1 and 2.
 
 #include "TestGame.h"
 
@@ -66,6 +67,8 @@ VP_GAME(SceneRuntime& runtime)
 	entt::registry& registry = scene.GetRegistry();
 	s_Order = registry.ctx().get<TestGameOrder*>();
 	s_Order->Loads = ++s_Loads;
+	s_Order->Version = TEST_GAME_VERSION;
+	s_Order->Kept = std::shared_ptr<void>(nullptr, [](void*) { s_Order->Calls += "k"; });
 
 	ComponentRegistry::Register<GameValue>("GameValue").Field("Text", &GameValue::Text).OnRemoved<&OnValueRemoved>();
 	ComponentRegistry::Register<GameStory>("GameStory").Receives<&GameStory::OnGameMessage>();
@@ -87,6 +90,12 @@ VP_GAME(SceneRuntime& runtime)
 
 	if (!s_Order->MaterialFile.empty()) Assets::SaveMaterial(std::make_shared<Material>(), s_Order->MaterialFile);
 
+	if (s_Order->What == "ask for a scene") runtime.SwitchScene(s_Order->SceneFile);
+	if (s_Order->What == "throw in version 2" && TEST_GAME_VERSION == 2)
+	{
+		runtime.SwitchScene(s_Order->SceneFile);
+		throw std::runtime_error("thrown by the new one");
+	}
 	if (s_Order->What == "throw") throw std::runtime_error("thrown at the start");
 	if (s_Order->What == "throw own class") throw GameError();
 	if (s_Order->What == "throw a number") throw 5;

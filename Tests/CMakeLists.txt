@@ -44,8 +44,16 @@ endif()
 vizpsyche_add_game(TestGame game/TestGame.vizproject game/TestGame.cpp)
 vizpsyche_add_game(WrongGame game/TestGame.vizproject game/WrongGame.cpp)
 add_dependencies(VizEngineTests TestGame WrongGame)
+
+# The first one after a change of its code (Chapter 66e)
+vizpsyche_add_game(TestGame2 game/TestGame.vizproject game/TestGame.cpp)
+target_compile_definitions(TestGame PRIVATE TEST_GAME_VERSION=1)
+target_compile_definitions(TestGame2 PRIVATE TEST_GAME_VERSION=2)
+add_dependencies(VizEngineTests TestGame2)
+
 target_compile_definitions(VizEngineTests PRIVATE
     TEST_GAME="$<TARGET_FILE:TestGame>"
+    TEST_GAME_2="$<TARGET_FILE:TestGame2>"
     TEST_WRONG_GAME="$<TARGET_FILE:WrongGame>"
     TEST_ENGINE="$<TARGET_FILE:VizEngine>"
 )

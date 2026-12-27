@@ -194,12 +194,30 @@ set(VENDOR_SOURCES
 )
 
 # =============================================================================
+# Hash of the Headers (Chapter 66e)
+# =============================================================================
+# A game only fits if it was compiled with the same headers. The hash changes only its own file, so a build
+# compiles what includes it, and not everything. The empty file says when it was calculated
+set(HASH_FILE ${CMAKE_CURRENT_BINARY_DIR}/generated/VizEngineHash.h)
+add_custom_command(
+    OUTPUT ${HASH_FILE}.stamp
+    BYPRODUCTS ${HASH_FILE}
+    COMMAND ${CMAKE_COMMAND} -DFOLDER=${CMAKE_CURRENT_SOURCE_DIR} -DOUTPUT=${HASH_FILE}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/HashHeaders.cmake
+    COMMAND ${CMAKE_COMMAND} -E touch ${HASH_FILE}.stamp
+    DEPENDS ${VIZENGINE_HEADERS} cmake/HashHeaders.cmake
+    COMMENT "Hashing the headers of the engine"
+    VERBATIM
+)
+
+# =============================================================================
 # Library Target
 # =============================================================================
 add_library(VizEngine SHARED 
     ${VIZENGINE_SOURCES} 
     ${VIZENGINE_HEADERS}
     ${VENDOR_SOURCES}
+    ${HASH_FILE}.stamp
 )
 
 # Hide every symbol without VizEngine_API, as a Windows DLL does
@@ -224,6 +242,7 @@ target_include_directories(VizEngine
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/vendor/spdlog/include>
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/vendor/glm/glm>  # GLM used in public headers
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/vendor/entt/src>  # EnTT too (Chapter 51)
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/generated>  # VizEngineHash.h (Chapter 66e)
     PRIVATE
         # Internal only — not exposed to consumers
         ${CMAKE_CURRENT_SOURCE_DIR}/vendor/glfw/include
@@ -316,6 +335,12 @@ function(vizpsyche_add_game target project_file)
 
     # Without this, GCC marks some static variables in a way that keeps the library in memory forever
     target_compile_options(${target} PRIVATE $<$<CXX_COMPILER_ID:GNU>:-fno-gnu-unique>)
+
+    # The player looks at this file, and not at the library, which can take seconds to write (Chapter 66e).
+    # While it exists, the library is complete
+    set(stamp "$<TARGET_FILE:${target}>.stamp")
+    add_custom_command(TARGET ${target} PRE_LINK COMMAND ${CMAKE_COMMAND} -E rm -f "${stamp}" VERBATIM)
+    add_custom_command(TARGET ${target} POST_BUILD COMMAND ${CMAKE_COMMAND} -E touch "${stamp}" VERBATIM)
 
     set(paths_file "$<TARGET_FILE_DIR:Player>/${target}.paths.json")
     vizpsyche_write_paths("${paths_file}" "${project_file}" "$<TARGET_FILE:${target}>")

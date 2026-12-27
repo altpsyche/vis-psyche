@@ -62,7 +62,8 @@ namespace VizEngine
 			ComponentRegistry::ConnectHooks(m_SceneRuntime.GetScene().GetRegistry());  // OnCreate() has registered its components
 
 			// Before the first scene, which needs the components of the game (Chapter 66d)
-			if (!Paths::GetGameLibrary().empty() && !m_Game.Load(Paths::GetGameLibrary()))
+			const std::filesystem::path copies = config.HotReload ? Paths::GetUserFile(".game") : std::filesystem::path();  // Chapter 66e
+			if (!Paths::GetGameLibrary().empty() && !m_Game.Load(Paths::GetGameLibrary(), copies))
 				m_Running = success = false;  // The log says why
 
 			// The window can have another size than the application asked for, because of the settings
@@ -99,6 +100,15 @@ namespace VizEngine
 					Shader::ReloadChanged();
 					Assets::ReloadChanged();
 					m_Actions.ReloadChanged();  // Chapter 64
+					if (m_Game.ReloadChanged())  // Chapter 66e
+					{
+						// At once, or the next picture would be empty. The scene that was open, and not
+						// the one that VP_GAME() asks for: that is where a new game starts
+						if (m_Game.IsLoaded() && !m_SceneRuntime.GetScenePath().empty())
+							m_SceneRuntime.SwitchScene(m_SceneRuntime.GetScenePath());
+						SwitchScene();
+						prevTime = glfwGetTime();
+					}
 				}
 
 				// Input phase (reads fresh state from callbacks)
@@ -249,6 +259,22 @@ namespace VizEngine
 			m_SceneRenderer->ApplyGraphics(m_Settings.Graphics);
 		}
 		return *m_SceneRenderer;
+	}
+
+	void Engine::RenewSceneRenderer()
+	{
+		if (!m_SceneRenderer) return;
+
+		// Only mistakes: more than 50 lines on textures and framebuffers would hide what happens to the game
+		const auto level = Log::GetCoreLogger()->level();
+		Log::SetCoreLogLevel(Log::LogLevel::Warn);
+
+		std::unique_ptr<SceneRenderer> old = std::move(m_SceneRenderer);
+		std::swap(*old, GetSceneRenderer());  // Which creates a new one, because there is none
+		std::swap(old, m_SceneRenderer);
+		old.reset();
+
+		Log::GetCoreLogger()->set_level(level);
 	}
 
 	bool Engine::DrawScene()

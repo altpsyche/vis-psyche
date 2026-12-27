@@ -1,5 +1,6 @@
 // Tests/src/GameLibraryTests.cpp
 // Chapter 66d: The Game as a Library — loads the small game in Tests/game, and nothing of it may be left. Works without a window.
+// Chapter 66e: Reloading the Game — a new build replaces the game, and one that does not work changes nothing.
 
 #include <doctest.h>
 
@@ -16,10 +17,13 @@
 #include <spdlog/sinks/ostream_sink.h>
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <thread>
 
 namespace fs = std::filesystem;
 using namespace VizEngine;
@@ -38,8 +42,14 @@ struct GameFixture
 	SceneRuntime Runtime;
 	Scene& TestScene = Runtime.GetScene();
 	entt::registry& Registry = TestScene.GetRegistry();
-	GameLibrary Game{ Runtime };
 	TestGameOrder Order;
+	int LetGo = 0;
+	GameLibrary Game{ Runtime, [this]
+	{
+		LetGo++;
+		Order.Kept.reset();
+		Registry.ctx().insert_or_assign(&Order);  // For the next version (Chapter 66e)
+	} };
 	int HostCalls = 0;
 	std::ostringstream Log;
 	std::shared_ptr<spdlog::sinks::ostream_sink_mt> Sink = std::make_shared<spdlog::sinks::ostream_sink_mt>(Log);
@@ -69,6 +79,37 @@ struct GameFixture
 		Order.Calls.clear();
 		Registry.ctx().insert_or_assign(&Order);  // It goes with the game
 		return Game.Load(TEST_GAME);
+	}
+
+	// What a build does, without a compiler (Chapter 66e)
+	fs::path Built = Folder / "build" / "game.so", Stamp = Folder / "build" / "game.so.stamp", Copies = Folder / "copies";
+	int Builds = 0;
+	void Build(const char* library)
+	{
+		fs::create_directories(Built.parent_path());
+		fs::remove(Stamp);
+		fs::copy_file(library, Built, fs::copy_options::overwrite_existing);
+		std::ofstream{ Stamp };
+		fs::last_write_time(Stamp, fs::last_write_time(Stamp) + std::chrono::seconds(++Builds));
+	}
+	bool LoadBuild(const std::string& what = "")
+	{
+		Order.What = what;
+		Registry.ctx().insert_or_assign(&Order);
+		return Game.Load(Built, Copies);
+	}
+	// Two calls, because FileWatch waits until a file is quiet
+	bool Reload()
+	{
+		CHECK(!Game.ReloadChanged());
+		return Game.ReloadChanged();
+	}
+	size_t CountCopies() const
+	{
+		size_t count = 0;
+		if (!fs::exists(Copies)) return 0;
+		for (const auto& entry : fs::recursive_directory_iterator(Copies)) count += entry.is_regular_file();
+		return count;
 	}
 
 	bool HasLogged(const std::string& text) const { return Log.str().find(text) != std::string::npos; }
@@ -226,4 +267,180 @@ TEST_CASE_FIXTURE(GameFixture, "A second Load() unloads the first game, and so d
 	CHECK(Game.IsLoaded());
 	CHECK(!Game.Load(Folder / "missing.so"));
 	CheckIsGone();
+}
+
+// ----- Chapter 66e -----
+
+TEST_CASE_FIXTURE(GameFixture, "A new build replaces the game, ten times")
+{
+	Build(TEST_GAME);
+	REQUIRE(LoadBuild());
+	CHECK(Order.Version == 1);
+	CHECK(!Reload());  // Nothing new
+
+	for (int i = 0; i < 10; i++)
+	{
+		CAPTURE(i);
+		const int version = i % 2 == 0 ? 2 : 1;
+		const entt::entity old = TestScene.Create("Old");
+		Order.Calls.clear();
+		LetGo = 0;
+		Build(version == 2 ? TEST_GAME_2 : TEST_GAME);
+		REQUIRE(Reload());
+		CHECK(Order.Version == version);
+		CHECK(Order.Loads == 1);
+		CHECK(HasCalled('k'));  // While the old library was still there
+		CHECK(LetGo == 1);
+		CHECK(!Registry.valid(old));
+		CHECK(CountCopies() == 1);
+
+		Order.Calls.clear();
+		Runtime.SwitchBehaviours();
+		Runtime.Update(0.1f, 1.0f);
+		CHECK(Order.Calls == "s");
+		CHECK(!Game.ReloadChanged());
+	}
+
+	Game.Unload();
+	CheckIsGone();
+	CHECK(CountCopies() == 0);
+	CHECK(fs::exists(Built));
+}
+
+TEST_CASE_FIXTURE(GameFixture, "A new build that cannot be loaded changes nothing")
+{
+	Build(TEST_GAME);
+	REQUIRE(LoadBuild());
+	const entt::entity entity = TestScene.Create("Still there");
+	Order.Calls.clear();
+
+	std::string reason;
+	SUBCASE("From another engine") { Build(TEST_WRONG_GAME); reason = "The engine has changed"; }
+	SUBCASE("No library") { Build(__FILE__); reason = "Cannot load the game"; }
+	SUBCASE("The linker is still writing") { fs::remove(Stamp); std::ofstream{ Built } << "the first half"; }
+	SUBCASE("The library is missing") { Build(TEST_GAME_2); fs::remove(Built); reason = "Cannot copy the game"; }
+
+	CHECK(!Reload());
+	CHECK(HasLogged(reason));
+	CHECK(Registry.valid(entity));
+	CHECK(CountCopies() == 1);
+	Runtime.Update(0.1f, 1.0f);
+	CHECK(HasCalled('s'));
+
+	Build(TEST_GAME_2);  // Repaired
+	CHECK(Reload());
+	CHECK(Order.Version == 2);
+}
+
+TEST_CASE_FIXTURE(GameFixture, "If the new game throws, the old one comes back")
+{
+	// An empty scene
+	const fs::path scene = Folder / "asked.scene";
+	std::ofstream(scene) << R"({ "Version": 2, "Entities": [] })";
+	Order.SceneFile = Paths::ToUtf8(scene);
+	Build(TEST_GAME);
+
+	SUBCASE("The old one still works")
+	{
+		REQUIRE(LoadBuild("throw in version 2"));
+		Order.Calls.clear();
+		Build(TEST_GAME_2);
+		CHECK(Reload());
+		CHECK(HasLogged("thrown by the new one"));
+		CHECK(Game.IsLoaded());
+		CHECK(Order.Version == 1);
+		CHECK(Order.Loads == 1);  // A fresh one, without the old values
+		CHECK(CountCopies() == 1);
+	}
+	SUBCASE("The old one throws too")
+	{
+		REQUIRE(LoadBuild());
+		Order.What = "throw";
+		Build(TEST_GAME_2);
+		CHECK(Reload());
+		CheckIsGone();
+		CHECK(CountCopies() == 0);
+
+		Build(TEST_GAME);  // There is no old one now
+		CHECK(Reload());
+		CHECK(!HasLogged("Cannot load the game"));
+	}
+	CHECK(!Runtime.LoadWantedScene());  // Nobody wants what the new one has asked for
+
+	Order.What = "ask for a scene";
+	Build(TEST_GAME_2);
+	CHECK(Reload());
+	CHECK(Order.Version == 2);
+	CHECK(Runtime.LoadWantedScene());
+	CHECK(Runtime.GetScenePath() == Order.SceneFile);
+
+	Build(TEST_GAME);
+	CHECK(Reload());
+	CHECK(Runtime.GetScenePath() == Order.SceneFile);  // The engine loads this one again
+}
+
+TEST_CASE_FIXTURE(GameFixture, "A game is only copied when it is complete")
+{
+	SUBCASE("At the start")
+	{
+		Build(TEST_GAME);
+		fs::remove(Stamp);
+		CHECK(!LoadBuild());
+		CHECK(HasLogged("There is no complete game"));
+		CHECK(CountCopies() == 0);
+	}
+	SUBCASE("While one build follows the other")
+	{
+		Build(TEST_GAME);
+		REQUIRE(LoadBuild());
+		std::atomic<bool> isDone = false;
+		std::thread linker([&]
+		{
+			for (int i = 0; !isDone; i++)
+			{
+				fs::remove(Stamp);
+				std::ofstream{ Built } << "the first half";
+				std::this_thread::sleep_for(std::chrono::milliseconds(1));
+				Build(TEST_GAME_2);
+				std::this_thread::sleep_for(std::chrono::milliseconds(i % 8 * 2));  // So the next one comes at any moment of a copy
+			}
+		});
+		const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
+		while (std::chrono::steady_clock::now() < end) Game.ReloadChanged();
+		isDone = true;
+		linker.join();
+		if (!Game.ReloadChanged()) Game.ReloadChanged();
+		CHECK(Order.Version == 2);
+		CHECK(!HasLogged("Cannot"));
+		CHECK(CountCopies() == 1);
+	}
+}
+
+TEST_CASE_FIXTURE(GameFixture, "Copies of players that have crashed are deleted")
+{
+	const fs::path dead = Copies / "999999999" / "game-1.so", other = Copies / "1" / "game-1.so";
+	for (const fs::path& copy : { dead, other })
+	{
+		fs::create_directories(copy.parent_path());
+		std::ofstream{ copy };
+	}
+	Build(TEST_GAME);
+	REQUIRE(LoadBuild());
+	CHECK(!fs::exists(dead.parent_path()));
+#ifndef _WIN32  // There, the system protects the files that are in use
+	CHECK(fs::exists(other));  // The first process of the system still runs
+#endif
+}
+
+TEST_CASE_FIXTURE(GameFixture, "Without a folder for copies, nothing is copied or loaded again")
+{
+	Build(TEST_GAME);
+	REQUIRE(LoadBuild());
+	REQUIRE(Game.Load(Built));  // From now on
+	CHECK(CountCopies() == 0);
+	fs::last_write_time(Stamp, fs::last_write_time(Stamp) + std::chrono::seconds(5));
+	CHECK(!Reload());
+	CHECK(!HasLogged("Cannot"));
+	Game.Unload();
+	CHECK(fs::exists(Built));
 }

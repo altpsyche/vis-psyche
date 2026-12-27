@@ -16,6 +16,7 @@
 // Chapter 63: Gets the time of the game, for everything that moves in a shader.
 // Chapter 65: Can leave out normal maps, and forget the last frame.
 // Chapter 65b: Loads its own shaders. The engine owns the one for the window.
+// Chapter 66e: Can be moved, so that the engine can exchange its contents.
 
 #pragma once
 
@@ -74,6 +75,8 @@ namespace VizEngine
 	public:
 		SceneRenderer(int width, int height);
 		~SceneRenderer();
+		SceneRenderer(SceneRenderer&&) noexcept;
+		SceneRenderer& operator=(SceneRenderer&&) noexcept;
 
 		/**
 		 * Execute the full rendering pipeline for one frame.

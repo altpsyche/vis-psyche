@@ -122,6 +122,10 @@ namespace VizEngine
 			m_ComparePath->OnDetach();
 	}
 
+	// Not in the header, which does not know the classes behind the pointers (Chapter 66e)
+	SceneRenderer::SceneRenderer(SceneRenderer&&) noexcept = default;
+	SceneRenderer& SceneRenderer::operator=(SceneRenderer&&) noexcept = default;
+
 	void SceneRenderer::ForgetLastFrame()
 	{
 		m_SSR->ForgetFrame();
