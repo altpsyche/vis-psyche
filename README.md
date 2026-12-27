@@ -1,6 +1,6 @@
 # VizPsyche
 
-VizPsyche is an open-source 3D graphics engine written in modern C++20 using OpenGL 4.6. Designed for learning graphics programming, it provides clean abstractions over OpenGL primitives and includes an ImGui-based interface for real-time parameter editing.
+VizPsyche is an open-source 3D graphics engine written in modern C++20 using OpenGL 4.6. A book explains it: each chapter adds one part, and the reader has a working engine after each one. The goal is an engine that you can build games with, and that you understand.
 
 [![Demo Video](https://img.youtube.com/vi/-xGmiWWSl5c/maxresdefault.jpg)](https://youtu.be/-xGmiWWSl5c)
 
@@ -30,14 +30,23 @@ git clone --recursive https://github.com/altpsyche/vis-psyche-docs.git
 
 ## Features
 
-- Modern C++ & OpenGL 4.6 rendering pipeline
-- Abstraction classes: VertexBuffer, IndexBuffer, VertexArray, Shader, Texture, Renderer
-- glTF 2.0 Model Loading
-- Texture Support
-- Unified shader format (vertex and fragment shaders in a single file)
-- ImGui integration for runtime parameter adjustment
-- spdlog-based logging with separate core and client loggers
-- Engine/Application architecture for creating custom applications
+**Rendering** (OpenGL 4.6)
+- Physically based materials, image based lighting, shadows, HDR, bloom and color grading
+- Three render paths to compare: Forward, Forward+ and Deferred
+- Ambient occlusion and reflections in screen space, instancing, frustum culling, transparent and cut-out materials
+- A computed sky with sun, moon and stars
+- glTF 2.0 models
+
+**Scenes and assets**
+- Entities and components (EnTT), scene files and prefabs in JSON, an inspector for every registered component
+- Shaders, textures, materials, prefabs and the code of a game are loaded again while the program runs
+
+**Games**
+- A game is a library. One player program starts any of them
+- Behaviours, messages, timers and coroutines for game logic
+- Input actions for keyboard, mouse and gamepad, fixed time steps
+
+**Not there yet**: physics, audio, text and user interface for games, animation, an editor and export. The parts for Windows of the game library were written by the documentation, and are not tested.
 
 ---
 

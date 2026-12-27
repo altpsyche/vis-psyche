@@ -2,6 +2,9 @@
 .claude/*
 !.claude/skills/
 
+# ImGui settings (regenerated)
+imgui.ini
+
 # Assets that everybody downloads from polyhaven.com. The book says which
 VizEngine/assets/polyhaven/
 
