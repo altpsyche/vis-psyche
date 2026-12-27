@@ -1,6 +1,6 @@
 # Better lighting and assets
 
-Status: decided. Work in the project starts when Ch 66e is committed
+Status: approved, in work
 
 ## What the user wants (2026-12-27)
 The pictures and the assets of the last chapters do not look good. Finish all chapters of 66 first. Then: better lighting, better assets, update the engine, take the pictures of the last few chapters again, and change a little text around them.
@@ -69,3 +69,13 @@ Values that matter: lamp falloff 1/0/1 with range 7 and diffuse 36/23/12, exposu
 
 ## Open
 Nothing that needs the user
+
+## Second round (2026-12-27), approved by the user
+- The look of the second round goes into engine and book: the street, a stone terrace by the sea for Ch 56b to 59, and houses behind it from Ch 60
+- The decoration goes (user): no hydrant, covered car, manhole cover or concrete block. The small duck gets another place, for example on a utility box
+- 9 downloads as glTF at 1K, about 60 MB: large_grey_tiles, medieval_red_brick, white_sandstone_bricks_03 (Ch 56b), modular_factory_facade, modular_urban_apartments_facade (Ch 60), cobblestone_floor_04, concrete_pavement, street_lamp_01, utility_box_01 (street)
+- Place: `VizEngine/assets/polyhaven/NAME/`, ignored by git. The zip has no top folder
+
+## Order of work
+1. Engine: `.gitignore`, materials, prefabs, scenes, and the Sandbox code that names materials. A chapter links to its files in a fixed commit, so each chapter that downloads files (59, 60, 65, 66, 66b) needs a commit with the files in the state of that chapter
+2. Book: text from Ch 56b on, new links, all pictures of the scenes, replay

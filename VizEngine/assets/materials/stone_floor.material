@@ -1,0 +1,8 @@
+{
+  "metallic": 0.0,
+  "roughness": 0.5,
+  "baseColorTexture": "assets/polyhaven/large_grey_tiles/textures/large_grey_tiles_diff_1k.jpg",
+  "metallicRoughnessTexture": "assets/polyhaven/large_grey_tiles/textures/large_grey_tiles_rough_1k.jpg",
+  "normalTexture": "assets/polyhaven/large_grey_tiles/textures/large_grey_tiles_nor_gl_1k.jpg",
+  "baseColor": [0.95, 0.95, 0.95, 1.0]
+}

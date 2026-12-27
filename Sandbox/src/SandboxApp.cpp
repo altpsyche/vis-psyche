@@ -454,7 +454,7 @@ public:
 			const entt::entity newEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/pyramid"), "Pyramid " + std::to_string(m_NextObjectID++));
 			registry.emplace<Spin>(newEntity);
 			registry.get<VizEngine::Transform>(newEntity).Scale = glm::vec3(2.0f, 4.0f, 2.0f);
-			registry.get<VizEngine::MeshRenderer>(newEntity).Surface = GetMaterial("damask");
+			registry.get<VizEngine::MeshRenderer>(newEntity).Surface = GetMaterial("sandstone");
 		}
 		uiManager.SameLine();
 		if (uiManager.Button("Add Cube"))
@@ -462,7 +462,7 @@ public:
 			const entt::entity newEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/cube"), "Cube " + std::to_string(m_NextObjectID++));
 			registry.emplace<Spin>(newEntity);
 			registry.get<VizEngine::Transform>(newEntity).Scale = glm::vec3(2.0f);
-			registry.get<VizEngine::MeshRenderer>(newEntity).Surface = GetMaterial("wicker");
+			registry.get<VizEngine::MeshRenderer>(newEntity).Surface = GetMaterial("brick");
 		}
 		uiManager.SameLine();
 		if (uiManager.Button("Add Duck"))
@@ -1580,7 +1580,7 @@ private:
 			registry.emplace<GridCube>(entity);
 			registry.emplace<VizEngine::Transient>(entity);
 			registry.emplace<VizEngine::Transform>(entity);
-			registry.emplace<VizEngine::MeshRenderer>(entity, VizEngine::Assets::GetMesh("builtin/cube")).Surface = GetMaterial("wicker");
+			registry.emplace<VizEngine::MeshRenderer>(entity, VizEngine::Assets::GetMesh("builtin/cube")).Surface = GetMaterial("brick");
 		}
 
 		const int side = static_cast<int>(std::ceil(std::sqrt(static_cast<float>(m_GridCubeCount))));

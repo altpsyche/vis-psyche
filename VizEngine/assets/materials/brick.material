@@ -1,0 +1,9 @@
+{
+  "metallic": 0.0,
+  "roughness": 1.0,
+  "baseColorTexture": "assets/polyhaven/medieval_red_brick/textures/medieval_red_brick_diff_1k.jpg",
+  "metallicRoughnessTexture": "assets/polyhaven/medieval_red_brick/textures/medieval_red_brick_arm_1k.jpg",
+  "occlusionTexture": "assets/polyhaven/medieval_red_brick/textures/medieval_red_brick_arm_1k.jpg",
+  "normalTexture": "assets/polyhaven/medieval_red_brick/textures/medieval_red_brick_nor_gl_1k.jpg",
+  "baseColor": [1.0, 0.66, 0.55, 1.0]
+}

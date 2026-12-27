@@ -239,10 +239,10 @@ The Sandbox uses these assets:
 |-------|--------|---------|
 | Duck | [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets), © 2006 Sony | [SCEA Shared Source License 1.0](https://spdx.org/licenses/SCEA.html) |
 | Water Bottle | [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets), by Microsoft | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/legalcode) |
-| Wicker | [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets), textures of Clearcoat Wicker, by Eric Chadwick | CC0 |
-| Damask | glTF Sample Assets, textures of Chair Damask Purplegold, © 2021 Wayfair | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode) |
-| Marble | glTF Sample Assets, textures of Alpha Blend Mode Test, © 2018 Analytical Graphics, Inc. | CC BY 4.0 |
 | Gold leaf | glTF Sample Assets, textures of Iridescent Dish with Olives, © 2020 Wayfair, LLC | CC BY 4.0 |
 | Qwantani Dusk 2 Puresky (HDRI) | [Poly Haven](https://polyhaven.com/a/qwantani_dusk_2_puresky) | CC0 |
+| Ground, bricks, houses and street | Poly Haven: [large_grey_tiles](https://polyhaven.com/a/large_grey_tiles), [medieval_red_brick](https://polyhaven.com/a/medieval_red_brick), [white_sandstone_bricks_03](https://polyhaven.com/a/white_sandstone_bricks_03), [modular_factory_facade](https://polyhaven.com/a/modular_factory_facade), [modular_urban_apartments_facade](https://polyhaven.com/a/modular_urban_apartments_facade), [cobblestone_floor_04](https://polyhaven.com/a/cobblestone_floor_04), [concrete_pavement](https://polyhaven.com/a/concrete_pavement), [street_lamp_01](https://polyhaven.com/a/street_lamp_01), [utility_box_01](https://polyhaven.com/a/utility_box_01) | [CC0](https://polyhaven.com/license) |
+
+The files of the last row are not in this repository. Download each one as glTF with 1K textures, and unpack it into a folder with its name, for example `VizEngine/assets/polyhaven/street_lamp_01/`. Without them, the Sandbox runs, but what is missing is pink. You can also use assets of your own: change the paths in `VizEngine/assets/materials` and `VizEngine/assets/prefabs`.
 
 The other models in the `gltf-samples` submodule are not used by the build. Each has a `LICENSE.md` in its folder.

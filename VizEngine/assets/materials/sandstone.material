@@ -1,0 +1,7 @@
+{
+  "metallic": 0.0,
+  "roughness": 1.0,
+  "baseColorTexture": "assets/polyhaven/white_sandstone_bricks_03/textures/white_sandstone_bricks_03_diff_1k.jpg",
+  "metallicRoughnessTexture": "assets/polyhaven/white_sandstone_bricks_03/textures/white_sandstone_bricks_03_rough_1k.jpg",
+  "normalTexture": "assets/polyhaven/white_sandstone_bricks_03/textures/white_sandstone_bricks_03_nor_gl_1k.jpg"
+}
