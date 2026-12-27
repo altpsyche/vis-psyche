@@ -1,6 +1,6 @@
 # Ch 66c: Timers and Coroutines
 
-Status: ready (the user approved it on 2026-12-27: smaller decisions are made without asking)
+Status: done (2026-12-27). The user approved the plan on 2026-12-27: smaller decisions are made without asking
 
 ## Goal
 A behaviour that tells a story over time: open, wait 3 seconds, wait until nobody is in the way, close. First with a timer, then with a coroutine. The idea to keep: **a coroutine is a function that can stop in the middle and go on in a later frame.**
@@ -71,7 +71,7 @@ Roadmap: row 66c, note for 91 (waiting is not saved), note for 66d.
 - Compile time and binary size do not matter, but the error messages of a wrong `co_await` do: GCC and Clang should name what is missing
 
 ## Results
-Engine done on 2026-12-27. Chapter, pictures, `shots/ch66c.py` and roadmap are open.
+Engine and chapter done on 2026-12-27.
 
 - 231 tests pass, 28 of them new, with GCC and Clang, each in Debug with AddressSanitizer and UBSan, and in Release. Also GCC Debug without them. The only leak report has 183 bytes, all inside the NVIDIA driver, as before.
 - No new warnings with `-Wall -Wextra -Wpedantic`, GCC and Clang.
