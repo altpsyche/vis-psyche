@@ -2,6 +2,7 @@
 // Chapter 46: Forward rendering with tile-based light culling in a compute shader.
 // Chapter 47: Culling takes any depth texture, so the deferred path can use it too.
 // Chapter 50: The debug UI draws into the window of the caller.
+// Chapter 67: The tiles belong to a view.
 
 #pragma once
 
@@ -11,6 +12,18 @@
 namespace VizEngine
 {
 	class ShaderStorageBuffer;
+
+	/**
+	 * The lights of each tile. Each view has its own (Chapter 67).
+	 */
+	struct LightTiles
+	{
+		std::shared_ptr<ShaderStorageBuffer> Buffer;
+		int CountX = 0;
+		int CountY = 0;
+		int WordsPerTile = 0;       // 32 lights per word
+		int TransparentOffset = 0;  // First word of the lists for transparent objects
+	};
 
 	/**
 	 * Forward+ rendering path.
@@ -30,13 +43,12 @@ namespace VizEngine
 		ForwardPlusRenderPath();
 		~ForwardPlusRenderPath() override;
 
-		void OnAttach(int width, int height) override;
+		void OnAttach() override;
 		void OnDetach() override;
 		void Execute(const RenderPassData& data) override;
 		void ExecuteTransparent(const RenderPassData& data) override;
 		bool NeedsDepthPrepass() const override { return true; }
-		void OnResize(int width, int height) override;
-		void OnImGuiDebug() override;
+		void OnImGuiDebug(const RenderView& view) override;
 		const char* GetName() const override { return "Forward+"; }
 
 	protected:
@@ -50,19 +62,12 @@ namespace VizEngine
 		/**
 		 * Tell a shader that includes pbr_lighting.glsl to use the lists for opaque objects.
 		 */
-		void UploadTiles(Shader& shader);
+		void UploadTiles(Shader& shader, const LightTiles& tiles);
 
 		bool m_LightsCulled = false;  // This frame
 
 	private:
 		std::unique_ptr<Shader> m_CullingShader;
-		std::unique_ptr<ShaderStorageBuffer> m_TileBuffer;
-
-		int m_Width = 0;
-		int m_Height = 0;
-		int m_TileCountX = 0;
-		int m_WordsPerTile = 0;       // 32 lights per word
-		int m_TransparentOffset = 0;  // First word of the lists for transparent objects
 		bool m_ShowHeatmap = false;   // Color each pixel by the number of lights in its tile
 	};
 }

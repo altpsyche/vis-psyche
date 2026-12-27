@@ -249,6 +249,7 @@ public:
 
 		// The old handles are invalid, but in the same scene the ID is the same
 		m_SelectedObject = m_Scene.Find(m_SelectedID);
+		m_SecondCamera = entt::null;  // Chapter 67
 		if (const auto roots = m_Scene.GetRoots(); m_SelectedObject == entt::null && !roots.empty())
 			m_SelectedObject = roots.front();
 	}
@@ -288,7 +289,7 @@ public:
 
 		uiManager.SetNextWindowPlace(10.0f, 10.0f, 380.0f, 700.0f);
 		uiManager.StartWindow("Settings");
-		uiManager.Text("F1 stats, F2 compare, F3 debug views");
+		uiManager.Text("F1 stats, F2 second view, F3 debug views");
 		uiManager.SameLine();
 		if (uiManager.Button("Quit"))  // Escape lets go of the selected object instead (Chapter 64)
 			VizEngine::Engine::Get().Quit();
@@ -305,7 +306,7 @@ public:
 		section("Systems", &Sandbox::DrawSystems);
 		section("Time", &Sandbox::DrawTime);
 		section("Input", &Sandbox::DrawInput);
-		section("Comparison", &Sandbox::DrawComparison);
+		section("Second View", &Sandbox::DrawSecondView);
 		section("Scene Objects", &Sandbox::DrawSceneObjects);
 		section("Assets", &Sandbox::DrawAssets);
 		section("Lighting", &Sandbox::DrawLighting);
@@ -328,6 +329,7 @@ public:
 			DrawDebugViews(uiManager);
 			uiManager.EndWindow();
 		}
+		DrawSecondViewWindow(uiManager);
 
 		if (m_ShowEngineStats)
 		{
@@ -352,33 +354,37 @@ public:
 			VizEngine::Engine::Get().HasDebugContext() ? "yes" : "no");
 		uiManager.Separator();
 
-		const auto* timer = m_SceneRenderer->GetTimer();
-		const auto* compareTimer = m_SceneRenderer->GetCompareTimer();  // Null without a comparison
-
-		auto row = [&](const char* name, float time, float compareTime)
+		// What all views share, and what each of them costs (Chapter 67)
+		const auto& shared = *m_SceneRenderer->GetTimer();
+		const auto& window = VizEngine::Engine::Get().GetWindowView();
+		auto row = [&](const char* name, float time, float secondTime)
 		{
-			if (compareTimer)
-				uiManager.Text("%-13s %8.3f %8.3f", name, time, compareTime);
+			if (m_SecondView)
+				uiManager.Text("%-13s %8.3f %8.3f", name, time, secondTime);
 			else
 				uiManager.Text("%-13s %8.3f", name, time);
 		};
 
-		if (compareTimer)
-			uiManager.Text("%-13s %8s %8s", "GPU ms", m_SceneRenderer->GetRenderPathName(), m_SceneRenderer->GetComparePathName());
+		if (m_SecondView)
+			uiManager.Text("%-13s %8s %8s", "GPU ms", m_SceneRenderer->GetRenderPathName(window), m_SceneRenderer->GetRenderPathName(*m_SecondView));
 		else
-			uiManager.Text("%-13s %8s", "GPU ms", m_SceneRenderer->GetRenderPathName());
+			uiManager.Text("%-13s %8s", "GPU ms", m_SceneRenderer->GetRenderPathName(window));
 
 		// The names that the engine gives to its passes, in the order of a frame
-		for (const char* name : { "Atmosphere", "Shadow", "Prepass", "G-buffer", "Light culling", "SSAO", "SSR", "Lighting",
+		for (const char* name : { "Prepass", "G-buffer", "Light culling", "SSAO", "SSR", "Lighting",
 			"Sky", "Transparent", "Outline", "Bloom", "Tone mapping", "Debug lines" })
 		{
-			row(name, timer->GetMilliseconds(name), compareTimer ? compareTimer->GetMilliseconds(name) : 0.0f);
+			row(name, window.Timer.GetMilliseconds(name), m_SecondView ? m_SecondView->Timer.GetMilliseconds(name) : 0.0f);
 		}
 		uiManager.Separator();
-		row("Total", timer->GetTotalMilliseconds(), compareTimer ? compareTimer->GetTotalMilliseconds() : 0.0f);
+		const float second = m_SecondView ? m_SecondView->Timer.GetTotalMilliseconds() : 0.0f;
+		row("View", window.Timer.GetTotalMilliseconds(), second);
+		for (const char* name : { "Atmosphere", "Shadow" })
+			uiManager.Text("%-13s %8.3f", name, shared.GetMilliseconds(name));
+		uiManager.Text("%-13s %8.3f", "Total", shared.GetTotalMilliseconds() + window.Timer.GetTotalMilliseconds() + second);
 		uiManager.Separator();
 
-		// The stages of the whole frame. A comparison counts both sides (Chapter 62)
+		// The stages of the whole frame. It counts all views (Chapter 62)
 		const auto& cpuTimer = VizEngine::Engine::Get().GetCPUTimer();
 		uiManager.Text("%-18s %8s", "CPU ms", "");
 		for (const char* name : { "Fixed steps", "Update", "Object culling", "Drawing", "Interface", "Waiting for screen" })
@@ -393,11 +399,11 @@ public:
 		uiManager.Separator();
 
 		const size_t count = m_SceneRenderer->GetObjectCount();
-		uiManager.Text("Camera draws %zu of %zu objects", m_SceneRenderer->GetVisibleCount(), count);
+		uiManager.Text("Camera draws %zu of %zu objects", window.VisibleObjects.size(), count);
 		uiManager.Text("Sun draws %zu of %zu objects", m_SceneRenderer->GetShadowCasterCount(), count);
 	}
 
-	// The textures between the passes (Chapter 50). With a comparison they belong to side A
+	// The textures between the passes (Chapter 50). They belong to the view of the window (Chapter 67)
 	void DrawDebugViews(VizEngine::UIManager& uiManager)
 	{
 		auto show = [&](const char* label, const std::shared_ptr<VizEngine::Texture>& texture)
@@ -411,19 +417,20 @@ public:
 			uiManager.EndSection();
 		};
 
+		const auto& window = VizEngine::Engine::Get().GetWindowView();
 		// Without a sun, the shadow map is the one of an earlier frame
 		if (m_SceneRenderer->GetLightManager()->HasDirectionalLight())
 			show("Shadow map", m_SceneRenderer->GetShadowPass()->GetShadowMap());
 		// Negative components show black. Deferred has its own normals, see below
 		if (m_SceneRenderer->GetRenderPathType() != VizEngine::RenderPathType::Deferred)
-			show("World normals", m_SceneRenderer->GetDepthPrepass()->GetNormalTexture());
+			show("World normals", window.Prepass.Normals);
 		if (m_SceneRenderer->GetEnableSSAO())
-			show("SSAO (red: open, black: occluded)", m_SceneRenderer->GetSSAO()->GetTexture());
+			show("SSAO (red: open, black: occluded)", m_SceneRenderer->GetSSAO()->GetTexture(window.SSAO));
 		if (m_SceneRenderer->GetEnableSSR() && m_SceneRenderer->IsUsingIBL())
-			show("SSR (what a mirror would show)", m_SceneRenderer->GetSSR()->GetTexture());
+			show("SSR (what a mirror would show)", window.SSR.Reflections);
 
 		// Tiles, heatmap and G-buffer
-		m_SceneRenderer->OnImGuiDebug();
+		m_SceneRenderer->OnImGuiDebug(window);
 	}
 
 	void DrawSceneObjects(VizEngine::UIManager& uiManager)
@@ -924,7 +931,7 @@ public:
 		if (uiManager.SliderFloat("Gamma", &gamma, 1.8f, 2.6f))
 			postProcess->SetGamma(gamma);
 
-		if (auto hdrFB = m_SceneRenderer->GetHDRFramebuffer())
+		if (auto hdrFB = VizEngine::Engine::Get().GetWindowView().HDRTarget)
 		{
 			uiManager.Text("HDR Buffer: %dx%d RGB16F", hdrFB->GetWidth(), hdrFB->GetHeight());
 			uiManager.Text("Memory: ~%.2f MB",
@@ -1024,12 +1031,9 @@ public:
 		bool enable = m_SceneRenderer->GetEnableCulling();
 		if (uiManager.Checkbox("Enable Culling", &enable))
 			m_SceneRenderer->SetEnableCulling(enable);
-		bool freeze = m_SceneRenderer->GetFreezeCulling();
-		if (uiManager.Checkbox("Freeze the View (F7)", &freeze))
-			m_SceneRenderer->SetFreezeCulling(freeze);
-		bool boxes = m_SceneRenderer->GetShowObjectBoxes();
-		if (uiManager.Checkbox("Object Boxes", &boxes))
-			m_SceneRenderer->SetShowObjectBoxes(boxes);
+		auto& window = VizEngine::Engine::Get().GetWindowView();  // Chapter 67
+		uiManager.Checkbox("Freeze the View (F7)", &window.FreezeCulling);
+		uiManager.Checkbox("Object Boxes", &window.ShowObjectBoxes);
 
 		if (uiManager.SliderInt("Grid of Cubes", &m_GridCubeCount, 0, 10000))
 			UpdateGrid();
@@ -1091,31 +1095,42 @@ public:
 			uiManager.Text("Another section has changed the picture");
 	}
 
-	// Two render paths in one picture (Chapter 50)
-	void DrawComparison(VizEngine::UIManager& uiManager)
+	// The same scene in a second picture, from another camera or with another path (Chapter 67)
+	void DrawSecondView(VizEngine::UIManager& uiManager)
 	{
-		bool compare = m_SceneRenderer->GetEnableComparison();
-		if (uiManager.Checkbox("Compare", &compare))
-			m_SceneRenderer->SetEnableComparison(compare);
-		if (!compare) return;
+		uiManager.Checkbox("Show (F2)", &m_ShowSecondView);
 
-		float seam = m_SceneRenderer->GetSeam();
-		if (uiManager.SliderFloat("Seam", &seam, 0.0f, 1.0f))
-			m_SceneRenderer->SetSeam(seam);
+		// The camera of the window comes first
+		const auto& registry = m_Scene.GetRegistry();
+		std::vector<entt::entity> cameras = { entt::null };
+		std::vector<const char*> names = { "As in the window" };
+		int camera = 0;
+		for (auto [entity, lens, name] : registry.view<const VizEngine::CameraLens, const VizEngine::Name>().each())
+		{
+			if (entity == m_Scene.GetActiveCamera()) continue;
+			if (entity == m_SecondCamera)
+				camera = static_cast<int>(cameras.size());
+			cameras.push_back(entity);
+			names.push_back(name.Value.c_str());
+		}
+		if (uiManager.Combo("Camera", &camera, names.data(), static_cast<int>(names.size())))
+			m_SecondCamera = cameras[camera];
 
-		uiManager.Text("Side B, right of the seam:");
-		const char* const paths[] = { "Forward", "Forward+", "Deferred" };
-		int comparePath = static_cast<int>(m_SceneRenderer->GetComparePathType());
-		if (uiManager.Combo("Path B", &comparePath, paths, 3))
-			m_SceneRenderer->SetComparePath(static_cast<VizEngine::RenderPathType>(comparePath));
+		const char* const paths[] = { "From the settings", "Forward", "Forward+", "Deferred" };
+		uiManager.Combo("Path", &m_SecondPath, paths, 4);
+	}
 
-		bool compareSSAO = m_SceneRenderer->GetCompareSSAO();
-		if (uiManager.Checkbox("SSAO B", &compareSSAO))
-			m_SceneRenderer->SetCompareSSAO(compareSSAO);
+	void DrawSecondViewWindow(VizEngine::UIManager& uiManager)
+	{
+		if (!m_SecondView || !m_SecondView->Picture) return;  // Not before the first picture
 
-		bool compareSSR = m_SceneRenderer->GetCompareSSR();
-		if (uiManager.Checkbox("SSR B", &compareSSR))
-			m_SceneRenderer->SetCompareSSR(compareSSR);
+		uiManager.SetNextWindowPlace(400.0f, 380.0f, 500.0f, 330.0f);
+		uiManager.StartWindow("Second View");
+		const float width = 480.0f;
+		uiManager.Image(reinterpret_cast<void*>(static_cast<uintptr_t>(m_SecondView->Picture->GetID())),
+			width, width * m_SecondView->Height / m_SecondView->Width);
+		uiManager.Text("%s, %d x %d", m_SceneRenderer->GetRenderPathName(*m_SecondView), m_SecondView->Width, m_SecondView->Height);
+		uiManager.EndWindow();
 	}
 
 	// Where a material comes from, and who shares it (Chapter 56b)
@@ -1278,6 +1293,7 @@ private:
 					GetAspectRatio(), m_SceneRenderer);  // Chapter 61
 			}, RunWhenStopped);
 		runtime.AddSystem("Picture", Phase::LateUpdate, [this](Scene&, float) { UpdatePicture(); }, RunWhenStopped);
+		runtime.AddSystem("Second View", Phase::LateUpdate, [this](Scene&, float) { UpdateSecondView(); }, RunWhenStopped);  // Chapter 67
 	}
 
 	// What the renderer needs to know (Chapter 43)
@@ -1288,7 +1304,36 @@ private:
 		m_SceneRenderer->SetEnableOutlines(m_EnableOutlines);
 		m_SceneRenderer->SetOutlineColor(m_OutlineColor);
 		m_SceneRenderer->SetOutlineScale(m_OutlineScale);
-		m_SceneRenderer->SetSelectedObject(m_SelectedObject);
+		VizEngine::Engine::Get().GetWindowView().SelectedObject = m_SelectedObject;  // Chapter 67
+	}
+
+	// The camera of the second view, and its size (Chapter 67)
+	void UpdateSecondView()
+	{
+		auto& engine = VizEngine::Engine::Get();
+		if (m_ShowSecondView && !m_SecondView)
+			m_SecondView = &engine.AddView("Second view", 640, 360);
+		if (!m_ShowSecondView && m_SecondView)
+		{
+			engine.RemoveView(*m_SecondView);
+			m_SecondView = nullptr;
+		}
+		if (!m_SecondView) return;
+
+		if (m_SecondPath > 0)
+			m_SecondView->Path = static_cast<VizEngine::RenderPathType>(m_SecondPath - 1);
+		else
+			m_SecondView->Path.reset();
+
+		// With the camera of the window it also gets its size. Only then the GPU times can be compared
+		entt::entity camera = m_SecondCamera;
+		const bool isOther = m_Scene.GetRegistry().valid(camera) && m_Scene.GetRegistry().all_of<VizEngine::CameraLens>(camera);
+		if (!isOther)
+			camera = m_Scene.GetActiveCamera();
+		m_SecondView->Width = isOther ? 640 : m_WindowWidth;
+		m_SecondView->Height = isOther ? 360 : m_WindowHeight;
+		if (camera != entt::null && m_SecondView->Height > 0)
+			m_SecondView->ActiveCamera = m_Scene.GetCamera(camera, static_cast<float>(m_SecondView->Width) / m_SecondView->Height);
 	}
 
 	// What used to be in OnEvent(). The keys are in assets/input.json (Chapter 64)
@@ -1309,13 +1354,8 @@ private:
 		toggle("ShowOutlines", m_EnableOutlines);
 		toggle("ShowShapes", m_ShowAllShapes);
 
-		bool compare = m_SceneRenderer->GetEnableComparison();
-		toggle("Compare", compare);
-		m_SceneRenderer->SetEnableComparison(compare);
-
-		bool freeze = m_SceneRenderer->GetFreezeCulling();
-		toggle("FreezeCulling", freeze);
-		m_SceneRenderer->SetFreezeCulling(freeze);
+		toggle("ShowSecondView", m_ShowSecondView);
+		toggle("FreezeCulling", engine.GetWindowView().FreezeCulling);
 
 		bool paused = engine.GetClock().IsPaused();
 		toggle("Pause", paused);
@@ -1661,6 +1701,12 @@ private:
 	int m_SmallLightCount = 0;         // Chapter 46: stress test for Forward+
 	float m_SmallLightRange = 2.5f;
 	int m_GridCubeCount = 0;           // Chapter 62
+
+	// Second view (Chapter 67)
+	bool m_ShowSecondView = false;
+	entt::entity m_SecondCamera = entt::null;  // Null: the one of the window
+	int m_SecondPath = 0;                      // 0: the one from the settings
+	VizEngine::RenderView* m_SecondView = nullptr;  // Belongs to the engine
 
 	// Shadow map, normals, occlusion and other textures (Chapter 50)
 	bool m_ShowDebugViews = false;

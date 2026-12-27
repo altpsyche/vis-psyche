@@ -23,11 +23,9 @@ namespace VizEngine
 
 		/**
 		 * Initialize path-specific resources.
-		 * Called when the path becomes active.
-		 * @param width Framebuffer width
-		 * @param height Framebuffer height
+		 * Called once, before the first use. What depends on the size is in the view (Chapter 67).
 		 */
-		virtual void OnAttach(int width, int height) = 0;
+		virtual void OnAttach() = 0;
 
 		/**
 		 * Clean up path-specific resources.
@@ -66,17 +64,11 @@ namespace VizEngine
 		virtual bool ProvidesGBufferDepth() const { return false; }
 
 		/**
-		 * Handle framebuffer resize.
-		 * @param width New width
-		 * @param height New height
-		 */
-		virtual void OnResize(int width, int height) = 0;
-
-		/**
 		 * Render path-specific debug UI (e.g., G-buffer visualization, tile heatmap)
 		 * into the current ImGui window (Chapter 50).
+		 * @param view Whose tiles and textures to show (Chapter 67)
 		 */
-		virtual void OnImGuiDebug() {}
+		virtual void OnImGuiDebug(const RenderView& /*view*/) {}
 
 		/**
 		 * Get a human-readable name for this path (for UI display and logging).

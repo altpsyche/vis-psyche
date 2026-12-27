@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Renderer/SSREffect.h
 // Chapter 49: Screen-space reflections from the depth, the normals and the color of the last frame.
+// Chapter 67: Draws into the textures of a view, which also keeps the last frame.
 
 #pragma once
 
@@ -17,39 +18,55 @@ namespace VizEngine
 	class Texture;
 
 	/**
+	 * What each view has of its own (Chapter 67). Written again in each frame.
+	 */
+	struct VizEngine_API SSRTargets
+	{
+		std::shared_ptr<Texture> Reflections;
+		std::shared_ptr<Framebuffer> Target;
+		bool IsComplete = false;
+
+		// Makes the texture, if there is none of this size yet
+		void Resize(int width, int height);
+	};
+
+	/**
+	 * What a view remembers from one frame to the next (Chapter 67).
+	 */
+	struct SSRHistory
+	{
+		std::shared_ptr<Texture> Color;
+		glm::mat4 ViewProjection = glm::mat4(1.0f);
+		bool IsValid = false;  // False: forget the picture, or the next one would reflect an old one
+	};
+
+	/**
 	 * Finds what each pixel would reflect if it were a mirror.
 	 *
 	 * The result replaces the reflection of the environment map in the lighting shaders, so it must
-	 * be ready before the lighting starts. The color of this frame does not exist then, so the
-	 * effect keeps a copy of the last one. That copy belongs to one camera: use one object per view.
+	 * be ready before the lighting starts. The color of this frame does not exist then, so
+	 * we need a copy of the last one. It belongs to one camera, so each view has its own.
 	 */
 	class VizEngine_API SSREffect
 	{
 	public:
-		SSREffect(int width, int height);
+		SSREffect();
 		~SSREffect() = default;
 
 		/**
 		 * @param depth Finished depth of the opaque objects
 		 * @param normals World-space normals, alpha 0 for the background
 		 * @return Color times confidence, and the confidence in alpha. The mipmaps hold blurred versions.
-		 *         Null without a last frame or on failure. Belongs to this object
+		 *         Null without a last frame or on failure. Belongs to the view
 		 */
-		std::shared_ptr<Texture> Process(const Camera& camera, Renderer& renderer, FullscreenQuad& quad,
+		std::shared_ptr<Texture> Process(SSRTargets& targets, const SSRHistory& last, const Camera& camera, Renderer& renderer, FullscreenQuad& quad,
 			const std::shared_ptr<Texture>& depth, const std::shared_ptr<Texture>& normals);
 
 		/**
 		 * Keep the lit scene for the next frame.
-		 * @param color GL_RGB16F, with the size of this effect
+		 * @param color GL_RGB16F
 		 */
-		void StoreFrame(const Texture& color, const Camera& camera);
-
-		/**
-		 * Call this when a frame was not stored, or the next one would reflect an old picture.
-		 */
-		void ForgetFrame() { m_HasLastFrame = false; }
-
-		void OnResize(int width, int height);
+		void StoreFrame(SSRHistory& last, const Texture& color, const Camera& camera);
 
 		// Settings
 		void SetStepCount(int count) { m_StepCount = glm::clamp(count, 1, 256); }
@@ -60,24 +77,10 @@ namespace VizEngine
 		float GetMaxDistance() const { return m_MaxDistance; }
 		float GetThickness() const { return m_Thickness; }
 
-		/**
-		 * The texture Process() returned last (for debug views).
-		 */
-		std::shared_ptr<Texture> GetTexture() const { return m_Texture; }
-
 		bool IsValid() const { return m_IsValid; }
 
 	private:
-		bool CreateFramebuffer(int width, int height);
-
 		std::shared_ptr<Shader> m_Shader;
-		std::shared_ptr<Framebuffer> m_Framebuffer;
-		std::shared_ptr<Texture> m_Texture;
-
-		// The last frame
-		std::shared_ptr<Texture> m_LastColor;
-		glm::mat4 m_LastViewProjection = glm::mat4(1.0f);
-		bool m_HasLastFrame = false;
 
 		int m_StepCount = 64;
 		float m_MaxDistance = 15.0f;  // World units

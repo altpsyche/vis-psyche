@@ -2,6 +2,7 @@
 
 #include "DeferredRenderPath.h"
 #include "PBRMaterial.h"
+#include "RenderView.h"
 #include "VizEngine/OpenGL/Commons.h"
 #include "VizEngine/OpenGL/Framebuffer.h"
 #include "VizEngine/OpenGL/FullscreenQuad.h"
@@ -24,10 +25,10 @@ namespace VizEngine
 	DeferredRenderPath::DeferredRenderPath() = default;
 	DeferredRenderPath::~DeferredRenderPath() = default;
 
-	void DeferredRenderPath::OnAttach(int width, int height)
+	void DeferredRenderPath::OnAttach()
 	{
 		// Loads the culling shader and sets m_IsValid
-		ForwardPlusRenderPath::OnAttach(width, height);
+		ForwardPlusRenderPath::OnAttach();
 		if (!m_IsValid) return;
 
 		try
@@ -51,58 +52,50 @@ namespace VizEngine
 		m_GeometryShader.reset();
 		m_GeometryInstancedShader.reset();
 		m_LightingShader.reset();
-		m_GBuffer.reset();
-		m_LightingFramebuffer.reset();
-		m_AlbedoTexture.reset();
-		m_NormalTexture.reset();
-		m_MaterialTexture.reset();
-		m_EmissiveTexture.reset();
-		m_DepthTexture.reset();
-		m_TargetColor.reset();
 
 		ForwardPlusRenderPath::OnDetach();
 	}
 
-	bool DeferredRenderPath::UpdateFramebuffers(const RenderPassData& data)
+	bool GBuffer::Follow(const std::shared_ptr<Texture>& color, const std::shared_ptr<Texture>& depth)
 	{
-		if (!data.TargetColor || !data.TargetDepthStencil) return false;
-		if (m_GBuffer && m_TargetColor == data.TargetColor && m_DepthTexture == data.TargetDepthStencil)
+		if (!color || !depth) return false;
+		if (Target && Color == color && Depth == depth)
 			return true;
 
-		m_TargetColor = data.TargetColor;
-		m_DepthTexture = data.TargetDepthStencil;
-		const int width = m_TargetColor->GetWidth();
-		const int height = m_TargetColor->GetHeight();
+		Color = color;
+		Depth = depth;
+		const int width = Color->GetWidth();
+		const int height = Color->GetHeight();
 
-		m_AlbedoTexture = std::make_shared<Texture>(width, height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE);
-		m_NormalTexture = std::make_shared<Texture>(width, height, GL_RGBA16F, GL_RGBA, GL_FLOAT);
-		m_MaterialTexture = std::make_shared<Texture>(width, height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE);
-		m_EmissiveTexture = std::make_shared<Texture>(width, height, GL_RGBA16F, GL_RGBA, GL_FLOAT);
+		Albedo = std::make_shared<Texture>(width, height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE);
+		Normals = std::make_shared<Texture>(width, height, GL_RGBA16F, GL_RGBA, GL_FLOAT);
+		Surface = std::make_shared<Texture>(width, height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE);
+		Emissive = std::make_shared<Texture>(width, height, GL_RGBA16F, GL_RGBA, GL_FLOAT);
 		// As in the prepass: a blend of two normals belongs to neither surface
-		m_NormalTexture->SetFilter(GL_NEAREST, GL_NEAREST);
+		Normals->SetFilter(GL_NEAREST, GL_NEAREST);
 
-		m_GBuffer = std::make_unique<Framebuffer>(width, height);
-		m_GBuffer->AttachColorTexture(m_AlbedoTexture, 0);
-		m_GBuffer->AttachColorTexture(m_NormalTexture, 1);
-		m_GBuffer->AttachColorTexture(m_MaterialTexture, 2);
-		m_GBuffer->AttachColorTexture(m_EmissiveTexture, 3);
-		m_GBuffer->AttachDepthStencilTexture(m_DepthTexture);
-		m_GBuffer->SetDrawBuffers(4);
+		Target = std::make_shared<Framebuffer>(width, height);
+		Target->AttachColorTexture(Albedo, 0);
+		Target->AttachColorTexture(Normals, 1);
+		Target->AttachColorTexture(Surface, 2);
+		Target->AttachColorTexture(Emissive, 3);
+		Target->AttachDepthStencilTexture(Depth);
+		Target->SetDrawBuffers(4);
 
-		m_LightingFramebuffer = std::make_unique<Framebuffer>(width, height);
-		m_LightingFramebuffer->AttachColorTexture(m_TargetColor, 0);
-		m_AlbedoTexture->SetName("G-buffer albedo");
-		m_NormalTexture->SetName("G-buffer normals");
-		m_MaterialTexture->SetName("G-buffer material");
-		m_EmissiveTexture->SetName("G-buffer emissive");
-		m_GBuffer->SetName("G-buffer");
-		m_LightingFramebuffer->SetName("Deferred lighting");
+		LightingTarget = std::make_shared<Framebuffer>(width, height);
+		LightingTarget->AttachColorTexture(Color, 0);
+		Albedo->SetName("G-buffer albedo");
+		Normals->SetName("G-buffer normals");
+		Surface->SetName("G-buffer material");
+		Emissive->SetName("G-buffer emissive");
+		Target->SetName("G-buffer");
+		LightingTarget->SetName("Deferred lighting");
 
-		if (!m_GBuffer->IsComplete() || !m_LightingFramebuffer->IsComplete())
+		if (!Target->IsComplete() || !LightingTarget->IsComplete())
 		{
 			VP_CORE_ERROR("DeferredRenderPath: Framebuffer not complete!");
-			m_GBuffer.reset();
-			m_LightingFramebuffer.reset();
+			Target.reset();
+			LightingTarget.reset();
 			return false;
 		}
 		return true;
@@ -110,9 +103,10 @@ namespace VizEngine
 
 	void DeferredRenderPath::Execute(const RenderPassData& data)
 	{
-		if (!data.ScenePtr || !data.CameraPtr || !data.RendererPtr || !data.Material || !data.Quad || !data.VisibleObjects) return;
+		if (!data.View || !data.ScenePtr || !data.CameraPtr || !data.RendererPtr || !data.Material || !data.Quad || !data.VisibleObjects) return;
 
-		if (!UpdateFramebuffers(data))
+		GBuffer& gBuffer = data.View->Geometry;  // Chapter 67
+		if (!gBuffer.Follow(data.TargetColor, data.TargetDepthStencil))
 		{
 			// Without a G-buffer the forward path still gives the right image
 			ForwardPlusRenderPath::Execute(data);
@@ -122,9 +116,9 @@ namespace VizEngine
 		auto& renderer = *data.RendererPtr;
 
 		GeometryPass(data);
-		ComputeAmbientOcclusion(data, m_DepthTexture, m_NormalTexture);  // Chapter 48
-		ComputeReflections(data, m_DepthTexture, m_NormalTexture);       // Chapter 49
-		m_LightsCulled = CullLights(data, m_DepthTexture);
+		ComputeAmbientOcclusion(data, gBuffer.Depth, gBuffer.Normals);  // Chapter 48
+		ComputeReflections(data, gBuffer.Depth, gBuffer.Normals);       // Chapter 49
+		m_LightsCulled = CullLights(data, gBuffer.Depth);
 		GPUTimer::Scope scope(data.Timer, "Lighting");  // Chapter 50
 		LightingPass(data);
 
@@ -139,7 +133,7 @@ namespace VizEngine
 
 		// ExecuteTransparent() expects these from Execute()
 		SetupLighting(data);
-		UploadTiles(*data.Material->GetShader());
+		UploadTiles(*data.Material->GetShader(), data.View->Tiles);
 	}
 
 	void DeferredRenderPath::GeometryPass(const RenderPassData& data)
@@ -149,7 +143,7 @@ namespace VizEngine
 		auto& shader = *m_GeometryShader;
 		GPUTimer::Scope scope(data.Timer, "G-buffer");  // Chapter 50
 
-		m_GBuffer->Bind();
+		data.View->Geometry.Target->Bind();
 
 		// Clears all four color textures. Alpha 0 in the material texture marks the background
 		const float empty[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
@@ -222,14 +216,14 @@ namespace VizEngine
 		auto& renderer = *data.RendererPtr;
 		auto& shader = *m_LightingShader;
 
-		m_LightingFramebuffer->Bind();
+		data.View->Geometry.LightingTarget->Bind();
 		renderer.ClearColor(data.ClearColor);
 		renderer.DisableDepthTest();
 
 		shader.Bind();
 		shader.SetMatrix4fv("u_InvViewProjection", glm::inverse(data.CameraPtr->GetViewProjectionMatrix()));
 		UploadLighting(shader, data);
-		UploadTiles(shader);
+		UploadTiles(shader, data.View->Tiles);
 
 		// What PBRMaterial does for the forward shader
 		const bool iblValid = data.UseIBL && data.IrradianceMap && data.PrefilteredMap && data.BRDFLut;
@@ -246,11 +240,11 @@ namespace VizEngine
 		shader.SetFloat("u_LowerHemisphereIntensity", glm::clamp(data.LowerHemisphereIntensity, 0.0f, 1.0f));
 
 		const std::pair<const Texture*, int> gBuffer[] = {
-			{ m_AlbedoTexture.get(), TextureSlots::Albedo },
-			{ m_NormalTexture.get(), TextureSlots::Normal },
-			{ m_MaterialTexture.get(), TextureSlots::MetallicRoughness },
-			{ m_EmissiveTexture.get(), TextureSlots::Emissive },
-			{ m_DepthTexture.get(), TextureSlots::Custom0 }
+			{ data.View->Geometry.Albedo.get(), TextureSlots::Albedo },
+			{ data.View->Geometry.Normals.get(), TextureSlots::Normal },
+			{ data.View->Geometry.Surface.get(), TextureSlots::MetallicRoughness },
+			{ data.View->Geometry.Emissive.get(), TextureSlots::Emissive },
+			{ data.View->Geometry.Depth.get(), TextureSlots::Custom0 }
 		};
 		for (const auto& [texture, slot] : gBuffer)
 			texture->Bind(slot);
@@ -267,13 +261,13 @@ namespace VizEngine
 		renderer.EnableDepthTest();
 	}
 
-	void DeferredRenderPath::OnImGuiDebug()
+	void DeferredRenderPath::OnImGuiDebug(const RenderView& view)
 	{
-		ForwardPlusRenderPath::OnImGuiDebug();
-		if (!m_GBuffer) return;
+		ForwardPlusRenderPath::OnImGuiDebug(view);
+		if (!view.Geometry.Target) return;
 
 		const float width = 320.0f;
-		const float height = width * m_GBuffer->GetHeight() / m_GBuffer->GetWidth();
+		const float height = width * view.Geometry.Target->GetHeight() / view.Geometry.Target->GetWidth();
 		auto show = [&](const char* label, const Texture& texture)
 		{
 			ImGui::Text("%s", label);
@@ -281,9 +275,9 @@ namespace VizEngine
 			ImGui::Image(reinterpret_cast<void*>(static_cast<uintptr_t>(texture.GetID())),
 				ImVec2(width, height), ImVec2(0, 1), ImVec2(1, 0));
 		};
-		show("Albedo", *m_AlbedoTexture);
-		show("World normals", *m_NormalTexture);
-		show("Roughness (red), AO (green), metallic (blue)", *m_MaterialTexture);
-		show("Emissive", *m_EmissiveTexture);
+		show("Albedo", *view.Geometry.Albedo);
+		show("World normals", *view.Geometry.Normals);
+		show("Roughness (red), AO (green), metallic (blue)", *view.Geometry.Surface);
+		show("Emissive", *view.Geometry.Emissive);
 	}
 }

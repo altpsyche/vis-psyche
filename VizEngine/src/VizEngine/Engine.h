@@ -13,12 +13,14 @@
 // Chapter 66: Behaviours — starts them before the fixed steps, and ends them before the application.
 // Chapter 66d: The Game as a Library — loads the game before the first scene, and unloads it after the last frame.
 // Chapter 66e: Reloading the Game — looks for a new build of the game too.
+// Chapter 67: Views — owns the view of the window and all others, and draws them.
 
 #pragma once
 
 #include <string>
 #include <memory>
 #include <cstdint>
+#include <vector>
 #include "Core.h"
 #include "Core/Settings.h"
 #include "Core/CPUTimer.h"
@@ -34,6 +36,7 @@ namespace VizEngine
 	class GLFWManager;
 	class Renderer;
 	class SceneRenderer;
+	struct RenderView;
 	class UIManager;
 	class Event;
 
@@ -112,6 +115,22 @@ namespace VizEngine
 		SceneRenderer& GetSceneRenderer();
 
 		/**
+		 * The picture in the window (Chapter 67). The engine sets its camera and its size.
+		 */
+		RenderView& GetWindowView();
+
+		/**
+		 * One more picture of the active scene, which ends in a texture (Chapter 67).
+		 * It belongs to the engine. Give it a camera in each frame, from OnUpdate() or a system.
+		 */
+		RenderView& AddView(const std::string& name, int width, int height);
+
+		/**
+		 * The reference is invalid after this. A game that has added a view removes it at its end.
+		 */
+		void RemoveView(RenderView& view);
+
+		/**
 		 * Get the measured time (seconds) since the last frame. It ignores pause, scale and limit.
 		 * For the time of the game, use GetClock() (Chapter 63).
 		 */
@@ -169,6 +188,9 @@ namespace VizEngine
 		// Draws the active scene (Chapter 65b). False without a camera
 		bool DrawScene();
 
+		// What the views remember belongs to a scene that is gone (Chapter 67)
+		void ForgetLastFrames();
+
 		// A new renderer at the same address, because somebody can have a pointer to it (Chapter 66e)
 		void RenewSceneRenderer();
 
@@ -181,6 +203,11 @@ namespace VizEngine
 		std::unique_ptr<Renderer> m_Renderer;
 		std::unique_ptr<UIManager> m_UIManager;
 		std::unique_ptr<SceneRenderer> m_SceneRenderer;  // Chapter 65b
+
+		// Chapter 67
+		std::unique_ptr<RenderView> m_WindowView;
+		std::vector<std::unique_ptr<RenderView>> m_Views;
+		std::vector<std::unique_ptr<RenderView>> m_RemovedViews;  // Until the UI has drawn their pictures
 
 		CPUTimer m_CPUTimer;  // Chapter 62
 		GameClock m_Clock;    // Chapter 63

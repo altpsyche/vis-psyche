@@ -18,12 +18,14 @@
 // Chapter 65: Can leave out normal maps, and forget the last frame.
 // Chapter 65b: Loads its own shaders. The engine owns the one for the window.
 // Chapter 66e: Can be moved, so that the engine can exchange its contents.
+// Chapter 67: Draws a list of views. What belongs to one picture is in the view, and the comparison is gone.
 
 #pragma once
 
 #include "VizEngine/Core.h"
 #include "RenderPassData.h"
 #include <entt/entity/entity.hpp>
+#include <array>
 #include <memory>
 #include <vector>
 
@@ -40,7 +42,6 @@ namespace VizEngine
 	class GPUTimer;
 	class CPUTimer;
 	class Frustum;
-	struct ScreenRegion;
 	class Scene;
 	class Camera;
 	class Renderer;
@@ -55,11 +56,13 @@ namespace VizEngine
 	struct Environment;
 	struct Atmosphere;
 	struct PostProcessing;
+	struct RenderView;
 
 	/**
 	 * SceneRenderer orchestrates the full rendering pipeline:
-	 *   0. Lights, and the lists of visible objects (Chapter 62)
-	 *   1. Shadow pass (shared)
+	 *   0. Lights and sky, and the lists of visible objects of all views (Chapter 62)
+	 *   1. Shadow pass
+	 * And then for each view (Chapter 67):
 	 *   2. Depth/normal prepass (when the path or the application asks for it)
 	 *   3. Main render path (Forward / Forward+ / Deferred), including SSAO and SSR before the lighting
 	 *   4. Skybox, then store the color for the SSR of the next frame
@@ -68,28 +71,30 @@ namespace VizEngine
 	 *   7. Post-processing (Bloom -> Tone Mapping -> Color Grading)
 	 *   8. Debug lines (Chapter 61)
 	 *
-	 * The engine has one for the window and calls Render() in each frame, see Engine::GetSceneRenderer()
+	 * The engine has one and calls Render() in each frame, see Engine::GetSceneRenderer()
 	 * (Chapter 65b). It works without any setup.
 	 */
 	class VizEngine_API SceneRenderer
 	{
 	public:
-		SceneRenderer(int width, int height);
+		SceneRenderer();
 		~SceneRenderer();
 		SceneRenderer(SceneRenderer&&) noexcept;
 		SceneRenderer& operator=(SceneRenderer&&) noexcept;
 
 		/**
 		 * Execute the full rendering pipeline for one frame.
+		 * @param views The pictures to draw. One without a camera is left out. The last one leaves its target
+		 *              bound, so the window belongs at the end (Chapter 67)
 		 */
-		void Render(Scene& scene, Camera& camera, Renderer& renderer);
+		void Render(Scene& scene, const std::vector<RenderView*>& views, Renderer& renderer);
 
 		/**
 		 * Switch the active rendering path at runtime.
 		 */
 		void SetRenderPath(RenderPathType type);
 		RenderPathType GetRenderPathType() const { return m_CurrentPathType; }
-		const char* GetRenderPathName() const;
+		const char* GetRenderPathName(const RenderView& view);  // Chapter 67
 
 		/**
 		 * Use the graphics settings of the user (Chapter 55b). Call it at the start and when they change.
@@ -103,14 +108,9 @@ namespace VizEngine
 		bool UsesGraphics(const GraphicsSettings& settings) const;
 
 		/**
-		 * Handle window resize.
-		 */
-		void OnResize(int width, int height);
-
-		/**
 		 * Render path-specific debug UI.
 		 */
-		void OnImGuiDebug();
+		void OnImGuiDebug(const RenderView& view);
 
 		// =====================================================================
 		// Setters for resources and switches. The shaders are there from the start (Chapter 65b), so an
@@ -129,9 +129,6 @@ namespace VizEngine
 		void SetEnableNormalMaps(bool enable) { m_EnableNormalMaps = enable; }
 		bool GetEnableNormalMaps() const { return m_EnableNormalMaps; }
 
-		// Call it when the picture jumps to something else. Otherwise the next one reflects the old one (Chapter 65)
-		void ForgetLastFrame();
-
 		// In the last frame. The switch alone is not enough, the scene also needs a sky (Chapter 58b)
 		bool IsUsingIBL() const { return m_IsUsingIBL; }
 
@@ -147,7 +144,6 @@ namespace VizEngine
 		void SetEnableOutlines(bool enable) { m_EnableOutlines = enable; }
 		void SetOutlineColor(const glm::vec4& color) { m_OutlineColor = color; }
 		void SetOutlineScale(float scale) { m_OutlineScale = scale; }
-		void SetSelectedObject(entt::entity entity) { m_SelectedObject = entity; }  // entt::null = none
 
 		bool GetEnableOutlines() const { return m_EnableOutlines; }
 		glm::vec4 GetOutlineColor() const { return m_OutlineColor; }
@@ -170,17 +166,8 @@ namespace VizEngine
 		void SetEnableCulling(bool enable) { m_EnableCulling = enable; }
 		bool GetEnableCulling() const { return m_EnableCulling; }
 
-		// Keep testing against the view of this moment, while the camera moves on. Shows what is left out
-		void SetFreezeCulling(bool freeze) { m_FreezeCulling = freeze; }
-		bool GetFreezeCulling() const { return m_FreezeCulling; }
-
-		// Boxes of all objects: green in the list of the camera, red outside of it
-		void SetShowObjectBoxes(bool show) { m_ShowObjectBoxes = show; }
-		bool GetShowObjectBoxes() const { return m_ShowObjectBoxes; }
-
 		// In the last frame, without instanced objects
 		size_t GetObjectCount() const { return m_ObjectCount; }
-		size_t GetVisibleCount() const { return m_VisibleObjects.size(); }
 		size_t GetShadowCasterCount() const { return m_ShadowCasters.size(); }
 
 		// The timer of the engine. May be null
@@ -203,57 +190,14 @@ namespace VizEngine
 		bool GetEnableSSR() const { return m_EnableSSR; }
 		SSREffect* GetSSR() { return m_SSR.get(); }
 
-		// =====================================================================
-		// Comparison (Chapter 50): one picture, side A left of the seam and side B right of it.
-		// Everything above controls side A. Side B has its own path and its own switches for SSAO and SSR,
-		// and shares all other settings. The whole frame is drawn once per side
-		// =====================================================================
-
-		void SetEnableComparison(bool enable);
-		bool GetEnableComparison() const { return m_ComparePath != nullptr; }
-
-		void SetComparePath(RenderPathType type);
-		RenderPathType GetComparePathType() const { return m_ComparePathType; }
-		const char* GetComparePathName() const;
-
-		void SetCompareSSAO(bool enable) { m_CompareEnableSSAO = enable; }
-		void SetCompareSSR(bool enable) { m_CompareEnableSSR = enable; }
-		bool GetCompareSSAO() const { return m_CompareEnableSSAO; }
-		bool GetCompareSSR() const { return m_CompareEnableSSR; }
-
-		// 0 is the left edge of the window, 1 the right one
-		void SetSeam(float seam) { m_Seam = glm::clamp(seam, 0.0f, 1.0f); }
-		float GetSeam() const { return m_Seam; }
-
-		// GPU times of each side. Side B has none while the comparison is off
+		// GPU times of what all views share: shadows and the computed sky. The rest is in RenderView::Timer (Chapter 67)
 		const GPUTimer* GetTimer() const { return m_Timer.get(); }
-		const GPUTimer* GetCompareTimer() const { return m_CompareTimer.get(); }
-
-		// HDR state
-		std::shared_ptr<Texture> GetHDRColorTexture() const { return m_HDRColorTexture; }
-		std::shared_ptr<Framebuffer> GetHDRFramebuffer() const { return m_HDRFramebuffer; }
-		bool IsHDREnabled() const { return m_HDREnabled; }
 
 	private:
-		void CreateHDRFramebuffer(int width, int height);
-
 		/**
-		 * What differs between the two sides of a comparison (Chapter 50).
+		 * Everything after the shadow pass, for one view (Chapter 67).
 		 */
-		struct Side
-		{
-			RenderPath* Path = nullptr;
-			SSREffect* SSR = nullptr;
-			bool EnableSSAO = true;
-			bool EnableSSR = true;
-			GPUTimer* Timer = nullptr;
-			const ScreenRegion* Region = nullptr;  // Null for the whole window
-		};
-
-		/**
-		 * Everything in a frame after the shadow pass, for one side.
-		 */
-		void RenderSide(const Side& side, Scene& scene, Camera& camera, Renderer& renderer, const ShadowData& shadowData,
+		void RenderPicture(RenderView& view, Scene& scene, Renderer& renderer, const ShadowData& shadowData,
 			const Environment& environment, const PostProcessing& look);
 
 		/**
@@ -261,7 +205,7 @@ namespace VizEngine
 		 */
 		std::vector<entt::entity> CollectVisible(const Scene& scene, const Frustum& frustum);
 
-		void DrawCullingShapes(const Scene& scene, const Frustum& frustum) const;
+		void DrawCullingShapes(const RenderView& view, const Scene& scene, const Frustum& frustum) const;
 
 		/**
 		 * The entity that decides how the picture looks, or entt::null (Chapter 58b).
@@ -275,14 +219,16 @@ namespace VizEngine
 		void ApplyAtmosphere(const Atmosphere& atmosphere, Environment& environment, Renderer& renderer);
 
 		/**
-		 * Create a path that works. Changes the type to Forward if the wanted path does not load.
+		 * Get a path that works, and create it the first time. Changes the type to Forward if the
+		 * wanted path does not load.
 		 */
-		std::unique_ptr<RenderPath> CreatePath(RenderPathType& type) const;
+		RenderPath& GetPath(RenderPathType& type);
+		RenderPath& GetPath(const RenderView& view);  // Chapter 67
 
-		void RenderStencilOutline(Scene& scene, Camera& camera, Renderer& renderer);
+		void RenderStencilOutline(const RenderView& view, Scene& scene, Renderer& renderer);
 
 		// Rendering pipeline components
-		std::unique_ptr<RenderPath> m_ActivePath;
+		std::array<std::unique_ptr<RenderPath>, 3> m_Paths;  // One per type, for all views (Chapter 67)
 		std::unique_ptr<ShadowPass> m_ShadowPass;
 		std::unique_ptr<DepthNormalPrepass> m_DepthPrepass;  // Chapter 45
 		bool m_EnableDepthPrepass = false;
@@ -293,33 +239,14 @@ namespace VizEngine
 		std::unique_ptr<PostProcessPipeline> m_PostProcess;
 		std::unique_ptr<DebugLinePass> m_DebugLines;         // Chapter 61
 
-		// Culling (Chapter 62). The lists are made again in each frame
-		std::vector<entt::entity> m_VisibleObjects;  // In the view of the camera
+		// Culling (Chapter 62). The list is made again in each frame
 		std::vector<entt::entity> m_ShadowCasters;   // In the box of the sun
 		size_t m_ObjectCount = 0;
-		glm::mat4 m_CullingView = glm::mat4(1.0f);   // View and projection of the camera. Frozen, it stays
 		bool m_EnableCulling = true;
-		bool m_FreezeCulling = false;
-		bool m_ShowObjectBoxes = false;
 		CPUTimer* m_CPUTimer = nullptr;
 
 		RenderPathType m_CurrentPathType = RenderPathType::ForwardPlus;  // Chapter 50
 		std::unique_ptr<GPUTimer> m_Timer;                             // Chapter 50
-
-		// Side B of the comparison (Chapter 50). The pointers are null while it is off
-		std::unique_ptr<RenderPath> m_ComparePath;
-		std::unique_ptr<SSREffect> m_CompareSSR;  // Its own, because it keeps the last frame
-		std::unique_ptr<GPUTimer> m_CompareTimer;
-		RenderPathType m_ComparePathType = RenderPathType::Forward;
-		bool m_CompareEnableSSAO = true;
-		bool m_CompareEnableSSR = true;
-		float m_Seam = 0.5f;
-
-		// HDR framebuffer (shared across all paths)
-		std::shared_ptr<Framebuffer> m_HDRFramebuffer;
-		std::shared_ptr<Texture> m_HDRColorTexture;
-		std::shared_ptr<Texture> m_HDRDepthTexture;
-		bool m_HDREnabled = true;
 
 		// Shared rendering resources
 		std::shared_ptr<PBRMaterial> m_PBRMaterial;
@@ -345,11 +272,8 @@ namespace VizEngine
 		bool m_EnableOutlines = true;
 		glm::vec4 m_OutlineColor = glm::vec4(1.0f, 0.6f, 0.0f, 1.0f);
 		float m_OutlineScale = 1.05f;
-		entt::entity m_SelectedObject = entt::null;  // Chapter 51
 
 		// Instancing
 		std::shared_ptr<Shader> m_InstancedShader;
-
-		int m_Width, m_Height;
 	};
 }

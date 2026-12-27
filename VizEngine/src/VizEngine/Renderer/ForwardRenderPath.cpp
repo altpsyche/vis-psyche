@@ -2,6 +2,7 @@
 
 #include "ForwardRenderPath.h"
 #include "LightManager.h"
+#include "RenderView.h"
 #include "SSAOEffect.h"
 #include "SSREffect.h"
 #include "VizEngine/OpenGL/Commons.h"
@@ -22,7 +23,7 @@
 
 namespace VizEngine
 {
-	void ForwardRenderPath::OnAttach(int /*width*/, int /*height*/)
+	void ForwardRenderPath::OnAttach()
 	{
 		m_IsValid = true;
 		VP_CORE_INFO("ForwardRenderPath attached");
@@ -155,20 +156,20 @@ namespace VizEngine
 		const std::shared_ptr<Texture>& depth, const std::shared_ptr<Texture>& normals)
 	{
 		m_AmbientOcclusion = nullptr;
-		if (!data.SSAO || !data.Quad || !depth || !normals) return;
+		if (!data.View || !data.SSAO || !data.Quad || !depth || !normals) return;
 
 		GPUTimer::Scope scope(data.Timer, "SSAO");
-		m_AmbientOcclusion = data.SSAO->Process(*data.CameraPtr, *data.RendererPtr, *data.Quad, depth, normals);
+		m_AmbientOcclusion = data.SSAO->Process(data.View->SSAO, *data.CameraPtr, *data.RendererPtr, *data.Quad, depth, normals);
 	}
 
 	void ForwardRenderPath::ComputeReflections(const RenderPassData& data,
 		const std::shared_ptr<Texture>& depth, const std::shared_ptr<Texture>& normals)
 	{
 		m_Reflections = nullptr;
-		if (!data.SSR || !data.Quad || !depth || !normals) return;
+		if (!data.View || !data.SSR || !data.Quad || !depth || !normals) return;
 
 		GPUTimer::Scope scope(data.Timer, "SSR");
-		m_Reflections = data.SSR->Process(*data.CameraPtr, *data.RendererPtr, *data.Quad, depth, normals);
+		m_Reflections = data.SSR->Process(data.View->SSR, data.View->LastFrame, *data.CameraPtr, *data.RendererPtr, *data.Quad, depth, normals);
 	}
 
 	void ForwardRenderPath::UploadAmbientOcclusion(Shader& shader)
@@ -335,10 +336,5 @@ namespace VizEngine
 		// Re-bind the PBR material shader so subsequent objects use the correct program
 		if (data.Material)
 			data.Material->GetShader()->Bind();
-	}
-
-	void ForwardRenderPath::OnResize(int /*width*/, int /*height*/)
-	{
-		// Forward path has no path-specific framebuffers to resize
 	}
 }

@@ -28,12 +28,11 @@ namespace VizEngine
 		ForwardRenderPath() = default;
 		~ForwardRenderPath() override = default;
 
-		void OnAttach(int width, int height) override;
+		void OnAttach() override;
 		void OnDetach() override;
 		void Execute(const RenderPassData& data) override;
 		void ExecuteTransparent(const RenderPassData& data) override;
 		bool NeedsDepthPrepass() const override { return false; }
-		void OnResize(int width, int height) override;
 		const char* GetName() const override { return "Forward"; }
 
 	protected:

@@ -2,6 +2,7 @@
 
 #include "SceneRenderer.h"
 #include "RenderPath.h"
+#include "RenderView.h"
 #include "ForwardRenderPath.h"
 #include "ForwardPlusRenderPath.h"
 #include "DeferredRenderPath.h"
@@ -33,7 +34,6 @@
 #include "VizEngine/Core/Settings.h"
 #include "VizEngine/Log.h"
 
-#include "imgui.h"
 #include <glad/glad.h>
 #include <algorithm>
 #include <exception>
@@ -55,29 +55,25 @@ namespace VizEngine
 		}
 	}
 
-	SceneRenderer::SceneRenderer(int width, int height)
-		: m_Width(width), m_Height(height)
+	SceneRenderer::SceneRenderer()
 	{
-		// Create HDR framebuffer
-		CreateHDRFramebuffer(width, height);
-
 		// Create shared fullscreen quad
 		m_FullscreenQuad = std::make_shared<FullscreenQuad>();
 
 		// Create shadow pass
 		m_ShadowPass = std::make_unique<ShadowPass>(2048);
 
-		// Create depth/normal prepass (Chapter 45), it shares the depth texture of the HDR framebuffer
-		m_DepthPrepass = std::make_unique<DepthNormalPrepass>(width, height, m_HDRDepthTexture);
+		// Create depth/normal prepass (Chapter 45)
+		m_DepthPrepass = std::make_unique<DepthNormalPrepass>();
 
 		// Create ambient occlusion (Chapter 48)
-		m_SSAO = std::make_unique<SSAOEffect>(width, height);
+		m_SSAO = std::make_unique<SSAOEffect>();
 
 		// Create screen-space reflections (Chapter 49)
-		m_SSR = std::make_unique<SSREffect>(width, height);
+		m_SSR = std::make_unique<SSREffect>();
 
 		// Create post-processing pipeline
-		m_PostProcess = std::make_unique<PostProcessPipeline>(width, height);
+		m_PostProcess = std::make_unique<PostProcessPipeline>();
 
 		// Create the pass for debug lines (Chapter 61)
 		m_DebugLines = std::make_unique<DebugLinePass>();
@@ -109,33 +105,36 @@ namespace VizEngine
 		m_OutlineShader = LoadShader("resources/shaders/outline.shader");
 
 		// Create the default render path
-		m_ActivePath = CreatePath(m_CurrentPathType);
+		const RenderPath& path = GetPath(m_CurrentPathType);
 
-		VP_CORE_INFO("SceneRenderer created: {}x{}, path={}", width, height, m_ActivePath->GetName());
+		VP_CORE_INFO("SceneRenderer created: path={}", path.GetName());
 	}
 
 	SceneRenderer::~SceneRenderer()
 	{
-		if (m_ActivePath)
-			m_ActivePath->OnDetach();
-		if (m_ComparePath)
-			m_ComparePath->OnDetach();
+		for (auto& path : m_Paths)
+		{
+			if (path)
+				path->OnDetach();
+		}
 	}
 
 	// Not in the header, which does not know the classes behind the pointers (Chapter 66e)
 	SceneRenderer::SceneRenderer(SceneRenderer&&) noexcept = default;
 	SceneRenderer& SceneRenderer::operator=(SceneRenderer&&) noexcept = default;
 
-	void SceneRenderer::ForgetLastFrame()
+	void SceneRenderer::Render(Scene& scene, const std::vector<RenderView*>& views, Renderer& renderer)
 	{
-		m_SSR->ForgetFrame();
-		if (m_CompareSSR) m_CompareSSR->ForgetFrame();
-	}
-
-	void SceneRenderer::Render(Scene& scene, Camera& camera, Renderer& renderer)
-	{
-		if (!m_HDREnabled || !m_HDRFramebuffer || !m_PBRMaterial)
-			return;
+		// Without a camera or an area there is no picture in this frame. The last one is too old then (Chapter 67)
+		std::vector<RenderView*> pictures;
+		for (RenderView* view : views)
+		{
+			if (m_PBRMaterial && view->ActiveCamera && view->Prepare())
+				pictures.push_back(view);
+			else
+				view->ForgetLastFrame();
+		}
+		if (pictures.empty()) return;
 
 		// =====================================================================
 		// 0. Collect the lights of the scene (Chapter 52), upload them before any pass (Chapter 44)
@@ -161,17 +160,21 @@ namespace VizEngine
 		m_IsUsingIBL = m_UseIBL && m_BRDFLut && sky && sky->GetIrradianceMap() && sky->GetPrefilteredMap();
 
 		// =====================================================================
-		// Find the objects that the camera and the sun can see (Chapter 62)
+		// Find the objects that the cameras and the sun can see (Chapter 62). This comes before the first
+		// picture, because the debug lines are the same for all of them (Chapter 67)
 		// =====================================================================
 		const bool drawShadows = m_ShadowPass && m_ShadowPass->IsValid() && m_LightManager->HasDirectionalLight();
 		{
 			CPUTimer::Scope scope(m_CPUTimer, "Object culling");
 
-			if (!m_FreezeCulling)
-				m_CullingView = camera.GetProjectionMatrix() * camera.GetViewMatrix();
-			const Frustum cameraView(m_CullingView);
-			m_VisibleObjects = CollectVisible(scene, cameraView);
-			DrawCullingShapes(scene, cameraView);
+			for (RenderView* view : pictures)
+			{
+				if (!view->FreezeCulling)
+					view->CullingView = view->ActiveCamera->GetProjectionMatrix() * view->ActiveCamera->GetViewMatrix();
+				const Frustum cameraView(view->CullingView);
+				view->VisibleObjects = CollectVisible(scene, cameraView);
+				DrawCullingShapes(*view, scene, cameraView);
+			}
 
 			// An object between the sun and the box still throws a shadow into it (Chapter 35), so no near plane
 			m_ShadowCasters.clear();
@@ -180,7 +183,7 @@ namespace VizEngine
 		}
 
 		// =====================================================================
-		// 1. Shadow Pass (shared across all render paths)
+		// 1. Shadow Pass (shared across all render paths and views)
 		// =====================================================================
 		// Without an instanced shader the main pass skips instanced objects, so no other pass may draw them
 		const bool drawInstanced = m_InstancedShader != nullptr;
@@ -188,65 +191,25 @@ namespace VizEngine
 		ShadowData shadowData;
 		if (drawShadows)
 		{
-			// Both sides use this shadow map, so it counts for both (Chapter 50)
 			GPUTimer::Scope scope(m_Timer.get(), "Shadow");
-			GPUTimer::Scope compareScope(m_CompareTimer.get(), "Shadow");
 			shadowData = m_ShadowPass->Process(scene, m_ShadowCasters, m_LightManager->GetDirectionalLight(), renderer, drawInstanced);
 		}
 
 		// =====================================================================
-		// The rest of the frame, once per side (Chapter 50)
+		// The rest of the frame, once per view (Chapter 67)
 		// =====================================================================
-		Side side;
-		side.Path = m_ActivePath.get();
-		side.SSR = m_SSR.get();
-		side.EnableSSAO = m_EnableSSAO;
-		side.EnableSSR = m_EnableSSR;
-		side.Timer = m_Timer.get();
-
-		ScreenRegion left, right;
-		if (m_ComparePath)
+		m_DebugLines->Upload();
+		for (RenderView* view : pictures)
 		{
-			// The sides leave two pixels between them. What we clear here shows as a black line
-			const float black[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
-			m_HDRFramebuffer->Unbind();
-			renderer.ClearColor(black);
+			// Around all passes of the view, so that a tool shows which picture they belong to
+			renderer.PushDebugGroup(view->Name);
+			RenderPicture(*view, scene, renderer, shadowData, environment, look);
+			renderer.PopDebugGroup();
 
-			const int seam = static_cast<int>(m_Seam * m_Width);
-			left = { 0, std::max(seam - 1, 0) };
-			right = { seam + 1, std::max(m_Width - seam - 1, 0) };
-			side.Region = &left;
-
-			m_CompareSSR->SetStepCount(m_SSR->GetStepCount());
-			m_CompareSSR->SetMaxDistance(m_SSR->GetMaxDistance());
-			m_CompareSSR->SetThickness(m_SSR->GetThickness());
-
-			Side compareSide;
-			compareSide.Path = m_ComparePath.get();
-			compareSide.SSR = m_CompareSSR.get();
-			compareSide.EnableSSAO = m_CompareEnableSSAO;
-			compareSide.EnableSSR = m_CompareEnableSSR;
-			compareSide.Timer = m_CompareTimer.get();
-			compareSide.Region = &right;
-
-			// Side B first: the sides share their framebuffers, and debug views should show side A
-			RenderSide(compareSide, scene, camera, renderer, shadowData, environment, look);
+			view->Timer.EndFrame();
+			view->ActiveCamera.reset();
 		}
-
-		RenderSide(side, scene, camera, renderer, shadowData, environment, look);
-
-		// =====================================================================
-		// 8. Debug lines, once for both sides: each side fills the whole depth texture (Chapter 61)
-		// =====================================================================
-		{
-			GPUTimer::Scope scope(m_Timer.get(), "Debug lines");
-			GPUTimer::Scope compareScope(m_CompareTimer.get(), "Debug lines");
-			m_DebugLines->Render(camera, renderer, *m_HDRDepthTexture);
-		}
-
 		m_Timer->EndFrame();
-		if (m_CompareTimer)
-			m_CompareTimer->EndFrame();
 	}
 
 	std::vector<entt::entity> SceneRenderer::CollectVisible(const Scene& scene, const Frustum& frustum)
@@ -264,11 +227,11 @@ namespace VizEngine
 		return visible;
 	}
 
-	void SceneRenderer::DrawCullingShapes(const Scene& scene, const Frustum& frustum) const
+	void SceneRenderer::DrawCullingShapes(const RenderView& view, const Scene& scene, const Frustum& frustum) const
 	{
-		if (m_FreezeCulling)
-			DebugDraw::Frustum(m_CullingView, glm::vec4(1.0f, 1.0f, 0.0f, 1.0f));
-		if (!m_ShowObjectBoxes) return;
+		if (view.FreezeCulling)
+			DebugDraw::Frustum(view.CullingView, glm::vec4(1.0f, 1.0f, 0.0f, 1.0f));
+		if (!view.ShowObjectBoxes) return;
 
 		const glm::vec4 green(0.1f, 1.0f, 0.1f, 1.0f);
 		const glm::vec4 red(1.0f, 0.1f, 0.1f, 1.0f);
@@ -316,9 +279,7 @@ namespace VizEngine
 			m_LightManager->SetDirectionalLight(light);
 
 		{
-			// Both sides use this sky, so it counts for both (Chapter 50)
 			GPUTimer::Scope scope(m_Timer.get(), "Atmosphere");
-			GPUTimer::Scope compareScope(m_CompareTimer.get(), "Atmosphere");
 			m_SkyAtmosphere->Update(atmosphere, toSun, color, renderer, *m_FullscreenQuad);
 		}
 		environment.SkyPtr = m_SkyAtmosphere->GetSky();
@@ -341,27 +302,31 @@ namespace VizEngine
 		return entity;
 	}
 
-	void SceneRenderer::RenderSide(const Side& side, Scene& scene, Camera& camera, Renderer& renderer, const ShadowData& shadowData,
+	void SceneRenderer::RenderPicture(RenderView& view, Scene& scene, Renderer& renderer, const ShadowData& shadowData,
 		const Environment& environment, const PostProcessing& look)
 	{
+		Camera& camera = *view.ActiveCamera;
+		RenderPath& path = GetPath(view);
+		if (!path.ProvidesGBufferDepth())
+			view.Geometry = {};  // From another path. It is large, so do not keep it
 		const bool drawInstanced = m_InstancedShader != nullptr;
 
 		// =====================================================================
 		// 2. Depth/Normal Prepass (Chapter 45)
 		// =====================================================================
-		const bool pathReady = side.Path && side.Path->IsValid();
+		const bool pathReady = path.IsValid();
 		PrepassOutput prepassOutput;
 		// A path with a G-buffer writes its own depth and normals (Chapter 47)
 		// SSAO and SSR need depth and normals from one of the two (Chapters 48, 49)
-		const bool useSSAO = side.EnableSSAO && m_SSAO && m_SSAO->IsValid();
-		const bool useSSR = side.EnableSSR && m_IsUsingIBL && side.SSR && side.SSR->IsValid();
-		const bool wantsPrepass = pathReady && (side.Path->NeedsDepthPrepass()
-			|| ((m_EnableDepthPrepass || useSSAO || useSSR) && !side.Path->ProvidesGBufferDepth()));
+		const bool useSSAO = m_EnableSSAO && m_SSAO && m_SSAO->IsValid();
+		const bool useSSR = m_EnableSSR && m_IsUsingIBL && m_SSR && m_SSR->IsValid();
+		const bool wantsPrepass = pathReady && (path.NeedsDepthPrepass()
+			|| ((m_EnableDepthPrepass || useSSAO || useSSR) && !path.ProvidesGBufferDepth()));
 		if (wantsPrepass
 			&& m_DepthPrepass && m_DepthPrepass->IsValid())
 		{
-			GPUTimer::Scope scope(side.Timer, "Prepass");
-			prepassOutput = m_DepthPrepass->Process(scene, m_VisibleObjects, camera, renderer, drawInstanced, m_EnableNormalMaps);
+			GPUTimer::Scope scope(&view.Timer, "Prepass");
+			prepassOutput = m_DepthPrepass->Process(view.Prepass, view.HDRDepth, scene, view.VisibleObjects, camera, renderer, drawInstanced, m_EnableNormalMaps);
 		}
 
 		// =====================================================================
@@ -373,12 +338,13 @@ namespace VizEngine
 			passData.ScenePtr = &scene;
 			passData.CameraPtr = &camera;
 			passData.RendererPtr = &renderer;
-			passData.VisibleObjects = &m_VisibleObjects;
+			passData.View = &view;
+			passData.VisibleObjects = &view.VisibleObjects;
 			passData.Shadow = shadowData;
 			passData.Prepass = prepassOutput.Valid ? &prepassOutput : nullptr;
-			passData.TargetFramebuffer = m_HDRFramebuffer;
-			passData.TargetColor = m_HDRColorTexture;
-			passData.TargetDepthStencil = m_HDRDepthTexture;
+			passData.TargetFramebuffer = view.HDRTarget;
+			passData.TargetColor = view.HDRColor;
+			passData.TargetDepthStencil = view.HDRDepth;
 			passData.Material = m_PBRMaterial;
 			passData.InstancedShader = m_InstancedShader;
 			passData.Quad = m_FullscreenQuad;
@@ -392,27 +358,27 @@ namespace VizEngine
 			passData.IBLIntensity = environment.IBLIntensity;
 			passData.Lights = m_LightManager.get();
 			passData.SSAO = useSSAO ? m_SSAO.get() : nullptr;
-			passData.SSR = useSSR ? side.SSR : nullptr;
+			passData.SSR = useSSR ? m_SSR.get() : nullptr;
 			passData.UseNormalMaps = m_EnableNormalMaps;
-			passData.Timer = side.Timer;
+			passData.Timer = &view.Timer;
 			passData.LowerHemisphereColor = environment.GroundColor;
 			passData.LowerHemisphereIntensity = environment.GroundIntensity;
 			for (int i = 0; i < 3; i++)
 				passData.ClearColor[i] = environment.Background[i];
 
-			side.Path->Execute(passData);
+			path.Execute(passData);
 		}
 
 		// Re-bind HDR framebuffer to ensure skybox, transparents and outlines render to correct target
 		// (in case Execute() unbound it or the main pass was skipped)
-		m_HDRFramebuffer->Bind();
+		view.HDRTarget->Bind();
 
 		// =====================================================================
 		// 4. Skybox (after opaque so hidden sky is skipped, before transparent so glass blends over it)
 		// =====================================================================
 		if (m_ShowSkybox && environment.SkyPtr)
 		{
-			GPUTimer::Scope scope(side.Timer, "Sky");
+			GPUTimer::Scope scope(&view.Timer, "Sky");
 			if (environment.SkyPtr == m_SkyAtmosphere->GetSky())  // Chapter 58c
 				m_SkyAtmosphere->Render(camera, renderer, *m_FullscreenQuad, m_Time);
 			else if (m_Skybox)
@@ -423,12 +389,12 @@ namespace VizEngine
 		// in the depth buffer, so their color would stick to the surfaces behind them
 		if (useSSR && pathReady)
 		{
-			GPUTimer::Scope scope(side.Timer, "SSR");
-			side.SSR->StoreFrame(*m_HDRColorTexture, camera);
+			GPUTimer::Scope scope(&view.Timer, "SSR");
+			m_SSR->StoreFrame(view.LastFrame, *view.HDRColor, camera);
 		}
-		else if (side.SSR)
+		else
 		{
-			side.SSR->ForgetFrame();
+			view.ForgetLastFrame();
 		}
 
 		// =====================================================================
@@ -436,44 +402,56 @@ namespace VizEngine
 		// =====================================================================
 		if (pathReady)
 		{
-			GPUTimer::Scope scope(side.Timer, "Transparent");
-			side.Path->ExecuteTransparent(passData);
+			GPUTimer::Scope scope(&view.Timer, "Transparent");
+			path.ExecuteTransparent(passData);
 		}
 
 		// =====================================================================
 		// 6. Stencil Outlines (rendered into HDR framebuffer)
 		// =====================================================================
 		{
-			GPUTimer::Scope scope(side.Timer, "Outline");
-			RenderStencilOutline(scene, camera, renderer);
+			GPUTimer::Scope scope(&view.Timer, "Outline");
+			RenderStencilOutline(view, scene, renderer);
 		}
 
 		// Unbind HDR framebuffer
-		m_HDRFramebuffer->Unbind();
+		view.HDRTarget->Unbind();
 
 		// =====================================================================
-		// 7. Post-Processing (Bloom -> Tone Mapping -> to screen)
+		// 7. Post-Processing (Bloom -> Tone Mapping -> to the window or a texture)
 		// =====================================================================
-		if (m_PostProcess && m_PostProcess->IsValid() && m_HDRColorTexture)
+		if (m_PostProcess && m_PostProcess->IsValid())
 		{
-			m_PostProcess->Process(m_HDRColorTexture, look, renderer, m_Width, m_Height, side.Region, side.Timer);
+			m_PostProcess->Process(view.HDRColor, look, renderer, view.Glow, view.PictureTarget.get(), &view.Timer);
 		}
 
 		// Re-enable depth test (post-processing disables it)
 		renderer.EnableDepthTest();
+
+		// =====================================================================
+		// 8. Debug lines, into the same target (Chapter 61)
+		// =====================================================================
+		{
+			GPUTimer::Scope scope(&view.Timer, "Debug lines");
+			m_DebugLines->Render(camera, renderer, *view.HDRDepth);
+		}
+		if (view.PictureTarget)
+			view.PictureTarget->Unbind();
 	}
 
 	void SceneRenderer::SetRenderPath(RenderPathType type)
 	{
-		if (m_CurrentPathType == type && m_ActivePath)
+		if (m_CurrentPathType == type)
 			return;
 
-		if (m_ActivePath)
-			m_ActivePath->OnDetach();
+		// Somebody may have repaired a shader since the last try (Chapter 67)
+		auto& wanted = m_Paths[static_cast<size_t>(type)];
+		if (wanted && !wanted->IsValid())
+			wanted.reset();
 
-		m_ActivePath = CreatePath(type);
+		const RenderPath& path = GetPath(type);
 		m_CurrentPathType = type;
-		VP_CORE_INFO("Render path switched to: {}", m_ActivePath->GetName());
+		VP_CORE_INFO("Render path switched to: {}", path.GetName());
 	}
 
 	void SceneRenderer::ApplyGraphics(const GraphicsSettings& settings)
@@ -498,193 +476,71 @@ namespace VizEngine
 			&& m_ShadowPass->GetResolution() == settings.ShadowMapSize;
 	}
 
-	std::unique_ptr<RenderPath> SceneRenderer::CreatePath(RenderPathType& type) const
+	RenderPath& SceneRenderer::GetPath(RenderPathType& type)
 	{
-		std::unique_ptr<RenderPath> path;
-		switch (type)
+		auto& path = m_Paths[static_cast<size_t>(type)];
+		if (!path)
 		{
-		case RenderPathType::Forward:
-			path = std::make_unique<ForwardRenderPath>();
-			break;
-		case RenderPathType::ForwardPlus:
-			path = std::make_unique<ForwardPlusRenderPath>();
-			break;
-		case RenderPathType::Deferred:
-			path = std::make_unique<DeferredRenderPath>();
-			break;
+			switch (type)
+			{
+			case RenderPathType::Forward:
+				path = std::make_unique<ForwardRenderPath>();
+				break;
+			case RenderPathType::ForwardPlus:
+				path = std::make_unique<ForwardPlusRenderPath>();
+				break;
+			case RenderPathType::Deferred:
+				path = std::make_unique<DeferredRenderPath>();
+				break;
+			}
+			path->OnAttach();
+			if (!path->IsValid())
+				VP_CORE_WARN("{} is not available, falling back to Forward", path->GetName());
 		}
-
-		path->OnAttach(m_Width, m_Height);
+		if (path->IsValid() || type == RenderPathType::Forward)
+			return *path;
 
 		// A path whose shaders failed to load would draw nothing (Chapter 46)
-		if (!path->IsValid() && type != RenderPathType::Forward)
-		{
-			VP_CORE_WARN("{} is not available, falling back to Forward", path->GetName());
-			path = std::make_unique<ForwardRenderPath>();
-			path->OnAttach(m_Width, m_Height);
-			type = RenderPathType::Forward;
-		}
-		return path;
+		type = RenderPathType::Forward;
+		return GetPath(type);
 	}
 
-	void SceneRenderer::SetEnableComparison(bool enable)
+	RenderPath& SceneRenderer::GetPath(const RenderView& view)
 	{
-		if (enable == GetEnableComparison()) return;
-
-		if (enable)
-		{
-			m_ComparePath = CreatePath(m_ComparePathType);
-			m_CompareSSR = std::make_unique<SSREffect>(m_Width, m_Height);
-			m_CompareTimer = std::make_unique<GPUTimer>();
-		}
-		else
-		{
-			m_ComparePath->OnDetach();
-			m_ComparePath.reset();
-			m_CompareSSR.reset();
-			m_CompareTimer.reset();
-		}
+		RenderPathType type = view.Path.value_or(m_CurrentPathType);
+		return GetPath(type);
 	}
 
-	void SceneRenderer::SetComparePath(RenderPathType type)
+	const char* SceneRenderer::GetRenderPathName(const RenderView& view)
 	{
-		if (m_ComparePathType == type) return;
-
-		m_ComparePathType = type;
-		if (m_ComparePath)
-		{
-			m_ComparePath->OnDetach();
-			m_ComparePath = CreatePath(m_ComparePathType);
-		}
+		return GetPath(view).GetName();
 	}
 
-	const char* SceneRenderer::GetComparePathName() const
+	void SceneRenderer::OnImGuiDebug(const RenderView& view)
 	{
-		return m_ComparePath ? m_ComparePath->GetName() : "None";
+		GetPath(view).OnImGuiDebug(view);
 	}
 
-	const char* SceneRenderer::GetRenderPathName() const
-	{
-		return m_ActivePath ? m_ActivePath->GetName() : "None";
-	}
-
-	void SceneRenderer::OnResize(int width, int height)
-	{
-		if (width <= 0 || height <= 0) return;
-
-		int oldWidth = m_Width;
-		int oldHeight = m_Height;
-
-		m_Width = width;
-		m_Height = height;
-
-		// Recreate HDR framebuffer
-		auto oldFB = m_HDRFramebuffer;
-		auto oldColor = m_HDRColorTexture;
-		auto oldDepth = m_HDRDepthTexture;
-
-		CreateHDRFramebuffer(width, height);
-
-		if (!m_HDREnabled)
-		{
-			// Restore old resources and dimensions on failure
-			m_HDRFramebuffer = oldFB;
-			m_HDRColorTexture = oldColor;
-			m_HDRDepthTexture = oldDepth;
-			m_HDREnabled = (m_HDRFramebuffer != nullptr);
-			m_Width = oldWidth;
-			m_Height = oldHeight;
-			return;
-		}
-
-		// Resize prepass: it must follow the new HDR depth texture (Chapter 45)
-		if (m_DepthPrepass)
-			m_DepthPrepass->OnResize(width, height, m_HDRDepthTexture);
-
-		// Resize ambient occlusion (Chapter 48)
-		if (m_SSAO)
-			m_SSAO->OnResize(width, height);
-
-		// Resize screen-space reflections (Chapter 49)
-		if (m_SSR)
-			m_SSR->OnResize(width, height);
-
-		// Resize render path
-		if (m_ActivePath)
-			m_ActivePath->OnResize(width, height);
-
-		// Resize side B of the comparison (Chapter 50)
-		if (m_ComparePath)
-		{
-			m_ComparePath->OnResize(width, height);
-			m_CompareSSR->OnResize(width, height);
-		}
-
-		// Resize post-processing
-		if (m_PostProcess)
-			m_PostProcess->OnResize(width, height);
-	}
-
-	void SceneRenderer::OnImGuiDebug()
-	{
-		// Both sides can show the same widgets, so each side gets IDs of its own (Chapter 50)
-		auto show = [](const char* name, RenderPath* path)
-		{
-			if (!path) return;
-			ImGui::PushID(name);
-			ImGui::SeparatorText(name);
-			path->OnImGuiDebug();
-			ImGui::PopID();
-		};
-		show("Side A", m_ActivePath.get());
-		show("Side B", m_ComparePath.get());
-	}
-
-	void SceneRenderer::CreateHDRFramebuffer(int width, int height)
-	{
-		m_HDRColorTexture = std::make_shared<Texture>(
-			width, height, GL_RGB16F, GL_RGB, GL_FLOAT
-		);
-
-		m_HDRDepthTexture = std::make_shared<Texture>(
-			width, height, GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8
-		);
-
-		m_HDRFramebuffer = std::make_shared<Framebuffer>(width, height);
-		m_HDRFramebuffer->AttachColorTexture(m_HDRColorTexture, 0);
-		m_HDRFramebuffer->AttachDepthStencilTexture(m_HDRDepthTexture);
-		m_HDRColorTexture->SetName("HDR color");
-		m_HDRDepthTexture->SetName("HDR depth");
-		m_HDRFramebuffer->SetName("HDR");
-
-		if (!m_HDRFramebuffer->IsComplete())
-		{
-			VP_CORE_ERROR("SceneRenderer: HDR Framebuffer not complete!");
-			m_HDREnabled = false;
-			return;
-		}
-
-		m_HDREnabled = true;
-	}
-
-	void SceneRenderer::RenderStencilOutline(Scene& scene, Camera& camera, Renderer& renderer)
+	void SceneRenderer::RenderStencilOutline(const RenderView& view, Scene& scene, Renderer& renderer)
 	{
 		if (!m_EnableOutlines || !m_OutlineShader) return;
 
 		// The object may be gone since it was selected (Chapter 51)
 		auto& registry = scene.GetRegistry();
-		if (!registry.valid(m_SelectedObject)) return;
+		if (!registry.valid(view.SelectedObject)) return;
 
 		// Lights and cameras have no mesh to outline (Chapter 52).
 		// Instanced objects get no outline: both passes place the mesh with u_Model, but an instanced
 		// object's transforms live in its instance buffer, so we would outline a mesh that is not there
-		if (!registry.all_of<WorldTransform, MeshRenderer>(m_SelectedObject)) return;
-		if (registry.any_of<Instances, Inactive>(m_SelectedObject)) return;
+		if (!registry.all_of<WorldTransform, MeshRenderer>(view.SelectedObject)) return;
+		if (registry.any_of<Instances, Inactive>(view.SelectedObject)) return;
 
-		const glm::mat4 model = registry.get<WorldTransform>(m_SelectedObject).Matrix;
-		const auto& mesh = registry.get<MeshRenderer>(m_SelectedObject).MeshPtr;
-		const Material& surface = registry.get<MeshRenderer>(m_SelectedObject).GetSurface();
+		const glm::mat4 model = registry.get<WorldTransform>(view.SelectedObject).Matrix;
+		const auto& mesh = registry.get<MeshRenderer>(view.SelectedObject).MeshPtr;
+		const Material& surface = registry.get<MeshRenderer>(view.SelectedObject).GetSurface();
 		if (!mesh) return;
+
+		const Camera& camera = *view.ActiveCamera;
 
 		// The same faces and fragments as in the main pass (Chapter 42c)
 		surface.DoubleSided ? renderer.DisableFaceCulling() : renderer.EnableFaceCulling();

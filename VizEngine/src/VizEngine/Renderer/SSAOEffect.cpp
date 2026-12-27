@@ -17,7 +17,7 @@
 
 namespace VizEngine
 {
-	SSAOEffect::SSAOEffect(int width, int height)
+	SSAOEffect::SSAOEffect()
 	{
 		try
 		{
@@ -32,38 +32,32 @@ namespace VizEngine
 
 		UploadSamples();
 
-		m_IsValid = CreateFramebuffers(width, height);
-		if (m_IsValid)
-			VP_CORE_INFO("SSAOEffect created: {}x{}, {} samples", width, height, m_SampleCount);
+		m_IsValid = true;
+		VP_CORE_INFO("SSAOEffect created: {} samples", m_SampleCount);
 	}
 
-	bool SSAOEffect::CreateFramebuffers(int width, int height)
+	void SSAOTargets::Resize(int width, int height)
 	{
+		if (Raw && Raw->GetWidth() == width && Raw->GetHeight() == height) return;
+
 		// One value between 0 and 1 per pixel, so 8 bits in one channel are enough
-		m_RawTexture = std::make_shared<Texture>(width, height, GL_R8, GL_RED, GL_UNSIGNED_BYTE);
-		m_BlurTexture = std::make_shared<Texture>(width, height, GL_R8, GL_RED, GL_UNSIGNED_BYTE);
+		Raw = std::make_shared<Texture>(width, height, GL_R8, GL_RED, GL_UNSIGNED_BYTE);
+		Blurred = std::make_shared<Texture>(width, height, GL_R8, GL_RED, GL_UNSIGNED_BYTE);
 
-		m_RawFramebuffer = std::make_shared<Framebuffer>(width, height);
-		m_RawFramebuffer->AttachColorTexture(m_RawTexture, 0);
-		m_BlurFramebuffer = std::make_shared<Framebuffer>(width, height);
-		m_BlurFramebuffer->AttachColorTexture(m_BlurTexture, 0);
-		m_RawTexture->SetName("SSAO raw");
-		m_RawFramebuffer->SetName("SSAO raw");
-		m_BlurTexture->SetName("SSAO blurred");
-		m_BlurFramebuffer->SetName("SSAO blurred");
+		RawFramebuffer = std::make_shared<Framebuffer>(width, height);
+		RawFramebuffer->AttachColorTexture(Raw, 0);
+		BlurFramebuffer = std::make_shared<Framebuffer>(width, height);
+		BlurFramebuffer->AttachColorTexture(Blurred, 0);
+		Raw->SetName("SSAO raw");
+		RawFramebuffer->SetName("SSAO raw");
+		Blurred->SetName("SSAO blurred");
+		BlurFramebuffer->SetName("SSAO blurred");
 
-		const bool complete = m_RawFramebuffer->IsComplete() && m_BlurFramebuffer->IsComplete();
-		m_BlurFramebuffer->Unbind();
+		IsComplete = RawFramebuffer->IsComplete() && BlurFramebuffer->IsComplete();
+		BlurFramebuffer->Unbind();
 
-		if (!complete)
+		if (!IsComplete)
 			VP_CORE_ERROR("SSAOEffect: Framebuffers not complete!");
-		return complete;
-	}
-
-	void SSAOEffect::OnResize(int width, int height)
-	{
-		if (!m_Shader || !m_BlurShader) return;
-		m_IsValid = CreateFramebuffers(width, height);
 	}
 
 	void SSAOEffect::SetSampleCount(int count)
@@ -104,10 +98,12 @@ namespace VizEngine
 		}
 	}
 
-	std::shared_ptr<Texture> SSAOEffect::Process(const Camera& camera, Renderer& renderer, FullscreenQuad& quad,
+	std::shared_ptr<Texture> SSAOEffect::Process(SSAOTargets& targets, const Camera& camera, Renderer& renderer, FullscreenQuad& quad,
 		const std::shared_ptr<Texture>& depth, const std::shared_ptr<Texture>& normals)
 	{
 		if (!m_IsValid || !depth || !normals) return nullptr;
+		targets.Resize(depth->GetWidth(), depth->GetHeight());
+		if (!targets.IsComplete) return nullptr;
 
 		const glm::mat4 projection = camera.GetProjectionMatrix();
 		const glm::mat4 inverseProjection = glm::inverse(projection);
@@ -117,7 +113,7 @@ namespace VizEngine
 		depth->Bind(TextureSlots::Custom0);
 
 		// Pass 1: occlusion, with a different rotation in each pixel of a 4x4 block
-		m_RawFramebuffer->Bind();
+		targets.RawFramebuffer->Bind();
 		m_Shader->Bind();
 		m_Shader->SetMatrix4fv("u_View", camera.GetViewMatrix());
 		m_Shader->SetMatrix4fv("u_Projection", projection);
@@ -130,14 +126,14 @@ namespace VizEngine
 		// Pass 2: average each 4x4 block, but only over pixels of the same surface
 		if (m_EnableBlur)
 		{
-			m_BlurFramebuffer->Bind();
+			targets.BlurFramebuffer->Bind();
 			m_BlurShader->Bind();
 			m_BlurShader->SetMatrix4fv("u_View", camera.GetViewMatrix());
 			m_BlurShader->SetMatrix4fv("u_InvProjection", inverseProjection);
 			m_BlurShader->SetFloat("u_MaxDistance", 0.2f * m_Radius);
-			m_RawTexture->Bind(TextureSlots::Albedo);
+			targets.Raw->Bind(TextureSlots::Albedo);
 			quad.Render();
-			m_RawTexture->Unbind();
+			targets.Raw->Unbind();
 		}
 
 		// Both are attachments of other passes
@@ -147,8 +143,8 @@ namespace VizEngine
 			glBindTexture(GL_TEXTURE_2D, 0);
 		}
 
-		m_RawFramebuffer->Unbind();
+		targets.RawFramebuffer->Unbind();
 		renderer.EnableDepthTest();
-		return GetTexture();
+		return GetTexture(targets);
 	}
 }

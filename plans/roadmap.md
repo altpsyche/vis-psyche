@@ -141,3 +141,17 @@ It looked at Windows and at the layer with two backends. The findings are in the
 
 ## Open
 - Models for the people and the props of Checkpoint, with a license that allows a release (Ch 73c)
+
+## Review of the editor phase (2026-12-28)
+A review by a fresh agent (Fable) found that the plan was strong on the inside of the engine and thin on what a user touches every minute. The user accepted all of this. The details are in `ROADMAP.md`, Phase 4.
+
+| # | Decision |
+|---|----------|
+| 20 | 16 chapters instead of 11: 67 Views, 67b Editor Program, 67c Scene Documents, 68 Installed Engine, 68b Projects, 68c Play Mode, 69 Hierarchy, 70 Inspector, 70b Undo, 71 Viewport Tools, 71b Gizmos, 72 Asset Browser, 72b Materials and New Assets, 73 Project Settings, 73b Export, 73c Checkpoint Begins |
+| 21 | Play mode, reload, automatic saving and the clipboard use the scene as JSON text, not a copied registry |
+| 22 | The engine exports ImGui, the editor is a program of its own |
+| 23 | An exception in the game stops play mode, not the editor. For real crashes there is automatic saving |
+| 24 | Picking reads entity IDs from a texture |
+| 25 | A plain material editor in 72b, and 83b replaces its inside |
+| 26 | Release with debug information is the default for editor and template |
+| 27 | 0.1 is made after 73b, and published when 73c has been built with it |

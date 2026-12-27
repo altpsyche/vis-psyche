@@ -1,6 +1,6 @@
 # Hardening before Chapter 67
 
-Status: in work
+Status: done, except for the two postponed points below
 
 Three independent reviews on 2026-12-27 looked at the pedagogy of the book, at the sync of book and engine, and at the architecture and the repository.
 
@@ -27,6 +27,11 @@ A real engine to build games with, and a book that is fully aligned with it. The
 | 7 | Book: Ch 9, 10, 13, 14, 17, 19, 21 and 23 have a background, reasons next to the code and a "Check it", with seven new pictures. The code did not change. The checks that change the code were run in the program of the reader, with simulated input for keys, wheel and flying | done |
 | 7b | Proof of what nobody had tried. All 67 exercises were solved and run on Linux: 22 had a wrong or misleading text, and are corrected. The engine compiles for Windows with Clang and passes its tests in Wine, after two repairs. HTML, EPUB and PDF of the book are built and repaired. Not proven: MSVC, a real Windows, and the checks on GitHub (step 1) | done |
 | 8 | A tiny complete game in MyGame, as Ch 66f (the rules) and Ch 66g (life). See `plans/ch66f.md` | written, the user has not played it yet |
+
+## Postponed by the user (2026-12-28)
+Neither blocks Ch 67. Both must be done before release 0.1 (Ch 73b).
+- [ ] **Checks on GitHub** (step 1): the user unlocks the billing of the GitHub account. Then start `check.yml` again (`gh workflow run check.yml`) and repair what it finds. Until then, MSVC and a real Windows are not proven
+- [ ] **DuckDuckRun** (step 8): the user plays it. What they notice goes into Ch 66f and 66g, or into the roadmap
 
 ## For Ch 67 and later
 The first four points are in the roadmap of the book now, at Ch 67, 68b and 97. The decision about the render paths is there too, before Ch 80.

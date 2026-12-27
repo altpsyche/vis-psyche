@@ -2,6 +2,7 @@
 // Chapter 43: Composes Bloom + Tone Mapping + Color Grading (extracted from SandboxApp).
 // Chapter 50: Can write to a part of the window only, and measures its passes.
 // Chapter 58b: The look comes from the scene. Only what belongs to the user or the program stays here.
+// Chapter 67: Writes to the window or to a texture. The part of the window from Chapter 50 is gone.
 
 #pragma once
 
@@ -14,48 +15,34 @@ namespace VizEngine
 	class Texture3D;
 	class Shader;
 	class Bloom;
+	class Framebuffer;
+	struct BloomTargets;
 	class FullscreenQuad;
 	class Renderer;
 	class GPUTimer;
 	struct PostProcessing;
 
 	/**
-	 * A part of the window, from its bottom to its top (Chapter 50).
-	 */
-	struct ScreenRegion
-	{
-		int X = 0;
-		int Width = 0;
-	};
-
-	/**
 	 * Post-processing pipeline: Bloom -> Tone Mapping -> Color Grading.
-	 * Reads an HDR color texture and renders the final LDR result to the screen.
+	 * Reads an HDR color texture and renders the final LDR result to the screen or a texture.
 	 */
 	class VizEngine_API PostProcessPipeline
 	{
 	public:
-		PostProcessPipeline(int width, int height);
+		PostProcessPipeline();
 		~PostProcessPipeline();
 
 		/**
-		 * Process the HDR buffer and render to the default framebuffer (screen).
+		 * Process the HDR buffer. The target stays bound.
 		 * @param hdrColorTexture The HDR scene color texture
 		 * @param look Exposure, bloom and colors, from the scene (Chapter 58b)
 		 * @param renderer The renderer for state management
-		 * @param windowWidth Window width for viewport
-		 * @param windowHeight Window height for viewport
-		 * @param region The part of the window to write, or null for all of it (Chapter 50)
+		 * @param bloomTargets Of the view (Chapter 67)
+		 * @param target With the size of the HDR texture, or null for the window (Chapter 67)
 		 * @param timer Measures bloom and tone mapping, may be null (Chapter 50)
 		 */
 		void Process(std::shared_ptr<Texture> hdrColorTexture, const PostProcessing& look, Renderer& renderer,
-		             int windowWidth, int windowHeight,
-		             const ScreenRegion* region = nullptr, GPUTimer* timer = nullptr);
-
-		/**
-		 * Recreate internal resources on resize.
-		 */
-		void OnResize(int width, int height);
+		             BloomTargets& bloomTargets, const Framebuffer* target, GPUTimer* timer = nullptr);
 
 		bool IsValid() const { return m_IsValid; }
 
@@ -86,7 +73,6 @@ namespace VizEngine
 		bool m_EnableBloom = true;
 		float m_Gamma = 2.2f;
 
-		int m_Width, m_Height;
 		bool m_IsValid = false;
 	};
 }

@@ -3,6 +3,7 @@
 #include "ForwardPlusRenderPath.h"
 #include "LightManager.h"
 #include "PBRMaterial.h"
+#include "RenderView.h"
 #include "VizEngine/OpenGL/Commons.h"
 #include "VizEngine/OpenGL/GPUTimer.h"
 #include "VizEngine/OpenGL/Renderer.h"
@@ -25,11 +26,8 @@ namespace VizEngine
 	ForwardPlusRenderPath::ForwardPlusRenderPath() = default;
 	ForwardPlusRenderPath::~ForwardPlusRenderPath() = default;
 
-	void ForwardPlusRenderPath::OnAttach(int width, int height)
+	void ForwardPlusRenderPath::OnAttach()
 	{
-		m_Width = width;
-		m_Height = height;
-
 		try
 		{
 			m_CullingShader = std::make_unique<Shader>("resources/shaders/light_culling.shader");
@@ -41,7 +39,6 @@ namespace VizEngine
 			return;
 		}
 
-		m_TileBuffer = std::make_unique<ShaderStorageBuffer>();
 		m_IsValid = true;
 		VP_CORE_INFO("ForwardPlusRenderPath attached");
 	}
@@ -49,40 +46,32 @@ namespace VizEngine
 	void ForwardPlusRenderPath::OnDetach()
 	{
 		m_CullingShader.reset();
-		m_TileBuffer.reset();
 		m_IsValid = false;
 		VP_CORE_INFO("ForwardPlusRenderPath detached");
 	}
 
-	void ForwardPlusRenderPath::OnResize(int width, int height)
-	{
-		// The tile buffer follows in the next CullLights()
-		m_Width = width;
-		m_Height = height;
-	}
-
 	void ForwardPlusRenderPath::Execute(const RenderPassData& data)
 	{
-		if (!data.CameraPtr || !data.RendererPtr || !data.Material) return;
+		if (!data.View || !data.CameraPtr || !data.RendererPtr || !data.Material) return;
 
 		const bool hasPrepass = data.Prepass && data.Prepass->Valid;
 		m_LightsCulled = CullLights(data, hasPrepass ? data.Prepass->DepthTexture : nullptr);
 
 		auto shader = data.Material->GetShader();
 		shader->Bind();
-		UploadTiles(*shader);
+		UploadTiles(*shader, data.View->Tiles);
 
 		ForwardRenderPath::Execute(data);
 	}
 
-	void ForwardPlusRenderPath::UploadTiles(Shader& shader)
+	void ForwardPlusRenderPath::UploadTiles(Shader& shader, const LightTiles& tiles)
 	{
 		shader.SetBool("u_UseLightTiles", m_LightsCulled);
 		if (m_LightsCulled)
 		{
-			m_TileBuffer->Bind(kTileBufferBinding);
-			shader.SetInt("u_TileCountX", m_TileCountX);
-			shader.SetInt("u_WordsPerTile", m_WordsPerTile);
+			tiles.Buffer->Bind(kTileBufferBinding);
+			shader.SetInt("u_TileCountX", tiles.CountX);
+			shader.SetInt("u_WordsPerTile", tiles.WordsPerTile);
 			shader.SetInt("u_TileListOffset", 0);
 			shader.SetBool("u_ShowLightHeatmap", m_ShowHeatmap);
 		}
@@ -98,7 +87,7 @@ namespace VizEngine
 
 		auto shader = data.Material->GetShader();
 		shader->Bind();
-		shader->SetInt("u_TileListOffset", m_TransparentOffset);
+		shader->SetInt("u_TileListOffset", data.View->Tiles.TransparentOffset);
 
 		ForwardRenderPath::ExecuteTransparent(data);
 
@@ -117,13 +106,16 @@ namespace VizEngine
 		GPUTimer::Scope scope(data.Timer, "Light culling");  // Chapter 50
 
 		const int lightCount = data.Lights->GetPointLightCount();
-		const int tileCountY = (m_Height + TileSize - 1) / TileSize;
-		m_TileCountX = (m_Width + TileSize - 1) / TileSize;
-		m_WordsPerTile = std::max((lightCount + 31) / 32, 1);
-		m_TransparentOffset = m_TileCountX * tileCountY * m_WordsPerTile;
+		LightTiles& tiles = data.View->Tiles;  // Chapter 67
+		tiles.CountX = (depthTexture->GetWidth() + TileSize - 1) / TileSize;
+		tiles.CountY = (depthTexture->GetHeight() + TileSize - 1) / TileSize;
+		tiles.WordsPerTile = std::max((lightCount + 31) / 32, 1);
+		tiles.TransparentOffset = tiles.CountX * tiles.CountY * tiles.WordsPerTile;
 
 		// Two lists per tile: opaque and transparent
-		m_TileBuffer->Reserve(static_cast<size_t>(m_TransparentOffset) * 2 * sizeof(unsigned int));
+		if (!tiles.Buffer)
+			tiles.Buffer = std::make_shared<ShaderStorageBuffer>();
+		tiles.Buffer->Reserve(static_cast<size_t>(tiles.TransparentOffset) * 2 * sizeof(unsigned int));
 
 		const glm::mat4& projection = data.CameraPtr->GetProjectionMatrix();
 
@@ -132,14 +124,14 @@ namespace VizEngine
 		m_CullingShader->SetMatrix4fv("u_Projection", projection);
 		m_CullingShader->SetMatrix4fv("u_InvProjection", glm::inverse(projection));
 		m_CullingShader->SetInt("u_PointLightCount", lightCount);
-		m_CullingShader->SetInt("u_WordsPerTile", m_WordsPerTile);
-		m_CullingShader->SetInt("u_TransparentOffset", m_TransparentOffset);
+		m_CullingShader->SetInt("u_WordsPerTile", tiles.WordsPerTile);
+		m_CullingShader->SetInt("u_TransparentOffset", tiles.TransparentOffset);
 
 		// The lights are still bound to binding 0 by SceneRenderer
-		m_TileBuffer->Bind(kTileBufferBinding);
+		tiles.Buffer->Bind(kTileBufferBinding);
 		depthTexture->Bind(TextureSlots::Custom0);
 
-		data.RendererPtr->Dispatch(*m_CullingShader, m_TileCountX, tileCountY, 1);
+		data.RendererPtr->Dispatch(*m_CullingShader, tiles.CountX, tiles.CountY, 1);
 
 		// The fragment shader must not read the lists before the compute shader has written them
 		data.RendererPtr->IssueMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
@@ -149,10 +141,10 @@ namespace VizEngine
 		return true;
 	}
 
-	void ForwardPlusRenderPath::OnImGuiDebug()
+	void ForwardPlusRenderPath::OnImGuiDebug(const RenderView& view)
 	{
-		ImGui::Text("Tiles: %d x %d", m_TileCountX, (m_Height + TileSize - 1) / TileSize);
-		ImGui::Text("Tile lists: %.1f KB", m_TransparentOffset * 2 * sizeof(unsigned int) / 1024.0f);
+		ImGui::Text("Tiles: %d x %d", view.Tiles.CountX, view.Tiles.CountY);
+		ImGui::Text("Tile lists: %.1f KB", view.Tiles.TransparentOffset * 2 * sizeof(unsigned int) / 1024.0f);
 		ImGui::Checkbox("Light Heatmap", &m_ShowHeatmap);
 		if (m_ShowHeatmap)
 			ImGui::Text("Blue: 1 light, green: 16, red: 32 or more");

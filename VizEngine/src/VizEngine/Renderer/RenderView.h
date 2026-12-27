@@ -1,0 +1,102 @@
+// VizEngine/src/VizEngine/Renderer/RenderView.h
+// Chapter 67: Views — everything that belongs to one picture: its camera, its size, its textures, its last frame.
+
+#pragma once
+
+#include "VizEngine/Core.h"
+#include "VizEngine/Core/Camera.h"
+#include "VizEngine/OpenGL/GPUTimer.h"
+#include "Bloom.h"
+#include "DeferredRenderPath.h"
+#include "DepthNormalPrepass.h"
+#include "ForwardPlusRenderPath.h"
+#include "RenderPassData.h"
+#include "SSAOEffect.h"
+#include "SSREffect.h"
+#include <entt/entity/entity.hpp>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace VizEngine
+{
+	/**
+	 * One picture of a scene. SceneRenderer has the shaders and the settings, which are the same for
+	 * all pictures. Here is what each of them needs for itself.
+	 *
+	 * The engine has one for the window. Engine::AddView() makes more, which end in a texture.
+	 */
+	struct VizEngine_API RenderView
+	{
+		RenderView(const std::string& name, int width, int height, bool isWindow);
+
+		// The queries of the timer have one owner
+		RenderView(const RenderView&) = delete;
+		RenderView& operator=(const RenderView&) = delete;
+
+		// =====================================================================
+		// What the owner of the view decides
+		// =====================================================================
+
+		std::string Name;     // For tools such as RenderDoc
+		bool IsWindow;        // False: the picture ends in the texture Picture
+
+		// Can change at any time. The next frame makes new textures
+		int Width;
+		int Height;
+
+		// Where we look from, in this frame only. Set it in each frame, or there is no new picture
+		std::optional<Camera> ActiveCamera;
+
+		std::optional<RenderPathType> Path;           // Instead of the one from the settings
+		entt::entity SelectedObject = entt::null;     // Gets the outline (Chapter 51)
+
+		// Keep testing against the view of this moment, while the camera moves on (Chapter 62)
+		bool FreezeCulling = false;
+		// Boxes of all objects: green in the list of the camera, red outside of it (Chapter 62)
+		bool ShowObjectBoxes = false;
+
+		/**
+		 * Call it when the picture jumps to something else. Otherwise the next one reflects the old one (Chapter 65).
+		 */
+		void ForgetLastFrame() { LastFrame.IsValid = false; }
+
+		// =====================================================================
+		// What the renderer keeps here
+		// =====================================================================
+
+		// The finished picture. Null for the window
+		std::shared_ptr<Texture> Picture;
+		std::shared_ptr<Framebuffer> PictureTarget;
+
+		// The lit scene, before the post-processing (Chapter 39)
+		std::shared_ptr<Texture> HDRColor;
+		std::shared_ptr<Texture> HDRDepth;
+		std::shared_ptr<Framebuffer> HDRTarget;
+
+		// Written again in each frame. Each pass makes its own when it needs them
+		PrepassTargets Prepass;
+		SSAOTargets SSAO;
+		SSRTargets SSR;
+		LightTiles Tiles;
+		GBuffer Geometry;
+		BloomTargets Glow;
+
+		// Must survive until the next frame
+		SSRHistory LastFrame;
+		glm::mat4 CullingView = glm::mat4(1.0f);      // View and projection of the camera. Frozen, it stays
+		GPUTimer Timer;
+
+		// The objects in the view, without instanced ones (Chapter 62). Made again in each frame
+		std::vector<entt::entity> VisibleObjects;
+
+		/**
+		 * Makes the textures for the size, if there are none yet. False if there is nothing to draw into.
+		 */
+		bool Prepare();
+
+	private:
+		bool m_IsComplete = false;
+	};
+}

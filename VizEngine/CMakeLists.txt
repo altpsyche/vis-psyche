@@ -72,6 +72,7 @@ src/VizEngine/Engine.cpp
     src/VizEngine/Renderer/ForwardRenderPath.cpp
     src/VizEngine/Renderer/ForwardPlusRenderPath.cpp
     src/VizEngine/Renderer/DeferredRenderPath.cpp
+    src/VizEngine/Renderer/RenderView.cpp
     src/VizEngine/Renderer/SceneRenderer.cpp
     src/VizEngine/Renderer/LightManager.cpp
     src/VizEngine/Renderer/DebugDraw.cpp
@@ -164,6 +165,7 @@ src/VizEngine/Engine.h
     src/VizEngine/Renderer/ForwardRenderPath.h
     src/VizEngine/Renderer/ForwardPlusRenderPath.h
     src/VizEngine/Renderer/DeferredRenderPath.h
+    src/VizEngine/Renderer/RenderView.h
     src/VizEngine/Renderer/SceneRenderer.h
     src/VizEngine/Renderer/LightManager.h
     src/VizEngine/Renderer/DebugDraw.h

@@ -7,6 +7,7 @@
 // Chapter 50: A timer, so that the paths can measure their passes.
 // Chapter 62: The list of the objects in the view.
 // Chapter 65: The switch for normal maps.
+// Chapter 67: The view, where the passes find the textures that they draw into.
 
 #pragma once
 
@@ -31,6 +32,7 @@ namespace VizEngine
 	class SSAOEffect;
 	class SSREffect;
 	class GPUTimer;
+	struct RenderView;
 
 	/**
 	 * Output from the shadow mapping pass.
@@ -73,6 +75,9 @@ namespace VizEngine
 		Scene* ScenePtr = nullptr;
 		Camera* CameraPtr = nullptr;
 		Renderer* RendererPtr = nullptr;
+
+		// What belongs to this picture (Chapter 67)
+		RenderView* View = nullptr;
 
 		// The objects in the view of the camera, all with a mesh. Without the instanced ones (Chapter 62)
 		const std::vector<entt::entity>* VisibleObjects = nullptr;

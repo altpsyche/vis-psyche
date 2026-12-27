@@ -3,6 +3,7 @@
 #include "PostProcessPipeline.h"
 #include "Bloom.h"
 #include "VizEngine/Core/Components.h"
+#include "VizEngine/OpenGL/Framebuffer.h"
 #include "VizEngine/OpenGL/Shader.h"
 #include "VizEngine/OpenGL/Texture.h"
 #include "VizEngine/OpenGL/Texture3D.h"
@@ -20,13 +21,10 @@ namespace VizEngine
 {
 	PostProcessPipeline::~PostProcessPipeline() = default;
 
-	PostProcessPipeline::PostProcessPipeline(int width, int height)
-		: m_Width(width), m_Height(height)
+	PostProcessPipeline::PostProcessPipeline()
 	{
-		// Create Bloom processor (half resolution, clamped to at least 1)
-		int bloomWidth = std::max(width / 2, 1);
-		int bloomHeight = std::max(height / 2, 1);
-		m_Bloom = std::make_unique<Bloom>(bloomWidth, bloomHeight);
+		// Create Bloom processor
+		m_Bloom = std::make_unique<Bloom>();
 
 		if (!m_Bloom || !m_Bloom->IsValid())
 		{
@@ -56,14 +54,14 @@ namespace VizEngine
 		}
 
 		m_IsValid = true;
-		VP_CORE_INFO("PostProcessPipeline created: {}x{}", width, height);
+		VP_CORE_INFO("PostProcessPipeline created");
 	}
 
 	void PostProcessPipeline::Process(std::shared_ptr<Texture> hdrColorTexture,
 	                                  const PostProcessing& look,
 	                                  Renderer& renderer,
-	                                  int windowWidth, int windowHeight,
-	                                  const ScreenRegion* region, GPUTimer* timer)
+	                                  BloomTargets& bloomTargets,
+	                                  const Framebuffer* target, GPUTimer* timer)
 	{
 		if (!m_IsValid || !hdrColorTexture) return;
 
@@ -77,17 +75,16 @@ namespace VizEngine
 			m_Bloom->SetBlurPasses(std::clamp(look.BloomBlurPasses, 1, 10));
 
 			GPUTimer::Scope scope(timer, "Bloom");  // Chapter 50
-			bloomTexture = m_Bloom->Process(hdrColorTexture);
+			bloomTexture = m_Bloom->Process(bloomTargets, hdrColorTexture);
 		}
 
-		// Pass 2: Tone mapping + compositing to screen
+		// Pass 2: Tone mapping + compositing to the target
 		GPUTimer::Scope scope(timer, "Tone mapping");  // Chapter 50
 
-		// Not earlier: the scissor test would also cut the framebuffers of the bloom
-		if (region)
-			renderer.EnableScissorTest(region->X, 0, region->Width, windowHeight);
-
-		renderer.SetViewport(0, 0, windowWidth, windowHeight);
+		// Not earlier: the bloom has framebuffers of its own, and leaves the window bound (Chapter 67)
+		if (target)
+			target->Bind();
+		renderer.SetViewport(0, 0, hdrColorTexture->GetWidth(), hdrColorTexture->GetHeight());
 		float clearColor[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
 		renderer.Clear(clearColor);
 		renderer.DisableDepthTest();
@@ -130,9 +127,6 @@ namespace VizEngine
 
 		m_FullscreenQuad->Render();
 
-		if (region)
-			renderer.DisableScissorTest();
-
 		renderer.EnableDepthTest();
 	}
 
@@ -140,24 +134,5 @@ namespace VizEngine
 	{
 		if (lut)
 			m_ColorGradingLUT = std::move(lut);
-	}
-
-	void PostProcessPipeline::OnResize(int width, int height)
-	{
-		m_Width = width;
-		m_Height = height;
-
-		// Recreate Bloom at half resolution (clamped to at least 1)
-		if (m_Bloom)
-		{
-			auto oldBloom = std::move(m_Bloom);
-			m_Bloom = std::make_unique<Bloom>(std::max(width / 2, 1), std::max(height / 2, 1));
-
-			if (!m_Bloom->IsValid())
-			{
-				VP_CORE_ERROR("PostProcessPipeline: Failed to recreate Bloom on resize, restoring old");
-				m_Bloom = std::move(oldBloom);
-			}
-		}
 	}
 }

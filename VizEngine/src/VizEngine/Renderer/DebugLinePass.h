@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Renderer/DebugLinePass.h
 // Chapter 61: Debug Drawing — draws the lines of DebugDraw on top of the finished picture.
+// Chapter 67: Sends the lines to the GPU once, for all views.
 
 #pragma once
 
@@ -27,6 +28,11 @@ namespace VizEngine
 		DebugLinePass();
 
 		/**
+		 * Take the lines of this frame. Call it once, before the first picture (Chapter 67).
+		 */
+		void Upload();
+
+		/**
 		 * Draw the lines into the framebuffer that is bound. It must have the size of the depth texture.
 		 * @param depth Depth of the scene. What is behind it is drawn weaker
 		 */
@@ -43,6 +49,7 @@ namespace VizEngine
 	private:
 		std::shared_ptr<Shader> m_Shader;
 		ShaderStorageBuffer m_Lines;
+		int m_LineCount = 0;
 		VertexArray m_VertexArray;  // Empty: the vertex shader reads m_Lines. OpenGL wants one anyway
 		IndexBuffer m_Indices;
 

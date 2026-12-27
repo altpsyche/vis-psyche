@@ -8,52 +8,13 @@
 #include "VizEngine/Log.h"
 
 #include <glad/glad.h>
+#include <algorithm>
 #include <exception>
 
 namespace VizEngine
 {
-    Bloom::Bloom(int width, int height)
-        : m_Width(width), m_Height(height)
+    Bloom::Bloom()
     {
-        // ====================================================================
-        // Create Textures (RGB16F for HDR bloom)
-        // ====================================================================
-        m_ExtractTexture = std::make_shared<Texture>(
-            width, height, GL_RGB16F, GL_RGB, GL_FLOAT
-        );
-        m_BlurTexture1 = std::make_shared<Texture>(
-            width, height, GL_RGB16F, GL_RGB, GL_FLOAT
-        );
-        m_BlurTexture2 = std::make_shared<Texture>(
-            width, height, GL_RGB16F, GL_RGB, GL_FLOAT
-        );
-
-        // ====================================================================
-        // Create Framebuffers
-        // ====================================================================
-        m_ExtractFB = std::make_shared<Framebuffer>(width, height);
-        m_ExtractFB->AttachColorTexture(m_ExtractTexture, 0);
-        
-        m_BlurFB1 = std::make_shared<Framebuffer>(width, height);
-        m_BlurFB1->AttachColorTexture(m_BlurTexture1, 0);
-        
-        m_BlurFB2 = std::make_shared<Framebuffer>(width, height);
-        m_BlurFB2->AttachColorTexture(m_BlurTexture2, 0);
-        m_ExtractTexture->SetName("Bloom extract");
-        m_ExtractFB->SetName("Bloom extract");
-        m_BlurTexture1->SetName("Bloom blur 1");
-        m_BlurFB1->SetName("Bloom blur 1");
-        m_BlurTexture2->SetName("Bloom blur 2");
-        m_BlurFB2->SetName("Bloom blur 2");
-
-        // Verify framebuffers are complete
-        if (!m_ExtractFB->IsComplete() || !m_BlurFB1->IsComplete() || !m_BlurFB2->IsComplete())
-        {
-            VP_CORE_ERROR("Bloom: Framebuffers not complete!");
-            m_IsValid = false;
-            return;
-        }
-
         // ====================================================================
         // Load Shaders (the Shader constructor throws on failure)
         // ====================================================================
@@ -77,10 +38,51 @@ namespace VizEngine
         // All validations passed - mark as valid
         m_IsValid = true;
 
-        VP_CORE_INFO("Bloom created: {}x{}, {} blur passes", width, height, m_BlurPasses);
+        VP_CORE_INFO("Bloom created: {} blur passes", m_BlurPasses);
     }
 
-    std::shared_ptr<Texture> Bloom::Process(std::shared_ptr<Texture> hdrTexture)
+    void BloomTargets::Resize(int width, int height)
+    {
+        if (Extract && Extract->GetWidth() == width && Extract->GetHeight() == height) return;
+
+        // ====================================================================
+        // Create Textures (RGB16F for HDR bloom)
+        // ====================================================================
+        Extract = std::make_shared<Texture>(
+            width, height, GL_RGB16F, GL_RGB, GL_FLOAT
+        );
+        Blur1 = std::make_shared<Texture>(
+            width, height, GL_RGB16F, GL_RGB, GL_FLOAT
+        );
+        Blur2 = std::make_shared<Texture>(
+            width, height, GL_RGB16F, GL_RGB, GL_FLOAT
+        );
+
+        // ====================================================================
+        // Create Framebuffers
+        // ====================================================================
+        ExtractFB = std::make_shared<Framebuffer>(width, height);
+        ExtractFB->AttachColorTexture(Extract, 0);
+        
+        BlurFB1 = std::make_shared<Framebuffer>(width, height);
+        BlurFB1->AttachColorTexture(Blur1, 0);
+        
+        BlurFB2 = std::make_shared<Framebuffer>(width, height);
+        BlurFB2->AttachColorTexture(Blur2, 0);
+        Extract->SetName("Bloom extract");
+        ExtractFB->SetName("Bloom extract");
+        Blur1->SetName("Bloom blur 1");
+        BlurFB1->SetName("Bloom blur 1");
+        Blur2->SetName("Bloom blur 2");
+        BlurFB2->SetName("Bloom blur 2");
+
+        // Verify framebuffers are complete
+        IsComplete = ExtractFB->IsComplete() && BlurFB1->IsComplete() && BlurFB2->IsComplete();
+        if (!IsComplete)
+            VP_CORE_ERROR("Bloom: Framebuffers not complete!");
+    }
+
+    std::shared_ptr<Texture> Bloom::Process(BloomTargets& targets, std::shared_ptr<Texture> hdrTexture)
     {
         // Early return if shaders failed to load
         if (!m_IsValid)
@@ -90,6 +92,10 @@ namespace VizEngine
         }
 
         VP_CORE_ASSERT(hdrTexture, "Bloom needs a picture");
+
+        // Half resolution, clamped to at least 1
+        targets.Resize(std::max(hdrTexture->GetWidth() / 2, 1), std::max(hdrTexture->GetHeight() / 2, 1));
+        if (!targets.IsComplete) return nullptr;
 
         // ====================================================================
         // Save and disable depth test (post-processing operates in 2D)
@@ -101,7 +107,7 @@ namespace VizEngine
         // ====================================================================
         // Pass 1: Extract Bright Regions
         // ====================================================================
-        m_ExtractFB->Bind();
+        targets.ExtractFB->Bind();
         glClear(GL_COLOR_BUFFER_BIT);
 
         m_ExtractShader->Bind();
@@ -112,27 +118,27 @@ namespace VizEngine
         hdrTexture->Bind(0);
         m_Quad->Render();
 
-        m_ExtractFB->Unbind();
+        targets.ExtractFB->Unbind();
 
         // ====================================================================
         // Pass 2: Blur (Ping-Pong between two framebuffers)
         // ====================================================================
         m_BlurShader->Bind();
-        m_BlurShader->SetVec2("u_TextureSize", glm::vec2(m_Width, m_Height));
+        m_BlurShader->SetVec2("u_TextureSize", glm::vec2(targets.Extract->GetWidth(), targets.Extract->GetHeight()));
 
-        std::shared_ptr<Texture> sourceTexture = m_ExtractTexture;
+        std::shared_ptr<Texture> sourceTexture = targets.Extract;
 
         for (int i = 0; i < m_BlurPasses; ++i)
         {
             // Ping-pong between buffer pairs to avoid read/write conflicts:
             // - If source is Blur1, write horizontal to Blur2, vertical to Blur1
             // - Otherwise (Extract or Blur2), write horizontal to Blur1, vertical to Blur2
-            bool sourceIsBlur1 = (sourceTexture == m_BlurTexture1);
+            bool sourceIsBlur1 = (sourceTexture == targets.Blur1);
             
-            std::shared_ptr<Framebuffer> intermediateFB = sourceIsBlur1 ? m_BlurFB2 : m_BlurFB1;
-            std::shared_ptr<Texture> intermediateTex = sourceIsBlur1 ? m_BlurTexture2 : m_BlurTexture1;
-            std::shared_ptr<Framebuffer> finalFB = sourceIsBlur1 ? m_BlurFB1 : m_BlurFB2;
-            std::shared_ptr<Texture> finalTex = sourceIsBlur1 ? m_BlurTexture1 : m_BlurTexture2;
+            std::shared_ptr<Framebuffer> intermediateFB = sourceIsBlur1 ? targets.BlurFB2 : targets.BlurFB1;
+            std::shared_ptr<Texture> intermediateTex = sourceIsBlur1 ? targets.Blur2 : targets.Blur1;
+            std::shared_ptr<Framebuffer> finalFB = sourceIsBlur1 ? targets.BlurFB1 : targets.BlurFB2;
+            std::shared_ptr<Texture> finalTex = sourceIsBlur1 ? targets.Blur1 : targets.Blur2;
 
             // Horizontal pass: read from sourceTexture, write to intermediateFB
             intermediateFB->Bind();

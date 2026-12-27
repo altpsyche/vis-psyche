@@ -39,6 +39,7 @@
 // Scene Renderer Architecture (Chapter 43)
 #include "VizEngine/Renderer/RenderPassData.h"
 #include "VizEngine/Renderer/RenderPath.h"
+#include "VizEngine/Renderer/RenderView.h"
 #include "VizEngine/Renderer/SceneRenderer.h"
 
 // Debug drawing (Chapter 61)

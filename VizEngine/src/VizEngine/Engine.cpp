@@ -18,6 +18,7 @@
 #include "Events/ApplicationEvent.h"
 #include "Renderer/DebugDraw.h"
 #include "Renderer/MaterialFactory.h"
+#include "Renderer/RenderView.h"
 #include "Renderer/SceneRenderer.h"
 
 #include <glad/glad.h>
@@ -240,8 +241,7 @@ namespace VizEngine
 		DebugDraw::BeginStep();
 		DebugDraw::EndSteps();
 
-		if (m_SceneRenderer)
-			m_SceneRenderer->ForgetLastFrame();  // Chapter 65b
+		ForgetLastFrames();  // Chapter 67
 
 		ShowMissingPrefabs(m_SceneRuntime.GetScene());
 		m_App->OnSceneLoaded(m_SceneRuntime.GetScene());
@@ -256,17 +256,50 @@ namespace VizEngine
 		VP_CORE_ASSERT(m_Window, "Engine not initialized or already shut down!");
 		if (!m_SceneRenderer)
 		{
-			int width = 0, height = 0;
-			glfwGetFramebufferSize(m_Window->GetWindow(), &width, &height);
-			m_SceneRenderer = std::make_unique<SceneRenderer>(std::max(width, 1), std::max(height, 1));  // 0 while minimized
+			m_SceneRenderer = std::make_unique<SceneRenderer>();
 			m_SceneRenderer->SetCPUTimer(&m_CPUTimer);
 			m_SceneRenderer->ApplyGraphics(m_Settings.Graphics);
 		}
 		return *m_SceneRenderer;
 	}
 
+	RenderView& Engine::GetWindowView()
+	{
+		VP_CORE_ASSERT(m_WindowView, "Engine not initialized or already shut down!");
+		return *m_WindowView;
+	}
+
+	RenderView& Engine::AddView(const std::string& name, int width, int height)
+	{
+		VP_CORE_ASSERT(m_Window, "Engine not initialized or already shut down!");
+		return *m_Views.emplace_back(std::make_unique<RenderView>(name, width, height, false));
+	}
+
+	void Engine::RemoveView(RenderView& view)
+	{
+		const auto found = std::find_if(m_Views.begin(), m_Views.end(), [&](const auto& other) { return other.get() == &view; });
+		if (found == m_Views.end()) return;
+
+		// Not at once: a panel of this frame can still show the picture, and ImGui draws it at the end
+		m_RemovedViews.push_back(std::move(*found));
+		m_Views.erase(found);
+	}
+
+	void Engine::ForgetLastFrames()
+	{
+		const auto forget = [](RenderView& view)
+		{
+			view.ForgetLastFrame();
+			view.SelectedObject = entt::null;
+		};
+		forget(*m_WindowView);
+		for (const auto& view : m_Views)
+			forget(*view);
+	}
+
 	void Engine::RenewSceneRenderer()
 	{
+		ForgetLastFrames();  // They show the old game (Chapter 67)
 		if (!m_SceneRenderer) return;
 
 		// Only mistakes: more than 50 lines on textures and framebuffers would hide what happens to the game
@@ -287,25 +320,33 @@ namespace VizEngine
 		const float black[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
 		m_Renderer->Clear(black);
 
-		Scene& scene = m_SceneRuntime.GetScene();
-		const entt::entity camera = scene.GetActiveCamera();
-		if (camera == entt::null || !scene.GetRegistry().all_of<WorldTransform, CameraLens>(camera))
-		{
-			if (m_SceneRenderer)
-				m_SceneRenderer->ForgetLastFrame();
-			return false;
-		}
+		// The UI of the last frame has been drawn, so nobody shows them any more (Chapter 67)
+		m_RemovedViews.clear();
 
 		// A minimized window has no area, so there is nothing to draw
-		int width = 0, height = 0;
-		glfwGetFramebufferSize(m_Window->GetWindow(), &width, &height);
-		if (width <= 0 || height <= 0) return true;
+		RenderView& window = *m_WindowView;
+		glfwGetFramebufferSize(m_Window->GetWindow(), &window.Width, &window.Height);
 
-		SceneRenderer& sceneRenderer = GetSceneRenderer();
-		sceneRenderer.SetTime(m_Clock.GetTime());
-		Camera view = scene.GetCamera(camera, static_cast<float>(width) / static_cast<float>(height));
-		sceneRenderer.Render(scene, view, *m_Renderer);
-		return true;
+		Scene& scene = m_SceneRuntime.GetScene();
+		const entt::entity camera = scene.GetActiveCamera();
+		const bool hasCamera = camera != entt::null && scene.GetRegistry().all_of<WorldTransform, CameraLens>(camera);
+		if (hasCamera && window.Width > 0 && window.Height > 0)
+			window.ActiveCamera = scene.GetCamera(camera, static_cast<float>(window.Width) / static_cast<float>(window.Height));
+
+		// The window last, so that OnRender() finds its framebuffer and its viewport (Chapter 67)
+		std::vector<RenderView*> views;
+		for (const auto& view : m_Views)
+			views.push_back(view.get());
+		views.push_back(&window);
+
+		// An application that draws everything itself needs no renderer from us
+		if (m_SceneRenderer || std::any_of(views.begin(), views.end(), [](const RenderView* view) { return view->ActiveCamera.has_value(); }))
+		{
+			SceneRenderer& sceneRenderer = GetSceneRenderer();
+			sceneRenderer.SetTime(m_Clock.GetTime());
+			sceneRenderer.Render(scene, views, *m_Renderer);
+		}
+		return hasCamera;
 	}
 
 	void Engine::Quit()
@@ -405,6 +446,7 @@ namespace VizEngine
 		// Create subsystems
 		m_UIManager = std::make_unique<UIManager>(m_Window->GetWindow());
 		m_Renderer = std::make_unique<Renderer>();
+		m_WindowView = std::make_unique<RenderView>("Window", 0, 0, true);  // DrawScene() sets the size (Chapter 67)
 		m_Actions.Load(Paths::Resolve("assets/input.json"));  // Chapter 64
 
 		VP_CORE_INFO("Engine initialized successfully");
@@ -448,9 +490,6 @@ namespace VizEngine
 		if (e.GetEventType() == EventType::WindowResize)
 		{
 			RememberWindowSize();
-			const auto& size = static_cast<const WindowResizeEvent&>(e);
-			if (m_SceneRenderer)
-				m_SceneRenderer->OnResize(size.GetWidth(), size.GetHeight());  // Chapter 65b
 		}
 
 		// Give ImGui first chance to handle events
@@ -472,6 +511,9 @@ namespace VizEngine
 		Assets::Clear();
 
 		// Reset subsystems in reverse order of creation
+		m_WindowView.reset();
+		m_Views.clear();
+		m_RemovedViews.clear();
 		m_SceneRenderer.reset();
 		m_Renderer.reset();
 		m_UIManager.reset();

@@ -16,7 +16,7 @@
 
 namespace VizEngine
 {
-	DepthNormalPrepass::DepthNormalPrepass(int width, int height, std::shared_ptr<Texture> depthTexture)
+	DepthNormalPrepass::DepthNormalPrepass()
 	{
 		// Both shaders are required. The main pass does not write depth after a prepass,
 		// so an object that is missing here would have no depth at all
@@ -31,42 +31,38 @@ namespace VizEngine
 			return;
 		}
 
-		m_IsValid = CreateFramebuffer(width, height, depthTexture);
-		if (m_IsValid)
-			VP_CORE_INFO("DepthNormalPrepass created: {}x{}", width, height);
+		m_IsValid = true;
+		VP_CORE_INFO("DepthNormalPrepass created");
 	}
 
-	bool DepthNormalPrepass::CreateFramebuffer(int width, int height, std::shared_ptr<Texture> depthTexture)
+	void PrepassTargets::Follow(const std::shared_ptr<Texture>& depth)
 	{
-		m_DepthTexture = depthTexture;
+		if (Depth == depth) return;
+		Depth = depth;
+		const int width = depth->GetWidth();
+		const int height = depth->GetHeight();
 
 		// 16-bit float stores negative components, so the normals need no [0, 1] encoding
-		m_NormalTexture = std::make_shared<Texture>(width, height, GL_RGBA16F, GL_RGBA, GL_FLOAT);
+		Normals = std::make_shared<Texture>(width, height, GL_RGBA16F, GL_RGBA, GL_FLOAT);
 
 		// A blend of two normals across an object edge is the normal of neither
-		m_NormalTexture->SetFilter(GL_NEAREST, GL_NEAREST);
+		Normals->SetFilter(GL_NEAREST, GL_NEAREST);
 
-		m_Framebuffer = std::make_shared<Framebuffer>(width, height);
-		m_Framebuffer->AttachColorTexture(m_NormalTexture, 0);
-		m_Framebuffer->AttachDepthStencilTexture(m_DepthTexture);
-		m_NormalTexture->SetName("Prepass normals");
-		m_Framebuffer->SetName("Prepass");
+		Target = std::make_shared<Framebuffer>(width, height);
+		Target->AttachColorTexture(Normals, 0);
+		Target->AttachDepthStencilTexture(Depth);
+		Normals->SetName("Prepass normals");
+		Target->SetName("Prepass");
 
-		const bool complete = m_Framebuffer->IsComplete();
-		m_Framebuffer->Unbind();
+		IsComplete = Target->IsComplete();
+		Target->Unbind();
 
-		if (!complete)
+		if (!IsComplete)
 			VP_CORE_ERROR("DepthNormalPrepass: Framebuffer not complete!");
-		return complete;
 	}
 
-	void DepthNormalPrepass::OnResize(int width, int height, std::shared_ptr<Texture> depthTexture)
-	{
-		if (!m_Shader || !m_InstancedShader) return;
-		m_IsValid = CreateFramebuffer(width, height, depthTexture);
-	}
-
-	PrepassOutput DepthNormalPrepass::Process(Scene& scene, const std::vector<entt::entity>& objects, Camera& camera,
+	PrepassOutput DepthNormalPrepass::Process(PrepassTargets& targets, const std::shared_ptr<Texture>& depth,
+		Scene& scene, const std::vector<entt::entity>& objects, Camera& camera,
 		Renderer& renderer, bool drawInstanced, bool useNormalMaps)
 	{
 		PrepassOutput result;
@@ -77,7 +73,10 @@ namespace VizEngine
 			return result;
 		}
 
-		m_Framebuffer->Bind();
+		targets.Follow(depth);
+		if (!targets.IsComplete) return result;
+
+		targets.Target->Bind();
 
 		// Zero normal and zero alpha mark the background
 		const float background[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
@@ -137,10 +136,10 @@ namespace VizEngine
 			}
 		}
 
-		m_Framebuffer->Unbind();
+		targets.Target->Unbind();
 
-		result.DepthTexture = m_DepthTexture;
-		result.NormalTexture = m_NormalTexture;
+		result.DepthTexture = targets.Depth;
+		result.NormalTexture = targets.Normals;
 		result.Valid = true;
 		return result;
 	}

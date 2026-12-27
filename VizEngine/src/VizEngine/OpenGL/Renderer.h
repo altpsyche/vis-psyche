@@ -18,6 +18,7 @@
 #include "IndexBuffer.h"
 #include "VizEngine/Core.h"
 #include <array>
+#include <string>
 #include <vector>
 
 namespace VizEngine
@@ -76,6 +77,10 @@ namespace VizEngine
 
         void DrawInstanced(const VertexArray& va, const IndexBuffer& ib,
                            const Shader& shader, int instanceCount) const;
+
+        // Chapter 67: Tools such as RenderDoc show everything between the two below this name
+        void PushDebugGroup(const std::string& name);
+        void PopDebugGroup();
 
         // Viewport stack for safe state management
         void PushViewport();

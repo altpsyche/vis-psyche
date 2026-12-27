@@ -36,6 +36,16 @@ namespace VizEngine
         glDrawElements(GL_TRIANGLES, ib.GetCount(), GL_UNSIGNED_INT, nullptr);
     }
 
+    void Renderer::PushDebugGroup(const std::string& name)
+    {
+        glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION, 0, -1, name.c_str());
+    }
+
+    void Renderer::PopDebugGroup()
+    {
+        glPopDebugGroup();
+    }
+
     void Renderer::PushViewport()
     {
         std::array<int, 4> viewport;

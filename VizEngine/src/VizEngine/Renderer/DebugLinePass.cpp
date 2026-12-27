@@ -30,12 +30,18 @@ namespace VizEngine
 		}
 	}
 
-	void DebugLinePass::Render(const Camera& camera, Renderer& renderer, const Texture& depth)
+	void DebugLinePass::Upload()
 	{
 		const auto& lines = DebugDraw::GetLines();
-		if (!m_Shader || lines.empty()) return;
+		m_LineCount = static_cast<int>(lines.size());
+		if (!lines.empty())
+			m_Lines.SetData(lines.data(), lines.size() * sizeof(DebugLine));
+	}
 
-		m_Lines.SetData(lines.data(), lines.size() * sizeof(DebugLine));
+	void DebugLinePass::Render(const Camera& camera, Renderer& renderer, const Texture& depth)
+	{
+		if (!m_Shader || m_LineCount == 0) return;
+
 		m_Lines.Bind(2);  // 0 and 1 are the lights and the tiles
 		depth.Bind(TextureSlots::Custom0);
 
@@ -53,7 +59,7 @@ namespace VizEngine
 		renderer.EnableBlending();
 		renderer.SetBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-		renderer.DrawInstanced(m_VertexArray, m_Indices, *m_Shader, static_cast<int>(lines.size()));
+		renderer.DrawInstanced(m_VertexArray, m_Indices, *m_Shader, m_LineCount);
 
 		renderer.DisableBlending();
 		renderer.DisableDepthClamp();

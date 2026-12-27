@@ -810,6 +810,36 @@
           ]
         }
       }
+    },
+    {
+      "ID": "113fbb05-ad3a-40c9-b1fd-e2c3ccc8efab",
+      "Components": {
+        "Name": {
+          "Value": "Camera Above"
+        },
+        "Transform": {
+          "Position": [
+            9.0,
+            6.0,
+            -9.0
+          ],
+          "Rotation": [
+            26.0,
+            -45.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "CameraLens": {
+          "FOV": 45.0,
+          "NearPlane": 0.1,
+          "FarPlane": 500.0
+        }
+      }
     }
   ]
 }
