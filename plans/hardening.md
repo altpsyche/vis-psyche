@@ -1,0 +1,38 @@
+# Hardening before Chapter 67
+
+Status: in work
+
+Three independent reviews on 2026-12-27 looked at the pedagogy of the book, at the sync of book and engine, and at the architecture and the repository.
+
+## The goal of the user
+A real engine to build games with, and a book that is fully aligned with it. The engine repository contains only what the engine needs. Knowledge should be transferable, not the assets.
+
+## Decisions of the user (2026-12-27)
+| # | Question | Decision |
+|---|---|---|
+| 1 | Tests | Stay in the engine repository. They prove that it works |
+| 2 | Sandbox, scenes, prefabs, materials | Out of `VizEngine/` into `Sandbox/` now. A repository of their own at Ch 73b, when the example game appears |
+| 3 | Order | This hardening, then a chapter with a tiny complete game in MyGame, then Ch 67 |
+| 4 | Three render paths | Decided before the next lighting feature (Ch 80), with measurements |
+
+## Work
+| # | Step | State |
+|---|---|---|
+| 1 | Automatic checks on GitHub: build and tests with GCC, Clang and MSVC, and the replay of the book | written, all Linux steps work in a clean clone. It cannot run yet: GitHub starts no job, because the account is locked over billing |
+| 2 | Clean repository: configure loads only the libraries, demo content goes to `Sandbox/`, no submodule with all Khronos samples. README, the old `PLAN.md` and two tracked `imgui.ini` files are done | in work |
+| 3 | The 31 older files (Ch 4 to 42) with different code become identical in book and engine. Pick the better version for each. Then a check demands it | open |
+| 4 | Versions of scene files: today each chapter needs its own engine commit. Later chapters should change a scene in small steps | open |
+| 5 | Book: introduction (ends at Ch 57, no audience, "not a production-ready engine"), exercises from "Limits of the Method", parts in Part XIV, forward references in Ch 38 to 43, ambiguous diffs in Ch 30, 32, 43 | open |
+| 6 | Book: Ch 9, 10, 13, 14, 17, 19, 21 and 23 get background, reasons and a "Check it" | open |
+| 7 | A tiny complete game in MyGame: a goal, win or lose, start again. Only with what exists. Needs a grill | open |
+
+## For Ch 67 and later
+- A small public header for games. Today `VizEngine.h` includes nearly the whole engine
+- `SceneRenderer` is made for one window. The editor needs several views, each with camera, target and history
+- 35 direct OpenGL calls are outside of `OpenGL/`. No new ones, and the old ones move before Vulkan
+- `VP_GAME_BUILD` demands exactly the same compiler version. That does not fit an engine that is installed ready to use (Ch 68b)
+- Anti-aliasing (Ch 92) could come earlier. Volumetric clouds (Ch 92c) could wait until after 1.0
+
+## Parked, from the old plan for Chapters 0 to 48
+- **Book site and PDF.** Pandoc is to be replaced later. Astro Starlight is the current candidate, because it can color C++ inside `diff` blocks. Until then, `build/build.py` stays as it is
+- When the submodule with the Khronos samples gets a new commit, the links in Ch 11, 15, 18, 34 and 42b need the same one

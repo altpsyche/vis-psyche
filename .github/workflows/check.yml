@@ -1,0 +1,101 @@
+name: Check
+
+# Builds the engine and runs its tests on Linux and Windows, and rebuilds the engine from the book.
+# The tests need no window and no graphics card
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: GCC Debug,     system: ubuntu-24.04, type: Debug,   c: gcc-14,   cxx: g++-14 }
+          - { name: GCC Release,   system: ubuntu-24.04, type: Release, c: gcc-14,   cxx: g++-14 }
+          - { name: Clang Debug,   system: ubuntu-24.04, type: Debug,   c: clang-18, cxx: clang++-18 }
+          - { name: MSVC Debug,    system: windows-2022, type: Debug }
+          - { name: MSVC Release,  system: windows-2022, type: Release }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get the libraries
+        # Not the sample models and not the book: together they have more than 2 GB
+        run: git submodule update --init --recursive --depth 1 VizEngine/vendor
+
+      - name: Get the packages for GLFW
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev libwayland-dev libxkbcommon-dev wayland-protocols \
+            libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
+
+      - name: Configure on Linux
+        if: runner.os == 'Linux'
+        run: >
+          cmake -B build -DGIT_SUBMODULE=OFF -DCMAKE_BUILD_TYPE=${{ matrix.type }}
+          -DCMAKE_C_COMPILER=${{ matrix.c }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+
+      - name: Configure on Windows
+        if: runner.os == 'Windows'
+        run: cmake -B build -DGIT_SUBMODULE=OFF -A x64
+
+      - name: Build
+        run: cmake --build build --config ${{ matrix.type }} --parallel
+
+      - name: Test
+        run: ctest --test-dir build -C ${{ matrix.type }} --output-on-failure
+
+  book:
+    name: The book builds the engine
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # The chapters use files of older commits
+
+      - name: Get the libraries, the book and the models that it uses
+        run: |
+          git submodule update --init --recursive VizEngine/vendor
+          GIT_LFS_SKIP_SMUDGE=1 git submodule update --init --depth 1 VizEngine/docs/vis-psyche-docs
+
+          # The samples have more than 1 GB. The book needs eight of them
+          samples=VizEngine/assets/gltf-samples
+          commit=$(git rev-parse HEAD:$samples)
+          git clone --no-checkout --filter=blob:none "$(git config -f .gitmodules submodule.$samples.url)" $samples
+          used=$(grep -rhoE 'Models/[A-Za-z0-9]+/' VizEngine/docs/vis-psyche-docs/chapters | sort -u)
+          git -C $samples sparse-checkout set $used
+          git -C $samples checkout --quiet $commit
+
+      - name: Get the packages for GLFW
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev libwayland-dev libxkbcommon-dev wayland-protocols \
+            libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
+
+      - name: Follow all instructions, and build and test some chapters
+        env:
+          CC: gcc-14
+          CXX: g++-14
+        run: >
+          python3 VizEngine/docs/vis-psyche-docs/build/replay.py --out "$RUNNER_TEMP/reader"
+          --at 6,17,33,43,54,66e --build --strict --jobs "$(nproc)" --parallel 2 --discard-builds
+
+      - name: Show the logs
+        if: failure()
+        run: tail -n 60 "$RUNNER_TEMP"/reader/logs/*.log || true
