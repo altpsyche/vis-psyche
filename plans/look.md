@@ -1,6 +1,6 @@
 # Better lighting and assets
 
-Status: in engine and book. Open: the cubes of Ch 62 lie below the sea
+Status: done
 
 ## What the user wants (2026-12-27)
 The pictures and the assets of the last chapters do not look good. Finish all chapters of 66 first. Then: better lighting, better assets, update the engine, take the pictures of the last few chapters again, and change a little text around them.
