@@ -35,7 +35,9 @@ Follow the newest chapters. `48_SSAO.md` is the reference:
 8. **What does it cost?** with measured numbers and the GPU they come from, if it matters
 9. **Limits of the Method**
 10. **Common Pitfalls**: table of symptom, cause and fix. Prefer mistakes that happened while building it
-11. **Milestone**, **What's Next**, and the Next, Previous and Index links
+11. **Milestone**
+12. **Exercises**: two or three, made from the limits. Each one is possible with what exists at this chapter, does not build what the next chapter builds, and ends with *Check:* and a result that the reader can see, measure or test. No solutions
+13. **What's Next**, and the Next, Previous and Index links
 
 ## 3. Instructions the replay tool understands
 
