@@ -692,9 +692,6 @@
       "ID": "99b4bdda-9aa4-4afe-8781-9678ca2c62ea",
       "Prefab": "assets/prefabs/barrier.prefab",
       "Components": {
-        "Name": {
-          "Value": "Barrier"
-        },
         "Transform": {
           "Position": [
             2.95,
@@ -705,11 +702,6 @@
             0.0,
             180.0,
             0.0
-          ],
-          "Scale": [
-            1.0,
-            1.0,
-            1.0
           ]
         }
       }
@@ -726,16 +718,6 @@
             2.95,
             0.15,
             2.2
-          ],
-          "Rotation": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "Scale": [
-            1.0,
-            1.0,
-            1.0
           ]
         },
         "Switch": {
@@ -755,16 +737,6 @@
             -2.95,
             0.15,
             8.9
-          ],
-          "Rotation": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "Scale": [
-            1.0,
-            1.0,
-            1.0
           ]
         },
         "Switch": {
