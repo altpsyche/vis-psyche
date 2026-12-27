@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Get the libraries
-        # Not the sample models and not the book: together they have more than 2 GB
+        # Not the book: its pictures have several hundred MB
         run: git submodule update --init --recursive --depth 1 VizEngine/vendor
 
       - name: Get the packages for GLFW
@@ -74,11 +74,12 @@ jobs:
           git submodule update --init --recursive VizEngine/vendor
           GIT_LFS_SKIP_SMUDGE=1 git submodule update --init --depth 1 VizEngine/docs/vis-psyche-docs
 
-          # The samples have more than 1 GB. The book needs eight of them
-          samples=VizEngine/assets/gltf-samples
-          commit=$(git rev-parse HEAD:$samples)
-          git clone --no-checkout --filter=blob:none "$(git config -f .gitmodules submodule.$samples.url)" $samples
-          used=$(grep -rhoE 'Models/[A-Za-z0-9]+/' VizEngine/docs/vis-psyche-docs/chapters | sort -u)
+          # The samples have more than 1 GB. The book needs eight of them, all from one commit
+          samples=Sandbox/assets/gltf-samples
+          chapters=VizEngine/docs/vis-psyche-docs/chapters
+          commit=$(grep -rhoE 'glTF-Sample-Assets/raw/[0-9a-f]{40}' $chapters | head -n 1 | sed 's|.*/||')
+          git clone --no-checkout --filter=blob:none https://github.com/KhronosGroup/glTF-Sample-Assets $samples
+          used=$(grep -rhoE 'Models/[A-Za-z0-9]+/' $chapters | sort -u)
           git -C $samples sparse-checkout set $used
           git -C $samples checkout --quiet $commit
 

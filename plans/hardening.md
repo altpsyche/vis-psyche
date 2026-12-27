@@ -19,7 +19,7 @@ A real engine to build games with, and a book that is fully aligned with it. The
 | # | Step | State |
 |---|---|---|
 | 1 | Automatic checks on GitHub: build and tests with GCC, Clang and MSVC, and the replay of the book | written, all Linux steps work in a clean clone. It cannot run yet: GitHub starts no job, because the account is locked over billing |
-| 2 | Clean repository: configure loads only the libraries, demo content goes to `Sandbox/`, no submodule with all Khronos samples. README, the old `PLAN.md` and two tracked `imgui.ini` files are done | in work |
+| 2 | Clean repository: configure loads only the libraries, demo content goes to `Sandbox/`, no submodule with all Khronos samples. README, the old `PLAN.md` and two tracked `imgui.ini` files are gone too | done, but the sky image stays, see below |
 | 3 | The 31 older files (Ch 4 to 42) with different code become identical in book and engine. Pick the better version for each. Then a check demands it | open |
 | 4 | Versions of scene files: today each chapter needs its own engine commit. Later chapters should change a scene in small steps | open |
 | 5 | Book: introduction (ends at Ch 57, no audience, "not a production-ready engine"), exercises from "Limits of the Method", parts in Part XIV, forward references in Ch 38 to 43, ambiguous diffs in Ch 30, 32, 43 | open |
@@ -35,4 +35,5 @@ A real engine to build games with, and a book that is fully aligned with it. The
 
 ## Parked, from the old plan for Chapters 0 to 48
 - **Book site and PDF.** Pandoc is to be replaced later. Astro Starlight is the current candidate, because it can color C++ inside `diff` blocks. Until then, `build/build.py` stays as it is
-- When the submodule with the Khronos samples gets a new commit, the links in Ch 11, 15, 18, 34 and 42b need the same one
+- All links to the Khronos samples (Ch 11, 15, 18, 34, 42b, 42c) name the same commit. `replay.py` reports a link that does not
+- **The sky image** `qwantani_dusk_2_puresky_2k.hdr` (4.5 MB) is the last file of the Sandbox in `VizEngine/src/resources`. Its ID begins with `resources/`, so moving it changes the scene files of several chapters, and Ch 30 downloads it from `main`. Best done together with step 4, which touches the same scene files

@@ -6,7 +6,10 @@
 imgui.ini
 
 # Assets that everybody downloads from polyhaven.com. The book says which
-VizEngine/assets/polyhaven/
+Sandbox/assets/polyhaven/
+
+# The models from the Khronos Group, downloaded as well
+Sandbox/assets/gltf-samples/
 
 ### C++ ###
 # Prerequisites

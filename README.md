@@ -165,6 +165,20 @@ cd build/bin
 ./Sandbox
 ```
 
+### Assets of the Sandbox
+
+The scenes, prefabs and materials are in `Sandbox/assets/`. The models and most textures are not in this repository. Without them, the Sandbox runs, but what is missing is pink.
+
+This command downloads the files from the Khronos Group, about 13 MB. Run it in the repository root. In PowerShell, write `curl.exe` instead of `curl`:
+
+```bash
+curl -L --create-dirs -o "Sandbox/assets/gltf-samples/Models/#1" "https://github.com/KhronosGroup/glTF-Sample-Assets/raw/5109ab2a499c5a2c784b86e460fa491d52256e25/Models/{Duck/glTF-Binary/Duck.glb,WaterBottle/glTF-Binary/WaterBottle.glb,GlassVaseFlowers/glTF-Binary/GlassVaseFlowers.glb,IridescentDishWithOlives/glTF/goldleaf_col.png,IridescentDishWithOlives/glTF/goldleaf_nrm.png,IridescentDishWithOlives/glTF/goldleaf_orm.png}"
+```
+
+The stones, bricks and houses are from Poly Haven. Download each set in the last row of the table under [License](#license) as glTF with 1K textures, and unpack it into a folder with its name, for example `Sandbox/assets/polyhaven/street_lamp_01/`.
+
+You can also use assets of your own: change the paths in `Sandbox/assets/materials` and `Sandbox/assets/prefabs`.
+
 ### Games
 
 `Player` starts a game that is a library. `vizpsyche_add_game()` in CMake builds one, and writes a paths file next to the player:
@@ -177,7 +191,7 @@ build/bin/Player build/bin/MyGame.paths.json
 
 ## Dependencies
 
-GLFW, GLM, Dear ImGui, spdlog, tinygltf, EnTT and doctest are git submodules in `VizEngine/vendor/`. stb_image and GLAD are part of this repository. The sample models are a submodule in `VizEngine/assets/gltf-samples`.
+GLFW, GLM, Dear ImGui, spdlog, tinygltf, EnTT and doctest are git submodules in `VizEngine/vendor/`. stb_image and GLAD are part of this repository. CMake downloads the submodules when it configures.
 
 | Library | Purpose |
 |---------|---------|
@@ -191,11 +205,13 @@ GLFW, GLM, Dear ImGui, spdlog, tinygltf, EnTT and doctest are git submodules in 
 | EnTT | Entity-component system |
 | doctest | Tests |
 
-To update submodules manually:
+To update the libraries manually:
 
 ```
-git submodule update --init --recursive
+git submodule update --init --recursive VizEngine/vendor
 ```
+
+The book is a submodule too, in `VizEngine/docs/vis-psyche-docs`. The build does not need it. To get it, run `git submodule update --init VizEngine/docs/vis-psyche-docs`.
 
 ---
 
@@ -212,7 +228,7 @@ CMake cannot locate Visual Studio. Verify that:
 Run:
 
 ```
-git submodule update --init --recursive
+git submodule update --init --recursive VizEngine/vendor
 ```
 
 ### Missing DLL error when running Sandbox.exe
@@ -248,10 +264,9 @@ The Sandbox uses these assets:
 |-------|--------|---------|
 | Duck | [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets), © 2006 Sony | [SCEA Shared Source License 1.0](https://spdx.org/licenses/SCEA.html) |
 | Water Bottle | [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets), by Microsoft | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/legalcode) |
+| Glass Vase with Flowers | glTF Sample Assets | CC0 1.0 |
 | Gold leaf | glTF Sample Assets, textures of Iridescent Dish with Olives, © 2020 Wayfair, LLC | CC BY 4.0 |
 | Qwantani Dusk 2 Puresky (HDRI) | [Poly Haven](https://polyhaven.com/a/qwantani_dusk_2_puresky) | CC0 |
 | Ground, bricks, houses and street | Poly Haven: [large_grey_tiles](https://polyhaven.com/a/large_grey_tiles), [medieval_red_brick](https://polyhaven.com/a/medieval_red_brick), [white_sandstone_bricks_03](https://polyhaven.com/a/white_sandstone_bricks_03), [modular_factory_facade](https://polyhaven.com/a/modular_factory_facade), [modular_urban_apartments_facade](https://polyhaven.com/a/modular_urban_apartments_facade), [cobblestone_floor_04](https://polyhaven.com/a/cobblestone_floor_04), [concrete_pavement](https://polyhaven.com/a/concrete_pavement), [street_lamp_01](https://polyhaven.com/a/street_lamp_01), [utility_box_01](https://polyhaven.com/a/utility_box_01) | [CC0](https://polyhaven.com/license) |
 
-The files of the last row are not in this repository. Download each one as glTF with 1K textures, and unpack it into a folder with its name, for example `VizEngine/assets/polyhaven/street_lamp_01/`. Without them, the Sandbox runs, but what is missing is pink. You can also use assets of your own: change the paths in `VizEngine/assets/materials` and `VizEngine/assets/prefabs`.
-
-The other models in the `gltf-samples` submodule are not used by the build. Each has a `LICENSE.md` in its folder.
+Only the sky image is in this repository. **Assets of the Sandbox** above says how to get the others.

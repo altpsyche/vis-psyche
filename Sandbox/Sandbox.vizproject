@@ -1,5 +1,5 @@
 {
   "name": "Sandbox",
-  "assets": "../VizEngine/assets",
+  "assets": "assets",
   "startScene": "assets/scenes/sandbox.scene"
 }
