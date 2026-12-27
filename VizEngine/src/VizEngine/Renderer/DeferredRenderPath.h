@@ -34,7 +34,6 @@ namespace VizEngine
 		bool ProvidesGBufferDepth() const override { return true; }
 		void OnImGuiDebug() override;
 		const char* GetName() const override { return "Deferred"; }
-		RenderPathType GetType() const override { return RenderPathType::Deferred; }
 
 	private:
 		/**

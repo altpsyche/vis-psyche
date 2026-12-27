@@ -48,7 +48,8 @@ Follow the newest chapters. `48_SSAO.md` is the reference:
 ## 4. Style
 
 - Plain English, short sentences, "we" for the engine and "you" for the reader.
-- No forward references. "Chapter 49 will" belongs only in What's Next.
+- No forward references. "Chapter 49 will" belongs only in What's Next. `BOOK/build/forward.py` must find nothing.
+- No code that waits for a later chapter: no reserved fields, enum values, hooks or placeholders. A thing appears in the chapter that needs it, with the problem it solves.
 - Refer back by chapter: "**Chapter 38**" for an idea the reader may want to look up.
 - Say when something is an estimate or a simplification. Give numbers only if you measured them.
 - Flows are Mermaid blocks with at most about 10 boxes and default colors. Pictures are real captures only: use the `chapter-images` skill.

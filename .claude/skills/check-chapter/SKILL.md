@@ -29,10 +29,18 @@ If a file differs, change the engine to match the book. Change a chapter only fo
 
 ## 3. Forward references
 
-The build finds them in code, but not in prose. In the changed chapter:
+```bash
+python3 BOOK/build/forward.py            # must find nothing
+python3 BOOK/build/forward.py --unused   # code that waits for a later chapter
+```
 
-- Search for chapter numbers above NN. They are allowed only in "What's Next" and in the Next link.
-- For each class, method, uniform and file that the prose names, check that it exists in the replayed tree of NN.
+The first command finds names and chapter numbers. Only the next chapter may be named outside "What's Next". If it reports something, rewrite the sentence so that it is true and complete at NN. Do not add to its list of exceptions to silence it.
+
+The second one needs judgment. A wrapper class may have a function that is not called yet. A field, a parameter, an enum value or a hook that only a later chapter needs is a fault: move it to the chapter that needs it.
+
+The tools do not see vague promises. In the changed chapter, also:
+
+- Search for "later", "will", "future", "foundation", "prepare". The text must give a reason that holds at NN.
 - Statements about earlier chapters must be true. Open the chapter and look.
 
 ## 4. Text against code

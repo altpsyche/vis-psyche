@@ -17,7 +17,7 @@ Each chapter teaches the reader how to build exactly that chapter's engine state
 **Roadmap (planned chapters) must be grounded in the existing code.**
 Planned chapters describe features that either already partially exist in the source (coverage gaps, see below) or are genuinely new. A roadmap chapter must not assume APIs that don't exist yet without noting they will be introduced in that chapter. If the code is ahead of the docs, that is a coverage gap — not a forward reference.
 
-**Forward reference rule**: A chapter must not reference any class, method, or API that isn't introduced until a later chapter. Validate before and after any doc edit. If something is unclear, discuss a fix in the book or the code.
+**Forward reference rule**: A chapter must not reference any class, method, or API that isn't introduced until a later chapter. No chapter prepares code for a later one either: no reserved fields, enum values or hooks. `build/forward.py` in the book must find nothing. Validate before and after any doc edit. If something is unclear, discuss a fix in the book or the code.
 
 ### Coverage gap signal
 

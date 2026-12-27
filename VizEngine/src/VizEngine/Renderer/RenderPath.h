@@ -1,5 +1,7 @@
 // VizEngine/src/VizEngine/Renderer/RenderPath.h
-// Chapter 43: Abstract base class for rendering strategies (Forward, Forward+, Deferred).
+// Chapter 43: Abstract base class for rendering strategies.
+// Chapter 46: A type for each path, the request for a prepass, and a debug UI.
+// Chapter 47: A path can bring its own depth.
 // Chapter 50: OnImGuiDebug() draws into the window of the caller.
 
 #pragma once
@@ -29,7 +31,7 @@ namespace VizEngine
 
 		/**
 		 * Clean up path-specific resources.
-		 * Called when switching away from this path.
+		 * Called before the path is removed.
 		 */
 		virtual void OnDetach() = 0;
 
@@ -51,7 +53,7 @@ namespace VizEngine
 
 		/**
 		 * Whether this path requires a depth/normal prepass.
-		 * Forward: false (unless screen-space effects need it)
+		 * Forward: false (it works without one)
 		 * Forward+: true (always, for tile-based light culling)
 		 * Deferred: false (G-buffer provides depth/normals)
 		 */
@@ -80,11 +82,6 @@ namespace VizEngine
 		 * Get a human-readable name for this path (for UI display and logging).
 		 */
 		virtual const char* GetName() const = 0;
-
-		/**
-		 * Get the render path type enum.
-		 */
-		virtual RenderPathType GetType() const = 0;
 
 		/**
 		 * Check if the path is properly initialized and ready for rendering.

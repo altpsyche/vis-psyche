@@ -89,6 +89,9 @@ jobs:
           sudo apt-get install -y libgl1-mesa-dev libwayland-dev libxkbcommon-dev wayland-protocols \
             libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
 
+      - name: Check that no chapter needs a later one
+        run: python3 VizEngine/docs/vis-psyche-docs/build/forward.py
+
       - name: Follow all instructions, compare with the engine, and build and test some chapters
         env:
           CC: gcc-14

@@ -35,7 +35,6 @@ namespace VizEngine
 		bool NeedsDepthPrepass() const override { return false; }
 		void OnResize(int width, int height) override;
 		const char* GetName() const override { return "Forward"; }
-		RenderPathType GetType() const override { return RenderPathType::Forward; }
 
 	protected:
 		/**

@@ -38,7 +38,6 @@ namespace VizEngine
 		void OnResize(int width, int height) override;
 		void OnImGuiDebug() override;
 		const char* GetName() const override { return "Forward+"; }
-		RenderPathType GetType() const override { return RenderPathType::ForwardPlus; }
 
 	protected:
 		/**

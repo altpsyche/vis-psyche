@@ -43,8 +43,8 @@ namespace VizEngine
 	};
 
 	/**
-	 * Output from the depth/normal prepass (used by Forward+ and screen-space effects).
-	 * DepthTexture is also the depth attachment of TargetFramebuffer (Chapter 45).
+	 * Output from the depth/normal prepass (Chapter 45).
+	 * DepthTexture is also the depth attachment of TargetFramebuffer.
 	 */
 	struct PrepassOutput
 	{
