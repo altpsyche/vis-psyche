@@ -10,6 +10,7 @@
 // Chapter 63b: Fixed Time Step — smooth motion between two fixed steps.
 // Chapter 66: Behaviours — IsActive, and removing while a behaviour runs.
 // Chapter 66b: Messages — the scene knows whether somebody can get one now.
+// Chapter 66d: The Game as a Library — Renew.
 
 #pragma once
 
@@ -119,6 +120,13 @@ namespace VizEngine
 		 * Remove all entities from the scene.
 		 */
 		void Clear();
+
+		/**
+		 * After Clear(): also forget everything else that is in the registry, such as groups, context variables,
+		 * connected functions and the lists of the components. GetRegistry() stays the same object, and old handles
+		 * stay invalid. Afterwards, the scene needs ComponentRegistry::ConnectHooks() again (Chapter 66d).
+		 */
+		void Renew();
 
 		// =====================================================================
 		// Access
@@ -256,6 +264,8 @@ namespace VizEngine
 		}
 
 	private:
+		void ConnectOwnHooks();
+
 		struct Removal
 		{
 			entt::entity Entity;

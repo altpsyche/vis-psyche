@@ -1,6 +1,7 @@
 // Sandbox/src/SandboxApp.cpp
 
 #include <VizEngine.h>
+#include <VizEngine/EntryPoint.h>  // main() (Chapter 66d)
 #include <VizEngine/OpenGL/Commons.h>
 #include <VizEngine/OpenGL/Texture3D.h>
 #include <VizEngine/OpenGL/GPUTimer.h>

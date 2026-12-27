@@ -47,7 +47,9 @@ namespace VizEngine
 		registry.remove<WorldTransform, Hierarchy>(entity);
 	}
 
-	Scene::Scene()
+	Scene::Scene() { ConnectOwnHooks(); }
+
+	void Scene::ConnectOwnHooks()
 	{
 		// Free functions, not members: a member would still point to the old scene after a move
 		m_Registry.on_destroy<Hierarchy>().connect<&OnHierarchyDestroyed>();
@@ -524,6 +526,21 @@ namespace VizEngine
 		// Not m_Registry = {}: a new registry would count from the start, and old handles would seem valid again
 		m_Registry.clear();
 		m_ActiveCamera = entt::null;
+	}
+
+	void Scene::Renew()
+	{
+		// Only the list of the entities stays, because it knows which handles are used up
+		entt::registry registry;
+		registry.storage<entt::entity>().swap(m_Registry.storage<entt::entity>());
+		registry.on_construct<entt::entity>().disconnect();
+		registry.on_destroy<entt::entity>().disconnect();
+
+		// In this order: each list has a pointer to its registry, and swap() of two lists exchanges these too.
+		// Only swap() of the registries sets all pointers again
+		m_Registry.swap(registry);
+		m_Registry.clear();  // Clear() has left entities if a function has thrown
+		ConnectOwnHooks();
 	}
 }
 

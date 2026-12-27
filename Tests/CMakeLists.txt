@@ -26,6 +26,7 @@ add_executable(VizEngineTests
     src/BehaviourTests.cpp
     src/MessageTests.cpp
     src/TaskTests.cpp
+    src/GameLibraryTests.cpp
 )
 
 target_link_libraries(VizEngineTests PRIVATE VizEngine)
@@ -38,6 +39,16 @@ if(MSVC)
 else()
     target_compile_options(VizEngineTests PRIVATE -Wall -Wextra -Wpedantic)
 endif()
+
+# Two small games for GameLibraryTests.cpp (Chapter 66d). The second one pretends to come from another build
+vizpsyche_add_game(TestGame game/TestGame.vizproject game/TestGame.cpp)
+vizpsyche_add_game(WrongGame game/TestGame.vizproject game/WrongGame.cpp)
+add_dependencies(VizEngineTests TestGame WrongGame)
+target_compile_definitions(VizEngineTests PRIVATE
+    TEST_GAME="$<TARGET_FILE:TestGame>"
+    TEST_WRONG_GAME="$<TARGET_FILE:WrongGame>"
+    TEST_ENGINE="$<TARGET_FILE:VizEngine>"
+)
 
 # ctest runs the program. Its exit code says if all tests passed
 add_test(NAME VizEngineTests COMMAND VizEngineTests)

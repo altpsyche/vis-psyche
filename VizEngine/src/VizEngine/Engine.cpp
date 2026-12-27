@@ -61,6 +61,10 @@ namespace VizEngine
 			appCreated = true;
 			ComponentRegistry::ConnectHooks(m_SceneRuntime.GetScene().GetRegistry());  // OnCreate() has registered its components
 
+			// Before the first scene, which needs the components of the game (Chapter 66d)
+			if (!Paths::GetGameLibrary().empty() && !m_Game.Load(Paths::GetGameLibrary()))
+				m_Running = success = false;  // The log says why
+
 			// The window can have another size than the application asked for, because of the settings
 			// file or a scaled display. So tell the real size once (Chapter 55b)
 			int width = 0, height = 0;
@@ -195,6 +199,11 @@ namespace VizEngine
 		// Only after a normal end: the settings may be the reason for the failure (Chapter 55b)
 		if (success)
 			SaveSettings(Paths::GetUserFile(".settings.json"), m_Settings);
+
+		// Nothing from the game may be left when its library goes (Chapter 66d). The renderer keeps the maps
+		// of the last sky, and shaders that the game has given to it
+		m_SceneRenderer.reset();
+		m_Game.Unload();
 
 		// Before the application, because the systems use its members (Chapter 65)
 		m_SceneRuntime.Clear();

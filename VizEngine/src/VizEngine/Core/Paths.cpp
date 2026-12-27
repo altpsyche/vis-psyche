@@ -19,6 +19,7 @@ namespace VizEngine
 	fs::path Paths::s_Assets;
 	std::string Paths::s_ProjectName;
 	std::string Paths::s_StartScene;
+	fs::path Paths::s_GameLibrary;
 	std::string Paths::s_ProgramName;
 
 	// JSON files and our source code are UTF-8. A path made from a std::string is not, on Windows
@@ -92,7 +93,7 @@ namespace VizEngine
 		if (file.empty())
 			file = program.parent_path() / FromUtf8(s_ProgramName + ".paths.json");
 
-		// The paths file: where is the engine, where is the project?
+		// The paths file: where is the engine, where is the project, where is the code of the game?
 		// Relative paths start at the file. An absolute path replaces everything before the slash
 		json paths;
 		std::string error = ReadObject(file, paths);
@@ -100,6 +101,8 @@ namespace VizEngine
 			return error;
 		s_Resources = file.parent_path() / FromUtf8(ReadText(paths, "engine"));
 		const fs::path projectFile = file.parent_path() / FromUtf8(ReadText(paths, "project"));
+		const std::string library = ReadText(paths, "library");  // Chapter 66d
+		s_GameLibrary = library.empty() ? fs::path() : file.parent_path() / FromUtf8(library);
 
 		std::error_code ignored;
 		if (!fs::is_directory(s_Resources / "shaders", ignored))

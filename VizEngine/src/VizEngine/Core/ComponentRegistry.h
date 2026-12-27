@@ -5,6 +5,7 @@
 // Chapter 65: Scene Runtime — a function for removed components.
 // Chapter 66: Behaviours — which functions a class has, and the field Enabled.
 // Chapter 66b: Messages — which messages a class receives, and a field that chooses one.
+// Chapter 66d: The Game as a Library — forgets the types of a game.
 
 #pragma once
 
@@ -312,6 +313,9 @@ namespace VizEngine
 		 * Log each component of the entity that nobody has described. It would be missing in a copy or a file.
 		 */
 		static void WarnAboutUnknown(const entt::registry& registry, entt::entity entity);
+
+		/** Forget all types but the first ones, before the library that the others come from goes (Chapter 66d). */
+		static void KeepFirst(size_t count);
 
 	private:
 		static ComponentType& AddType(ComponentType type);

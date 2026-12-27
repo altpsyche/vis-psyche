@@ -57,6 +57,7 @@
 #include "VizEngine/Core/Scene.h"
 #include "VizEngine/Core/SceneFile.h"
 #include "VizEngine/Core/SceneRuntime.h"
+#include "VizEngine/Core/GameLibrary.h"
 #include "VizEngine/Core/Prefab.h"
 #include "VizEngine/Core/Bounds.h"
 #include "VizEngine/Core/Mesh.h"
@@ -75,5 +76,4 @@
 #include "VizEngine/Events/KeyEvent.h"
 #include "VizEngine/Events/MouseEvent.h"
 
-// Entry point (must be last)
-#include "VizEngine/EntryPoint.h"
+// Not here: VizEngine/EntryPoint.h. It contains main(), and only a program needs that (Chapter 66d)

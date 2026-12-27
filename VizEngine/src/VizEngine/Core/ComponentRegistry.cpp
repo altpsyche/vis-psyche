@@ -9,6 +9,7 @@
 namespace VizEngine
 {
 	static std::deque<ComponentType> s_Types;   // Builders point into it, and a deque does not move its elements
+	static ComponentType s_Refused;             // The builder of a refused type has to write somewhere
 	static std::set<entt::id_type> s_Ignored;
 	static std::set<entt::id_type> s_Warned;    // Already in the log
 
@@ -140,10 +141,15 @@ namespace VizEngine
 			if (other.Name != type.Name && other.ID != type.ID) continue;
 
 			VP_CORE_ERROR("The component \"{}\" is registered twice, or two components have this name", type.Name);
-			static ComponentType s_Refused;  // The builder has to write somewhere
 			return s_Refused = std::move(type);
 		}
 		return s_Types.emplace_back(std::move(type));
+	}
+
+	void ComponentRegistry::KeepFirst(size_t count)
+	{
+		s_Types.resize(count);
+		s_Refused = {};  // Its functions can come from the library too
 	}
 
 	void ComponentRegistry::IgnoreType(entt::id_type id)

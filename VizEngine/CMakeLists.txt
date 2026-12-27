@@ -32,6 +32,7 @@ set(VIZENGINE_SOURCES
     src/VizEngine/Core/UUID.cpp
     src/VizEngine/Core/SceneFile.cpp
     src/VizEngine/Core/SceneRuntime.cpp
+    src/VizEngine/Core/GameLibrary.cpp
     src/VizEngine/Core/Prefab.cpp
     
     # OpenGL
@@ -117,6 +118,7 @@ set(VIZENGINE_HEADERS
     src/VizEngine/Core/JsonFiles.h
     src/VizEngine/Core/SceneFile.h
     src/VizEngine/Core/SceneRuntime.h
+    src/VizEngine/Core/GameLibrary.h
     src/VizEngine/Core/Prefab.h
     
     # Events headers
@@ -243,6 +245,7 @@ endif()
 target_compile_definitions(VizEngine
     PUBLIC
         ${PLATFORM_DEFINITIONS}
+        VP_ENGINE_VERSION="${VizPsyche_VERSION}"  # A game has to have the same (Chapter 66d)
     PRIVATE
         VP_BUILD_DLL
         # Silence MSVC warnings in vendor code
@@ -274,6 +277,7 @@ endif()
 target_link_libraries(VizEngine 
     PRIVATE 
         glfw
+        ${CMAKE_DL_LIBS}  # dlopen() (Chapter 66d)
         $<$<PLATFORM_ID:Windows>:opengl32>
         $<$<PLATFORM_ID:Linux>:GL>
         $<$<PLATFORM_ID:Darwin>:-framework OpenGL>
@@ -282,18 +286,43 @@ target_link_libraries(VizEngine
 # =============================================================================
 # Projects (Chapter 55)
 # =============================================================================
-# Writes <program>.paths.json next to a program. It says where the engine and the project are,
-# so the program finds its files from any working directory
-function(vizpsyche_add_project target project_file)
+# Writes a paths file. It says where the engine, the project and the library of the game are.
+# "library" is empty if the program contains its game itself (Chapter 66d)
+function(vizpsyche_write_paths file project_file library)
     get_filename_component(project_file "${project_file}" ABSOLUTE)
     if(NOT EXISTS "${project_file}")
         message(FATAL_ERROR "There is no project file ${project_file}")
     endif()
-    file(GENERATE
-        OUTPUT "$<TARGET_FILE_DIR:${target}>/$<TARGET_FILE_BASE_NAME:${target}>.paths.json"
-        CONTENT "{
+    file(GENERATE OUTPUT "${file}" CONTENT "{
   \"engine\": \"${CMAKE_CURRENT_FUNCTION_LIST_DIR}/src/resources\",
-  \"project\": \"${project_file}\"
+  \"project\": \"${project_file}\",
+  \"library\": \"${library}\"
 }
 ")
+endfunction()
+
+# For a program: <program>.paths.json next to it, so it finds its files from any working directory
+function(vizpsyche_add_project target project_file)
+    vizpsyche_write_paths("$<TARGET_FILE_DIR:${target}>/$<TARGET_FILE_BASE_NAME:${target}>.paths.json"
+        "${project_file}" "")
+endfunction()
+
+# For a game: a library that the player loads, and <game>.paths.json next to the player (Chapter 66d).
+# The source files come after the project file
+function(vizpsyche_add_game target project_file)
+    add_library(${target} MODULE ${ARGN})  # MODULE: nobody links it, a program loads it
+    target_link_libraries(${target} PRIVATE VizEngine)
+    add_dependencies(${target} Player)
+
+    # Without this, GCC marks some static variables in a way that keeps the library in memory forever
+    target_compile_options(${target} PRIVATE $<$<CXX_COMPILER_ID:GNU>:-fno-gnu-unique>)
+
+    set(paths_file "$<TARGET_FILE_DIR:Player>/${target}.paths.json")
+    vizpsyche_write_paths("${paths_file}" "${project_file}" "$<TARGET_FILE:${target}>")
+
+    # What Visual Studio starts for this library
+    set_target_properties(${target} PROPERTIES
+        VS_DEBUGGER_COMMAND "$<TARGET_FILE:Player>"
+        VS_DEBUGGER_COMMAND_ARGUMENTS "\"${paths_file}\""
+    )
 endfunction()

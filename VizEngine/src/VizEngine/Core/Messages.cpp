@@ -76,6 +76,8 @@ namespace VizEngine
 		return nullptr;
 	}
 
+	void Messages::KeepFirst(size_t count) { s_Types.resize(count); }
+
 	void Messages::AddType(const MessageType& type)
 	{
 		if (std::any_of(s_Types.begin(), s_Types.end(), [&](const MessageType& each) { return each.Name == type.Name; }))

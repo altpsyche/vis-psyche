@@ -4,22 +4,35 @@
 // Chapter 23: Engine and Game Loop — hands the application to Engine::Run().
 // Chapter 54: Debug and Release Builds — log file, exit code.
 // Chapter 55: Projects and Paths — finds the folders before anything else.
+// Chapter 66d: The Game as a Library — takes a paths file as argument. No longer a part of VizEngine.h.
 
 #pragma once
 
 #include "Engine.h"
 #include "Application.h"  // For CreateApplication declaration
+#include "Log.h"
 #include "Core/Paths.h"
 
-int main()
+// Include this in one file of a program, and not in a game that is a library
+#ifdef VP_PLATFORM_WINDOWS
+int wmain(int argc, wchar_t** argv)  // In the char** of main(), some characters of a path would be lost
+#else
+int main(int argc, char** argv)
+#endif
 {
+	// Without an argument, it is the paths file next to the program (Chapter 66d)
+	std::filesystem::path pathsFile;
+	if (argc > 1) pathsFile = argv[1];
+
 	// The log file is in the user folder, so the folders come first and report their error afterwards
-	const std::string pathError = VizEngine::Paths::Init();
+	const std::string pathError = VizEngine::Paths::Init(pathsFile);
 	const std::filesystem::path logFile = VizEngine::Paths::GetUserFile(".log");
 	VizEngine::Log::Init(logFile);
 	if (!pathError.empty())
 	{
 		VP_CORE_CRITICAL("{}", pathError);
+		if (pathsFile.empty())
+			VP_CORE_INFO("To start a game, give its paths file: {} MyGame.paths.json", VizEngine::Paths::ToUtf8(argv[0]));
 		return 1;
 	}
 

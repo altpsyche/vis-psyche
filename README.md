@@ -156,6 +156,14 @@ cd build/bin
 ./Sandbox
 ```
 
+### Games
+
+`Player` starts a game that is a library. `vizpsyche_add_game()` in CMake builds one, and writes a paths file next to the player:
+
+```bash
+build/bin/Player build/bin/MyGame.paths.json
+```
+
 ---
 
 ## Dependencies

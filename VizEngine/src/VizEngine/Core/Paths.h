@@ -2,6 +2,7 @@
 // Chapter 55: Projects and Paths — finds the files of the engine, the project and the user.
 // Chapter 56: Asset Manager — Clean added.
 // Chapter 65: Scene Runtime — GetStartScene added.
+// Chapter 66d: The Game as a Library — GetGameLibrary added.
 
 #pragma once
 
@@ -55,6 +56,9 @@ namespace VizEngine
 		/** The first scene of the project, such as "assets/scenes/sandbox.scene". Can be empty (Chapter 65). */
 		static const std::string& GetStartScene() { return s_StartScene; }
 
+		/** The library with the code of the game. Empty if the program contains its game itself (Chapter 66d). */
+		static const std::filesystem::path& GetGameLibrary() { return s_GameLibrary; }
+
 		/**
 		 * Text for the log and for libraries. On Windows, path.string() loses some characters.
 		 */
@@ -65,6 +69,7 @@ namespace VizEngine
 		static std::filesystem::path s_Assets;
 		static std::string s_ProjectName;
 		static std::string s_StartScene;
+		static std::filesystem::path s_GameLibrary;
 		static std::string s_ProgramName;
 	};
 }

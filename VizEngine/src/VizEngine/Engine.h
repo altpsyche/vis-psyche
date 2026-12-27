@@ -11,6 +11,7 @@
 // Chapter 65: Scene Runtime — owns the active scene and runs its systems.
 // Chapter 65b: The Engine Draws — owns the renderer of the window and draws the active scene.
 // Chapter 66: Behaviours — starts them before the fixed steps, and ends them before the application.
+// Chapter 66d: The Game as a Library — loads the game before the first scene, and unloads it after the last frame.
 
 #pragma once
 
@@ -21,6 +22,7 @@
 #include "Core/Settings.h"
 #include "Core/CPUTimer.h"
 #include "Core/GameClock.h"
+#include "Core/GameLibrary.h"
 #include "Core/InputActions.h"
 #include "Core/SceneRuntime.h"
 
@@ -180,6 +182,7 @@ namespace VizEngine
 
 		// Not a pointer as above: an application can use it in its constructor, before Init() (Chapter 65)
 		SceneRuntime m_SceneRuntime;
+		GameLibrary m_Game{ m_SceneRuntime };  // Chapter 66d
 
 		Application* m_App = nullptr;  // Stored for event routing
 		float m_DeltaTime = 0.0f;

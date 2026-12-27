@@ -95,3 +95,16 @@ TEST_CASE("The project file can name the first scene")  // Chapter 65
 	REQUIRE(folder.Init() == "");
 	CHECK(Paths::GetStartScene() == "assets/scenes/first.scene");
 }
+
+TEST_CASE("The paths file can name the library of a game")  // Chapter 66d
+{
+	TestFolder folder;
+	folder.Write("paths.json", R"({ "engine": "engine", "project": "game/Game.vizproject", "library": "game/Spiel für Jörg.so" })");
+	REQUIRE(folder.Init() == "");
+	CHECK(Paths::ToUtf8(Paths::GetGameLibrary().filename()) == "Spiel für Jörg.so");
+	CHECK(Paths::GetGameLibrary().parent_path() == folder.Root / "game");
+
+	folder.Write("paths.json", R"({ "engine": "engine", "project": "game/Game.vizproject", "library": "" })");
+	REQUIRE(folder.Init() == "");
+	CHECK(Paths::GetGameLibrary().empty());
+}

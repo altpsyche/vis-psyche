@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Core/Messages.h
 // Chapter 66b: Messages — tells an entity that something has happened. Its behaviours decide what that means.
+// Chapter 66d: The Game as a Library — forgets the messages of a game.
 
 #pragma once
 
@@ -73,6 +74,9 @@ namespace VizEngine
 
 		/** nullptr if nobody has registered this name. The log says so once. */
 		static const MessageType* Find(const std::string& name);
+
+		/** Forget all names but the first ones, before the library that the others come from goes (Chapter 66d). */
+		static void KeepFirst(size_t count);
 
 	private:
 		static int Deliver(Scene& scene, entt::entity receiver, const entt::type_info& type, const void* message, entt::entity sender);

@@ -31,6 +31,15 @@ Tested by a fresh agent with GCC and Clang:
 4. Not tested: the new library loaded while the old one is still there. No clash is expected with `RTLD_LOCAL` and `-fno-gnu-unique`. **Test this first**, decision 4 depends on it.
 5. On Windows, a debugger can lock the PDB, so the next build fails to link. Named as a limit, not tested.
 
+## Learned in Ch 66d
+- **Review point 4 is tested**: the new library was opened while the old one still ran, then the old one was unloaded and the new one started. 50 times, GCC and Clang, with both sanitizers: no error, and new static variables each time. So decision 4 works. `OpenGame()` in `GameLibrary.cpp` opens and checks without running anything of the game, so in `Load()` only the order changes: `OpenGame()` first, then `Unload()`. But then the same file must not be loaded twice, or the old one never goes. The copy with a new name solves that.
+- **The renderer has to be handled.** It lives on during a reload, and keeps the maps of the last sky and shaders from the game. At the end of the program, Ch 66d destroys it before the unloading. In a reload, either do the same (all shaders are compiled again, and an application that keeps a pointer to it, as the Sandbox does, has a wrong one), or let it forget the maps, and make it a rule that a game gives it no shaders. Test with a sky whose textures have a deleter of their own. With `std::make_shared`, the mistake did not show.
+- `Unload()` calls `Assets::RemoveUnused()` on an empty scene, so all models and textures are loaded again. Measure it with a large scene.
+- `VP_GAME_BUILD` in `GameLibrary.h` is the text that the hash joins.
+- `Unload()` keeps pause, stop and `GetScenePath()`. The game can have asked for a scene in `VP_GAME()`, which counts more than the start scene. For a reload, decide who wins.
+- Loading and unloading cost under 2 ms. The time of a reload is the building.
+- `Tests/game/TestGame.cpp` can be built a second time with a definition for the second version.
+
 ## Left out
 Keeping the state (67), building from the program itself (68).
 
