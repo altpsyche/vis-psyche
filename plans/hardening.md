@@ -35,5 +35,5 @@ A real engine to build games with, and a book that is fully aligned with it. The
 - Anti-aliasing (Ch 92) could come earlier. Volumetric clouds (Ch 92c) could wait until after 1.0
 
 ## Parked, from the old plan for Chapters 0 to 48
-- **Book site and PDF.** Pandoc is to be replaced later. Astro Starlight is the current candidate, because it can color C++ inside `diff` blocks. Until then, `build/build.py` stays as it is
+- **Book site and PDF.** Pandoc is to be replaced later. Astro Starlight is the current candidate, because it can color C++ inside `diff` blocks. Until then, `build/build.py` only gets repairs. Done: notes, links between chapters, diagrams, numbers of headings, lists directly after a line of text
 - All links to the Khronos samples (Ch 11, 15, 18, 34, 42b, 42c) name the same commit. `replay.py` reports a link that does not
