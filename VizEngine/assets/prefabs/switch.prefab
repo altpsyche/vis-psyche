@@ -2,42 +2,40 @@
   "Version": 2,
   "Materials": [
     {
-      "name": "Post",
-      "baseColor": [
-        0.05,
-        0.05,
-        0.06,
-        1.0
-      ],
-      "metallic": 0.0,
-      "roughness": 0.6
-    },
-    {
-      "name": "Box",
-      "baseColor": [
-        0.6,
-        0.6,
-        0.6,
-        1.0
-      ],
-      "metallic": 0.0,
-      "roughness": 0.6
-    },
-    {
       "name": "Light",
       "baseColor": [
-        0.0,
-        0.0,
-        0.0,
-        1.0
+        0,
+        0,
+        0,
+        1
       ],
-      "metallic": 0.0,
-      "roughness": 0.6,
       "emissive": [
-        0.05,
-        2.0,
-        0.1
+        0.1,
+        6,
+        0.6
       ]
+    },
+    {
+      "name": "Dark",
+      "baseColor": [
+        0.035,
+        0.04,
+        0.045,
+        1
+      ],
+      "roughness": 0.42,
+      "metallic": 0.0
+    },
+    {
+      "name": "Button",
+      "baseColor": [
+        0.5,
+        0.36,
+        0.05,
+        1
+      ],
+      "roughness": 0.35,
+      "metallic": 0.0
     }
   ],
   "Entities": [
@@ -73,7 +71,7 @@
       }
     },
     {
-      "ID": "f25ab112-1354-48b9-9e13-4a2f7464f3ba",
+      "ID": "08db5a85-0377-540e-9999-1ed073c9192f",
       "Parent": "b0344821-8562-4c1e-9806-57ec1f2d6062",
       "Components": {
         "Name": {
@@ -91,39 +89,9 @@
             0.0
           ],
           "Scale": [
-            0.1,
+            0.055,
             1.0,
-            0.1
-          ]
-        },
-        "MeshRenderer": {
-          "Mesh": "builtin/cube",
-          "Material": 0
-        }
-      }
-    },
-    {
-      "ID": "4e4d2a02-297a-4377-a5e0-68a80117bf48",
-      "Parent": "b0344821-8562-4c1e-9806-57ec1f2d6062",
-      "Components": {
-        "Name": {
-          "Value": "Box"
-        },
-        "Transform": {
-          "Position": [
-            0.0,
-            1.1,
-            0.0
-          ],
-          "Rotation": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "Scale": [
-            0.22,
-            0.3,
-            0.16
+            0.055
           ]
         },
         "MeshRenderer": {
@@ -133,16 +101,72 @@
       }
     },
     {
-      "ID": "42675924-9d9d-4984-8404-00bfca17c3eb",
+      "ID": "11d8369d-9592-5c6c-a86d-7adbed5f31da",
       "Parent": "b0344821-8562-4c1e-9806-57ec1f2d6062",
       "Components": {
         "Name": {
-          "Value": "Bulb"
+          "Value": "Foot"
         },
         "Transform": {
           "Position": [
             0.0,
-            1.29,
+            0.0,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            45.0,
+            0.0
+          ],
+          "Scale": [
+            0.26,
+            0.12,
+            0.26
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/pyramid",
+          "Material": 1
+        }
+      }
+    },
+    {
+      "ID": "364feb7d-221c-51a2-a84d-74d8239840a9",
+      "Parent": "b0344821-8562-4c1e-9806-57ec1f2d6062",
+      "Components": {
+        "Name": {
+          "Value": "Cabinet"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            0.93,
+            0.0
+          ],
+          "Rotation": [
+            0.0,
+            180.0,
+            0.0
+          ],
+          "Scale": [
+            0.36,
+            0.36,
+            0.36
+          ]
+        }
+      }
+    },
+    {
+      "ID": "f9101d1a-a00c-58c9-89d1-8d1f8ab93049",
+      "Parent": "364feb7d-221c-51a2-a84d-74d8239840a9",
+      "Components": {
+        "Name": {
+          "Value": "box"
+        },
+        "Transform": {
+          "Position": [
+            0.0,
+            0.0,
             0.0
           ],
           "Rotation": [
@@ -151,14 +175,74 @@
             0.0
           ],
           "Scale": [
-            0.1,
-            0.1,
-            0.1
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "assets/polyhaven/utility_box_01/utility_box_01_1k.gltf#mesh/0",
+          "Material": "assets/polyhaven/utility_box_01/utility_box_01_1k.gltf#material/0"
+        }
+      }
+    },
+    {
+      "ID": "b15f1748-3ff0-5515-85cc-83348f6eb319",
+      "Parent": "b0344821-8562-4c1e-9806-57ec1f2d6062",
+      "Components": {
+        "Name": {
+          "Value": "Button"
+        },
+        "Transform": {
+          "Position": [
+            0.03,
+            1.16,
+            -0.08
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            0.022,
+            0.022,
+            0.014
           ]
         },
         "MeshRenderer": {
           "Mesh": "builtin/sphere/1/32",
-          "Material": 0
+          "Material": 2
+        }
+      }
+    },
+    {
+      "ID": "4a83406d-f043-5a40-8008-bea349d86726",
+      "Parent": "b0344821-8562-4c1e-9806-57ec1f2d6062",
+      "Components": {
+        "Name": {
+          "Value": "Socket"
+        },
+        "Transform": {
+          "Position": [
+            0.03,
+            1.235,
+            -0.078
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            0.02,
+            0.02,
+            0.012
+          ]
+        },
+        "MeshRenderer": {
+          "Mesh": "builtin/sphere/1/32",
+          "Material": 1
         }
       }
     },
@@ -171,9 +255,9 @@
         },
         "Transform": {
           "Position": [
-            0.0,
-            1.29,
-            0.0
+            0.03,
+            1.235,
+            -0.082
           ],
           "Rotation": [
             0.0,
@@ -181,24 +265,24 @@
             0.0
           ],
           "Scale": [
-            0.12,
-            0.12,
-            0.12
+            0.02,
+            0.02,
+            0.016
           ]
         },
         "MeshRenderer": {
           "Mesh": "builtin/sphere/1/32",
-          "Material": 2
+          "Material": 0
         },
         "PointLight": {
           "Diffuse": [
             0.05,
-            0.8,
-            0.1
+            1.2,
+            0.12
           ],
           "Constant": 1.0,
-          "Linear": 0.09,
-          "Quadratic": 0.032,
+          "Linear": 0.0,
+          "Quadratic": 1.0,
           "Range": 2.0
         },
         "Disabled": {}

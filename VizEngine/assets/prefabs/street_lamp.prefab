@@ -56,6 +56,11 @@
             1.0,
             1.0
           ]
+        },
+        "Lamp": {
+          "Enabled": true,
+          "IsOn": true,
+          "Glow": "ed4392a7-8d1f-4291-b16e-d94c875a9fb5"
         }
       }
     },

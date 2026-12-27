@@ -715,6 +715,64 @@
       }
     },
     {
+      "ID": "f587bb65-f8c1-4c34-9676-3a08161143a3",
+      "Prefab": "assets/prefabs/switch.prefab",
+      "Components": {
+        "Name": {
+          "Value": "Barrier Switch"
+        },
+        "Transform": {
+          "Position": [
+            2.95,
+            0.15,
+            2.2
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Switch": {
+          "Target": "99b4bdda-9aa4-4afe-8781-9678ca2c62ea"
+        }
+      }
+    },
+    {
+      "ID": "f97b4abe-de16-4350-8eb9-4e24510d6590",
+      "Prefab": "assets/prefabs/switch.prefab",
+      "Components": {
+        "Name": {
+          "Value": "Lamp Switch"
+        },
+        "Transform": {
+          "Position": [
+            -2.95,
+            0.15,
+            8.9
+          ],
+          "Rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Switch": {
+          "Target": "df0a3485-ec0d-4cab-bb6e-f5ac3b0cb802"
+        }
+      }
+    },
+    {
       "ID": "a2b21334-0ff6-5870-a524-605ed1818d5e",
       "Components": {
         "Name": {
