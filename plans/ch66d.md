@@ -1,6 +1,6 @@
 # Ch 66d: The Game as a Library
 
-Status: ready (the user approved it on 2026-12-27: smaller decisions are made without asking)
+Status: done
 
 ## Goal
 A game without `main()`. It is a library that one player program loads, and unloads without a trace. The idea to keep: **what the library has given to the engine must be gone before the library is.**
@@ -84,7 +84,7 @@ Roadmap: row 66d, remove the notes that are done. Notes for 67 and 68: use `Game
 Nothing.
 
 ## Results
-Engine done on 2026-12-27. Chapter, pictures, `capture.py`, `shots/ch66d.py` and roadmap are open.
+Done on 2026-12-27: engine (592eb3e), chapter, four pictures, `capture.py`, `terminal.py`, `shots/ch66d.py` and roadmap.
 
 - 238 tests pass, 7 of them new, in GCC Debug, GCC Release, and GCC and Clang with AddressSanitizer and UBSan. The only leak report has 183 bytes, inside the NVIDIA driver, as before.
 - The tests of the game library 5 times in a row, with GCC and Clang and both sanitizers. One of them loads ten times, so 50 times: no errors.
