@@ -29,6 +29,7 @@ A real engine to build games with, and a book that is fully aligned with it. The
 | 8 | A tiny complete game in MyGame, as Ch 66f (the rules) and Ch 66g (life). See `plans/ch66f.md` | written, the user has not played it yet |
 
 ## For Ch 67 and later
+The first four points are in the roadmap of the book now, at Ch 67, 68b and 97. The decision about the render paths is there too, before Ch 80.
 - A small public header for games. Today `VizEngine.h` includes nearly the whole engine
 - `SceneRenderer` is made for one window. The editor needs several views, each with camera, target and history
 - 35 direct OpenGL calls are outside of `OpenGL/`. No new ones, and the old ones move before Vulkan
