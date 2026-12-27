@@ -1589,7 +1589,7 @@ private:
 		{
 			const float x = static_cast<float>(i % side) - (side - 1) * 0.5f;
 			const float z = static_cast<float>(i / side) - (side - 1) * 0.5f;
-			transform.Position = glm::vec3(x, -1.0f, z) * 3.0f;
+			transform.Position = glm::vec3(3.0f * x, -1.6f, 3.0f * z);  // Out of the sea, but below the terrace
 			i++;
 		}
 	}
