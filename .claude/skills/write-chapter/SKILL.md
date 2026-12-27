@@ -11,7 +11,7 @@ The reader knows C++ and basic graphics, has typed in every chapter so far, and 
 
 ## 1. Get the reader's files
 
-The reader's files are not the engine's files. Function order, names and comments differ. Diffs must match the reader's version:
+The engine and the reader's tree after the last chapter are the same, except for the list of chapters at the top of a file. A new chapter starts from the reader's tree before it, not from an engine that already has the feature:
 
 ```bash
 python BOOK/build/replay.py --out <scratch>/before --at <previous chapter>

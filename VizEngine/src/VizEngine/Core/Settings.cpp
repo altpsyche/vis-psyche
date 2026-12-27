@@ -1,3 +1,5 @@
+// VizEngine/src/VizEngine/Core/Settings.cpp
+
 #include "Settings.h"
 #include "Paths.h"
 #include "VizEngine/Log.h"
@@ -32,6 +34,7 @@ namespace VizEngine
 		Bloom = true;
 		ShadowMapSize = low ? 1024 : high ? 4096 : 2048;
 	}
+
 
 	// =========================================================================
 	// Reading: each function changes the value only if the entry makes sense.
@@ -93,6 +96,7 @@ namespace VizEngine
 		return json::object();
 	}
 
+
 	void LoadSettings(const fs::path& file, Settings& settings)
 	{
 		std::error_code error;
@@ -135,6 +139,7 @@ namespace VizEngine
 		}
 		graphics.SetLevel(graphics.Level);  // The levels are in the code, so a new version can improve them
 	}
+
 
 	void SaveSettings(const fs::path& file, const Settings& settings)
 	{

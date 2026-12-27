@@ -3,7 +3,7 @@
 #include "PBRMaterial.h"
 #include "VizEngine/OpenGL/Shader.h"
 #include "VizEngine/OpenGL/Texture.h"
-#include "VizEngine/OpenGL/Commons.h"
+#include "VizEngine/OpenGL/Commons.h"  // TextureSlots constants
 
 namespace VizEngine
 {
@@ -109,7 +109,7 @@ namespace VizEngine
     }
 
     // =========================================================================
-    // Texture Maps
+    // Texture Maps (using TextureSlots constants from Commons.h)
     // =========================================================================
 
     void PBRMaterial::SetAlbedoTexture(std::shared_ptr<Texture> texture)
@@ -184,7 +184,7 @@ namespace VizEngine
     }
 
     // =========================================================================
-    // IBL Maps
+    // IBL Maps (using TextureSlots constants)
     // =========================================================================
 
     void PBRMaterial::SetIrradianceMap(std::shared_ptr<Texture> irradianceMap)

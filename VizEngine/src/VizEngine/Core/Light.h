@@ -14,65 +14,55 @@
 
 namespace VizEngine
 {
-	/**
-	 * DirectionalLight represents a light source infinitely far away (like the sun).
-	 * All rays are parallel, coming from a single direction.
-	 */
-	struct DirectionalLight
-	{
-		glm::vec3 Direction = glm::vec3(-0.2f, -1.0f, -0.3f);  // Direction light is traveling
-		
-		glm::vec3 Diffuse  = glm::vec3(0.8f, 0.8f, 0.8f);      // Main light color
+    struct VizEngine_API DirectionalLight
+    {
+        glm::vec3 Direction = glm::vec3(-0.2f, -1.0f, -0.3f);
 
-		DirectionalLight() = default;
+        glm::vec3 Diffuse  = glm::vec3(0.8f, 0.8f, 0.8f);
 
-		DirectionalLight(const glm::vec3& direction)
-			: Direction(glm::normalize(direction)) {}
+        DirectionalLight() = default;
 
-		DirectionalLight(const glm::vec3& direction, const glm::vec3& color)
-			: Direction(glm::normalize(direction))
-			, Diffuse(color) {}
+        DirectionalLight(const glm::vec3& direction)
+            : Direction(glm::normalize(direction)) {}
 
-		// Get normalized direction (for shader)
-		glm::vec3 GetDirection() const { return glm::normalize(Direction); }
-	};
+        DirectionalLight(const glm::vec3& direction, const glm::vec3& color)
+            : Direction(glm::normalize(direction))
+            , Diffuse(color) {}
 
-	/**
-	 * PointLight represents a light source that radiates in all directions.
-	 * Intensity falls off with distance (attenuation).
-	 * Its position is the Transform of the same entity (Chapter 52).
-	 */
-	struct PointLight
-	{
-		glm::vec3 Diffuse  = glm::vec3(0.8f, 0.8f, 0.8f);
+        glm::vec3 GetDirection() const { return glm::normalize(Direction); }
+    };
 
-		// Attenuation factors (how light falls off with distance)
-		float Constant  = 1.0f;
-		float Linear    = 0.09f;
-		float Quadratic = 0.032f;
+    // Chapter 44: a light that shines from one position in all directions
+    struct VizEngine_API PointLight
+    {
+        glm::vec3 Diffuse  = glm::vec3(0.8f, 0.8f, 0.8f);
 
-		// Distance at which the light has faded to nothing (Chapter 46).
-		// 0 = derive it from the brightness and the attenuation factors
-		float Range = 0.0f;
+        // Attenuation: 1 / (Constant + Linear * d + Quadratic * d^2) at the distance d
+        float Constant  = 1.0f;
+        float Linear    = 0.09f;
+        float Quadratic = 0.032f;
 
-		// Range for the shader: the explicit one, or the distance where the light drops below 0.01
-		float GetRange() const
-		{
-			if (Range > 0.0f) return Range;
+        // Distance at which the light has faded to nothing (Chapter 46).
+        // 0 = derive it from the brightness and the attenuation factors
+        float Range = 0.0f;
 
-			const float brightness = std::max({ Diffuse.r, Diffuse.g, Diffuse.b });
-			if (brightness <= 0.0f) return 0.0f;
+        // Range for the shader: the explicit one, or the distance where the light drops below 0.01
+        float GetRange() const
+        {
+            if (Range > 0.0f) return Range;
 
-			// Solve Constant + Linear * d + Quadratic * d^2 = brightness / 0.01 for d
-			const float c = Constant - brightness / 0.01f;
-			if (c >= 0.0f) return 0.0f;
-			if (Quadratic > 0.0f)
-				return (-Linear + std::sqrt(Linear * Linear - 4.0f * Quadratic * c)) / (2.0f * Quadratic);
-			if (Linear > 0.0f)
-				return -c / Linear;
-			return 1.0e6f;  // No falloff at all: reaches everything
-		}
-	};
+            const float brightness = std::max({ Diffuse.r, Diffuse.g, Diffuse.b });
+            if (brightness <= 0.0f) return 0.0f;
 
-}
+            // Solve Constant + Linear * d + Quadratic * d^2 = brightness / 0.01 for d
+            const float c = Constant - brightness / 0.01f;
+            if (c >= 0.0f) return 0.0f;
+            if (Quadratic > 0.0f)
+                return (-Linear + std::sqrt(Linear * Linear - 4.0f * Quadratic * c)) / (2.0f * Quadratic);
+            if (Linear > 0.0f)
+                return -c / Linear;
+            return 1.0e6f;  // No falloff at all: reaches everything
+        }
+    };
 
+}  // namespace VizEngine

@@ -4,7 +4,7 @@
 // Match existing Mesh vertex layout (see Mesh.cpp)
 layout(location = 0) in vec4 aPos;       // Position (vec4)
 layout(location = 1) in vec3 aNormal;    // Normal (vec3)
-layout(location = 2) in vec4 aColor;     // Color (vec4) - tints the albedo (Chapter 37)
+layout(location = 2) in vec4 aColor;     // Color (vec4) - tints the albedo
 layout(location = 3) in vec2 aTexCoords; // TexCoords (vec2)
 layout(location = 4) in vec3 aTangent;   // Tangent (vec3) - Chapter 34: Normal Mapping
 layout(location = 5) in vec3 aBitangent; // Bitangent (vec3) - Chapter 34: Normal Mapping
@@ -75,7 +75,7 @@ uniform float u_AO;              // Ambient occlusion
 // Every sampler gets its own fixed texture unit (same numbers as TextureSlots in Commons.h).
 // Without this they all default to unit 0, and a samplerCube and a sampler2D on one unit is a GL error at draw time.
 
-// Albedo/Base color texture, opacity and cutoff (Chapter 42c)
+// Albedo/Base color texture, opacity and cutoff
 #include "alpha_test.glsl"
 
 // Normal map (Chapter 34: Normal Mapping)
@@ -125,7 +125,7 @@ void main()
         // Linear already: the GPU decodes sRGB textures (Chapter 56b)
         albedo *= texture(u_AlbedoTexture, v_TexCoords).rgb;
     }
-    
+
     // Metallic-roughness: glTF packs roughness in G and metalness in B, each a multiplier on the scalar factor
     float metallic = u_Metallic;
     float roughness = u_Roughness;

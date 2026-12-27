@@ -89,13 +89,13 @@ jobs:
           sudo apt-get install -y libgl1-mesa-dev libwayland-dev libxkbcommon-dev wayland-protocols \
             libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
 
-      - name: Follow all instructions, and build and test some chapters
+      - name: Follow all instructions, compare with the engine, and build and test some chapters
         env:
           CC: gcc-14
           CXX: g++-14
         run: >
           python3 VizEngine/docs/vis-psyche-docs/build/replay.py --out "$RUNNER_TEMP/reader"
-          --at 6,17,33,43,54,66e --build --strict --jobs "$(nproc)" --parallel 2 --discard-builds
+          --at 6,17,33,43,54,66e --build --strict --compare --jobs "$(nproc)" --parallel 2 --discard-builds
 
       - name: Show the logs
         if: failure()

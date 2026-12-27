@@ -72,6 +72,7 @@ namespace VizEngine
 	}
 #endif
 
+
 	// ----- The same on all systems -----
 
 	using GetBuildFunction = const char* (*)();
@@ -98,6 +99,7 @@ namespace VizEngine
 		CloseLibrary(library);
 		return nullptr;
 	}
+
 
 	// Returns the text of an exception. The exception itself can belong to the library, so it has to be gone before
 	template <typename Function>

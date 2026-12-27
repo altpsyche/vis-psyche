@@ -12,6 +12,8 @@ The codebase represents the cumulative state of every chapter written so far. A 
 **Docs are pedagogical and incremental.**
 Each chapter teaches the reader how to build exactly that chapter's engine state from the prior chapter's state. A chapter must only use APIs and classes that exist at that chapter boundary — it cannot reach forward into code introduced later. The reader following Chapter N must be able to compile a working engine using only what Chapters 0–N teach.
 
+**The engine is what the last chapter leaves the reader with.** `build/replay.py --compare` in the book must report no differences. Only the `// Chapter N:` list at the top of a file may differ. If they differ, the engine follows the book, and nothing from a later chapter moves into an earlier one.
+
 **Roadmap (planned chapters) must be grounded in the existing code.**
 Planned chapters describe features that either already partially exist in the source (coverage gaps, see below) or are genuinely new. A roadmap chapter must not assume APIs that don't exist yet without noting they will be introduced in that chapter. If the code is ahead of the docs, that is a coverage gap — not a forward reference.
 

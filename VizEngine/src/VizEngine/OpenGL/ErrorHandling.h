@@ -9,18 +9,18 @@
 
 namespace VizEngine
 {
-	namespace ErrorHandling
-	{
-		/**
-		 * Log the messages of OpenGL.
-		 * @param breakOnError Stop inside the wrong call, for a debugger (Chapter 54)
-		 */
-		VizEngine_API void HandleErrors(bool breakOnError = false);
+    namespace ErrorHandling
+    {
+        /**
+         * Log the messages of OpenGL.
+         * @param breakOnError Stop inside the wrong call, for a debugger (Chapter 54)
+         */
+        VizEngine_API void HandleErrors(bool breakOnError = false);
 
-		/**
-		 * Give an OpenGL object a name that tools such as RenderDoc show (Chapter 54).
-		 * @param type Kind of object, for example GL_TEXTURE or GL_PROGRAM
-		 */
-		VizEngine_API void SetLabel(unsigned int type, unsigned int id, const std::string& name);
-	}
+        /**
+         * Give an OpenGL object a name that tools such as RenderDoc show (Chapter 54).
+         * @param type Kind of object, for example GL_TEXTURE or GL_PROGRAM
+         */
+        VizEngine_API void SetLabel(unsigned int type, unsigned int id, const std::string& name);
+    }
 }

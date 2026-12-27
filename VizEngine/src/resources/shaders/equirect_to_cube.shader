@@ -34,7 +34,6 @@ vec2 SampleSphericalMap(vec3 v)
     // Inverse of spherical coordinates
     // atan(z, x) gives angle in XZ plane (longitude)
     // asin(y) gives angle from equator (latitude)
-    
     vec2 uv = vec2(atan(v.z, v.x), asin(v.y));
     
     // Normalize from [-π, π] × [-π/2, π/2] to [0, 1] × [0, 1]

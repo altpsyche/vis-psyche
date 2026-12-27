@@ -27,7 +27,7 @@ namespace VizEngine
 
 		/**
 		 * Render the skybox.
-		 * Call this after rendering the scene (with depth write disabled if needed).
+		 * Call this after rendering the opaque scene. It sets and restores the depth state itself.
 		 * @param camera Camera for view/projection matrices
 		 * @param cubemap Cubemap texture (must be GL_TEXTURE_CUBE_MAP)
 		 */

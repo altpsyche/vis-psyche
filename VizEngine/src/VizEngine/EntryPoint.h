@@ -8,6 +8,9 @@
 
 #pragma once
 
+#include <memory>
+#include <utility>
+
 #include "Engine.h"
 #include "Application.h"  // For CreateApplication declaration
 #include "Log.h"
@@ -44,6 +47,7 @@ int main(int argc, char** argv)
 	VizEngine::EngineConfig config;
 	auto app = VizEngine::CreateApplication(config);
 	const bool success = VizEngine::Engine::Get().Run(std::move(app), config);
+	// No delete needed - unique_ptr ownership transferred to Engine
 
 	return success ? 0 : 1;  // Scripts see a failure only here
 }

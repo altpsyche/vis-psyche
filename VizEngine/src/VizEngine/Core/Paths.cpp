@@ -1,3 +1,5 @@
+// VizEngine/src/VizEngine/Core/Paths.cpp
+
 #include "Paths.h"
 #include "VizEngine/Log.h"
 
@@ -56,6 +58,7 @@ namespace VizEngine
 #endif
 	}
 
+
 	// The name of a project becomes the name of a folder
 	static bool IsFolderName(const std::string& name)
 	{
@@ -85,6 +88,7 @@ namespace VizEngine
 		object = json::parse(stream, nullptr, false);  // false: no exception, the result is not an object
 		return object.is_object() ? "" : Paths::ToUtf8(file) + " is not a valid JSON object";
 	}
+
 
 	std::string Paths::Init(fs::path file)
 	{
@@ -122,6 +126,7 @@ namespace VizEngine
 
 		return "";
 	}
+
 
 	bool Paths::HasRoot(const std::string& path)
 	{

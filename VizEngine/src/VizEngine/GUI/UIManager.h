@@ -13,7 +13,7 @@
 #include <string>
 #include "VizEngine/Core.h"
 
-// Forward declarations
+// Forward declaration - avoid exposing GLFW to consumers
 struct GLFWwindow;
 
 namespace VizEngine
@@ -95,13 +95,13 @@ namespace VizEngine
 		
 		// Integers
 		bool SliderInt(const char* label, int* value, int min, int max);
-		
+
 		// Selection
 		bool Selectable(const char* label, bool selected);
 		bool Combo(const char* label, int* currentItem, const char* const items[], int itemCount);
-	
-	// Images
-	void Image(void* textureID, float width, float height);
+
+		// Images
+		void Image(void* textureID, float width, float height);
 
 	private:
 		void Init(GLFWwindow* window);

@@ -1,3 +1,5 @@
+// VizEngine/src/VizEngine/Engine.cpp
+
 #include "Engine.h"
 #include "Application.h"
 #include "Log.h"
@@ -20,7 +22,9 @@
 
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
+
 #include <algorithm>
+#include <exception>
 
 namespace VizEngine
 {
@@ -90,7 +94,7 @@ namespace VizEngine
 
 				m_CPUTimer.Begin("Update");  // Chapter 62
 
-				// Poll events first to get fresh input data
+				// Poll events first (fresh input for this frame)
 				m_Window->PollEvents();
 
 				// Between two frames, so that nobody is drawing with what we replace (Chapter 57)
@@ -111,7 +115,7 @@ namespace VizEngine
 					}
 				}
 
-				// Input phase (reads fresh state from callbacks)
+				// Input phase
 				m_Window->ProcessInput();
 				m_Clock.Advance(m_DeltaTime);  // After the input, so that a key for the pause acts at once (Chapter 63)
 				m_CPUTimer.End();
@@ -140,7 +144,7 @@ namespace VizEngine
 				m_Actions.EndSteps();
 				m_CPUTimer.End();
 
-				// Application hooks (scroll data is now current-frame)
+				// Application hooks
 				m_CPUTimer.Begin("Update");
 				app->OnUpdate(m_Clock.GetDelta());
 				m_SceneRuntime.Update(m_Clock.GetDelta(), m_Clock.GetStepFraction(), &m_CPUTimer);  // Chapter 65
@@ -357,7 +361,7 @@ namespace VizEngine
 		}
 		catch (const std::exception& e)
 		{
-			VP_CORE_ERROR("Failed to create window: {0}", e.what());
+			VP_CORE_ERROR("Failed to create window: {}", e.what());
 			return false;
 		}
 		catch (...)
@@ -391,7 +395,7 @@ namespace VizEngine
 
 		// OpenGL state setup
 		glEnable(GL_DEPTH_TEST);
-		glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);  // Chapter 30: filter across cubemap face edges
+		glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);  // Filter across cubemap face edges
 
 		// Wire event callback
 		m_Window->SetEventCallback([this](Event& e) {
@@ -472,7 +476,6 @@ namespace VizEngine
 		m_Renderer.reset();
 		m_UIManager.reset();
 		m_Window.reset();
-		m_App = nullptr;
 
 		VP_CORE_INFO("Engine shutdown complete");
 	}

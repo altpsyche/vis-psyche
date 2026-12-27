@@ -15,34 +15,33 @@
 
 namespace VizEngine
 {
-	class VizEngine_API GLFWManager
-	{
-	public:
-		GLFWManager(unsigned int width, unsigned int height, const std::string& title, bool debugContext = false);
-		~GLFWManager();
+    class VizEngine_API GLFWManager
+    {
+    public:
+        GLFWManager(unsigned int width, unsigned int height, const std::string& title, bool debugContext = false);
+        ~GLFWManager();
 
-		void PollEvents();
-		void ProcessInput();
-		bool WindowShouldClose();
-		void SwapBuffers();
-		GLFWwindow* GetWindow() const;
+        void PollEvents();
+        void ProcessInput();
+        bool WindowShouldClose();
+        void SwapBuffers();
+        GLFWwindow* GetWindow() const;
 
-		void SetEventCallback(const EventCallbackFn& callback) { m_EventCallback = callback; }
+        void SetEventCallback(const EventCallbackFn& callback) { m_EventCallback = callback; }
 
-	private:
-		GLFWwindow* m_Window;
-		EventCallbackFn m_EventCallback;
+    private:
+        GLFWwindow* m_Window;
+        EventCallbackFn m_EventCallback;
 
-		void Init(unsigned int width, unsigned int height, const std::string& title, bool debugContext);
-		void Shutdown();
-
-		static void FramebufferSizeCallback(GLFWwindow* window, int width, int height);
-		static void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods);
-		static void MouseButtonCallback(GLFWwindow* window, int button, int action, int mods);
-		static void ScrollCallback(GLFWwindow* window, double xoffset, double yoffset);
-		static void CursorPosCallback(GLFWwindow* window, double xpos, double ypos);
-		static void WindowCloseCallback(GLFWwindow* window);
-		static void WindowFocusCallback(GLFWwindow* window, int focused);
-		static void CharCallback(GLFWwindow* window, unsigned int codepoint);
-	};
+        static void FramebufferSizeCallback(GLFWwindow* window, int width, int height);
+        static void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods);
+        static void MouseButtonCallback(GLFWwindow* window, int button, int action, int mods);
+        static void ScrollCallback(GLFWwindow* window, double xoffset, double yoffset);
+        static void CursorPosCallback(GLFWwindow* window, double xpos, double ypos);
+        static void WindowCloseCallback(GLFWwindow* window);
+        static void WindowFocusCallback(GLFWwindow* window, int focused);
+        static void CharCallback(GLFWwindow* window, unsigned int codepoint);
+        void Init(unsigned int width, unsigned int height, const std::string& title, bool debugContext);
+        void Shutdown();
+    };
 }

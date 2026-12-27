@@ -1,25 +1,25 @@
+# VizEngine/CMakeLists.txt
+
 project(VizEngine)
 
 # =============================================================================
-# Source Files (explicit list — more reliable than GLOB_RECURSE)
+# Source Files
 # =============================================================================
 set(VIZENGINE_SOURCES
     # Core
     src/VizEngine/Application.cpp
-    src/VizEngine/Engine.cpp
     src/VizEngine/Log.cpp
-    src/VizEngine/Core/Camera.cpp
+    src/VizEngine/Core/Mesh.cpp
     src/VizEngine/Core/Bounds.cpp
     src/VizEngine/Core/CPUTimer.cpp
-    src/VizEngine/Core/TimeAverages.cpp
     src/VizEngine/Core/GameClock.cpp
-    src/VizEngine/Core/InputActions.cpp
-    src/VizEngine/Core/Mesh.cpp
+    src/VizEngine/Core/TimeAverages.cpp
+    src/VizEngine/Core/Camera.cpp
     src/VizEngine/Core/Scene.cpp
-    src/VizEngine/Core/Model.cpp
-    src/VizEngine/Core/Material.cpp
     src/VizEngine/Core/TinyGLTF.cpp
+    src/VizEngine/Core/Model.cpp
     src/VizEngine/Core/Input.cpp
+    src/VizEngine/Core/InputActions.cpp
     src/VizEngine/Core/Paths.cpp
     src/VizEngine/Core/Settings.cpp
     src/VizEngine/Core/Assets.cpp
@@ -34,28 +34,31 @@ set(VIZENGINE_SOURCES
     src/VizEngine/Core/SceneRuntime.cpp
     src/VizEngine/Core/GameLibrary.cpp
     src/VizEngine/Core/Prefab.cpp
-    
+src/VizEngine/Engine.cpp
+    src/VizEngine/Core/Material.cpp
+    # GUI
+    src/VizEngine/GUI/UIManager.cpp
+    src/VizEngine/GUI/Inspector.cpp
     # OpenGL
-    src/VizEngine/OpenGL/glad.c
     src/VizEngine/OpenGL/ErrorHandling.cpp
     src/VizEngine/OpenGL/GLFWManager.cpp
-    src/VizEngine/OpenGL/IndexBuffer.cpp
-    src/VizEngine/OpenGL/Renderer.cpp
+    src/VizEngine/OpenGL/VertexBuffer.cpp    # NEW
+    src/VizEngine/OpenGL/IndexBuffer.cpp     # NEW
+    src/VizEngine/OpenGL/VertexArray.cpp     # NEW
     src/VizEngine/OpenGL/Shader.cpp
+    src/VizEngine/OpenGL/Renderer.cpp
     src/VizEngine/OpenGL/Texture.cpp
-    src/VizEngine/OpenGL/Texture3D.cpp
-    src/VizEngine/OpenGL/Framebuffer.cpp
-    src/VizEngine/OpenGL/VertexArray.cpp
-    src/VizEngine/OpenGL/VertexBuffer.cpp
-    src/VizEngine/OpenGL/CubemapUtils.cpp
+    src/VizEngine/OpenGL/glad.c
     src/VizEngine/OpenGL/FullscreenQuad.cpp
+    src/VizEngine/OpenGL/Texture3D.cpp
     src/VizEngine/OpenGL/ShaderStorageBuffer.cpp
     src/VizEngine/OpenGL/GPUTimer.cpp
-
     # Renderer
     src/VizEngine/Renderer/Sky.cpp
     src/VizEngine/Renderer/SkyAtmosphere.cpp
     src/VizEngine/Renderer/Skybox.cpp
+    src/VizEngine/OpenGL/Framebuffer.cpp
+    src/VizEngine/OpenGL/CubemapUtils.cpp
     src/VizEngine/Renderer/Bloom.cpp
     src/VizEngine/Renderer/RenderMaterial.cpp
     src/VizEngine/Renderer/PBRMaterial.cpp
@@ -69,41 +72,34 @@ set(VIZENGINE_SOURCES
     src/VizEngine/Renderer/ForwardRenderPath.cpp
     src/VizEngine/Renderer/ForwardPlusRenderPath.cpp
     src/VizEngine/Renderer/DeferredRenderPath.cpp
+    src/VizEngine/Renderer/SceneRenderer.cpp
     src/VizEngine/Renderer/LightManager.cpp
     src/VizEngine/Renderer/DebugDraw.cpp
     src/VizEngine/Renderer/DebugLinePass.cpp
     src/VizEngine/Renderer/EntityShapes.cpp
-    src/VizEngine/Renderer/SceneRenderer.cpp
-    
-    # GUI
-    src/VizEngine/GUI/UIManager.cpp
-    src/VizEngine/GUI/Inspector.cpp
 )
 
 set(VIZENGINE_HEADERS
-    # Public headers
+    # Core headers
     src/VizEngine.h
     src/VizEngine/Application.h
-    src/VizEngine/Engine.h
     src/VizEngine/Core.h
     src/VizEngine/EntryPoint.h
     src/VizEngine/Log.h
-    
-    # Core headers
-    src/VizEngine/Core/Camera.h
+    src/VizEngine/Core/Mesh.h
     src/VizEngine/Core/Bounds.h
     src/VizEngine/Core/CPUTimer.h
     src/VizEngine/Core/TimeAverages.h
-    src/VizEngine/Core/GameClock.h
-    src/VizEngine/Core/InputActions.h
-    src/VizEngine/Core/Mesh.h
     src/VizEngine/Core/Transform.h
+    src/VizEngine/Core/Camera.h
     src/VizEngine/Core/Scene.h
     src/VizEngine/Core/Components.h
+    src/VizEngine/Core/GameClock.h
     src/VizEngine/Core/Light.h
-    src/VizEngine/Core/Material.h
     src/VizEngine/Core/Model.h
+    src/VizEngine/Core/Material.h
     src/VizEngine/Core/Input.h
+    src/VizEngine/Core/InputActions.h
     src/VizEngine/Core/Paths.h
     src/VizEngine/Core/Settings.h
     src/VizEngine/Core/Assets.h
@@ -120,35 +116,38 @@ set(VIZENGINE_HEADERS
     src/VizEngine/Core/SceneRuntime.h
     src/VizEngine/Core/GameLibrary.h
     src/VizEngine/Core/Prefab.h
-    
+src/VizEngine/Engine.h
     # Events headers
     src/VizEngine/Events/Event.h
     src/VizEngine/Events/ApplicationEvent.h
     src/VizEngine/Events/KeyEvent.h
     src/VizEngine/Events/MouseEvent.h
-    
+    # GUI headers
+    src/VizEngine/GUI/UIManager.h
+    src/VizEngine/GUI/Inspector.h
     # OpenGL headers
-    src/VizEngine/OpenGL/Commons.h
     src/VizEngine/OpenGL/ErrorHandling.h
     src/VizEngine/OpenGL/GLFWManager.h
-    src/VizEngine/OpenGL/IndexBuffer.h
-    src/VizEngine/OpenGL/Renderer.h
+    src/VizEngine/OpenGL/VertexBuffer.h       # NEW
+    src/VizEngine/OpenGL/IndexBuffer.h        # NEW
+    src/VizEngine/OpenGL/VertexArray.h        # NEW
+    src/VizEngine/OpenGL/VertexBufferLayout.h # NEW
     src/VizEngine/OpenGL/Shader.h
+    src/VizEngine/OpenGL/Renderer.h
     src/VizEngine/OpenGL/Texture.h
-    src/VizEngine/OpenGL/Texture3D.h
-    src/VizEngine/OpenGL/Framebuffer.h
-    src/VizEngine/OpenGL/VertexArray.h
-    src/VizEngine/OpenGL/VertexBuffer.h
-    src/VizEngine/OpenGL/VertexBufferLayout.h
-    src/VizEngine/OpenGL/CubemapUtils.h
+    include/glad/glad.h
+    include/KHR/khrplatform.h
     src/VizEngine/OpenGL/FullscreenQuad.h
+    src/VizEngine/OpenGL/Texture3D.h
+    src/VizEngine/OpenGL/Commons.h
     src/VizEngine/OpenGL/ShaderStorageBuffer.h
     src/VizEngine/OpenGL/GPUTimer.h
-    
     # Renderer headers
     src/VizEngine/Renderer/Sky.h
     src/VizEngine/Renderer/SkyAtmosphere.h
     src/VizEngine/Renderer/Skybox.h
+    src/VizEngine/OpenGL/Framebuffer.h
+    src/VizEngine/OpenGL/CubemapUtils.h
     src/VizEngine/Renderer/Bloom.h
     src/VizEngine/Renderer/MaterialParameter.h
     src/VizEngine/Renderer/RenderMaterial.h
@@ -165,23 +164,17 @@ set(VIZENGINE_HEADERS
     src/VizEngine/Renderer/ForwardRenderPath.h
     src/VizEngine/Renderer/ForwardPlusRenderPath.h
     src/VizEngine/Renderer/DeferredRenderPath.h
+    src/VizEngine/Renderer/SceneRenderer.h
     src/VizEngine/Renderer/LightManager.h
     src/VizEngine/Renderer/DebugDraw.h
     src/VizEngine/Renderer/DebugLinePass.h
     src/VizEngine/Renderer/EntityShapes.h
-    src/VizEngine/Renderer/SceneRenderer.h
-    
-    # GUI headers
-    src/VizEngine/GUI/UIManager.h
-    src/VizEngine/GUI/Inspector.h
-    
-    # GLAD
-    include/glad/glad.h
-    include/KHR/khrplatform.h
 )
 
-# Vendor sources (ImGui + stb)
+# Vendor sources
 set(VENDOR_SOURCES
+    vendor/stb_image/stb_image.cpp
+    # ImGui
     vendor/imgui/imgui.cpp
     vendor/imgui/imgui_demo.cpp
     vendor/imgui/imgui_draw.cpp
@@ -190,7 +183,6 @@ set(VENDOR_SOURCES
     vendor/imgui/misc/cpp/imgui_stdlib.cpp  # InputText with std::string (Chapter 58)
     vendor/imgui/backends/imgui_impl_glfw.cpp
     vendor/imgui/backends/imgui_impl_opengl3.cpp
-    vendor/stb_image/stb_image.cpp
 )
 
 # =============================================================================
@@ -211,14 +203,17 @@ add_custom_command(
 )
 
 # =============================================================================
-# Library Target
+# Library Target (DLL)
 # =============================================================================
-add_library(VizEngine SHARED 
-    ${VIZENGINE_SOURCES} 
+add_library(VizEngine SHARED
+    ${VIZENGINE_SOURCES}
     ${VIZENGINE_HEADERS}
     ${VENDOR_SOURCES}
     ${HASH_FILE}.stamp
 )
+
+source_group("Source Files" FILES ${VIZENGINE_SOURCES})
+source_group("Header Files" FILES ${VIZENGINE_HEADERS})
 
 # Hide every symbol without VizEngine_API, as a Windows DLL does
 set_target_properties(VizEngine PROPERTIES
@@ -226,48 +221,36 @@ set_target_properties(VizEngine PROPERTIES
     CXX_VISIBILITY_PRESET hidden
 )
 
-# Group files in IDE
-source_group("Source Files" FILES ${VIZENGINE_SOURCES})
-source_group("Header Files" FILES ${VIZENGINE_HEADERS})
-source_group("Vendor" FILES ${VENDOR_SOURCES})
-
 # =============================================================================
 # Include Directories
 # =============================================================================
 target_include_directories(VizEngine
     PUBLIC
-        # Headers consumers need
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/vendor/spdlog/include>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/vendor/glm/glm>  # GLM used in public headers
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/vendor/entt/src>  # EnTT too (Chapter 51)
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/vendor/glm/glm>
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/vendor/spdlog/include>  # NEW
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/vendor/entt/src>
         $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/generated>  # VizEngineHash.h (Chapter 66e)
     PRIVATE
-        # Internal only — not exposed to consumers
         ${CMAKE_CURRENT_SOURCE_DIR}/vendor/glfw/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/vendor/stb_image
         ${CMAKE_CURRENT_SOURCE_DIR}/vendor/imgui
         ${CMAKE_CURRENT_SOURCE_DIR}/vendor/imgui/backends
-        ${CMAKE_CURRENT_SOURCE_DIR}/vendor/stb_image
         ${CMAKE_CURRENT_SOURCE_DIR}/vendor/tinygltf
 )
 
 # =============================================================================
 # Compile Definitions
 # =============================================================================
-# Platform detection - use WIN32 for reliable Windows detection
-if(WIN32)
-    # The second one lets spdlog open files whose names are not ASCII (Chapter 55)
-    set(PLATFORM_DEFINITIONS VP_PLATFORM_WINDOWS SPDLOG_WCHAR_FILENAMES)
-endif()
-
 target_compile_definitions(VizEngine
     PUBLIC
-        ${PLATFORM_DEFINITIONS}
+        $<$<PLATFORM_ID:Windows>:VP_PLATFORM_WINDOWS>
+        # Lets spdlog open files whose names are not ASCII (Chapter 55)
+        $<$<PLATFORM_ID:Windows>:SPDLOG_WCHAR_FILENAMES>
         VP_ENGINE_VERSION="${VizPsyche_VERSION}"  # A game has to have the same (Chapter 66d)
     PRIVATE
         VP_BUILD_DLL
-        # Silence MSVC warnings in vendor code
         _CRT_SECURE_NO_WARNINGS
 )
 
@@ -280,26 +263,28 @@ target_compile_features(VizEngine PUBLIC cxx_std_20)
 if(MSVC)
     target_compile_options(VizEngine
       PUBLIC
-        /utf-8        # Required for spdlog/fmt Unicode support
-        /Zc:preprocessor  # Standards-conforming preprocessor (needed for __VA_OPT__)
+        /utf-8              # Required by spdlog
+        /Zc:preprocessor    # Required for __VA_OPT__ in Log.h
       PRIVATE
-        /W4           # High warning level
-        /wd4251       # DLL-interface warning (expected with spdlog)
-        /wd4275       # Non-DLL-interface base class
+        /W4
+        /wd4251
+        /wd4275
     )
 else()
-    target_compile_options(VizEngine PRIVATE 
+    target_compile_options(VizEngine PRIVATE
         -Wall -Wextra -Wpedantic
     )
 endif()
 
-target_link_libraries(VizEngine 
-    PRIVATE 
+# =============================================================================
+# Link Libraries
+# =============================================================================
+target_link_libraries(VizEngine
+    PRIVATE
         glfw
         ${CMAKE_DL_LIBS}  # dlopen() (Chapter 66d)
         $<$<PLATFORM_ID:Windows>:opengl32>
         $<$<PLATFORM_ID:Linux>:GL>
-        $<$<PLATFORM_ID:Darwin>:-framework OpenGL>
 )
 
 # =============================================================================

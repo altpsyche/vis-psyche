@@ -38,7 +38,7 @@ namespace VizEngine
 		Framebuffer(const Framebuffer&) = delete;
 		Framebuffer& operator=(const Framebuffer&) = delete;
 
-		// Movable
+		// Movable (allows storing in std::vector and returning from functions)
 		Framebuffer(Framebuffer&& other) noexcept;
 		Framebuffer& operator=(Framebuffer&& other) noexcept;
 
@@ -85,6 +85,13 @@ namespace VizEngine
 		bool IsComplete() const;
 
 		/**
+		 * Configure which color attachments are active for rendering (MRT).
+		 * Must be called after attaching multiple color textures.
+		 * @param attachmentCount Number of color attachments to enable (1-8)
+		 */
+		void SetDrawBuffers(int attachmentCount);
+
+		/**
 		 * Get the width of the framebuffer.
 		 */
 		int GetWidth() const { return m_Width; }
@@ -93,13 +100,6 @@ namespace VizEngine
 		 * Get the height of the framebuffer.
 		 */
 		int GetHeight() const { return m_Height; }
-
-		/**
-		 * Configure which color attachments are active for rendering (MRT).
-		 * Must be called after attaching multiple color textures.
-		 * @param attachmentCount Number of color attachments to enable (1-8)
-		 */
-		void SetDrawBuffers(int attachmentCount);
 
 		/**
 		 * Get the OpenGL framebuffer ID.

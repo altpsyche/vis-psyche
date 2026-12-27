@@ -27,9 +27,9 @@ namespace VizEngine
 	void Skybox::SetupMesh()
 	{
 		// Cube vertices (positions only)
-		// Skybox cube is centered at origin with size 1
+		// Skybox cube is centered at origin
 		float skyboxVertices[] = {
-			// Positions          
+			// Positions
 			-1.0f,  1.0f, -1.0f,
 			-1.0f, -1.0f, -1.0f,
 			 1.0f, -1.0f, -1.0f,
@@ -89,9 +89,8 @@ namespace VizEngine
 		// A mistake of the caller, not a problem with a file (Chapter 54)
 		VP_CORE_ASSERT(cubemap.IsCubemap(), "The texture of the skybox is not a cubemap");
 
-		// Disable depth writing (skybox should not block other objects)
 		glDepthFunc(GL_LEQUAL);  // Allow depth = 1.0 to pass
-		glDepthMask(GL_FALSE);
+		glDepthMask(GL_FALSE);   // Skybox should not block other objects
 
 		m_Shader->Bind();
 

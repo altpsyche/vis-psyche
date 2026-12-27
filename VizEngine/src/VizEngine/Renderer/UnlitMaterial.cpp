@@ -32,7 +32,8 @@ namespace VizEngine
         }
         else
         {
-            SetTexture("u_MainTex", nullptr, 0);
+            // Clear the stored texture slot to prevent BindTextures from binding stale texture
+            RenderMaterial::SetTexture("u_MainTex", nullptr, 0);
             SetBool("u_UseTexture", false);
         }
     }

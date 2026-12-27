@@ -48,7 +48,7 @@ in vec3 v_Normal;
 in vec2 v_TexCoords;
 in mat3 v_TBN;
 
-// Same texture unit as TextureSlots::Normal in Commons.h
+// Same texture units as TextureSlots in Commons.h
 layout(binding = 1) uniform sampler2D u_NormalTexture;
 uniform bool u_UseNormalMap;
 

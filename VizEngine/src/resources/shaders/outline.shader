@@ -31,6 +31,6 @@ uniform vec4 u_OutlineColor;
 
 void main()
 {
-    TestAlpha(v_TexCoords);  // The outline of a leaf, not of the card it is painted on (Chapter 42c)
+    TestAlpha(v_TexCoords);  // The outline of a leaf, not of the card it is painted on
     FragColor = u_OutlineColor;
 }

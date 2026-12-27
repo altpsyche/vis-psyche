@@ -16,66 +16,57 @@
 
 namespace VizEngine
 {
-	// Forward declaration
-	class Shader;
+    class Shader;
 
-	/**
-	 * PBR Material using the metallic-roughness workflow (glTF standard).
-	 * 
-	 * Use this for models loaded from glTF files.
-	 */
-	struct VizEngine_API Material
-	{
-		std::string Name = "Unnamed";
+    struct VizEngine_API Material
+    {
+        std::string Name = "Unnamed";
 
-		// PBR base properties
-		glm::vec4 BaseColor = glm::vec4(1.0f);  // RGBA albedo color
-		float Metallic = 0.0f;                   // 0 = dielectric, 1 = metal
-		float Roughness = 0.5f;                  // 0 = smooth/mirror, 1 = rough
-		float AO = 1.0f;                         // Ambient occlusion (1.0 = no occlusion)
+        // PBR base properties
+        glm::vec4 BaseColor = glm::vec4(1.0f);  // RGBA albedo tint
+        float     Metallic = 0.0f;               // 0 = dielectric, 1 = metal
+        float     Roughness = 0.5f;              // 0 = smooth/mirror, 1 = rough/matte
+        float     AO = 1.0f;                     // Ambient occlusion (1.0 = no occlusion)
 
-		// Textures (nullptr if not present)
-		std::shared_ptr<Texture> BaseColorTexture = nullptr;
-		std::shared_ptr<Texture> MetallicRoughnessTexture = nullptr;  // G=roughness, B=metallic
-		std::shared_ptr<Texture> NormalTexture = nullptr;
-		std::shared_ptr<Texture> OcclusionTexture = nullptr;
-		std::shared_ptr<Texture> EmissiveTexture = nullptr;
+        // Textures (nullptr if not present)
+        std::shared_ptr<Texture> BaseColorTexture = nullptr;
+        std::shared_ptr<Texture> MetallicRoughnessTexture = nullptr;  // G=roughness, B=metallic
+        std::shared_ptr<Texture> NormalTexture = nullptr;
+        std::shared_ptr<Texture> OcclusionTexture = nullptr;          // R=occlusion
+        std::shared_ptr<Texture> EmissiveTexture = nullptr;
 
-		// Emissive
-		glm::vec3 EmissiveFactor = glm::vec3(0.0f);
+        // Emissive
+        glm::vec3 EmissiveFactor = glm::vec3(0.0f);
 
-		// Alpha mode
-		enum class AlphaMode { Opaque, Mask, Blend };
-		AlphaMode Alpha = AlphaMode::Opaque;
-		float AlphaCutoff = 0.5f;
+        // Alpha mode
+        enum class AlphaMode { Opaque, Mask, Blend };
+        AlphaMode Alpha = AlphaMode::Opaque;
+        float     AlphaCutoff = 0.5f;
 
-		// Double-sided rendering
-		bool DoubleSided = false;
+        // Double-sided rendering
+        bool DoubleSided = false;
 
-		Material() = default;
+        Material() = default;
 
-		// Simple constructor with just color
-		explicit Material(const glm::vec4& baseColor)
-			: BaseColor(baseColor) {}
+        explicit Material(const glm::vec4& baseColor)
+            : BaseColor(baseColor) {}
 
-		// Constructor with color and metallic/roughness
-		Material(const glm::vec4& baseColor, float metallic, float roughness)
-			: BaseColor(baseColor), Metallic(metallic), Roughness(roughness) {}
+        Material(const glm::vec4& baseColor, float metallic, float roughness)
+            : BaseColor(baseColor), Metallic(metallic), Roughness(roughness) {}
 
-		// Upload what decides about the shape: opacity, cutoff and the texture with the alpha channel.
-		// For the passes that need no other part of the material (Chapter 42c)
-		void BindAlpha(Shader& shader) const;
+        // Upload what decides about the shape: opacity, cutoff and the texture with the alpha channel.
+        // For the passes that need no other part of the material
+        void BindAlpha(Shader& shader) const;
 
-		// Blended over the picture, after all opaque objects. An alpha below 1 is enough,
-		// except for a mask, where it only moves the cutoff
-		bool IsTransparent() const
-		{
-			return Alpha == AlphaMode::Blend || (Alpha == AlphaMode::Opaque && BaseColor.a < 1.0f);
-		}
+        // Blended over the picture, after all opaque objects. An alpha below 1 is enough,
+        // except for a mask, where it only moves the cutoff
+        bool IsTransparent() const
+        {
+            return Alpha == AlphaMode::Blend || (Alpha == AlphaMode::Opaque && BaseColor.a < 1.0f);
+        }
 
-		// Opacity below which there is no surface. 0 = keep everything
-		float GetCutoff() const { return Alpha == AlphaMode::Mask ? AlphaCutoff : 0.0f; }
-	};
-}
+        // Opacity below which there is no surface. 0 = keep everything
+        float GetCutoff() const { return Alpha == AlphaMode::Mask ? AlphaCutoff : 0.0f; }
+    };
 
-
+}  // namespace VizEngine

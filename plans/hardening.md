@@ -20,7 +20,7 @@ A real engine to build games with, and a book that is fully aligned with it. The
 |---|---|---|
 | 1 | Automatic checks on GitHub: build and tests with GCC, Clang and MSVC, and the replay of the book | written, all Linux steps work in a clean clone. It cannot run yet: GitHub starts no job, because the account is locked over billing |
 | 2 | Clean repository: configure loads only the libraries, demo content goes to `Sandbox/`, no submodule with all Khronos samples. README, the old `PLAN.md` and two tracked `imgui.ini` files are gone too | done, but the sky image stays, see below |
-| 3 | The 31 older files (Ch 4 to 42) with different code become identical in book and engine. Pick the better version for each. Then a check demands it | open |
+| 3 | The 31 older files (Ch 4 to 42) with different code become identical in book and engine. No difference was a fault of the book, so the engine took the version of the book, and no early chapter changed its code. `replay.py --compare` demands it from now on, also on GitHub | done |
 | 4 | Versions of scene files: today each chapter needs its own engine commit. Later chapters should change a scene in small steps | open |
 | 5 | Book: introduction (ends at Ch 57, no audience, "not a production-ready engine"), exercises from "Limits of the Method", parts in Part XIV, forward references in Ch 38 to 43, ambiguous diffs in Ch 30, 32, 43 | open |
 | 6 | Book: Ch 9, 10, 13, 14, 17, 19, 21 and 23 get background, reasons and a "Check it" | open |

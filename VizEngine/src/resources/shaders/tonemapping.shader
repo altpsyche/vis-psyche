@@ -143,16 +143,16 @@ vec3 ApplyParametricGrading(vec3 color)
     // Saturation
     vec3 grayscale = vec3(dot(color, vec3(0.2126, 0.7152, 0.0722)));
     color = mix(grayscale, color, u_Saturation);
-    
+
     // Contrast
     color = (color - 0.5) * u_Contrast + 0.5;
-    
+
     // Brightness
     color = color + u_Brightness;
-    
+
     // Clamp to valid range
     color = clamp(color, 0.0, 1.0);
-    
+
     return color;
 }
 
@@ -163,7 +163,7 @@ void main()
 {
     // Sample HDR color from framebuffer
     vec3 hdrColor = texture(u_HDRBuffer, v_TexCoords).rgb;
-    
+
     // ========================================================================
     // Bloom Composite (BEFORE tone mapping, in HDR space)
     // ========================================================================
@@ -213,10 +213,10 @@ void main()
     // ========================================================================
     // Color Grading (AFTER tone mapping, in LDR space [0,1])
     // ========================================================================
-    
+
     // Apply parametric grading first
     ldrColor = ApplyParametricGrading(ldrColor);
-    
+
     // Apply LUT grading (if enabled)
     if (u_EnableColorGrading)
     {
@@ -226,7 +226,7 @@ void main()
         vec3 lutColor = texture(u_ColorGradingLUT, lutCoord).rgb;
         ldrColor = mix(ldrColor, lutColor, u_LUTContribution);
     }
-    
+
     // Apply gamma correction (linear -> sRGB)
     vec3 srgbColor = pow(ldrColor, vec3(1.0 / u_Gamma));
 

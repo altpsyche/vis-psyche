@@ -11,14 +11,14 @@
 #include <glad/glad.h>
 #include <glm.hpp>
 #include <gtc/matrix_transform.hpp>
+
 #include <cmath>
 #include <exception>
 
 namespace
 {
 	// Unit cube vertices for cubemap rendering (36 vertices, positions only)
-	// Extracted as a file-scoped constant to avoid duplication across methods
-	static constexpr float UNIT_CUBE_VERTICES[] = {
+	constexpr float UNIT_CUBE_VERTICES[] = {
 		// Back face
 		-1.0f, -1.0f, -1.0f,
 		 1.0f,  1.0f, -1.0f,
@@ -173,11 +173,8 @@ namespace VizEngine
 			glm::lookAt(glm::vec3(0.0f), glm::vec3( 0.0f,  0.0f, -1.0f), glm::vec3(0.0f, -1.0f,  0.0f))   // -Z
 		};
 
-		// Setup cube VAO/VBO using shared vertex data
-		auto cubeVBO = std::make_shared<VertexBuffer>(
-			UNIT_CUBE_VERTICES,
-			static_cast<unsigned int>(sizeof(UNIT_CUBE_VERTICES))
-		);
+		// Setup cube VAO/VBO
+		auto cubeVBO = std::make_shared<VertexBuffer>(UNIT_CUBE_VERTICES, static_cast<unsigned int>(sizeof(UNIT_CUBE_VERTICES)));
 		VertexBufferLayout layout;
 		layout.Push<float>(3);  // Position
 
@@ -528,4 +525,3 @@ namespace VizEngine
 		return brdfLUT;
 	}
 }
-

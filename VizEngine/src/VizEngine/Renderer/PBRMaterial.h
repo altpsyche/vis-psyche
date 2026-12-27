@@ -18,7 +18,7 @@ namespace VizEngine
      * Encapsulates surface properties (metallic-roughness workflow) and texture bindings.
      *
      * Note: Transform and camera matrices are NOT part of the material.
-     * Renderers set those directly on the shader (per-frame/per-object concern).
+     *       Renderers set those directly on the shader (per-frame/per-object concern).
      *
      * Usage:
      *   auto pbrMaterial = std::make_shared<PBRMaterial>(shader);

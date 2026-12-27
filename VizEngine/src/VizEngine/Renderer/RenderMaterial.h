@@ -23,7 +23,7 @@ namespace VizEngine
      *   auto material = std::make_shared<RenderMaterial>(shader);
      *   material->SetFloat("u_Roughness", 0.5f);
      *   material->SetTexture("u_AlbedoTexture", texture, 0);
-     *   
+     *
      *   // In render loop:
      *   material->Bind();
      *   // Render mesh...
@@ -133,7 +133,7 @@ namespace VizEngine
         // Parameter storage
         std::unordered_map<std::string, MaterialParameterValue> m_Parameters;
 
-        // Texture bindings
+        // Texture bindings (handles both 2D textures and cubemaps)
         std::vector<TextureSlot> m_TextureSlots;
     };
 }

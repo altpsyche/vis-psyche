@@ -20,11 +20,12 @@ If the edit is in an early chapter, later diffs can lose their context lines. Th
 ## 2. Compare with the engine
 
 ```bash
-git diff --no-index -w <scratch>/replay/chNN/VizEngine/src/<file> VizEngine/src/<file>
-git diff --no-index -w <scratch>/replay/chNN/Sandbox/src/SandboxApp.cpp Sandbox/src/SandboxApp.cpp
+python BOOK/build/replay.py --out <scratch>/replay --at NN --strict --compare
 ```
 
-This works only for the last written chapter, because the engine holds the state after it. Compare the files that the chapter touches. Many files differ on purpose in comments, include paths, function order and log lines. Report only differences in behavior, values or public API, and the `// Chapter N:` notes in the headers.
+Required: "no differences". This works only for the last written chapter, because the engine holds the state after it. Only the comment at the top of a source file may differ: there, the engine lists the chapters of a file as `// Chapter N:` notes.
+
+If a file differs, change the engine to match the book. Change a chapter only for a real fault in it, with what the reader knows at that point. Never move something from a later chapter into an earlier one.
 
 ## 3. Forward references
 

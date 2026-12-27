@@ -76,7 +76,6 @@ void main()
     gl_Position = vec4(point.xy + offset * 2.0 / u_ScreenSize, point.z, 1.0);
 }
 
-
 #shader fragment
 #version 460 core
 

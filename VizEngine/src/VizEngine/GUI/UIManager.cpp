@@ -1,3 +1,5 @@
+// VizEngine/src/VizEngine/GUI/UIManager.cpp
+
 #include "UIManager.h"
 #include "VizEngine/Core/Paths.h"
 #include "VizEngine/Events/Event.h"
@@ -19,19 +21,6 @@ namespace VizEngine
 	UIManager::~UIManager()
 	{
 		Shutdown();
-	}
-
-	void UIManager::BeginFrame()
-	{
-		ImGui_ImplOpenGL3_NewFrame();
-		ImGui_ImplGlfw_NewFrame();
-		ImGui::NewFrame();
-	}
-
-	void UIManager::Render()
-	{
-		ImGui::Render();
-		ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 	}
 
 	void UIManager::OnEvent(Event& e)
@@ -59,6 +48,19 @@ namespace VizEngine
 	bool UIManager::WantsMouse() const
 	{
 		return ImGui::GetIO().WantCaptureMouse;
+	}
+
+	void UIManager::BeginFrame()
+	{
+		ImGui_ImplOpenGL3_NewFrame();
+		ImGui_ImplGlfw_NewFrame();
+		ImGui::NewFrame();
+	}
+
+	void UIManager::Render()
+	{
+		ImGui::Render();
+		ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 	}
 
 	void UIManager::StartWindow(const std::string& windowName)
