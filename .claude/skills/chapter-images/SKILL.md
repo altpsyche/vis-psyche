@@ -38,5 +38,5 @@ They rebuild the reader's code from the chapters, so the chapter text must exist
 - No editing except cropping and placing two captures side by side.
 - Nothing from a later chapter is visible. Only the finished scene in Chapter 0 may break this rule.
 - No user names, home folder paths or other private details.
-- Scene art comes from the Khronos samples in the `gltf-samples` submodule, as matching color, normal and ORM sets. No checker texture. Read the LICENSE.md of a model before using it, and avoid Sponza.
+- Scene art up to Ch 56 comes from the Khronos samples in the `gltf-samples` submodule, as matching color, normal and ORM sets. From Ch 56b on, stones, bricks, houses and the street come from Poly Haven (CC0). They are in `VizEngine/assets/polyhaven`, which is not in the repository; Ch 56b, 60 and 65 show the downloads. No checker texture. Read the LICENSE.md of a model before using it, and avoid Sponza.
 - If the default scene of the Sandbox changed, pictures of other chapters may be out of date, including `00-finished-scene.png` and `A-panels.png`. List them and ask before retaking many.
