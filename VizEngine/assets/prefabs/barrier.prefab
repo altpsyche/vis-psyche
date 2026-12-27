@@ -77,6 +77,7 @@
           "Enabled": true,
           "IsOpen": false,
           "Speed": 1.2,
+          "Range": 1.5,
           "Arm": "62a74c92-0760-45ce-b035-33c69a951af6",
           "Signal": "f85d524b-6071-4ab5-864e-93d5ded2d899"
         }
