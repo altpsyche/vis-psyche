@@ -23,6 +23,7 @@ add_executable(VizEngineTests
     src/FixedStepTests.cpp
     src/InputActionsTests.cpp
     src/SceneRuntimeTests.cpp
+    src/BehaviourTests.cpp
 )
 
 target_link_libraries(VizEngineTests PRIVATE VizEngine)

@@ -8,6 +8,7 @@
   "Zoom": { "type": "motion", "bindings": [ "MouseWheel" ] },
 
   "Jump": { "type": "button", "bindings": [ "Space", "GamepadA" ] },
+  "Interact": { "type": "button", "bindings": [ "F", "GamepadX" ] },
   "Cancel": { "type": "button", "bindings": [ "Escape", "GamepadB" ] },
 
   "ShowStats": { "type": "button", "bindings": [ "F1" ] },

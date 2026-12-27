@@ -71,6 +71,53 @@ struct Bounce
 	float Velocity = 0.0f;     // Upwards, in meters per second
 };
 
+// A barrier across the road that the player opens and closes (Chapter 66)
+class Barrier : public VizEngine::Behaviour
+{
+public:
+	bool IsOpen = false;  // The arm follows. In the file, so an open barrier is open again after loading
+	float Range = 8.0f;   // How close the camera has to be, in meters
+	float Speed = 1.2f;   // Of the arm, in radians per second
+	entt::entity Arm = entt::null;
+	entt::entity Signal = entt::null;  // A light that says that the barrier works
+
+	// At once where it belongs, without a movement at the start
+	void OnStart() override
+	{
+		if (auto* arm = Find<VizEngine::Transform>(Arm))
+			arm->Rotation.z = GetWantedAngle();
+	}
+
+	void OnEnable() override { ShowSignal(true); }
+	void OnDisable() override { ShowSignal(false); }
+
+	void OnFixedUpdate(float step) override
+	{
+		if (VizEngine::Engine::Get().GetActions().IsPressed("Interact") && IsCameraNear())
+			IsOpen = !IsOpen;
+
+		if (auto* arm = Find<VizEngine::Transform>(Arm))
+			arm->Rotation.z += glm::clamp(GetWantedAngle() - arm->Rotation.z, -Speed * step, Speed * step);
+	}
+
+private:
+	float GetWantedAngle() const { return IsOpen ? glm::radians(80.0f) : 0.0f; }
+
+	void ShowSignal(bool show)
+	{
+		if (GetScene().GetRegistry().valid(Signal))
+			GetScene().SetEnabled(Signal, show);
+	}
+
+	bool IsCameraNear() const
+	{
+		const entt::entity camera = GetScene().GetActiveCamera();
+		if (!Find<VizEngine::Transform>(camera)) return false;
+		const glm::mat4 offset = GetScene().ComputeWorldMatrix(camera) - GetScene().ComputeWorldMatrix(GetEntity());
+		return glm::length(glm::vec3(offset[3])) < Range;
+	}
+};
+
 static const char* const DuckFile = "assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb";
 
 class Sandbox : public VizEngine::Application
@@ -236,6 +283,8 @@ public:
 		float systems = 0.0f;  // They do not count for "Fixed steps" and "Update" (Chapter 65)
 		for (const auto& system : GetRuntime().GetSystems())
 			systems += cpuTimer.GetMilliseconds(system.Stage);
+		for (const auto& type : VizEngine::ComponentRegistry::GetAll())
+			systems += type.FindBehaviour ? cpuTimer.GetMilliseconds(type.Stage) : 0.0f;  // Chapter 66
 		uiManager.Text("%-18s %8.3f", "Systems", systems);
 		uiManager.Text("%-18s %8.3f", "Total", cpuTimer.GetTotalMilliseconds());
 		uiManager.Separator();
@@ -409,6 +458,15 @@ public:
 				uiManager.SameLine();
 				uiManager.Checkbox((system.Name + (system.WhenStopped ? " (also when stopped)" : "") + "##System").c_str(), &system.Enabled);
 			}
+		}
+
+		// One line for each class, with all of its functions (Chapter 66)
+		uiManager.Separator();
+		uiManager.Text("Behaviours, CPU ms");
+		for (const VizEngine::ComponentType& type : VizEngine::ComponentRegistry::GetAll())
+		{
+			if (type.FindBehaviour)
+				uiManager.Text("%.3f  %s", VizEngine::Engine::Get().GetCPUTimer().GetMilliseconds(type.Stage), type.Name.c_str());
 		}
 	}
 
@@ -1054,6 +1112,12 @@ private:
 		ComponentRegistry::Register<Bounce>("Bounce")
 			.Field("InFixedSteps", &Bounce::InFixedSteps)
 			.Hidden("Velocity", &Bounce::Velocity);
+		ComponentRegistry::Register<Barrier>("Barrier")
+			.Field("IsOpen", &Barrier::IsOpen)
+			.Field("Range", &Barrier::Range, { 0.0f, 20.0f })
+			.Field("Speed", &Barrier::Speed, { 0.1f, 5.0f })
+			.Field("Arm", &Barrier::Arm)
+			.Field("Signal", &Barrier::Signal);
 		ComponentRegistry::Register<MainLight>("MainLight");
 		ComponentRegistry::Register<SmallLight>("SmallLight").NotInInspector();  // The slider in Lighting counts them
 		ComponentRegistry::Register<GridCube>("GridCube").NotInInspector();      // The slider in Culling too

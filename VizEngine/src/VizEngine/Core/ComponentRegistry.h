@@ -3,10 +3,12 @@
 // Chapter 58b: Environment — fields for a sky, a color and a choice from a list.
 // Chapter 59: Scene Files — a field that points to another entity.
 // Chapter 65: Scene Runtime — a function for removed components.
+// Chapter 66: Behaviours — which functions a class has, and the field Enabled.
 
 #pragma once
 
 #include "VizEngine/Core.h"
+#include "VizEngine/Core/Behaviour.h"
 #include "glm.hpp"
 #include <entt/core/type_info.hpp>
 #include <entt/entity/registry.hpp>
@@ -15,6 +17,7 @@
 #include <memory>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -68,6 +71,13 @@ namespace VizEngine
 		// The registries can be the same one, or those of two scenes
 		void (*Copy)(const entt::registry& from, entt::entity source, entt::registry& to, entt::entity target) = nullptr;
 		void (*ConnectHook)(entt::registry& registry) = nullptr;  // Only with OnRemoved() (Chapter 65)
+
+		// Only for a class that inherits from Behaviour (Chapter 66)
+		Behaviour* (*FindBehaviour)(entt::registry& registry, entt::entity entity) = nullptr;  // nullptr if there is none, or if the entity is gone
+		bool HasFixedUpdate = false;  // The engine does not visit a class for a function that it does not have
+		bool HasUpdate = false;
+		bool HasLateUpdate = false;
+		std::string Stage;            // Its name in the CPUTimer
 	};
 
 	/**
@@ -79,8 +89,9 @@ namespace VizEngine
 	public:
 		explicit ComponentBuilder(ComponentType& type) : m_Type(type) {}
 
-		template <typename Value>
-		ComponentBuilder& Field(const std::string& name, Value Component::* member, const FieldRange& range = {})
+		// The member can belong to a class that Component inherits from (Chapter 66)
+		template <typename Value, typename Owner>
+		ComponentBuilder& Field(const std::string& name, Value Owner::* member, const FieldRange& range = {})
 		{
 			// The compiler knows the type here. Later there is only a void*
 			auto get = [member](void* component) { return FieldValue(&(static_cast<Component*>(component)->*member)); };
@@ -113,8 +124,8 @@ namespace VizEngine
 		}
 
 		// State that only a system changes. A copy without it would be wrong
-		template <typename Value>
-		ComponentBuilder& Hidden(const std::string& name, Value Component::* member)
+		template <typename Value, typename Owner>
+		ComponentBuilder& Hidden(const std::string& name, Value Owner::* member)
 		{
 			Field(name, member);
 			m_Type.Fields.back().Hidden = true;
@@ -125,6 +136,7 @@ namespace VizEngine
 		template <void (*Function)(entt::registry&, entt::entity)>
 		ComponentBuilder& OnRemoved()
 		{
+			static_assert(!std::is_base_of_v<Behaviour, Component>, "A behaviour has OnDestroy() for this");
 			m_Type.ConnectHook = [](entt::registry& registry)
 			{
 				registry.on_destroy<Component>().template connect<Function>();
@@ -139,6 +151,62 @@ namespace VizEngine
 	private:
 		ComponentType& m_Type;
 	};
+
+	// Compares &Class::OnUpdate with the function of Behaviour. They are the same if the class has none of its own.
+	// A private function has no address here, so it counts as its own (Chapter 66)
+#define VP_HAS_OWN(Class, Function) \
+	(!requires { requires std::is_same_v<decltype(&Class::Function), decltype(&Behaviour::Function)>; })
+
+	// OnUpdate() without a float would only hide the function of Behaviour, and nobody would call it
+#define VP_CHECK_SIGNATURE(Class, Function, Parameter) \
+	static_assert(!requires { &Class::Function; } \
+		|| requires { requires std::is_convertible_v<decltype(&Class::Function), void (Class::*)(Parameter)>; }, \
+		"This function of a behaviour has to be: void " #Function "(" #Parameter ")")
+
+	// What Register() finds out about a behaviour (Chapter 66)
+	template <typename Class>
+	void DescribeBehaviour(ComponentType& type)
+	{
+		VP_CHECK_SIGNATURE(Class, OnStart, );
+		VP_CHECK_SIGNATURE(Class, OnEnable, );
+		VP_CHECK_SIGNATURE(Class, OnFixedUpdate, float);
+		VP_CHECK_SIGNATURE(Class, OnUpdate, float);
+		VP_CHECK_SIGNATURE(Class, OnLateUpdate, float);
+		VP_CHECK_SIGNATURE(Class, OnDisable, );
+		VP_CHECK_SIGNATURE(Class, OnDestroy, );
+		type.HasFixedUpdate = VP_HAS_OWN(Class, OnFixedUpdate);
+		type.HasUpdate = VP_HAS_OWN(Class, OnUpdate);
+		type.HasLateUpdate = VP_HAS_OWN(Class, OnLateUpdate);
+		type.Stage = "Behaviour: " + type.Name;
+
+		type.FindBehaviour = [](entt::registry& registry, entt::entity entity) -> Behaviour*
+		{
+			return registry.valid(entity) ? registry.try_get<Class>(entity) : nullptr;
+		};
+
+		type.Remove = Scene::RemoveNow<Class>;
+
+		// For somebody who goes straight to the registry. Other components of the entity can be gone then
+		type.ConnectHook = [](entt::registry& registry)
+		{
+			registry.on_destroy<Class>().template connect<&Scene::EndNow<Class>>();
+		};
+	}
+#undef VP_HAS_OWN
+#undef VP_CHECK_SIGNATURE
+
+	// Add a component, or put a new one in the place of the old one. A behaviour ends before (Chapter 66)
+	template <typename Component, typename... Values>
+	void Replace(entt::registry& registry, entt::entity entity, Values&&... values)
+	{
+		if constexpr (std::is_base_of_v<Behaviour, Component>)
+		{
+			Scene::RemoveNow<Component>(registry, entity);
+			registry.emplace<Component>(entity, std::forward<Values>(values)...);
+		}
+		else
+			registry.emplace_or_replace<Component>(entity, std::forward<Values>(values)...);
+	}
 
 	/**
 	 * All types of components that the program knows, those of the engine and those of the application.
@@ -168,7 +236,7 @@ namespace VizEngine
 				else
 					return registry.try_get<Component>(entity);
 			};
-			type.Add = [](entt::registry& registry, entt::entity entity) { registry.emplace_or_replace<Component>(entity); };
+			type.Add = [](entt::registry& registry, entt::entity entity) { Replace<Component>(registry, entity); };
 			type.Remove = [](entt::registry& registry, entt::entity entity) { registry.remove<Component>(entity); };
 			type.Copy = [](const entt::registry& from, entt::entity source, entt::registry& to, entt::entity target)
 			{
@@ -180,10 +248,18 @@ namespace VizEngine
 				{
 					// A copy first: the storage that the source is in can grow
 					Component copy = from.get<Component>(source);
-					to.emplace_or_replace<Component>(target, std::move(copy));
+					Replace<Component>(to, target, std::move(copy));
 				}
 			};
-			return ComponentBuilder<Component>(AddType(std::move(type)));
+			if constexpr (std::is_base_of_v<Behaviour, Component>)
+			{
+				// Chapter 66
+				static_assert(std::is_convertible_v<Component*, Behaviour*>, "A behaviour has to inherit in public: class Door : public Behaviour");
+				DescribeBehaviour<Component>(type);
+				return ComponentBuilder<Component>(AddType(std::move(type))).Field("Enabled", &Behaviour::Enabled);
+			}
+			else
+				return ComponentBuilder<Component>(AddType(std::move(type)));
 		}
 
 		/**

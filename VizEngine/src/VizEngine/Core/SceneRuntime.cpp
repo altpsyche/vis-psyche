@@ -1,7 +1,9 @@
 // VizEngine/src/VizEngine/Core/SceneRuntime.cpp
 
 #include "SceneRuntime.h"
+#include "Behaviour.h"
 #include "CPUTimer.h"
+#include "ComponentRegistry.h"
 #include "Paths.h"
 #include "Prefab.h"
 #include "SceneFile.h"
@@ -24,8 +26,70 @@ namespace VizEngine
 		m_Systems.push_back({ name, phase, std::move(run), whenStopped, "System: " + name });
 	}
 
+	// Calls the function for all behaviours of one class (Chapter 66)
+	template <typename Function>
+	static void ForEachBehaviour(Scene& scene, const ComponentType& type, CPUTimer* timer, Function function)
+	{
+		entt::registry& registry = scene.GetRegistry();
+		const auto* storage = registry.storage(type.ID);
+		if (!storage || storage->empty()) return;
+
+		// The function can add others of this class, so first a list. It also contains the holes of EnTT
+		CPUTimer::Scope scope(timer, type.Stage.c_str());
+		const std::vector<entt::entity> entities(storage->begin(), storage->end());
+		for (entt::entity entity : entities)
+		{
+			if (Behaviour* behaviour = type.FindBehaviour(registry, entity)) function(*behaviour, entity);
+		}
+	}
+
+	void SceneRuntime::SwitchBehaviours(CPUTimer* timer)
+	{
+		if (!m_IsRunning) return;
+		{
+			const Scene::HoldRemovals hold(m_Scene);
+			for (const ComponentType& type : ComponentRegistry::GetAll())
+			{
+				if (!type.FindBehaviour) continue;
+				ForEachBehaviour(m_Scene, type, timer, [this](Behaviour& behaviour, entt::entity entity)
+				{
+					const bool isOn = behaviour.GetState() == BehaviourState::On;
+					if (isOn == (behaviour.Enabled && m_Scene.IsActive(entity))) return;
+					if (isOn)
+						behaviour.SwitchOff();
+					else
+						behaviour.SwitchOn(m_Scene, entity);
+				});
+			}
+		}
+		m_Scene.RemoveWaiting();
+	}
+
+	void SceneRuntime::RunBehaviours(Phase phase, float deltaTime, CPUTimer* timer)
+	{
+		const Scene::HoldRemovals hold(m_Scene);
+		for (const ComponentType& type : ComponentRegistry::GetAll())
+		{
+			const bool hasFunction = phase == Phase::FixedStep ? type.HasFixedUpdate
+				: phase == Phase::Update ? type.HasUpdate : type.HasLateUpdate;
+			if (!hasFunction) continue;
+
+			ForEachBehaviour(m_Scene, type, timer, [phase, deltaTime](Behaviour& behaviour, entt::entity)
+			{
+				if (behaviour.GetState() != BehaviourState::On) return;
+				if (phase == Phase::FixedStep) behaviour.OnFixedUpdate(deltaTime);
+				else if (phase == Phase::Update) behaviour.OnUpdate(deltaTime);
+				else behaviour.OnLateUpdate(deltaTime);
+			});
+		}
+	}
+
 	void SceneRuntime::RunSystems(Phase phase, float deltaTime, CPUTimer* timer)
 	{
+		if (m_IsRunning)
+			RunBehaviours(phase, deltaTime, timer);  // Chapter 66
+		m_Scene.RemoveWaiting();
+
 		for (const System& system : m_Systems)
 		{
 			if (system.When != phase || !system.Enabled || !(m_IsRunning || system.WhenStopped)) continue;
@@ -43,6 +107,7 @@ namespace VizEngine
 
 		// Who changes a Transform comes before who reads the result
 		UpdatePrefabs(m_Scene);  // Chapter 60b
+		SwitchBehaviours(timer);  // After both, so that nobody is seen before OnStart() (Chapter 66)
 		m_Scene.UpdateWorldTransforms(m_SmoothMotion ? stepFraction : 1.0f);
 		RunSystems(Phase::LateUpdate, deltaTime, timer);
 	}

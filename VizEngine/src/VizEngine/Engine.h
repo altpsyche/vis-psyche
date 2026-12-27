@@ -10,6 +10,7 @@
 // Chapter 64: Input Actions — owns the actions.
 // Chapter 65: Scene Runtime — owns the active scene and runs its systems.
 // Chapter 65b: The Engine Draws — owns the renderer of the window and draws the active scene.
+// Chapter 66: Behaviours — starts them before the fixed steps, and ends them before the application.
 
 #pragma once
 

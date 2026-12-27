@@ -2,6 +2,7 @@
 // Chapter 60: Prefabs — a branch of a scene as a file, and copies that stay linked to it.
 // Chapter 60b: Editing Prefabs — copies follow their file, changes go back into it, and a prefab can contain others.
 // Chapter 65: Scene Runtime — ShowMissingPrefabs added.
+// Chapter 66: Behaviours — those of a copy end before it changes.
 
 #pragma once
 
@@ -41,6 +42,7 @@ namespace VizEngine
 	 * Bring all copies up to date whose file has changed, or a file inside of it (Chapter 60b). Call it once per frame,
 	 * before Scene::UpdateWorldTransforms(). Entities that are still in the file keep their handle,
 	 * and the roots keep their own values. Other changes of the parts are lost.
+	 * All behaviours of the copy end before, and start again (Chapter 66).
 	 */
 	VizEngine_API void UpdatePrefabs(Scene& scene);
 

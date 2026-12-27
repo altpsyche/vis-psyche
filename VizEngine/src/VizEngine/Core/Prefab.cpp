@@ -442,6 +442,14 @@ namespace VizEngine
 	static void UpdateCopy(Scene& scene, entt::entity root, const std::shared_ptr<const Prefab>& prefab, FileContext& context, bool revert)
 	{
 		entt::registry& registry = scene.GetRegistry();
+		{
+			// While everything is still in its place. What they ask for can also remove the copy (Chapter 66)
+			std::vector<entt::entity> parts, others;
+			CollectParts(scene, root, parts, others);
+			scene.EndBehaviours(parts, true);
+			scene.RemoveWaiting();
+			if (!registry.valid(root)) return;
+		}
 		const std::shared_ptr<const Prefab> old = registry.get<PrefabCopy>(root).Source;
 
 		// First remove, because that can correct the Transform (Chapter 58). Then look at what the root has of its own
@@ -525,7 +533,8 @@ namespace VizEngine
 			scene.GetID(entity);  // The roots can point to all of them
 		FileContext context = MakeSceneContext(registry);
 		for (entt::entity root : old)
-			UpdateCopy(scene, root, newest[registry.get<PrefabCopy>(root).Source], context, false);
+			if (registry.valid(root))  // The behaviours of another copy can have removed it (Chapter 66)
+				UpdateCopy(scene, root, newest[registry.get<PrefabCopy>(root).Source], context, false);
 	}
 
 	void RevertPrefab(Scene& scene, entt::entity root)

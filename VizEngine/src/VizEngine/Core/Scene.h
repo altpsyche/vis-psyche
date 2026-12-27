@@ -8,6 +8,7 @@
 // Chapter 60: Prefabs — GetPrefabRoot, and Duplicate copies the link.
 // Chapter 60b: Editing Prefabs — the same for copies inside of copies.
 // Chapter 63b: Fixed Time Step — smooth motion between two fixed steps.
+// Chapter 66: Behaviours — IsActive, and removing while a behaviour runs.
 
 #pragma once
 
@@ -17,6 +18,7 @@
 #include "VizEngine/Core/Camera.h"
 #include "VizEngine/Core/Model.h"
 #include <entt/entity/registry.hpp>
+#include <deque>
 #include <memory>
 #include <string>
 #include <vector>
@@ -83,15 +85,24 @@ namespace VizEngine
 
 		/**
 		 * Remove an entity and everything below it (Chapter 53). Does nothing if it is already gone.
+		 * Its behaviours end first, while everything is still there. Called from inside a behaviour,
+		 * the entity stays until no behaviour runs any more (Chapter 66).
 		 * @param entity The handle that Add() returned
 		 */
-		void Remove(entt::entity entity);
+		void Remove(entt::entity entity) { RemoveLater({ entity }); }
+
+		/** The same for a single behaviour, such as RemoveBehaviour<Door>(entity) (Chapter 66). */
+		template <typename Class>
+		void RemoveBehaviour(entt::entity entity) { RemoveLater({ entity, RemoveNow<Class> }); }
 
 		/**
 		 * Switch an entity on or off by removing or adding Disabled (Chapter 52).
 		 */
 		void SetEnabled(entt::entity entity, bool enabled);
 		bool IsEnabled(entt::entity entity) const { return !m_Registry.all_of<Disabled>(entity); }
+
+		/** Neither the entity nor a parent is switched off. Unlike Inactive, it is never one frame old (Chapter 66). */
+		bool IsActive(entt::entity entity) const;
 
 		/**
 		 * Put an entity below another one, or detach it with entt::null (Chapter 53).
@@ -185,13 +196,62 @@ namespace VizEngine
 		 */
 		glm::mat4 ComputeWorldMatrix(entt::entity entity) const;
 
+		// =====================================================================
+		// Behaviours, for the engine (Chapter 66)
+		// =====================================================================
+
+		/** As long as one of these exists, nothing is removed, only noted. */
+		class HoldRemovals
+		{
+		public:
+			explicit HoldRemovals(Scene& scene) : m_Scene(scene) { m_Scene.m_Holds++; }
+			~HoldRemovals() { m_Scene.m_Holds--; }
+
+			HoldRemovals(const HoldRemovals&) = delete;
+			HoldRemovals& operator=(const HoldRemovals&) = delete;
+
+		private:
+			Scene& m_Scene;
+		};
+
+		/** Remove what behaviours have asked for. */
+		void RemoveWaiting();
+
+		/**
+		 * End the behaviours of these entities, or of all. An exception comes out only after the last one.
+		 * @param restart They start again at the next possible point
+		 * @return False if there was nothing to end
+		 */
+		bool EndBehaviours(const std::vector<entt::entity>& entities, bool restart = false);
+		void EndBehaviours();
+
+		template <typename Class>
+		static void EndNow(entt::registry& registry, entt::entity entity) { registry.get<Class>(entity).End(); }
+
+		template <typename Class>
+		static void RemoveNow(entt::registry& registry, entt::entity entity)
+		{
+			if (!registry.all_of<Class>(entity)) return;
+			EndNow<Class>(registry, entity);
+			registry.remove<Class>(entity);
+		}
+
 	private:
+		struct Removal
+		{
+			entt::entity Entity;
+			void (*Remove)(entt::registry& registry, entt::entity entity) = nullptr;  // nullptr: the whole entity
+		};
+		void RemoveLater(const Removal& removal);
+
 		// The entity and everything below it. Parents come before their children
 		std::vector<entt::entity> GetBranch(entt::entity entity) const;
 
 		entt::registry m_Registry;
 		entt::entity m_ActiveCamera = entt::null;
 		uint64_t m_NextOrder = 0;
+		std::deque<Removal> m_Waiting;
+		int m_Holds = 0;
 	};
 }
 

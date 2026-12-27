@@ -26,6 +26,7 @@ set(VIZENGINE_SOURCES
     src/VizEngine/Core/MaterialFile.cpp
     src/VizEngine/Core/FileWatch.cpp
     src/VizEngine/Core/ComponentRegistry.cpp
+    src/VizEngine/Core/Behaviour.cpp
     src/VizEngine/Core/ComponentFile.cpp
     src/VizEngine/Core/UUID.cpp
     src/VizEngine/Core/SceneFile.cpp
@@ -107,6 +108,7 @@ set(VIZENGINE_HEADERS
     src/VizEngine/Core/MaterialFile.h
     src/VizEngine/Core/FileWatch.h
     src/VizEngine/Core/ComponentRegistry.h
+    src/VizEngine/Core/Behaviour.h
     src/VizEngine/Core/ComponentFile.h
     src/VizEngine/Core/UUID.h
     src/VizEngine/Core/JsonFiles.h

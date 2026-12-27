@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Core/SceneRuntime.h
 // Chapter 65: Scene Runtime — the active scene, and the systems that run in each frame.
+// Chapter 66: Behaviours — starts them, and runs them before the systems.
 
 #pragma once
 
@@ -82,6 +83,13 @@ namespace VizEngine
 		/** @return True if there is a new scene now */
 		bool LoadWantedScene();
 
+		/**
+		 * Start the behaviours that are new, and switch those on or off whose Enabled or entity has changed (Chapter 66).
+		 * One of the two points of a frame is before the fixed steps, the other one is in Update().
+		 */
+		void SwitchBehaviours(CPUTimer* timer = nullptr);
+
+		/** First the behaviours, then the systems. */
 		void RunSystems(Phase phase, float deltaTime, CPUTimer* timer = nullptr);
 
 		/** Everything between the input and the picture, except for the fixed steps. */
@@ -91,6 +99,8 @@ namespace VizEngine
 		void Clear();
 
 	private:
+		void RunBehaviours(Phase phase, float deltaTime, CPUTimer* timer);
+
 		Scene m_Scene;
 		std::string m_ScenePath;
 		std::string m_WantedPath;

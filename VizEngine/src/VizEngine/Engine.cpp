@@ -112,6 +112,7 @@ namespace VizEngine
 
 				// None, one or several, so that they keep up with the time of the game (Chapter 63b)
 				m_CPUTimer.Begin("Fixed steps");
+				m_SceneRuntime.SwitchBehaviours(&m_CPUTimer);  // Chapter 66
 				while (m_Clock.TakeStep())
 				{
 					DebugDraw::BeginStep();
@@ -166,23 +167,29 @@ namespace VizEngine
 		}
 
 		// Application cleanup: runs once, after a normal exit and after an exception.
-		// It has its own try block, because Shutdown() must run even if OnDestroy() throws
-		if (appCreated)
+		// Each part has its own try block, because Shutdown() must run even if OnDestroy() throws
+		const auto cleanUp = [&success](const char* name, const auto& function)
 		{
 			try
 			{
-				app->OnDestroy();
+				function();
 			}
 			catch (const std::exception& e)
 			{
-				VP_CORE_ERROR("Exception in OnDestroy: {}", e.what());
+				VP_CORE_ERROR("Exception in {}: {}", name, e.what());
 				success = false;
 			}
 			catch (...)
 			{
-				VP_CORE_ERROR("Unknown exception in OnDestroy");
+				VP_CORE_ERROR("Unknown exception in {}", name);
 				success = false;
 			}
+		};
+		if (appCreated)
+		{
+			// The behaviours first, because they can use the application (Chapter 66)
+			cleanUp("OnDestroy of a behaviour", [&] { m_SceneRuntime.GetScene().EndBehaviours(); });
+			cleanUp("OnDestroy", [&] { app->OnDestroy(); });
 		}
 
 		// Only after a normal end: the settings may be the reason for the failure (Chapter 55b)

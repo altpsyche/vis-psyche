@@ -1,10 +1,12 @@
 #include "Scene.h"
+#include "Behaviour.h"
 #include "ComponentRegistry.h"
 #include "JsonFiles.h"
 #include "Prefab.h"
 #include "gtc/quaternion.hpp"
 #include <algorithm>
 #include <cmath>
+#include <exception>
 #include <map>
 #include <utility>
 
@@ -176,12 +178,74 @@ namespace VizEngine
 		return copies[entity];
 	}
 
-	void Scene::Remove(entt::entity entity)
-	{
-		if (!m_Registry.valid(entity)) return;
+	// =========================================================================
+	// Removing (Chapter 66)
+	// =========================================================================
 
-		for (entt::entity each : GetBranch(entity))
-			m_Registry.destroy(each);
+	void Scene::RemoveLater(const Removal& removal)
+	{
+		m_Waiting.push_back(removal);
+		RemoveWaiting();
+	}
+
+	void Scene::RemoveWaiting()
+	{
+		// OnDestroy() can add to the list, so not a loop over it
+		while (m_Holds == 0 && !m_Waiting.empty())
+		{
+			const Removal next = m_Waiting.front();
+			m_Waiting.pop_front();
+			if (!m_Registry.valid(next.Entity)) continue;
+
+			if (next.Remove)
+			{
+				next.Remove(m_Registry, next.Entity);
+				continue;
+			}
+			// OnDestroy() can also put another entity into the branch
+			while (EndBehaviours(GetBranch(next.Entity))) {}
+			for (entt::entity each : GetBranch(next.Entity))
+				m_Registry.destroy(each);
+		}
+	}
+
+	bool Scene::EndBehaviours(const std::vector<entt::entity>& entities, bool restart)
+	{
+		bool hasEnded = false;
+		std::exception_ptr error;
+		for (entt::entity entity : entities)
+		{
+			for (const ComponentType& type : ComponentRegistry::GetAll())
+			{
+				Behaviour* behaviour = type.FindBehaviour ? type.FindBehaviour(m_Registry, entity) : nullptr;
+				if (!behaviour) continue;
+				try
+				{
+					hasEnded |= behaviour->End(restart);
+				}
+				catch (...)
+				{
+					if (!error) error = std::current_exception();  // The others have to end too
+				}
+			}
+		}
+		if (error) std::rethrow_exception(error);
+		return hasEnded;
+	}
+
+	void Scene::EndBehaviours()
+	{
+		const auto all = m_Registry.view<entt::entity>();
+		EndBehaviours({ all.begin(), all.end() });
+	}
+
+	bool Scene::IsActive(entt::entity entity) const
+	{
+		for (; entity != entt::null; entity = GetParent(entity))
+		{
+			if (!IsEnabled(entity)) return false;
+		}
+		return true;
 	}
 
 	void Scene::SetEnabled(entt::entity entity, bool enabled)
@@ -452,6 +516,9 @@ namespace VizEngine
 
 	void Scene::Clear()
 	{
+		EndBehaviours();  // While everything is still there (Chapter 66)
+		m_Waiting.clear();
+
 		// Not m_Registry = {}: a new registry would count from the start, and old handles would seem valid again
 		m_Registry.clear();
 		m_ActiveCamera = entt::null;
