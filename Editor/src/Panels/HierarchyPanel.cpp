@@ -60,7 +60,7 @@ namespace Editor
 	// The Panel
 	// =========================================================================
 
-	void HierarchyPanel::Draw(bool& isOpen, Scene& scene, Selection& selection, const Theme& theme)
+	void HierarchyPanel::Draw(bool& isOpen, Scene& scene, Selection& selection, const Theme& theme, const PartChangeMap& changes)
 	{
 		if (!isOpen) return;
 		if (!ImGui::Begin(Name, &isOpen))
@@ -73,6 +73,8 @@ namespace Editor
 
 		const float bottom = ImGui::GetTextLineHeightWithSpacing();
 		m_Hovered = entt::null;
+		m_Changes = &changes;
+		CountChanges(scene, changes);
 		DrawLines(scene, selection, theme);
 
 		// Not inside the list, because a command can delete the entity whose line is drawn right now (Chapter 69b)
@@ -349,6 +351,8 @@ namespace Editor
 			ImGui::TextUnformatted(GetName(scene, line.Entity).c_str());
 			ImGui::PopStyleColor();
 		}
+		if (Options.ShowChanges)
+			DrawMark(theme, line);
 		if (Options.ShowCount && line.HasChildren)
 		{
 			ImGui::SameLine();
@@ -363,6 +367,56 @@ namespace Editor
 		ImGui::TableNextColumn();
 		DrawSwitch(scene, selection, theme, line.Entity);
 		ImGui::PopID();
+	}
+
+	// Chapter 69c
+	void HierarchyPanel::CountChanges(Scene& scene, const PartChangeMap& changes)
+	{
+		m_ChangesInside.clear();
+		for (const auto& [id, change] : changes)
+		{
+			const entt::entity entity = scene.Find(id);
+			for (entt::entity copy : VizEngine::GetPrefabCopies(scene, entity))
+				m_ChangesInside[copy] += copy == entity ? static_cast<int>(change.Gone.size()) : 1;
+		}
+	}
+
+	void HierarchyPanel::DrawMark(const Theme& theme, const HierarchyLine& line) const
+	{
+		const auto change = m_Changes->find(line.ID);
+		const auto inside = m_ChangesInside.find(line.Entity);
+		const bool isChanged = change != m_Changes->end() && !change->second.Values.empty();
+		const bool isChangedInside = inside != m_ChangesInside.end() && inside->second > 0;
+		if (!isChanged && !isChangedInside) return;
+
+		// Filled: this entity is different from the prefab. Only a ring: something below it is
+		ImGui::SameLine();
+		const float size = ImGui::GetFontSize();
+		const ImVec2 place = ImGui::GetCursorScreenPos();
+		const ImVec2 center(place.x + 0.5f * size, place.y + 0.5f * ImGui::GetFrameHeight());
+		const ImU32 color = ImGui::GetColorU32(ToColor(theme.Accent));
+		if (isChanged)
+			ImGui::GetWindowDrawList()->AddCircleFilled(center, 0.2f * size, color);
+		else
+			ImGui::GetWindowDrawList()->AddCircle(center, 0.2f * size, color, 0, 0.1f * size);
+		ImGui::Dummy(ImVec2(size, ImGui::GetFrameHeight()));
+		if (!ImGui::BeginItemTooltip()) return;
+
+		if (isChanged)
+			ImGui::TextUnformatted("Different from the prefab:");
+		if (change != m_Changes->end())
+		{
+			for (const std::string& value : change->second.Values)
+				ImGui::BulletText("%s", value.c_str());
+		}
+		if (isChangedInside)
+			ImGui::Text("%d changed below", inside->second);
+		if (change != m_Changes->end())
+		{
+			for (const std::string& name : change->second.Gone)
+				ImGui::BulletText("%s is gone", name.c_str());
+		}
+		ImGui::EndTooltip();
 	}
 
 	// Chapter 69b
@@ -410,36 +464,32 @@ namespace Editor
 	void HierarchyPanel::DrawSwitch(Scene& scene, const Selection& selection, const Theme& theme, entt::entity entity)
 	{
 		const bool isOn = scene.IsEnabled(entity);
-		const std::string fault = CheckChange(scene, entity);
 
 		// The arrow keys should stay in the tree
 		ImGui::PushItemFlag(ImGuiItemFlags_NoNav, true);
 		const bool isPressed = ImGui::InvisibleButton("Switch", ImVec2(1.6f * ImGui::GetFontSize(), ImGui::GetFrameHeight()));
 		ImGui::PopItemFlag();
 		const bool isHovered = ImGui::IsItemHovered();
-		ImGui::SetItemTooltip("%s", !fault.empty() ? fault.c_str() : isOn ? "Switch off, with everything below" : "Switch on");
+		ImGui::SetItemTooltip("%s", isOn ? "Switch off, with everything below" : "Switch on");
 
 		const char* icon = isOn ? Icons::Eye : Icons::EyeOff;
 		const ImVec2 min = ImGui::GetItemRectMin();
 		const ImVec2 max = ImGui::GetItemRectMax();
 		const ImVec2 size = ImGui::CalcTextSize(icon);
-		const float alpha = !fault.empty() ? 0.3f : isHovered || !isOn ? 1.0f : 0.6f;
+		const float alpha = isHovered || !isOn ? 1.0f : 0.6f;
 		ImGui::GetWindowDrawList()->AddText(ImVec2(0.5f * (min.x + max.x - size.x), 0.5f * (min.y + max.y - size.y)),
-			ImGui::GetColorU32(ToColor(isHovered && fault.empty() ? theme.Text : theme.DimText, alpha)), icon);
+			ImGui::GetColorU32(ToColor(isHovered ? theme.Text : theme.DimText, alpha)), icon);
 
-		if (!isPressed || !fault.empty()) return;
+		if (!isPressed) return;
 
-		// One of the selected lines switches all of them, except for the parts of prefabs
+		// One of the selected lines switches all of them
 		if (!selection.Contains(scene.GetID(entity)))
 		{
 			scene.SetEnabled(entity, !isOn);
 			return;
 		}
 		for (entt::entity each : selection.GetEntities(scene))
-		{
-			if (CheckChange(scene, each).empty())
-				scene.SetEnabled(each, !isOn);
-		}
+			scene.SetEnabled(each, !isOn);
 	}
 
 	// =========================================================================
@@ -530,6 +580,7 @@ namespace Editor
 			.Field("Number Below", &HierarchyOptions::ShowCount).Help("How many entities are in the branch")
 			.Field("Guides", &HierarchyOptions::ShowGuides).Help("Lines from a parent down to its last child")
 			.Field("Stripes", &HierarchyOptions::Stripes)
+			.Field("Changes", &HierarchyOptions::ShowChanges).Help("A dot at each part of a prefab copy that is different from the prefab")
 			.Field("Row Height", &HierarchyOptions::RowHeight, { 1.0f, 2.5f })
 			.Field("Parts of Prefabs", &HierarchyOptions::ShowParts)
 			.Field("Switched Off", &HierarchyOptions::ShowDisabled)

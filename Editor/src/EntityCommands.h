@@ -1,5 +1,6 @@
 // Editor/src/EntityCommands.h
 // Chapter 69b: Editing Entities — the menus Edit and Create, and the question before deleting.
+// Chapter 69c: Changes in Copies — the menu Prefab, and the question before a file is written.
 
 #pragma once
 
@@ -42,10 +43,17 @@ namespace Editor
 		void Paste(bool isBelow);
 		void Delete(bool isCut);
 		void DeleteNow();
+		void DrawDeleteQuestion(const Theme& theme);
 
 		/** Select what a command has made, or tell why it has made nothing. */
 		void Show(const EditResult& result);
 		void Select(const std::vector<entt::entity>& entities);
+
+		// Chapter 69c
+		entt::entity GetOuterCopy() const;  // That the main entity belongs to, or entt::null
+		void RevertParts();
+		void DrawApplyMenu();
+		void DrawApplyQuestion(const Theme& theme);
 
 		Selection& m_Selection;
 		HierarchyPanel& m_Hierarchy;
@@ -56,5 +64,10 @@ namespace Editor
 		bool m_IsQuestionNew = false;
 		bool m_IsCut = false;
 		std::vector<std::string> m_Prefabs;  // Read when the menu opens
+
+		// Chapter 69c
+		VizEngine::UUID m_Applied;  // The root of the copy whose file is written
+		bool m_IsApplyNew = false;
+		bool m_WithRootValues = false;
 	};
 }

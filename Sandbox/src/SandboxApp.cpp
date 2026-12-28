@@ -719,9 +719,8 @@ public:
 			uiManager.Text("%s", Shorten(VizEngine::GetPrefabPath(m_Scene, root)).c_str());
 		}
 
-		// The values of an inner root are in the file around it
-		if (isPart)
-			uiManager.Text("Changes here are lost without Apply to\n%s", Shorten(isCopy ? parentPath : VizEngine::GetPrefabPath(m_Scene, entity)).c_str());
+		if (isPart && uiManager.Button("Revert Part"))  // Chapter 69c
+			VizEngine::RevertPart(m_Scene, entity);
 		if (!isCopy) return;
 
 		// What this copy has for itself. Other copies get it only on request

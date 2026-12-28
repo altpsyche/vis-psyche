@@ -228,11 +228,15 @@ TEST_CASE_FIXTURE(DocumentFixture, "The camera of the scene comes to the camera 
 	Document.Compare();
 	CHECK_FALSE(Document.IsChanged());
 
-	// A part of a prefab copy would not be saved
+	// The camera can be a part of a prefab copy (Chapter 69c)
 	REQUIRE(SaveAsPrefab(TestScene, parent, "assets/crane.prefab"));
 	Document.MarkSaved();
-	CHECK(Editor::MoveSceneCamera(TestScene, {}) != "");
-	CHECK(isThere());
+	CHECK(Document.GetPartChanges().empty());
+	CHECK(Editor::MoveSceneCamera(TestScene, {}) == "");
+	Document.Compare();
+	CHECK(Document.IsChanged());
+	REQUIRE(Document.GetPartChanges().size() == 1);
+	CHECK(Document.GetPartChanges().begin()->first == TestScene.GetID(TestScene.GetActiveCamera()));
 
 	TestScene.Clear();
 	CHECK(Editor::MoveSceneCamera(TestScene, place) != "");

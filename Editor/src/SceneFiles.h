@@ -39,6 +39,9 @@ namespace Editor
 		void ShowMessage(const std::string& text);
 		void DescribeOptions(VizEngine::FieldFile& file) { m_Recovery.DescribeOptions(file); }
 
+		/** What is different at the parts of prefab copies. Up to half a second old (Chapter 69c). */
+		const PartChangeMap& GetPartChanges() const { return m_Document.GetPartChanges(); }
+
 	private:
 		enum class Popup { None, Open, SaveAs, Question, Message, Recovery, FileChange };
 

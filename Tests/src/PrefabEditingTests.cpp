@@ -356,16 +356,14 @@ TEST_CASE_FIXTURE(PrefabEditFixture, "A component that moves its entity goes awa
 		Registry.get<PrefabEditHover>(part).Offset = 0.5f;
 	}
 
-	// It stays at the shade: the offset and the place both start again
+	// It stays at the shade, with the offset and the place (Chapter 69c)
 	Change(Lamp, { LampRoot, Entity("b", "a", "Bulb", 6), Entity("c", "a", "Shade", 2, hover) });
 	CHECK_FALSE(Registry.all_of<PrefabEditHover>(bulb));
 	CHECK(Height(bulb) == 6.0f);
-	CHECK(Registry.get<PrefabEditHover>(shade).Offset == 0.0f);
-	CHECK(Height(shade) == 2.0f);
+	CHECK(Registry.get<PrefabEditHover>(shade).Offset == 0.5f);
+	CHECK(Height(shade) == 2.5f);
 
 	// The whole part goes
-	Height(shade) += 0.5f;
-	Registry.get<PrefabEditHover>(shade).Offset = 0.5f;
 	Change(Lamp, { LampRoot, Entity("b", "a", "Bulb", 6) });
 	CHECK_FALSE(Registry.valid(shade));
 	CHECK(Height(bulb) == 6.0f);
@@ -473,14 +471,14 @@ TEST_CASE_FIXTURE(PrefabEditFixture, "Apply writes the parts, and all copies fol
 	Height(bulb) = 1.5f;
 	Height(copy) = 6.0f;
 	Speed(copy) = 9.0f;
-	Range(otherBulb) = 99.0f;  // Not applied, so it gets lost
+	Range(otherBulb) = 99.0f;  // Not applied, so it belongs to this copy (Chapter 69c)
 
 	REQUIRE(ApplyToPrefab(TestScene, copy));
 	UpdatePrefabs(TestScene);
 	CHECK(Part(copy, "b") == bulb);
 	CHECK(Part(other, "b") == otherBulb);
 	CHECK(Range(bulb) == 8.0f);
-	CHECK(Range(otherBulb) == 8.0f);
+	CHECK(Range(otherBulb) == 99.0f);
 	CHECK(Target(otherBulb) == other);
 	CHECK(Target(bulb) == copy);
 	CHECK(Target(Part(other, "c")) == otherBulb);
@@ -499,7 +497,7 @@ TEST_CASE_FIXTURE(PrefabEditFixture, "Apply writes the parts, and all copies fol
 
 	// The same from the file
 	SaveAndLoad();
-	CHECK(Range(Part(Find("Other"), "b")) == 8.0f);
+	CHECK(Range(Part(Find("Other"), "b")) == 99.0f);
 	CHECK(Target(Part(Find("Other"), "b")) == Find("Other"));
 	CHECK(Speed(Find("Mine")) == 9.0f);
 }
@@ -941,7 +939,7 @@ TEST_CASE_FIXTURE(PrefabEditFixture, "Apply at each level writes one file")
 	const entt::entity lamp = AddCopy(Lamp, "Lamp"), desk = AddCopy(Desk, "Desk"), other = AddCopy(Desk, "Other");
 	const std::string inner = Read(Lamp);
 
-	// The outer file has the values of the nested roots, but not what is below them
+	// The outer file has the values of the nested roots, and of what is below them (Chapter 69c)
 	Speed(Part(desk, "d")) = 7.0f;
 	Height(Part(desk, "d")) = 6.0f;
 	Registry.get<Name>(Part(desk, "d")).Value = "Reading";
@@ -957,7 +955,7 @@ TEST_CASE_FIXTURE(PrefabEditFixture, "Apply at each level writes one file")
 		CHECK(Speed(Part(each, "d")) == 7.0f);
 		CHECK(Height(Part(each, "d")) == 6.0f);
 		CHECK(Registry.get<Name>(Part(each, "d")).Value == "Reading");
-		CHECK(Range(Part(each, "d", "b")) == 4.0f);
+		CHECK(Range(Part(each, "d", "b")) == 8.0f);
 		CHECK(Target(Part(each, "c")) == Part(each, "d", "b"));
 	}
 
@@ -970,7 +968,8 @@ TEST_CASE_FIXTURE(PrefabEditFixture, "Apply at each level writes one file")
 	CHECK(Read(Desk) == outer);
 	CHECK(Part(desk, "b", "b") == bulb);
 	CHECK(Range(Part(lamp, "b")) == 9.0f);
-	CHECK(Range(Part(other, "d", "b")) == 9.0f);
+	CHECK(Range(Part(other, "b", "b")) == 9.0f);
+	CHECK(Range(Part(other, "d", "b")) == 8.0f);  // The outer file says so
 	CHECK(Target(bulb) == Part(desk, "b", "c"));
 	CHECK(Target(Part(lamp, "b")) == Part(lamp, "c"));  // The file has the IDs of the inner file
 	CHECK(Speed(lamp) == 2.0f);
@@ -1245,7 +1244,7 @@ TEST_CASE_FIXTURE(PrefabEditFixture, "A broken file changes nothing in the open 
 	UpdatePrefabs(TestScene);
 	CHECK(Assets::GetBrokenFiles().empty());
 	CHECK(Part(lamp, "b") == bulb);
-	CHECK(Range(bulb) == 4.0f);
+	CHECK(Range(bulb) == 8.0f);
 	CHECK(Speed(lamp) == 9.0f);
 }
 
@@ -1342,4 +1341,189 @@ TEST_CASE_FIXTURE(PrefabEditFixture, "Save, load and save give the same text wit
 	}
 	CHECK(SaveScene(SceneFile, TestScene));
 	CHECK(Read(SceneFile) == text);
+}
+
+// =============================================================================
+// Changes in a copy (Chapter 69c)
+// =============================================================================
+
+TEST_CASE_FIXTURE(PrefabEditFixture, "A copy without changes has no parts in the file")
+{
+	// An angle that comes back from the file with another last digit is no change
+	Write(Lamp, { LampRoot, Head("b", "a") + R"("Components": { "Name": { "Value": "Bulb" }, "Transform": { "Rotation": [33.3, 77.7, 123.4] } } })", LampShade });
+	WriteDesk();
+	AddCopy(Lamp, "Lamp");
+	AddCopy(Desk, "Desk");
+	SaveAndLoad();
+	CHECK_FALSE(Has(SceneFile, "\"Parts\""));
+	CHECK(GetPartChanges(TestScene).empty());
+
+	// The branch that has just become a prefab is such a copy too
+	const entt::entity branch = Add("Branch");
+	const entt::entity child = Add("Child", branch);
+	Registry.get<Transform>(child).Rotation = glm::vec3(0.1f, 1.234f, 2.345f);
+	REQUIRE(SaveAsPrefab(TestScene, branch, Table));
+	CHECK(GetPartChanges(TestScene).empty());
+}
+
+TEST_CASE_FIXTURE(PrefabEditFixture, "Parts keep their values in the scene file")
+{
+	const entt::entity copy = AddCopy(Lamp, "Copy"), other = AddCopy(Lamp, "Other");
+	const entt::entity bulb = Part(copy, "b"), shade = Part(copy, "c");
+	Registry.get<Name>(bulb).Value = "Red Bulb";
+	Range(bulb) = 8.0f;
+	Target(bulb) = other;  // Out of the copy
+	TestScene.SetEnabled(shade, false);
+	Registry.emplace<PrefabEditSpin>(shade, 3.0f, 0.5f);
+	Registry.remove<PointLight>(Part(other, "b"));
+	auto check = [&]
+	{
+		const entt::entity first = Find("Copy"), second = Find("Other");
+		CHECK(Below(first) == "Red Bulb()Shade()");
+		CHECK(Range(Part(first, "b")) == 8.0f);
+		CHECK(Target(Part(first, "b")) == second);
+		CHECK(Height(Part(first, "b")) == 1.0f);
+		CHECK_FALSE(TestScene.IsEnabled(Part(first, "c")));
+		CHECK(Speed(Part(first, "c")) == 3.0f);
+		CHECK(Registry.get<PrefabEditSpin>(Part(first, "c")).Angle == 0.5f);
+		CHECK_FALSE(Registry.all_of<PointLight>(Part(second, "b")));
+		CHECK(Target(Part(second, "b")) == Part(second, "c"));
+	};
+	SaveAndLoad();
+	check();
+
+	// The file changes, and only the rest follows
+	Change(Lamp, { LampRoot, Entity("b", "a", "Bulb", 6, Light + ", " + ToShade), Entity("c", "a", "Lampshade", 7) });
+	CHECK(Height(Part(Find("Copy"), "b")) == 6.0f);
+	CHECK(Range(Part(Find("Copy"), "b")) == 8.0f);
+	CHECK(Below(Find("Copy")) == "Red Bulb()Lampshade()");
+	CHECK_FALSE(TestScene.IsEnabled(Part(Find("Copy"), "c")));
+	CHECK_FALSE(Registry.all_of<PointLight>(Part(Find("Other"), "b")));
+}
+
+TEST_CASE_FIXTURE(PrefabEditFixture, "Parts that are gone stay gone")
+{
+	Write(Lamp, { LampRoot, LampBulb, LampShade, Entity("d", "c", "Screw", 1) });
+	const entt::entity copy = AddCopy(Lamp, "Copy");
+	const entt::entity pointer = Add("Pointer");
+	Registry.emplace<PrefabEditPointer>(pointer, Part(copy, "c"));
+	TestScene.Remove(Part(copy, "c"));
+	CHECK(Below(copy) == "Bulb()");
+	SaveAndLoad();
+	CHECK(Below(Find("Copy")) == "Bulb()");
+	CHECK(Target(Part(Find("Copy"), "b")) == Nobody);
+	CHECK(Target(Find("Pointer")) == Nobody);
+
+	// Also what is new below it. Another copy has everything
+	Change(Lamp, { LampRoot, Entity("b", "a", "Bulb", 6), LampShade, Entity("d", "c", "Screw", 1), Entity("e", "c", "Nut", 1) });
+	CHECK(Below(Find("Copy")) == "Bulb()");
+	CHECK(Below(AddPrefab(TestScene, Lamp)) == "Bulb()Shade(Screw()Nut())");
+	const auto changes = GetPartChanges(TestScene);
+	REQUIRE(changes.contains(TestScene.GetID(Find("Copy"))));
+	CHECK(changes.at(TestScene.GetID(Find("Copy"))).Gone.size() == 3);
+
+	RevertPrefab(TestScene, Find("Copy"));
+	CHECK(Below(Find("Copy")) == "Bulb()Shade(Screw()Nut())");
+	CHECK(GetPartChanges(TestScene).empty());
+}
+
+TEST_CASE_FIXTURE(PrefabEditFixture, "Changes inside of a nested copy")
+{
+	WriteDesk();
+	const entt::entity desk = AddCopy(Desk, "Desk");
+	Range(Part(desk, "b", "b")) = 8.0f;
+	Speed(Part(desk, "b")) = 6.0f;
+	TestScene.Remove(Part(desk, "d", "c"));
+	SaveAndLoad();
+	const entt::entity loaded = Find("Desk");
+	CHECK(Range(Part(loaded, "b", "b")) == 8.0f);
+	CHECK(Speed(Part(loaded, "b")) == 6.0f);
+	CHECK(Part(loaded, "d", "c") == Nobody);
+	CHECK(Range(Part(loaded, "d", "b")) == 4.0f);
+
+	// Into the outer file. Then they are no changes any more, and a new desk has them
+	const std::string inner = Read(Lamp);
+	REQUIRE(ApplyToPrefab(TestScene, loaded));
+	UpdatePrefabs(TestScene);
+	CHECK(Read(Lamp) == inner);
+	CHECK(GetPartChanges(TestScene).empty());
+	const entt::entity fresh = AddPrefab(TestScene, Desk);
+	CHECK(Range(Part(fresh, "b", "b")) == 8.0f);
+	CHECK(Speed(Part(fresh, "b")) == 6.0f);
+	CHECK(Part(fresh, "d", "c") == Nobody);
+	SaveAndLoad();
+	CHECK_FALSE(Has(SceneFile, "\"Parts\""));
+
+	// A lamp that leaves the desk takes them along
+	const std::vector<entt::entity> alone = ReadBranches(WriteBranches(TestScene, { Part(Find("Desk"), "b") }), "test", TestScene);
+	REQUIRE(alone.size() == 1);
+	CHECK(GetPrefabPath(TestScene, alone[0]) == Assets::CleanID(Lamp));
+	CHECK(Range(Part(alone[0], "b")) == 8.0f);
+	CHECK(Target(Part(alone[0], "b")) == Part(alone[0], "c"));
+}
+
+TEST_CASE_FIXTURE(PrefabEditFixture, "Materials of a nested copy are no changes")
+{
+	// Both files have a material without a file, and both have the number 0
+	for (const std::string& path : { Lamp, Table })
+	{
+		const entt::entity branch = Add("Branch");
+		Registry.emplace<MeshRenderer>(Add("Child", branch)).Surface->Roughness = path == Lamp ? 0.2f : 0.3f;
+		if (path == Lamp) fs::remove(Lamp);
+		else REQUIRE(TestScene.SetParent(AddPrefab(TestScene, Lamp), branch));
+		REQUIRE(SaveAsPrefab(TestScene, branch, path));
+	}
+	CHECK(GetPartChanges(TestScene).empty());
+	const entt::entity copy = AddPrefab(TestScene, Table);
+	const std::vector<entt::entity> children = TestScene.GetChildren(copy);
+	REQUIRE(children.size() == 2);
+	const entt::entity inside = TestScene.GetChildren(children[1]).at(0);
+	Registry.get<MeshRenderer>(inside).Surface = Registry.get<MeshRenderer>(children[0]).Surface;
+	const auto changes = GetPartChanges(TestScene);
+	REQUIRE(changes.size() == 1);
+	CHECK(changes.at(TestScene.GetID(inside)).Values == std::vector<std::string>{ "MeshRenderer.Material" });
+}
+
+TEST_CASE_FIXTURE(PrefabEditFixture, "Reverting one part leaves the others alone")
+{
+	WriteDesk();
+	const entt::entity desk = AddCopy(Desk, "Desk");
+	const entt::entity left = Part(desk, "b"), bulb = Part(desk, "b", "b"), drawer = Part(desk, "c");
+	Speed(left) = 9.0f;
+	Range(bulb) = 8.0f;
+	Height(drawer) = 7.0f;
+	const entt::entity cup = Add("Cup", drawer);
+
+	RevertPart(TestScene, left);
+	CHECK(Speed(left) == 5.0f);  // From the desk, not from the lamp
+	CHECK(Range(bulb) == 8.0f);
+	CHECK(Height(drawer) == 7.0f);
+	RevertPart(TestScene, bulb);
+	CHECK(Range(bulb) == 4.0f);
+	CHECK(TestScene.GetParent(cup) == drawer);
+	RevertPart(TestScene, cup);  // Nothing to do
+	const auto changes = GetPartChanges(TestScene);
+	REQUIRE(changes.size() == 1);
+	CHECK(changes.at(TestScene.GetID(drawer)).Values == std::vector<std::string>{ "Transform.Position" });
+}
+
+TEST_CASE_FIXTURE(PrefabEditFixture, "Changes of parts that nobody knows are left out")
+{
+	const entt::entity copy = AddCopy(Lamp, "Copy");
+	Range(Part(copy, "b")) = 8.0f;
+	Registry.emplace<PrefabEditSpin>(Part(copy, "c"));
+	REQUIRE(SaveScene(SceneFile, TestScene));
+	Write(Lamp, { LampRoot, LampShade });
+	Assets::LoadPrefab(Lamp);
+	REQUIRE(LoadScene(SceneFile, TestScene));
+	CHECK(Below(Find("Copy")) == "Shade()");
+	CHECK(Registry.all_of<PrefabEditSpin>(Part(Find("Copy"), "c")));
+
+	// Written by hand
+	for (const char* parts : { "5", "[]", "{ \"x\": 1, \"\": null }" })
+	{
+		std::ofstream(SceneFile) << "{ \"Version\": 3, \"Entities\": [ { \"ID\": \"" << ID("f").ToText() << "\", \"Prefab\": \"" << Lamp << "\", \"Parts\": " << parts << " } ] }";
+		REQUIRE(LoadScene(SceneFile, TestScene));
+		CHECK(Below(TestScene.Find(ID("f"))) == "Shade()");
+	}
 }

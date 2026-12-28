@@ -4,6 +4,7 @@
 // Chapter 60b: Editing Prefabs — prefabs inside of a prefab.
 // Chapter 67c: Preferences — single fields, for objects that are no components.
 // Chapter 69b: Editing Entities — IsComplete and CollectIDs, for the copies in a text.
+// Chapter 69c: Changes in Copies — what is different at each part of a copy.
 // Only for the .cpp files of the engine. Applications use ComponentFile.h, Assets.h and SceneFile.h
 
 #pragma once
@@ -60,11 +61,15 @@ namespace VizEngine
 
 		// The prefabs inside, by path. If one of them changes, this one gets a new object too (Chapter 60b)
 		std::map<std::string, std::shared_ptr<const Prefab>> Nested;
+
+		// Like Root, for each part of an untouched copy, also inside of nested prefabs (Chapter 69c). By the ID in this file
+		std::map<UUID, json> Parts;
+		std::vector<std::shared_ptr<Material>> AllMaterials;  // First ours, then those of the nested prefabs
 	};
 
 	// False if the file is missing or makes no sense. The log says why
 	bool ReadPrefab(const std::filesystem::path& file, Prefab& prefab);
-	bool ConnectPrefab(Prefab& prefab);  // Fill in Nested and Root. False if it contains itself (Chapter 60b)
+	bool ConnectPrefab(Prefab& prefab);  // Fill in everything from Root on. False if it contains itself (Chapter 60b)
 
 	// Chapter 69b
 	bool IsComplete(const Prefab& prefab);  // No file is missing, also not inside
@@ -73,9 +78,14 @@ namespace VizEngine
 	// The ID of a part in the scene, or in the file of a copy further out (Chapter 60b)
 	UUID GetPartID(const entt::registry& registry, const PrefabPart& part, entt::entity fileOf = entt::null);
 
-	// The root of a copy as an entry of a scene file: only what is different from the prefab (Chapter 60)
-	void WriteDifferences(json& entry, entt::registry& registry, entt::entity root, const Prefab& prefab, FileContext& context);
-	void ReadDifferences(const json& entry, entt::registry& registry, entt::entity root, const FileContext& context);
+	// The root of a copy (Chapter 60) or one of its parts (Chapter 69c): only what is different from the prefab
+	void WriteDifferences(json& entry, entt::registry& registry, entt::entity entity, entt::entity root, const Prefab& prefab, FileContext& context);
+	void ReadDifferences(const json& entry, entt::registry& registry, entt::entity entity, const FileContext& context);
+
+	// The whole copy as an entry of a scene file or of a prefab file: the root, and "Parts" (Chapter 69c)
+	void WriteCopy(json& entry, Scene& scene, entt::entity root, FileContext& context);
+	void ReadCopy(const json& entry, Scene& scene, entt::entity root, const FileContext& context);
+	void RemoveParts(const json& entry, Scene& scene, entt::entity root);  // Those that the entry says are gone. Comes before ReadCopy()
 
 	// The parts of a scene file that a prefab file has too (Chapter 60)
 	std::vector<entt::entity> CollectSaved(const Scene& scene, entt::entity entity);  // With everything below it

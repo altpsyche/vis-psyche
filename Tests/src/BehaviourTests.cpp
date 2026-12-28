@@ -457,7 +457,7 @@ TEST_CASE_FIXTURE(BehaviourPrefabFixture, "When the prefab file changes, the beh
 	CHECK(Get(added).GetState() == BehaviourState::On);
 
 	CHECK(Get(Root).Value == 9);
-	CHECK(Get(Part).Value == 0);  // Parts always follow the file
+	CHECK(Get(Part).Value == 9);  // A part keeps its values too (Chapter 69c)
 	CHECK(Get(Root).GetState() == BehaviourState::New);
 	CHECK(Registry.get<TestShutter>(Root).GetState() == BehaviourState::New);
 	CHECK(Switch() == "SESE");
@@ -479,7 +479,7 @@ TEST_CASE_FIXTURE(BehaviourPrefabFixture, "A behaviour can remove its copy or a 
 	CHECK(Registry.valid(Root) != wholeCopy);
 	CHECK_FALSE(Registry.valid(Part));
 	if (!wholeCopy)
-		CHECK(TestScene.GetChildren(Root).size() == 1);  // The file says that there is one
+		CHECK(TestScene.GetChildren(Root).size() == (revert ? 1 : 0));  // That it is gone is a change too (Chapter 69c)
 }
 
 TEST_CASE_FIXTURE(BehaviourPrefabFixture, "Two copies can remove each other while their prefab changes")

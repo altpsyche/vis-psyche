@@ -282,9 +282,7 @@ TEST_CASE_FIXTURE(HierarchyFixture, "Parts of a prefab stay where they are")
 	const entt::entity part = Add("Part", copy);
 	REQUIRE(SaveAsPrefab(TestScene, copy, Paths::ToUtf8(folder / "lamp.prefab")));
 
-	CHECK(CheckChange(TestScene, part).find("belongs to a prefab") != std::string::npos);
-	CHECK(CheckChange(TestScene, copy) == "");
-	CHECK(MoveEntities(TestScene, { part }, entt::null, entt::null, true) != "");
+	CHECK(MoveEntities(TestScene, { part }, entt::null, entt::null, true).find("belongs to a prefab") != std::string::npos);
 	CHECK(MoveEntities(TestScene, { Tree }, copy, part, true).find("come first") != std::string::npos);
 	CHECK_FALSE(TestScene.Place(Tree, copy, part));
 	CHECK(MoveEntities(TestScene, { Tree }, copy, entt::null, true) == "");

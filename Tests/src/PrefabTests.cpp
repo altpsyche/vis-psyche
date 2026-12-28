@@ -340,7 +340,7 @@ TEST_CASE_FIXTURE(PrefabFixture, "Materials without a file")
 TEST_CASE_FIXTURE(PrefabFixture, "A scene of Chapter 59 still loads")
 {
 	REQUIRE(SaveScene(SceneFile, TestScene));
-	Replace(SceneFile, "\"Version\": 2", "\"Version\": 1");
+	Replace(SceneFile, "\"Version\": 3", "\"Version\": 1");
 	REQUIRE(LoadScene(SceneFile, TestScene));
 	CHECK(TestScene.GetParent(Find("Bulb")) == Find("Pivot"));
 }

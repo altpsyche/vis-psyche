@@ -37,7 +37,10 @@ namespace Editor
 
 	void SceneDocument::Compare()
 	{
-		m_Text = VizEngine::WriteSceneText(m_Runtime.GetScene());
+		std::string text = VizEngine::WriteSceneText(m_Runtime.GetScene());
+		if (text != m_Text)  // The text contains all changes, so without another text, they are the same (Chapter 69c)
+			m_PartChanges = VizEngine::GetPartChanges(m_Runtime.GetScene());
+		m_Text = std::move(text);
 		m_IsChanged = m_Text != m_Saved;
 		m_Fault = VizEngine::CheckScene(m_Runtime.GetScene());
 	}

@@ -2,17 +2,22 @@
 // Chapter 67e: Scene Documents — what is saved of the open scene, and what is not.
 // Chapter 67f: Never Losing Work — a scene that is not saved from the beginning, and a file that others change.
 // Chapter 69b: Editing Entities — AddSun, AddSky and ListPrefabs.
+// Chapter 69c: Changes in Copies — the changed parts, for the marks in the hierarchy.
 
 #pragma once
 
 #include <VizEngine/Core/FileWatch.h>
+#include <VizEngine/Core/Prefab.h>
 #include <VizEngine/Core/SceneRuntime.h>
 
+#include <map>
 #include <string>
 #include <vector>
 
 namespace Editor
 {
+	using PartChangeMap = std::map<VizEngine::UUID, VizEngine::PartChanges>;
+
 	/**
 	 * Knows the text of the scene when it was saved for the last time. If the scene has another text now, it has changed.
 	 * So nobody has to report a change, and undoing one makes the scene clean again.
@@ -28,13 +33,14 @@ namespace Editor
 		/** After loading a text that is in no scene file. The scene counts as changed until it is saved (Chapter 67f). */
 		void MarkUnsaved();
 
-		/** Looks at the whole scene: 0.3 ms for the street, 11 ms for 6000 entities. Not in each frame. */
+		/** Looks at the whole scene: about 1 ms for the street with 468 entities (Chapter 69c). Not in each frame. */
 		void Compare();
 
 		// The results of the last Compare()
 		bool IsChanged() const { return m_IsChanged; }
 		const std::string& GetFault() const { return m_Fault; }  // Why the scene cannot be saved, or empty
 		const std::string& GetText() const { return m_Text; }    // Chapter 67f
+		const PartChangeMap& GetPartChanges() const { return m_PartChanges; }  // Chapter 69c
 
 		/**
 		 * @param path Such as "assets/scenes/street.scene". It becomes the path of the scene
@@ -61,6 +67,7 @@ namespace Editor
 		std::string m_Text;
 		std::string m_Fault;
 		bool m_IsChanged = false;
+		PartChangeMap m_PartChanges;  // Chapter 69c
 
 		// Chapter 67f
 		VizEngine::FileWatch m_Watch;

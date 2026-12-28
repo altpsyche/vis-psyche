@@ -3,11 +3,14 @@
 // Chapter 60b: Editing Prefabs — copies follow their file, changes go back into it, and a prefab can contain others.
 // Chapter 65: Scene Runtime — ShowMissingPrefabs added.
 // Chapter 66: Behaviours — those of a copy end before it changes.
+// Chapter 69c: Changes in Copies — each part keeps its own values.
 
 #pragma once
 
 #include "VizEngine/Core.h"
+#include "VizEngine/Core/UUID.h"
 #include <entt/entity/entity.hpp>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -41,7 +44,7 @@ namespace VizEngine
 	/**
 	 * Bring all copies up to date whose file has changed, or a file inside of it (Chapter 60b). Call it once per frame,
 	 * before Scene::UpdateWorldTransforms(). Entities that are still in the file keep their handle,
-	 * and the roots keep their own values. Other changes of the parts are lost.
+	 * and all of them keep their own values (Chapter 69c).
 	 * All behaviours of the copy end before, and start again (Chapter 66).
 	 */
 	VizEngine_API void UpdatePrefabs(Scene& scene);
@@ -56,11 +59,24 @@ namespace VizEngine
 	VizEngine_API bool ApplyToPrefab(Scene& scene, entt::entity root, bool withRootValues = false);
 
 	/**
-	 * Throw away all changes of a copy, except for the Name, Transform, Disabled and hidden fields of its root (Chapter 60b).
+	 * Throw away all changes of a copy and its parts, except for the Name, Transform, Disabled and hidden fields of its root (Chapter 60b).
 	 * What AddToPrefab() has added and ApplyToPrefab() has not written goes back to the scene.
 	 * @param root The root of a copy that is not inside another one
 	 */
 	VizEngine_API void RevertPrefab(Scene& scene, entt::entity root);
+
+	/** Throw away the changes of a single part (Chapter 69c). Parts below it that are gone only come back with the whole copy. */
+	VizEngine_API void RevertPart(Scene& scene, entt::entity part);
+
+	/** What is different at a part, or at the root of a copy (Chapter 69c). */
+	struct PartChanges
+	{
+		std::vector<std::string> Values;  // Of a part, such as "PointLight.Range"
+		std::vector<std::string> Gone;    // Of an outermost root: the names of the parts that are gone
+	};
+
+	/** All changes of parts in the scene, by the ID of the entity (Chapter 69c). Not for each frame. */
+	VizEngine_API std::map<UUID, PartChanges> GetPartChanges(Scene& scene);
 
 	/**
 	 * Make an entity of the scene that is directly below a copy a part of it, with everything below (Chapter 60b).

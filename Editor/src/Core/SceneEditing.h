@@ -1,6 +1,7 @@
 // Editor/src/Core/SceneEditing.h
 // Chapter 69: Scene Hierarchy — changes of the tree, and why some are impossible.
 // Chapter 69b: Editing Entities — new, copied, renamed and deleted entities.
+// Chapter 69c: Changes in Copies — parts of a prefab can change, but not move to another parent.
 
 #pragma once
 
@@ -13,9 +14,6 @@
 
 namespace Editor
 {
-	/** Why nobody can change this entity here. Empty if it is possible. */
-	std::string CheckChange(const VizEngine::Scene& scene, entt::entity entity);
-
 	/**
 	 * Why these entities cannot go to this place. Empty if they can.
 	 * @param before Comes after them. It is a child of the parent, or a root if there is no parent. entt::null: the end
@@ -99,7 +97,6 @@ namespace Editor
 	/** What would be gone. */
 	struct Loss
 	{
-		std::string Fault;           // Why it is impossible
 		int Entities = 0;            // With everything below
 		int References = 0;          // Fields of other entities that point to one of them
 		bool HasActiveCamera = false;

@@ -6,6 +6,7 @@
 #include "Core/SceneDocument.h"
 
 #include <VizEngine/Core/Components.h>
+#include <VizEngine/Core/Prefab.h>
 #include <VizEngine/Core/SceneFile.h>
 #include <VizEngine/Core/SceneRuntime.h>
 #include <VizEngine/Engine.h>
@@ -24,7 +25,6 @@ namespace Editor
 	void EntityCommands::AddCommands(std::vector<Command>& commands)
 	{
 		const auto isSelected = [this] { return m_Selection.GetMain() != entt::null; };
-		const auto canChange = [this] { return m_Selection.GetMain() != entt::null && CheckChange(GetScene(), m_Selection.GetMain()).empty(); };
 		const auto isOtherCamera = [this]
 		{
 			const entt::entity main = m_Selection.GetMain();
@@ -37,7 +37,7 @@ namespace Editor
 		commands.push_back({ "Edit", "Paste Below", "Ctrl+Shift+V", [this] { Paste(true); }, {}, isSelected });
 		commands.push_back({ "Edit", "Duplicate", "Ctrl+D", [this] { Show(DuplicateEntities(GetScene(), m_Selection.GetOutermost(GetScene()), Options)); }, {}, isSelected });
 		commands.push_back({ "Edit", "Group", "Ctrl+G", [this] { Show(GroupEntities(GetScene(), m_Selection.GetOutermost(GetScene()), Options)); }, {}, isSelected });
-		commands.push_back({ "Edit", "Rename", "F2", [this] { m_Hierarchy.StartRenaming(GetScene(), m_Selection.GetMain()); }, {}, canChange });
+		commands.push_back({ "Edit", "Rename", "F2", [this] { m_Hierarchy.StartRenaming(GetScene(), m_Selection.GetMain()); }, {}, isSelected });
 		commands.push_back({ "Edit", "Delete", "Delete", [this] { Delete(false); }, {}, isSelected });
 		commands.push_back({ "Edit", "Use as the Camera of the Scene", "", [this] { GetScene().SetActiveCamera(m_Selection.GetMain()); }, {}, isOtherCamera });
 
@@ -46,6 +46,13 @@ namespace Editor
 			{ "Light", NewEntity::Light }, { "Sun", NewEntity::Sun }, { "Camera", NewEntity::Camera }, { "Sky", NewEntity::Sky } };
 		for (const auto& [name, kind] : kinds)
 			commands.push_back({ "Create", name, "", [this, kind = kind] { Create(kind); } });
+
+		// Chapter 69c
+		const auto isCopy = [this] { return GetOuterCopy() != entt::null && !VizEngine::IsPrefabMissing(GetScene(), GetOuterCopy()); };
+		const auto isPart = [this, isCopy] { return isCopy() && m_Selection.GetMain() != GetOuterCopy(); };
+		commands.push_back({ "Prefab", "Revert Part", "", [this] { RevertParts(); }, {}, isPart });
+		commands.push_back({ "Prefab", "Revert Whole Copy", "", [this] { VizEngine::RevertPrefab(GetScene(), GetOuterCopy()); }, {}, isCopy });
+		commands.push_back({ "Prefab", "Unpack", "", [this] { VizEngine::UnpackPrefab(GetScene(), GetOuterCopy()); }, {}, isCopy });
 	}
 
 	void EntityCommands::DescribeOptions(VizEngine::FieldFile& file)
@@ -94,7 +101,7 @@ namespace Editor
 		VizEngine::Scene& scene = GetScene();
 		const std::vector<entt::entity> entities = m_Selection.GetOutermost(scene);
 		const Loss loss = CountLoss(scene, entities);
-		const std::string fault = !loss.Fault.empty() ? loss.Fault : isCut ? CheckCopy(scene, entities) : "";
+		const std::string fault = isCut ? CheckCopy(scene, entities) : "";
 		if (!fault.empty())
 		{
 			m_ShowFault(fault);
@@ -139,6 +146,73 @@ namespace Editor
 		m_Selection.Update(GetScene());  // The panels ask for it still in this frame
 	}
 
+	// ----- Prefabs (Chapter 69c) -----
+
+	entt::entity EntityCommands::GetOuterCopy() const
+	{
+		const std::vector<entt::entity> copies = VizEngine::GetPrefabCopies(GetScene(), m_Selection.GetMain());
+		return !copies.empty() ? copies.back() : entt::null;
+	}
+
+	void EntityCommands::RevertParts()
+	{
+		for (entt::entity entity : m_Selection.GetEntities(GetScene()))
+			VizEngine::RevertPart(GetScene(), entity);  // Does nothing with an entity of the scene
+	}
+
+	// One file for each copy around the entity, from the inside to the outside
+	void EntityCommands::DrawApplyMenu()
+	{
+		VizEngine::Scene& scene = GetScene();
+		const std::vector<entt::entity> copies = VizEngine::GetPrefabCopies(scene, m_Selection.GetMain());
+		if (!ImGui::BeginMenu("Apply to", !copies.empty())) return;
+		for (entt::entity copy : copies)
+		{
+			if (!ImGui::MenuItem(VizEngine::GetPrefabPath(scene, copy).c_str(), nullptr, false, !VizEngine::IsPrefabMissing(scene, copy))) continue;
+			m_Applied = scene.GetID(copy);
+			m_IsApplyNew = true;
+			m_WithRootValues = false;
+		}
+		ImGui::EndMenu();
+	}
+
+	void EntityCommands::DrawApplyQuestion(const Theme& theme)
+	{
+		if (std::exchange(m_IsApplyNew, false))
+			ImGui::OpenPopup("Apply?");
+		ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetWorkCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+		if (!ImGui::BeginPopupModal("Apply?", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) return;
+
+		VizEngine::Scene& scene = GetScene();
+		const entt::entity root = scene.Find(m_Applied);
+		const std::string path = root != entt::null ? VizEngine::GetPrefabPath(scene, root) : "";
+		int others = -1;  // Not the copy itself
+		for (entt::entity copy : scene.GetRegistry().view<VizEngine::PrefabCopy>())
+			others += VizEngine::GetPrefabPath(scene, copy) == path;
+		ImGui::Text("Write \"%s\" into %s?", root != entt::null ? GetName(scene, root).c_str() : "", path.c_str());
+		ImGui::Text("Other copies in this scene that follow: %d", others);
+
+		// They belong to this copy, so the file gets them only on request (Chapter 60b)
+		if (const std::vector<std::string> values = VizEngine::GetOwnValues(scene, root); !values.empty())
+		{
+			ImGui::Checkbox("Also the values of its root:", &m_WithRootValues);
+			for (const std::string& value : values)
+				ImGui::BulletText("%s", value.c_str());
+		}
+		ImGui::TextColored(ImVec4(theme.Warning.x, theme.Warning.y, theme.Warning.z, 1.0f), "This overwrites the file and cannot be undone.");
+		ImGui::Spacing();
+
+		const bool isDone = ImGui::Button("Apply") || (ImGui::IsKeyPressed(ImGuiKey_Enter, false) && !ImGui::IsAnyItemFocused());
+		ImGui::SetItemDefaultFocus();
+		ImGui::SameLine();
+		const bool isCancelled = ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+		if (isDone && !VizEngine::ApplyToPrefab(scene, root, m_WithRootValues))
+			m_ShowFault("The prefab was not written. The console says why.");
+		if (isDone || isCancelled || root == entt::null)
+			ImGui::CloseCurrentPopup();
+		ImGui::EndPopup();
+	}
+
 	// ----- Menus -----
 
 	void EntityCommands::DrawPrefabs()
@@ -168,6 +242,12 @@ namespace Editor
 		m_IsBelow = false;
 		ImGui::Separator();
 		DrawMenuItems(commands, "Edit");
+		if (GetOuterCopy() == entt::null) return;
+		ImGui::Separator();
+		if (!ImGui::BeginMenu("Prefab##Copy")) return;
+		DrawMenuItems(commands, "Prefab");
+		DrawApplyMenu();
+		ImGui::EndMenu();
 	}
 
 	void EntityCommands::Draw(const Theme& theme)
@@ -179,9 +259,19 @@ namespace Editor
 				DrawPrefabs();
 				ImGui::EndMenu();
 			}
+			if (ImGui::BeginMenu("Prefab"))
+			{
+				DrawApplyMenu();
+				ImGui::EndMenu();
+			}
 			ImGui::EndMainMenuBar();
 		}
+		DrawDeleteQuestion(theme);
+		DrawApplyQuestion(theme);
+	}
 
+	void EntityCommands::DrawDeleteQuestion(const Theme& theme)
+	{
 		if (std::exchange(m_IsQuestionNew, false))
 			ImGui::OpenPopup("Delete?");
 		ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetWorkCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
@@ -216,7 +306,7 @@ namespace Editor
 		ImGui::SetItemDefaultFocus();
 		ImGui::SameLine();
 		const bool isCancelled = ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
-		if (isDone && !entities.empty() && loss.Fault.empty())
+		if (isDone && !entities.empty())
 			DeleteNow();
 		if (isDone || isCancelled || entities.empty())
 			ImGui::CloseCurrentPopup();

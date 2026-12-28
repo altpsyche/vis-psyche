@@ -15,8 +15,9 @@ namespace fs = std::filesystem;
 
 namespace VizEngine
 {
-	// Goes up when an older engine would read a new file in the wrong way. 2: links to prefabs (Chapter 60)
-	static constexpr int s_Version = 2;
+	// Goes up when an older engine would read a new file in the wrong way. 2: links to prefabs (Chapter 60),
+	// 3: changed parts of their copies (Chapter 69c)
+	static constexpr int s_Version = 3;
 
 	// The entity and everything below it, as in the object list. A parent comes before its children
 	static void Collect(const Scene& scene, entt::entity entity, std::vector<entt::entity>& saved)
@@ -57,7 +58,7 @@ namespace VizEngine
 			if (const auto* link = registry.try_get<PrefabCopy>(entity))
 			{
 				entry["Prefab"] = link->Source->Path;
-				WriteDifferences(entry, registry, entity, *link->Source, context);
+				WriteCopy(entry, scene, entity, context);
 			}
 			else
 				entry["Components"] = WriteComponents(registry, entity, context);
@@ -221,6 +222,7 @@ namespace VizEngine
 
 			// The whole copy, because the scene can point to what is inside (Chapter 60)
 			created.push_back(CreateCopy(scene, Assets::GetPrefab(link->get<std::string>()), *id));
+			RemoveParts(entry, scene, created.back());  // Before somebody can find them
 			for (entt::entity part : CollectSaved(scene, created.back()))
 				context.Entities[scene.GetID(part)] = part;
 		}
@@ -229,7 +231,7 @@ namespace VizEngine
 		{
 			const json& entry = root["Entities"][i];
 			if (registry.all_of<PrefabCopy>(created[i]))
-				ReadDifferences(entry, registry, created[i], context);
+				ReadCopy(entry, scene, created[i], context);
 			else if (const auto components = entry.find("Components"); components != entry.end() && components->is_object())
 				ReadComponents(*components, registry, created[i], context);
 		}

@@ -56,8 +56,6 @@ namespace Editor
 		entt::registry& registry = scene.GetRegistry();
 		const entt::entity camera = scene.GetActiveCamera();
 		if (!registry.valid(camera) || !registry.all_of<VizEngine::Transform>(camera)) return "The scene has no camera.";
-		if (registry.all_of<VizEngine::PrefabPart>(camera))
-			return "The camera belongs to a prefab. A scene does not save where the parts of a copy are.";
 
 		// Looking up is a negative angle around the x axis (Chapter 53)
 		VizEngine::Transform world(place.Position, glm::vec3(-place.Pitch, place.Yaw, 0.0f));

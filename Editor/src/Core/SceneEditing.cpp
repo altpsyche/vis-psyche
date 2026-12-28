@@ -22,13 +22,6 @@ namespace Editor
 {
 	using VizEngine::Scene;
 
-	std::string CheckChange(const Scene& scene, entt::entity entity)
-	{
-		if (scene.GetRegistry().all_of<VizEngine::PrefabPart>(entity))
-			return "\"" + GetName(scene, entity) + "\" belongs to a prefab. A scene does not save changes of the parts of a copy.";
-		return "";
-	}
-
 	std::string CheckMove(const Scene& scene, const std::vector<entt::entity>& entities, entt::entity parent, entt::entity before)
 	{
 		const entt::registry& registry = scene.GetRegistry();
@@ -46,7 +39,8 @@ namespace Editor
 
 		for (entt::entity entity : entities)
 		{
-			if (const std::string fault = CheckChange(scene, entity); !fault.empty()) return fault;
+			if (registry.all_of<VizEngine::PrefabPart>(entity))
+				return "\"" + GetName(scene, entity) + "\" belongs to a prefab, so it stays below its parent. You can switch it off or delete it.";
 			if (parent == entity || (parent != entt::null && scene.IsBelow(parent, entity)))
 				return "\"" + GetName(scene, entity) + "\" cannot be below itself.";
 			if (parent != entt::null && !registry.all_of<VizEngine::Transform>(entity))
@@ -287,7 +281,6 @@ namespace Editor
 
 	std::string RenameEntity(Scene& scene, entt::entity entity, const std::string& name)
 	{
-		if (const std::string fault = CheckChange(scene, entity); !fault.empty()) return fault;
 		if (name.find_first_not_of(' ') == std::string::npos) return "An entity needs a name.";
 		scene.GetRegistry().emplace_or_replace<VizEngine::Name>(entity, name);
 		return "";
@@ -307,11 +300,7 @@ namespace Editor
 				self(self, child);
 		};
 		for (entt::entity entity : entities)
-		{
-			if (loss.Fault.empty())
-				loss.Fault = CheckChange(scene, entity);
 			visit(visit, entity);
-		}
 		loss.Entities = static_cast<int>(gone.size());
 		loss.HasActiveCamera = gone.contains(scene.GetActiveCamera());
 

@@ -1,10 +1,12 @@
 // Editor/src/Panels/HierarchyPanel.h
 // Chapter 69: Scene Hierarchy — the entities of the scene as a tree.
 // Chapter 69b: Editing Entities — renaming in the line, and a menu on a right click.
+// Chapter 69c: Changes in Copies — a mark at changed parts of a prefab copy.
 
 #pragma once
 
 #include "Core/HierarchyLines.h"
+#include "Core/SceneDocument.h"
 #include "Core/Selection.h"
 #include "Core/Theme.h"
 
@@ -12,6 +14,7 @@
 #include <VizEngine/Core/Scene.h>
 
 #include <functional>
+#include <map>
 #include <set>
 #include <string>
 #include <vector>
@@ -27,6 +30,7 @@ namespace Editor
 		bool ShowCount = false;
 		bool ShowGuides = true;
 		bool Stripes = false;
+		bool ShowChanges = true;  // Chapter 69c
 		float RowHeight = 1.3f;  // In letters
 
 		bool Follow = true;
@@ -40,7 +44,7 @@ namespace Editor
 
 		static constexpr const char* Name = "Hierarchy";
 
-		void Draw(bool& isOpen, VizEngine::Scene& scene, Selection& selection, const Theme& theme);
+		void Draw(bool& isOpen, VizEngine::Scene& scene, Selection& selection, const Theme& theme, const PartChangeMap& changes);
 		void DescribeOptions(VizEngine::FieldFile& file);
 
 		// Chapter 69b
@@ -59,6 +63,8 @@ namespace Editor
 		void DrawLine(VizEngine::Scene& scene, Selection& selection, const Theme& theme, int index);
 		void DrawSwitch(VizEngine::Scene& scene, const Selection& selection, const Theme& theme, entt::entity entity);
 		void DrawNameField(VizEngine::Scene& scene, entt::entity entity);
+		void CountChanges(VizEngine::Scene& scene, const PartChangeMap& changes);
+		void DrawMark(const Theme& theme, const HierarchyLine& line) const;
 		void ApplyRequests(Selection& selection, const ImGuiMultiSelectIO& io) const;
 		void DropOnLine(VizEngine::Scene& scene, const Selection& selection, const Theme& theme, const HierarchyLine& line);
 		void DropBelowAll(VizEngine::Scene& scene, const Selection& selection, const Theme& theme, float top);
@@ -79,5 +85,9 @@ namespace Editor
 		std::string m_NewName;
 		entt::entity m_Hovered = entt::null;
 		bool m_IsMenuOnLine = false;
+
+		// Chapter 69c
+		const PartChangeMap* m_Changes = nullptr;   // Only while it draws
+		std::map<entt::entity, int> m_ChangesInside;  // For each copy, how many of its parts are changed or gone
 	};
 }

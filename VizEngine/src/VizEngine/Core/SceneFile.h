@@ -3,6 +3,7 @@
 // Chapter 60: Prefabs — copies of a prefab are links, and a scene with a missing one is not saved.
 // Chapter 67e: Scene Documents — a scene as text in memory, and why it cannot be saved.
 // Chapter 69b: Editing Entities — some entities as text, and back into a scene.
+// Chapter 69c: Changes in Copies — the changed parts of a copy are saved too.
 
 #pragma once
 
@@ -19,8 +20,8 @@ namespace VizEngine
 	/**
 	 * Write all entities except those that are Transient or below one. The scene is saved as it is now.
 	 * Files of materials are not written, see Assets::SaveMaterial().
-	 * A copy of a prefab is saved as a link with the values of its root (Chapter 60). Changes of the entities
-	 * inside are lost. If the prefab file is missing, nothing is saved, because something would get lost.
+	 * A copy of a prefab is saved as a link (Chapter 60) with everything that is different at its root and
+	 * at its parts (Chapter 69c). If the prefab file is missing, nothing is saved, because something would get lost.
 	 * @return False if that is not possible. Then the old file is unchanged
 	 */
 	VizEngine_API bool SaveScene(const std::filesystem::path& file, Scene& scene);

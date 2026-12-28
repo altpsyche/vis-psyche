@@ -349,14 +349,13 @@ TEST_CASE_FIXTURE(EditingFixture, "Renaming needs a name")
 	CHECK(RenameEntity(TestScene, Tree, "  ") != "");
 	CHECK(GetName(TestScene, Tree) == "Oak");
 	REQUIRE(SaveAsPrefab(TestScene, House, Paths::ToUtf8(Folder / "house.prefab")));
-	CHECK(RenameEntity(TestScene, Door, "Gate") != "");
+	CHECK(RenameEntity(TestScene, Door, "Gate") == "");  // A change of this copy (Chapter 69c)
 	CHECK(RenameEntity(TestScene, House, "Hut") == "");
 }
 
 TEST_CASE_FIXTURE(EditingFixture, "What would be lost")
 {
 	const Loss house = CountLoss(TestScene, { House });
-	CHECK(house.Fault == "");
 	CHECK(house.Entities == 3);
 	CHECK(house.References == 1);  // The tree to the door, not the door to the lamp
 	CHECK_FALSE(house.HasActiveCamera);
@@ -366,9 +365,6 @@ TEST_CASE_FIXTURE(EditingFixture, "What would be lost")
 	const Loss lamp = CountLoss(TestScene, { Lamp });
 	CHECK(lamp.References == 2);
 	CHECK(lamp.HasActiveCamera);
-
-	REQUIRE(SaveAsPrefab(TestScene, House, Paths::ToUtf8(Folder / "house.prefab")));
-	CHECK(CountLoss(TestScene, { Door }).Fault != "");
 }
 
 TEST_CASE_FIXTURE(EditingFixture, "After deleting, a neighbor is selected")

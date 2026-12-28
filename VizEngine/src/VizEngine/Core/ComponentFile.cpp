@@ -259,33 +259,35 @@ namespace VizEngine
 	}
 
 	// =========================================================================
-	// The root of a copy (Chapter 60)
+	// The root of a copy (Chapter 60), or one of its parts (Chapter 69c)
 	// =========================================================================
 
-	void WriteDifferences(json& entry, entt::registry& registry, entt::entity root, const Prefab& prefab, FileContext& context)
+	void WriteDifferences(json& entry, entt::registry& registry, entt::entity entity, entt::entity root, const Prefab& prefab, FileContext& context)
 	{
-		if (!context.IsQuiet) ComponentRegistry::WarnAboutUnknown(registry, root);
+		if (!context.IsQuiet) ComponentRegistry::WarnAboutUnknown(registry, entity);
+		const bool isRoot = entity == root;
+		const json& original = isRoot ? prefab.Root : prefab.Parts.at(GetPartID(registry, registry.get<PrefabPart>(entity), root));
 		json components = json::object(), added = json::object(), removed = json::array();
 
 		// While we compare, a material of the prefab has the number that it has there
-		std::vector<std::shared_ptr<Material>> prefabMaterials = prefab.Materials;
+		std::vector<std::shared_ptr<Material>> prefabMaterials = prefab.AllMaterials;
 
 		for (const ComponentType& type : ComponentRegistry::GetAll())
 		{
 			if (!type.Saved) continue;
-			const auto inFile = prefab.Root.find(type.Name);
-			if (!type.Has(registry, root))
+			const auto inFile = original.find(type.Name);
+			if (!type.Has(registry, entity))
 			{
-				if (inFile != prefab.Root.end()) removed.push_back(type.Name);
+				if (inFile != original.end()) removed.push_back(type.Name);
 				continue;
 			}
 
 			json object = json::object();
-			void* component = type.Find(registry, root);
+			void* component = type.Find(registry, entity);
 			for (const ComponentField& field : type.Fields)
 			{
 				const FieldValue value = field.Get(component);
-				if (inFile != prefab.Root.end() && !field.Hidden)  // Hidden fields always belong to the copy
+				if (inFile != original.end() && !(field.Hidden && isRoot))  // Hidden fields of the root always belong to the copy
 				{
 					json mine = json::object();
 					std::swap(context.Materials, prefabMaterials);
@@ -306,43 +308,43 @@ namespace VizEngine
 				std::visit(FieldWriter{ field, object, registry, context }, value);
 			}
 
-			if (inFile == prefab.Root.end())
+			if (inFile == original.end())
 				added[type.Name] = object;
 			else if (!object.empty())
 				components[type.Name] = object;
 		}
 
 		// Nobody can change these, so they differ only if the scene file said so
-		if (const auto* unknown = registry.try_get<UnknownComponents>(root))
+		if (const auto* unknown = registry.try_get<UnknownComponents>(entity))
 		{
 			for (const auto& [name, text] : unknown->Texts)
 			{
 				const json object = json::parse(text);
-				const auto inFile = prefab.Root.find(name);
-				if (inFile == prefab.Root.end())
+				const auto inFile = original.find(name);
+				if (inFile == original.end())
 					added[name] = object;
 				else if (object != *inFile)
 					components[name] = object;
 			}
 		}
-		for (const auto& [name, object] : prefab.Root.items())
+		for (const auto& [name, object] : original.items())
 		{
-			const auto* unknown = registry.try_get<UnknownComponents>(root);
+			const auto* unknown = registry.try_get<UnknownComponents>(entity);
 			if (!ComponentRegistry::Find(name) && !(unknown && unknown->Texts.contains(name)))
 				removed.push_back(name);
 		}
 
-		entry["Components"] = std::move(components);
+		if (isRoot || !components.empty()) entry["Components"] = std::move(components);
 		if (!added.empty()) entry["Added"] = std::move(added);
 		if (!removed.empty()) entry["Removed"] = std::move(removed);
 	}
 
-	void ReadDifferences(const json& entry, entt::registry& registry, entt::entity root, const FileContext& context)
+	void ReadDifferences(const json& entry, entt::registry& registry, entt::entity entity, const FileContext& context)
 	{
 		auto has = [&](const std::string& name)
 		{
-			if (const ComponentType* type = ComponentRegistry::Find(name)) return type->Has(registry, root);
-			const auto* unknown = registry.try_get<UnknownComponents>(root);
+			if (const ComponentType* type = ComponentRegistry::Find(name)) return type->Has(registry, entity);
+			const auto* unknown = registry.try_get<UnknownComponents>(entity);
 			return unknown && unknown->Texts.contains(name);
 		};
 
@@ -354,9 +356,9 @@ namespace VizEngine
 				if (!name.is_string() || name == "Transform" || !has(name.get<std::string>())) continue;
 
 				if (const ComponentType* type = ComponentRegistry::Find(name.get<std::string>()))
-					type->Remove(registry, root);
+					type->Remove(registry, entity);
 				else
-					registry.get<UnknownComponents>(root).Texts.erase(name.get<std::string>());
+					registry.get<UnknownComponents>(entity).Texts.erase(name.get<std::string>());
 			}
 		}
 
@@ -368,10 +370,10 @@ namespace VizEngine
 			{
 				if (has(name)) existing[name] = object;
 			}
-			ReadComponents(existing, registry, root, context);
+			ReadComponents(existing, registry, entity, context);
 		}
 		if (const auto added = entry.find("Added"); added != entry.end() && added->is_object())
-			ReadComponents(*added, registry, root, context);
+			ReadComponents(*added, registry, entity, context);
 	}
 
 	// =========================================================================
