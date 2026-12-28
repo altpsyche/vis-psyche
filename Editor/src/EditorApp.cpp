@@ -36,8 +36,22 @@ namespace Editor
 		}, VizEngine::RunWhenStopped);
 
 		m_Viewport.Create();
+		m_Appearance.LoadFonts();
 		AddCommands();
 		LoadPreferences();
+
+		// OnUpdate() is too late, because the frame of ImGui has begun by then (Chapter 67d)
+		ImGuiContextHook hook;
+		hook.Type = ImGuiContextHookType_NewFramePre;
+		hook.UserData = this;
+		hook.Callback = [](ImGuiContext*, ImGuiContextHook* self) { static_cast<EditorApp*>(self->UserData)->BetweenFrames(); };
+		m_Hook = ImGui::AddContextHook(ImGui::GetCurrentContext(), &hook);
+	}
+
+	void EditorApp::BetweenFrames()
+	{
+		m_Layouts.ApplyNext(m_Open);
+		m_Appearance.ApplyStyle();
 	}
 
 	void EditorApp::AddCommands()
@@ -63,16 +77,16 @@ namespace Editor
 	// Chapter 67c
 	void EditorApp::LoadPreferences()
 	{
+		m_Appearance.DescribeOptions(m_File);
+		m_Preferences.AddPart("Appearance", "Appearance Theme Colors", [this] { m_Appearance.DrawTheme(); });
 		m_Viewport.DescribeOptions(m_File);
 		m_Rendering.Read({});  // The values before Load() are the defaults
 		m_Rendering.Describe(m_File);
 		m_Console.DescribeOptions(m_File);
 		m_Idle.DescribeOptions(m_File);
 		m_Preferences.AddKeys(m_File, m_Commands);
-		m_File.AddGroup("Panels", m_Open)
-			.NotInInspector()  // The menu does it
-			.Field(ViewportPanel::Name, &OpenPanels::Viewport)
-			.Field(ConsolePanel::Name, &OpenPanels::Console);
+		m_Layouts.DescribeOptions(m_File);
+		DescribePanels(m_File, m_Open);
 
 		m_File.Load();
 		m_Preferences.CheckKeys(m_File);
@@ -80,6 +94,7 @@ namespace Editor
 
 	void EditorApp::OnDestroy()
 	{
+		ImGui::RemoveContextHook(ImGui::GetCurrentContext(), m_Hook);
 		m_File.Save();
 		m_Viewport.SavePlace();
 	}
@@ -104,16 +119,18 @@ namespace Editor
 
 	void EditorApp::OnImGuiRender()
 	{
+		m_Appearance.Update();
 		DrawMenuBar(m_Commands);
+		m_ResetLayout |= m_Layouts.DrawMenu(m_Open);
 		// A key without Ctrl may be a command now, but not while it moves the camera (Chapter 67c)
 		if (!m_Preferences.IsWaitingForKey() && !VizEngine::Input::IsCursorCaptured())
 			RunShortcuts(m_Commands);
 		PlacePanels();
 		m_Viewport.Draw(m_Open.Viewport);
-		m_Console.Draw(m_Open.Console);
+		m_Console.Draw(m_Open.Console, m_Appearance);
 
 		m_Rendering.Read(Engine::Get().GetSettings());
-		m_Preferences.Draw(m_ShowPreferences, m_File);
+		m_Preferences.Draw(m_ShowPreferences, m_File, m_Appearance.GetTheme());
 		ApplyRendering();
 
 		// When a slider or a menu is let go, not in each frame in which it moves
@@ -148,7 +165,10 @@ namespace Editor
 		if (m_ResetLayout || !ImGui::DockBuilderGetNode(space))
 		{
 			if (m_ResetLayout)
+			{
 				m_Open = {};
+				m_Layouts.Options.Current.clear();
+			}
 			m_ResetLayout = false;
 
 			ImGui::DockBuilderRemoveNode(space);

@@ -1,5 +1,6 @@
 // Tests/src/FieldFileTests.cpp
 // Chapter 67c: Preferences — options in a file, whatever people write into it.
+// Chapter 67d: Themes and Layouts — reading a file that somebody is still writing.
 
 #include <doctest.h>
 
@@ -156,4 +157,20 @@ TEST_CASE("A broken file is kept under another name")
 	Describe(nothing, options);
 	nothing.Load();
 	nothing.Save();
+}
+
+TEST_CASE("Reading again leaves a broken file alone")
+{
+	OptionsFile test;
+	TestOptions options;
+	FieldFile file(test.File);
+	Describe(file, options);
+	CHECK_FALSE(file.Read());  // There is no file
+
+	test.Write(R"({ "Test": { "Speed": 7 } })");
+	CHECK(file.Read());
+	test.Write("{ \"Test\": { \"Speed\": ");
+	CHECK_FALSE(file.Read());
+	CHECK(options.Speed == 7.0f);
+	CHECK(fs::exists(test.File));
 }

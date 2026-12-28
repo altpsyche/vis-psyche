@@ -5,12 +5,20 @@ add_library(EditorCore STATIC
     src/Core/EditorCamera.cpp
     src/Core/EditorCamera.h
     src/Core/IdleTimer.h
+    src/Core/Layout.cpp
+    src/Core/Layout.h
     src/Core/LogHistory.cpp
     src/Core/LogHistory.h
+    src/Core/NamedFiles.cpp
+    src/Core/NamedFiles.h
     src/Core/RenderingOptions.cpp
     src/Core/RenderingOptions.h
+    src/Core/Style.cpp
+    src/Core/Style.h
+    src/Core/Theme.cpp
+    src/Core/Theme.h
 )
-target_link_libraries(EditorCore PUBLIC VizEngine)
+target_link_libraries(EditorCore PUBLIC VizEngineImGui)  # Only Style.cpp needs it, and draws nothing (Chapter 67d)
 target_include_directories(EditorCore PUBLIC src)
 
 # The program: panels, menus and keys
@@ -18,16 +26,22 @@ add_executable(Editor
     src/Main.cpp
     src/EditorApp.cpp
     src/EditorApp.h
+    src/Appearance.cpp
+    src/Appearance.h
+    src/Layouts.cpp
+    src/Layouts.h
     src/Commands.cpp
     src/Commands.h
     src/Panels/ViewportPanel.cpp
     src/Panels/ViewportPanel.h
     src/Panels/ConsolePanel.cpp
     src/Panels/ConsolePanel.h
+    src/Panels/NamePopup.cpp
+    src/Panels/NamePopup.h
     src/Panels/PreferencesPanel.cpp
     src/Panels/PreferencesPanel.h
 )
-target_link_libraries(Editor PRIVATE EditorCore VizEngineImGui)
+target_link_libraries(Editor PRIVATE EditorCore)
 
 foreach(target EditorCore Editor)
     if(MSVC)

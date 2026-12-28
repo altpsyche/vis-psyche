@@ -46,8 +46,7 @@ namespace VizEngine
 		std::error_code error;
 		if (!fs::is_regular_file(m_File, error)) return;  // The first start
 
-		const json root = ReadFile(m_File);
-		if (!root.is_object())
+		if (!Read())
 		{
 			// Somebody may have worked on it, so keep it. We would write over it (Chapter 55b)
 			fs::path broken = m_File;
@@ -55,8 +54,13 @@ namespace VizEngine
 			fs::rename(m_File, broken, error);
 			VP_CORE_WARN("{} is not a valid JSON object. It is now called {}, and all values are the default ones",
 				Paths::ToUtf8(m_File), Paths::ToUtf8(broken.filename()));
-			return;
 		}
+	}
+
+	bool FieldFile::Read()
+	{
+		const json root = ReadFile(m_File);
+		if (!root.is_object()) return false;
 
 		for (FieldGroup& group : m_Groups)
 		{
@@ -71,6 +75,7 @@ namespace VizEngine
 				ReadField(*object, field, field.Get(group.Object));
 		}
 		Clamp();
+		return true;
 	}
 
 	void FieldFile::Save() const

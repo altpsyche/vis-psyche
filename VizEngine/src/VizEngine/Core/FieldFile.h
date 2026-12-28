@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Core/FieldFile.h
 // Chapter 67c: Preferences — a JSON file for objects that are described with fields, but are no components.
+// Chapter 67d: Themes and Layouts — Read() added.
 
 #pragma once
 
@@ -44,6 +45,12 @@ namespace VizEngine
 		 * People edit this file, so a wrong value is a warning, and the default stays.
 		 */
 		void Load();
+
+		/**
+		 * Only take over the values of the file. What it does not mention stays as it is.
+		 * @return False if there is no file or if it is no JSON object. Then nothing changes, also not the file
+		 */
+		bool Read();
 
 		/** Writes only if something is different. What the file has for groups that we do not know stays there. */
 		void Save() const;

@@ -16,8 +16,6 @@ namespace Editor
 	using VizEngine::FieldFile;
 	using VizEngine::FieldGroup;
 
-	static const ImVec4 s_WarningColor = { 1.0f, 0.8f, 0.3f, 1.0f };
-
 	void PreferencesPanel::AddKeys(FieldFile& file, std::vector<Command>& commands)
 	{
 		m_Commands = &commands;
@@ -42,8 +40,9 @@ namespace Editor
 		}
 	}
 
-	void PreferencesPanel::Draw(bool& isOpen, FieldFile& file)
+	void PreferencesPanel::Draw(bool& isOpen, FieldFile& file, const Theme& theme)
 	{
+		m_WarningColor = theme.Warning;
 		if (!isOpen)
 		{
 			m_WaitingField = -1;
@@ -104,6 +103,11 @@ namespace Editor
 		for (size_t i = 0; i < group.Type.Fields.size(); i++)
 		{
 			const ComponentField& field = group.Type.Fields[i];
+			if (field.Hidden)
+			{
+				canReset |= !file.IsDefault(group, i);  // The page shows it in another way (Chapter 67d)
+				continue;
+			}
 			const std::string words = group.Type.Name + " " + field.Name + " " + field.Help;
 			if (isSearch && !m_Search.PassFilter(words.c_str())) continue;
 			if (!hasTitle)
@@ -132,6 +136,13 @@ namespace Editor
 			else
 				VizEngine::DrawField(VizEngine::Engine::Get().GetUIManager(), field, field.Get(group.Object));
 			ImGui::PopID();
+		}
+
+		// Chapter 67d
+		for (const Part& part : m_Parts)
+		{
+			if (part.Page == group.Type.Name && (!isSearch || m_Search.PassFilter(part.Words.c_str())))
+				part.Draw();
 		}
 
 		if (!isSearch)
@@ -168,7 +179,7 @@ namespace Editor
 		{
 			if (static_cast<int>(i) == field || ToKeys((*m_Commands)[i].Keys) != ToKeys(keys)) continue;
 			ImGui::SameLine();
-			ImGui::TextColored(s_WarningColor, "also %s", (*m_Commands)[i].Name.c_str());
+			ImGui::TextColored(ImVec4(m_WarningColor.x, m_WarningColor.y, m_WarningColor.z, 1.0f), "also %s", (*m_Commands)[i].Name.c_str());
 		}
 	}
 

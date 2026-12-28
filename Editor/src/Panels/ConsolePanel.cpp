@@ -10,15 +10,15 @@ namespace Editor
 	static const char* const s_LevelNames[] = { "Everything", "Information", "Warnings", "Errors" };
 	static const spdlog::level::level_enum s_Levels[] = { spdlog::level::trace, spdlog::level::info, spdlog::level::warn, spdlog::level::err };
 
-	static ImVec4 GetColor(spdlog::level::level_enum level)
+	static glm::vec3 GetColor(const Theme& theme, spdlog::level::level_enum level)
 	{
-		if (level >= spdlog::level::err) return { 1.0f, 0.4f, 0.35f, 1.0f };
-		if (level == spdlog::level::warn) return { 1.0f, 0.8f, 0.3f, 1.0f };
-		if (level == spdlog::level::info) return ImGui::GetStyleColorVec4(ImGuiCol_Text);
-		return ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
+		if (level >= spdlog::level::err) return theme.Error;
+		if (level == spdlog::level::warn) return theme.Warning;
+		if (level == spdlog::level::info) return theme.Text;
+		return theme.DimText;
 	}
 
-	void ConsolePanel::Draw(bool& isOpen)
+	void ConsolePanel::Draw(bool& isOpen, const Appearance& appearance)
 	{
 		if (!isOpen) return;
 		if (!ImGui::Begin(Name, &isOpen))
@@ -53,6 +53,9 @@ namespace Editor
 		ImGui::Separator();
 		if (ImGui::BeginChild("Lines", ImVec2(0.0f, 0.0f), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar))
 		{
+			const Theme theme = appearance.GetTheme();
+			ImGui::PushFont(appearance.GetCodeFont(), 0.0f);  // 0: the same size
+
 			// A thousand lines, but only those that fit into the panel cost time
 			ImGuiListClipper clipper;
 			clipper.Begin(static_cast<int>(m_Shown.size()));
@@ -77,11 +80,14 @@ namespace Editor
 						ImGui::SameLine();
 					}
 					// Not Text(): a message can contain a %
-					ImGui::PushStyleColor(ImGuiCol_Text, GetColor(line->Level));
+					const glm::vec3 color = GetColor(theme, line->Level);
+					ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(color.x, color.y, color.z, 1.0f));
 					ImGui::TextUnformatted(line->Text.c_str());
 					ImGui::PopStyleColor();
 				}
 			}
+
+			ImGui::PopFont();
 
 			// Follow the end, unless somebody has scrolled up to read
 			if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY())

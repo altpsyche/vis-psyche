@@ -29,6 +29,7 @@ add_executable(VizEngineTests
     src/GameLibraryTests.cpp
     src/EditorTests.cpp
     src/FieldFileTests.cpp
+    src/ThemeTests.cpp
 )
 
 target_link_libraries(VizEngineTests PRIVATE VizEngine EditorCore)
@@ -58,6 +59,7 @@ target_compile_definitions(VizEngineTests PRIVATE
     TEST_GAME_2="$<TARGET_FILE:TestGame2>"
     TEST_WRONG_GAME="$<TARGET_FILE:WrongGame>"
     TEST_ENGINE="$<TARGET_FILE:VizEngine>"
+    TEST_EDITOR_RESOURCES="${CMAKE_SOURCE_DIR}/VizEngine/src/resources/editor"
 )
 
 # ctest runs the program. Its exit code says if all tests passed
