@@ -6,6 +6,7 @@
 // Chapter 67f: Never Losing Work — keeps the scene when the game is built again.
 // Chapter 69: Scene Hierarchy — the tree of the scene, and what is selected in it.
 // Chapter 69b: Editing Entities — commands that change what is selected.
+// Chapter 70: Inspector — the components of what is selected.
 
 #pragma once
 
@@ -20,6 +21,7 @@
 #include "Layouts.h"
 #include "Panels/ConsolePanel.h"
 #include "Panels/HierarchyPanel.h"
+#include "Panels/InspectorPanel.h"
 #include "Panels/PreferencesPanel.h"
 #include "Panels/ViewportPanel.h"
 #include "SceneFiles.h"
@@ -80,6 +82,8 @@ namespace Editor
 		Selection m_Selection;
 		HierarchyPanel m_Hierarchy;
 		EntityCommands m_Entities{ m_Selection, m_Hierarchy, m_Viewport, [this](const std::string& fault) { m_SceneFiles.ShowMessage(fault); } };  // Chapter 69b
+		InspectorPanel m_Inspector{ [this](entt::entity entity) { SelectEntity(entity); } };  // Chapter 70
+		void SelectEntity(entt::entity entity);
 
 		OpenPanels m_Open;
 		bool m_ShowPreferences = false;

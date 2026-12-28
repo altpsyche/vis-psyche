@@ -5,6 +5,7 @@
 // Chapter 69b: Editing Entities — some entities as text, and back into a scene.
 // Chapter 69c: Changes in Copies — the changed parts of a copy are saved too.
 // Chapter 69d: Missing Prefabs — each scene can be saved, also without the files of its prefabs.
+// Chapter 70: Inspector — one component as text.
 
 #pragma once
 
@@ -61,4 +62,24 @@ namespace VizEngine
 	 * Then the scene is unchanged
 	 */
 	VizEngine_API std::vector<entt::entity> ReadBranches(const std::string& text, const std::string& name, Scene& scene);
+
+	/**
+	 * One component of an entity as text, or only one of its fields (Chapter 70). Empty if there is no such component,
+	 * or if it is not saved. The text contains a material without a file too.
+	 */
+	VizEngine_API std::string WriteComponent(Scene& scene, entt::entity entity, const std::string& component, const std::string& field = "");
+
+	/**
+	 * The name of the component in such a text. Empty if it is another text, or if nobody has registered the component.
+	 * @param field The text must have a value for it. Empty: for any field
+	 */
+	VizEngine_API std::string FindComponent(const std::string& text, const std::string& field = "");
+
+	/**
+	 * These entities get the values of the text (Chapter 70). An entity without the component gets a new one.
+	 * @param name Only for the log
+	 * @param field Read only this one. Empty: all that the text contains
+	 */
+	VizEngine_API bool ReadComponent(const std::string& text, const std::string& name, Scene& scene, const std::vector<entt::entity>& entities,
+		const std::string& field = "");
 }

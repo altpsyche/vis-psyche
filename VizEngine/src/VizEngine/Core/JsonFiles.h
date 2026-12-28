@@ -6,6 +6,7 @@
 // Chapter 69b: Editing Entities — IsComplete and CollectIDs, for the copies in a text.
 // Chapter 69c: Changes in Copies — what is different at each part of a copy.
 // Chapter 69d: Missing Prefabs — a scene keeps what it says about missing parts.
+// Chapter 70: Inspector — WriteFields.
 // Only for the .cpp files of the engine. Applications use ComponentFile.h, Assets.h and SceneFile.h
 
 #pragma once
@@ -43,6 +44,7 @@ namespace VizEngine
 	};
 
 	FileContext MakeContext(entt::registry& registry);  // With all entities of a scene
+	json WriteFields(const ComponentType& type, entt::registry& registry, entt::entity entity, FileContext& context);  // One component (Chapter 70)
 	json WriteComponents(entt::registry& registry, entt::entity entity, FileContext& context);
 	void ReadComponents(const json& components, entt::registry& registry, entt::entity entity, const FileContext& context);
 

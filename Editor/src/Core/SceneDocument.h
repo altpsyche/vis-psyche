@@ -4,6 +4,7 @@
 // Chapter 69b: Editing Entities — AddSun, AddSky and ListPrefabs.
 // Chapter 69c: Changes in Copies — the changed parts, for the marks in the hierarchy.
 // Chapter 69d: Missing Prefabs — each scene can be saved, and the name of the scene says which files are missing.
+// Chapter 70: Inspector — ListFiles.
 
 #pragma once
 
@@ -83,6 +84,9 @@ namespace Editor
 
 	/** A camera, a sun and a sky, without any file. */
 	void MakeNewScene(VizEngine::Scene& scene);
+
+	/** All files of the project with this ending, such as ".material", in the order of the alphabet (Chapter 70). */
+	std::vector<std::string> ListFiles(const std::string& ending);
 
 	/** The scenes of the project, such as "assets/scenes/street.scene", in the order of the alphabet. */
 	std::vector<std::string> ListScenes();

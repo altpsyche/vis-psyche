@@ -33,6 +33,7 @@ add_executable(VizEngineTests
     src/SceneDocumentTests.cpp
     src/EditingTests.cpp
     src/HierarchyTests.cpp
+    src/InspectorTests.cpp
 )
 
 target_link_libraries(VizEngineTests PRIVATE VizEngine EditorCore)

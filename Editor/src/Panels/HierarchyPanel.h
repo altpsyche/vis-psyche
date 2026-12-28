@@ -2,6 +2,7 @@
 // Chapter 69: Scene Hierarchy — the entities of the scene as a tree.
 // Chapter 69b: Editing Entities — renaming in the line, and a menu on a right click.
 // Chapter 69c: Changes in Copies — a mark at changed parts of a prefab copy.
+// Chapter 70: Inspector — an entity can be dragged to a field, and dragging does not select it.
 
 #pragma once
 
@@ -23,6 +24,10 @@ struct ImGuiMultiSelectIO;
 
 namespace Editor
 {
+	// Chapter 70
+	const char* GetIcon(EntityKind kind);
+	inline constexpr const char* EntityPayload = "Entities";  // While they are dragged: a list of entt::entity
+
 	struct HierarchyOptions : LineOptions
 	{
 		bool ShowIcons = true;
@@ -66,9 +71,9 @@ namespace Editor
 		void CountChanges(VizEngine::Scene& scene, const PartChangeMap& changes);
 		void DrawMark(const Theme& theme, const HierarchyLine& line) const;
 		void ApplyRequests(Selection& selection, const ImGuiMultiSelectIO& io) const;
-		void DropOnLine(VizEngine::Scene& scene, const Selection& selection, const Theme& theme, const HierarchyLine& line);
-		void DropBelowAll(VizEngine::Scene& scene, const Selection& selection, const Theme& theme, float top);
-		bool Drop(VizEngine::Scene& scene, const Selection& selection, entt::entity parent, entt::entity before);
+		void DropOnLine(VizEngine::Scene& scene, const Theme& theme, const HierarchyLine& line);
+		void DropBelowAll(VizEngine::Scene& scene, const Theme& theme, float top);
+		bool Drop(VizEngine::Scene& scene, entt::entity parent, entt::entity before);
 
 		std::vector<HierarchyLine> m_Lines;  // New in each frame
 		std::set<VizEngine::UUID> m_Open;    // The branches

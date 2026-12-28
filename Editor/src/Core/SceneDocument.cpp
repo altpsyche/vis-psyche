@@ -132,7 +132,7 @@ namespace Editor
 		return paths;
 	}
 
-	static std::vector<std::string> ListFiles(const std::string& ending)
+	std::vector<std::string> ListFiles(const std::string& ending)
 	{
 		std::vector<std::string> files;
 		ForEachEntry([&](const fs::directory_entry& entry, const std::string& path)

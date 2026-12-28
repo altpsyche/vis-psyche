@@ -12,7 +12,8 @@ namespace Editor
 			.NotInInspector()  // The menu does it
 			.Field("Viewport", &OpenPanels::Viewport)
 			.Field("Console", &OpenPanels::Console)
-			.Field("Hierarchy", &OpenPanels::Hierarchy);
+			.Field("Hierarchy", &OpenPanels::Hierarchy)
+			.Field("Inspector", &OpenPanels::Inspector);
 	}
 
 	static void DescribeLayout(VizEngine::FieldFile& file, Layout& layout)
@@ -24,7 +25,7 @@ namespace Editor
 	bool ReadLayout(const std::filesystem::path& file, Layout& layout)
 	{
 		Layout read;
-		read.Open = { false, false, false };
+		read.Open = { false, false, false, false };
 		VizEngine::FieldFile fields(file);
 		DescribeLayout(fields, read);
 		if (!fields.Read() || read.Places.empty()) return false;

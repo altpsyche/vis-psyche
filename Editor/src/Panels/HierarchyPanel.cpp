@@ -21,14 +21,12 @@ namespace Editor
 {
 	using VizEngine::Scene;
 
-	static constexpr const char* s_Payload = "Entities";  // What is dragged is always the selection
-
 	static ImVec4 ToColor(const glm::vec3& color, float alpha = 1.0f)
 	{
 		return ImVec4(color.x, color.y, color.z, alpha);
 	}
 
-	static const char* GetIcon(EntityKind kind)
+	const char* GetIcon(EntityKind kind)
 	{
 		switch (kind)
 		{
@@ -143,7 +141,8 @@ namespace Editor
 		ImGui::TableSetupColumn("On", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoResize, 1.6f * ImGui::GetFontSize());
 
 		// ImGui knows the rules for mouse and keyboard, we have the selection. Both sides only exchange requests
-		const ImGuiMultiSelectIO* io = ImGui::BeginMultiSelect(ImGuiMultiSelectFlags_ClearOnEscape | ImGuiMultiSelectFlags_ClearOnClickVoid,
+		const ImGuiMultiSelectIO* io = ImGui::BeginMultiSelect(ImGuiMultiSelectFlags_ClearOnEscape | ImGuiMultiSelectFlags_ClearOnClickVoid
+			| ImGuiMultiSelectFlags_SelectOnClickRelease,  // Else the inspector would lose the field where something is dropped (Chapter 70)
 			static_cast<int>(selection.GetCount()), static_cast<int>(m_Lines.size()));
 		// When the keyboard goes into the text field of a line, ImGui clears the selection. We keep it (Chapter 69b)
 		if (m_Renamed == entt::null || ImGui::GetCurrentContext()->NavJustMovedToId == 0)
@@ -182,7 +181,7 @@ namespace Editor
 
 		// Near an edge, a dragged entity moves the list
 		const ImGuiPayload* payload = ImGui::GetDragDropPayload();
-		if (payload && payload->IsDataType(s_Payload))
+		if (payload && payload->IsDataType(EntityPayload))
 		{
 			const float edge = 2.0f * ImGui::GetFontSize();
 			const float top = ImGui::GetMousePos().y - ImGui::GetWindowPos().y;
@@ -195,7 +194,7 @@ namespace Editor
 		}
 		const float end = ImGui::GetCurrentTable()->RowPosY2;  // Of the last line
 		ImGui::EndTable();
-		DropBelowAll(scene, selection, theme, end);
+		DropBelowAll(scene, theme, end);
 	}
 
 	void HierarchyPanel::ApplyRequests(Selection& selection, const ImGuiMultiSelectIO& io) const
@@ -293,9 +292,13 @@ namespace Editor
 
 		if (ImGui::BeginDragDropSource())
 		{
-			ImGui::SetDragDropPayload(s_Payload, nullptr, 0);
-			if (selection.GetCount() > 1)
-				ImGui::Text("%zu entities", selection.GetCount());
+			// One of the selected lines takes all of them along
+			std::vector<entt::entity> dragged = { line.Entity };
+			if (selection.Contains(line.ID))
+				dragged = selection.GetOutermost(scene);
+			ImGui::SetDragDropPayload(EntityPayload, dragged.data(), dragged.size() * sizeof(entt::entity));
+			if (dragged.size() > 1)
+				ImGui::Text("%zu entities", dragged.size());
 			else
 				ImGui::TextUnformatted(GetName(scene, line.Entity).c_str());
 			if (!m_DropFault.empty())
@@ -306,7 +309,7 @@ namespace Editor
 			}
 			ImGui::EndDragDropSource();
 		}
-		DropOnLine(scene, selection, theme, line);
+		DropOnLine(scene, theme, line);
 
 		if (Options.ShowGuides)
 		{
@@ -496,7 +499,7 @@ namespace Editor
 	// Dragging
 	// =========================================================================
 
-	void HierarchyPanel::DropOnLine(Scene& scene, const Selection& selection, const Theme& theme, const HierarchyLine& line)
+	void HierarchyPanel::DropOnLine(Scene& scene, const Theme& theme, const HierarchyLine& line)
 	{
 		const ImVec2 min = ImGui::GetItemRectMin();
 		const ImVec2 max = ImGui::GetItemRectMax();
@@ -523,7 +526,7 @@ namespace Editor
 			before = GetNextSibling(scene, line.Entity);
 		}
 
-		if (Drop(scene, selection, parent, before))
+		if (Drop(scene, parent, before))
 		{
 			const ImU32 color = ImGui::GetColorU32(ToColor(m_NextDropFault.empty() ? theme.Accent : theme.Error));
 			ImDrawList* list = ImGui::GetWindowDrawList();
@@ -541,11 +544,11 @@ namespace Editor
 	}
 
 	// The empty space under the last line: no parent, and the last place
-	void HierarchyPanel::DropBelowAll(Scene& scene, const Selection& selection, const Theme& theme, float top)
+	void HierarchyPanel::DropBelowAll(Scene& scene, const Theme& theme, float top)
 	{
 		const ImRect rest(ImVec2(ImGui::GetItemRectMin().x, top), ImGui::GetItemRectMax());  // The last item is the whole table
 		if (rest.GetHeight() <= 0.0f || !ImGui::BeginDragDropTargetCustom(rest, ImGui::GetID("Rest"))) return;
-		if (Drop(scene, selection, entt::null, entt::null))
+		if (Drop(scene, entt::null, entt::null))
 		{
 			ImGui::GetWindowDrawList()->AddLine(rest.Min, ImVec2(rest.Max.x, rest.Min.y),
 				ImGui::GetColorU32(ToColor(m_NextDropFault.empty() ? theme.Accent : theme.Error)), 2.0f);
@@ -554,13 +557,16 @@ namespace Editor
 	}
 
 	// True as long as the entities are over this place
-	bool HierarchyPanel::Drop(Scene& scene, const Selection& selection, entt::entity parent, entt::entity before)
+	bool HierarchyPanel::Drop(Scene& scene, entt::entity parent, entt::entity before)
 	{
-		const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(s_Payload,
+		const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EntityPayload,
 			ImGuiDragDropFlags_AcceptBeforeDelivery | ImGuiDragDropFlags_AcceptNoDrawDefaultRect);
 		if (!payload) return false;
 
-		const std::vector<entt::entity> entities = selection.GetOutermost(scene);
+		// The scene can come again while somebody drags
+		const auto* first = static_cast<const entt::entity*>(payload->Data);
+		std::vector<entt::entity> entities(first, first + payload->DataSize / sizeof(entt::entity));
+		std::erase_if(entities, [&](entt::entity entity) { return !scene.GetRegistry().valid(entity); });
 		m_NextDropFault = CheckMove(scene, entities, parent, before);
 		if (payload->IsDelivery() && m_NextDropFault.empty())
 		{

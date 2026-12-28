@@ -2,8 +2,14 @@ project(Editor)
 
 # What the editor knows, without any UI (Chapter 67b). The tests use it too, and they have no window
 add_library(EditorCore STATIC
+    src/Core/Calculation.cpp
+    src/Core/Calculation.h
+    src/Core/ComponentEditing.cpp
+    src/Core/ComponentEditing.h
     src/Core/EditorCamera.cpp
     src/Core/EditorCamera.h
+    src/Core/FieldEditing.cpp
+    src/Core/FieldEditing.h
     src/Core/HierarchyLines.cpp
     src/Core/HierarchyLines.h
     src/Core/IdleTimer.h
@@ -47,8 +53,14 @@ add_executable(Editor
     src/Commands.cpp
     src/Commands.h
     src/Icons.h
+    src/Panels/FieldWidgets.cpp
+    src/Panels/FieldWidgets.h
     src/Panels/HierarchyPanel.cpp
     src/Panels/HierarchyPanel.h
+    src/Panels/InspectorPanel.cpp
+    src/Panels/InspectorPanel.h
+    src/Panels/Picker.cpp
+    src/Panels/Picker.h
     src/Panels/ViewportPanel.cpp
     src/Panels/ViewportPanel.h
     src/Panels/ConsolePanel.cpp

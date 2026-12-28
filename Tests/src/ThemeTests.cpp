@@ -166,7 +166,7 @@ TEST_CASE("A layout brings back its panels, and closes those that it does not kn
 {
 	ThemeFolder test;
 	const fs::path file = test.Folder / "a.layout.json";
-	WriteLayout(file, { { true, false }, "[Window][Viewport]\nPos=1,2\n" });
+	WriteLayout(file, { { true, false, true, false }, "[Window][Viewport]\nPos=1,2\n" });
 	Layout layout;
 	REQUIRE(ReadLayout(file, layout));
 	CHECK(layout.Open.Viewport);

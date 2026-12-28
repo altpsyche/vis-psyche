@@ -81,6 +81,7 @@ namespace Editor
 				m_SceneFiles.ShowMessage(fault);
 		} });
 		addSwitch("Window", HierarchyPanel::Name, "", m_Open.Hierarchy);
+		addSwitch("Window", InspectorPanel::Name, "", m_Open.Inspector);
 		addSwitch("Window", ViewportPanel::Name, "", m_Open.Viewport);
 		addSwitch("Window", ConsolePanel::Name, "", m_Open.Console);
 		m_Commands.push_back({ "Window", "Reset Layout", "", [this] { m_ResetLayout = true; } });
@@ -93,6 +94,7 @@ namespace Editor
 		m_Preferences.AddPart("Appearance", "Appearance Theme Colors", [this] { m_Appearance.DrawTheme(); });
 		m_Hierarchy.DescribeOptions(m_File);
 		m_Entities.DescribeOptions(m_File);
+		m_Inspector.DescribeOptions(m_File);
 		m_Viewport.DescribeOptions(m_File);
 		m_Rendering.Read({});  // The values before Load() are the defaults
 		m_Rendering.Describe(m_File);
@@ -120,6 +122,7 @@ namespace Editor
 			m_Viewport.OnSceneLoaded(scene, Engine::Get().GetSceneRuntime().GetScenePath());
 		m_SceneFiles.OnSceneLoaded();
 		m_Selection.Update(scene);  // The entities are new, also if it is the same scene (Chapter 69)
+		m_Inspector.OnSceneLoaded();
 	}
 
 	std::string EditorApp::KeepScene()
@@ -155,6 +158,7 @@ namespace Editor
 			RunShortcuts(m_Commands);
 		PlacePanels();
 		m_Hierarchy.Draw(m_Open.Hierarchy, Engine::Get().GetSceneRuntime().GetScene(), m_Selection, m_Appearance.GetTheme(), m_SceneFiles.GetPartChanges());
+		m_Inspector.Draw(m_Open.Inspector, Engine::Get().GetSceneRuntime().GetScene(), m_Selection, m_Appearance.GetTheme(), m_Entities.Options);
 		m_Viewport.Draw(m_Open.Viewport);
 		m_Console.Draw(m_Open.Console, m_Appearance);
 
@@ -169,6 +173,16 @@ namespace Editor
 		m_WasWidgetActive = isWidgetActive;
 		DrawSceneFiles(isWidgetActive);
 		UpdateIdle();
+	}
+
+	// Chapter 70
+	void EditorApp::SelectEntity(entt::entity entity)
+	{
+		VizEngine::Scene& scene = Engine::Get().GetSceneRuntime().GetScene();
+		m_Selection.Clear();
+		m_Selection.Add(scene.GetID(entity));
+		m_Selection.Update(scene);
+		m_Hierarchy.ShowMain(scene, m_Selection);
 	}
 
 	// Chapter 67e
@@ -199,6 +213,20 @@ namespace Editor
 		Engine::Get().SetIdleWait(m_Idle.GetWait());
 	}
 
+	// If the layout is older than the panel, it gets a place next to the viewport (Chapter 69)
+	static void PlaceNewPanel(ImGuiID space, const char* name, ImGuiDir side)
+	{
+		if (ImGui::FindWindowSettingsByID(ImHashStr(name))) return;
+		const ImGuiWindowSettings* viewport = ImGui::FindWindowSettingsByID(ImHashStr(ViewportPanel::Name));
+		const ImGuiDockNode* node = viewport ? ImGui::DockBuilderGetNode(viewport->DockId) : nullptr;
+		if (!node) return;
+		ImGui::DockBuilderSetNodeSize(node->ID, node->SizeRef);  // The one in the file. It has no other before the first frame
+		ImGuiID place = 0, rest = 0;
+		ImGui::DockBuilderSplitNode(viewport->DockId, side, 0.25f, &place, &rest);
+		ImGui::DockBuilderDockWindow(name, place);
+		ImGui::DockBuilderFinish(space);
+	}
+
 	// The whole window below the menu bar is a place for panels. ImGui keeps the user's own layout in a file
 	void EditorApp::PlacePanels()
 	{
@@ -215,26 +243,20 @@ namespace Editor
 			ImGui::DockBuilderRemoveNode(space);
 			ImGui::DockBuilderAddNode(space, ImGuiDockNodeFlags_DockSpace);
 			ImGui::DockBuilderSetNodeSize(space, ImGui::GetMainViewport()->WorkSize);
-			ImGuiID bottom = 0, left = 0, rest = 0;
-			ImGui::DockBuilderSplitNode(space, ImGuiDir_Down, 0.25f, &bottom, &rest);
-			ImGui::DockBuilderSplitNode(rest, ImGuiDir_Left, 0.25f, &left, &rest);
+			ImGuiID bottom = 0, left = 0, right = 0, rest = 0;
+			ImGui::DockBuilderSplitNode(space, ImGuiDir_Right, 0.25f, &right, &rest);
+			ImGui::DockBuilderSplitNode(rest, ImGuiDir_Down, 0.25f, &bottom, &rest);
+			ImGui::DockBuilderSplitNode(rest, ImGuiDir_Left, 0.3f, &left, &rest);
 			ImGui::DockBuilderDockWindow(HierarchyPanel::Name, left);
+			ImGui::DockBuilderDockWindow(InspectorPanel::Name, right);
 			ImGui::DockBuilderDockWindow(ViewportPanel::Name, rest);
 			ImGui::DockBuilderDockWindow(ConsolePanel::Name, bottom);
 			ImGui::DockBuilderFinish(space);
 		}
-		else if (!ImGui::FindWindowSettingsByID(ImHashStr(HierarchyPanel::Name)))
+		else
 		{
-			// The layout is older than the panel. It gets a place next to the viewport (Chapter 69)
-			const ImGuiWindowSettings* viewport = ImGui::FindWindowSettingsByID(ImHashStr(ViewportPanel::Name));
-			if (const ImGuiDockNode* node = viewport ? ImGui::DockBuilderGetNode(viewport->DockId) : nullptr)
-			{
-				ImGui::DockBuilderSetNodeSize(node->ID, node->SizeRef);  // The one in the file. It has no other before the first frame
-				ImGuiID left = 0, rest = 0;
-				ImGui::DockBuilderSplitNode(viewport->DockId, ImGuiDir_Left, 0.25f, &left, &rest);
-				ImGui::DockBuilderDockWindow(HierarchyPanel::Name, left);
-				ImGui::DockBuilderFinish(space);
-			}
+			PlaceNewPanel(space, HierarchyPanel::Name, ImGuiDir_Left);
+			PlaceNewPanel(space, InspectorPanel::Name, ImGuiDir_Right);
 		}
 		ImGui::DockSpaceOverViewport(space);
 	}

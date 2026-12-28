@@ -36,6 +36,20 @@ namespace VizEngine
 		return saved;
 	}
 
+	// Those without a file. WriteComponents() has filled the list
+	static json WriteMaterials(const FileContext& context)
+	{
+		json materials = json::array();
+		for (const auto& material : context.Materials)
+		{
+			json entry;
+			entry["name"] = material->Name;
+			entry.update(WriteMaterial(*material));
+			materials.push_back(std::move(entry));
+		}
+		return materials;
+	}
+
 	void WriteEntities(json& root, Scene& scene, const std::vector<entt::entity>& saved, FileContext& context, entt::entity copy)
 	{
 		entt::registry& registry = scene.GetRegistry();
@@ -67,17 +81,8 @@ namespace VizEngine
 			entities.push_back(std::move(entry));
 		}
 
-		json materials = json::array();
-		for (const auto& material : context.Materials)  // WriteComponents() has filled it
-		{
-			json entry;
-			entry["name"] = material->Name;
-			entry.update(WriteMaterial(*material));
-			materials.push_back(std::move(entry));
-		}
-
 		root["Version"] = s_Version;
-		root["Materials"] = std::move(materials);
+		root["Materials"] = WriteMaterials(context);
 		root["Entities"] = std::move(entities);
 	}
 
@@ -385,5 +390,68 @@ namespace VizEngine
 			if (isOutermost[i]) outermost.push_back(created[i]);
 		}
 		return outermost;
+	}
+
+	// =========================================================================
+	// One component (Chapter 70)
+	// =========================================================================
+
+	std::string WriteComponent(Scene& scene, entt::entity entity, const std::string& component, const std::string& field)
+	{
+		entt::registry& registry = scene.GetRegistry();
+		const ComponentType* type = ComponentRegistry::Find(component);
+		if (!type || !type->Saved || !type->Has(registry, entity)) return "";
+
+		// Everything that a field can point to has an ID, also if nobody has asked for it yet
+		for (entt::entity each : registry.view<entt::entity>(entt::exclude<Transient>))
+			scene.GetID(each);
+		FileContext context = MakeContext(registry);
+		context.HasMaterials = true;
+		context.KeepsMissing = true;
+
+		json object = WriteFields(*type, registry, entity, context);
+		for (const ComponentField& each : type->Fields)
+		{
+			if (!field.empty() && each.Name != field)
+				object.erase(each.Name);
+			else if (!object.contains(each.Name))
+				object[each.Name] = nullptr;  // No target or no sky is a value too
+		}
+		json root;
+		root["Component"] = component;
+		root["Values"] = std::move(object);
+		root["Materials"] = WriteMaterials(context);
+		return root.dump(2) + '\n';
+	}
+
+	std::string FindComponent(const std::string& text, const std::string& field)
+	{
+		const json root = json::parse(text, nullptr, false);
+		if (!root.is_object() || !root.contains("Component") || !root.contains("Values")) return "";
+		if (!root["Component"].is_string() || !root["Values"].is_object()) return "";
+		if (!field.empty() && !root["Values"].contains(field)) return "";
+		const std::string name = root["Component"];
+		return ComponentRegistry::Find(name) ? name : "";
+	}
+
+	bool ReadComponent(const std::string& text, const std::string& name, Scene& scene, const std::vector<entt::entity>& entities,
+		const std::string& field)
+	{
+		const std::string component = FindComponent(text, field);
+		if (component.empty())
+		{
+			VP_CORE_ERROR("{} contains no component of this project", name);
+			return false;
+		}
+		const json root = json::parse(text);
+		const json values = field.empty() ? root["Values"] : json{ { field, root["Values"][field] } };
+		entt::registry& registry = scene.GetRegistry();
+		FileContext context = MakeContext(registry);
+		context.KeepsMissing = HasMissing(registry);
+		ReadMaterials(root, name, context);
+		ShareMaterials(scene, context.Materials);
+		for (entt::entity entity : entities)
+			ReadComponents({ { component, values } }, registry, entity, context);
+		return true;
 	}
 }

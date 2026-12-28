@@ -207,6 +207,19 @@ namespace VizEngine
 		return true;
 	}
 
+	json WriteFields(const ComponentType& type, entt::registry& registry, entt::entity entity, FileContext& context)
+	{
+		json object = json::object();  // Stays empty for a type without data
+		void* component = type.Find(registry, entity);
+		for (const ComponentField& field : type.Fields)
+		{
+			const FieldValue value = field.Get(component);
+			if (!WriteKept(object, registry, entity, type.Name, field, value, context))
+				std::visit(FieldWriter{ field, object, registry, context }, value);
+		}
+		return object;
+	}
+
 	json WriteComponents(entt::registry& registry, entt::entity entity, FileContext& context)
 	{
 		ComponentRegistry::WarnAboutUnknown(registry, entity);
@@ -214,17 +227,8 @@ namespace VizEngine
 		json root = json::object();
 		for (const ComponentType& type : ComponentRegistry::GetAll())
 		{
-			if (!type.Saved || !type.Has(registry, entity)) continue;
-
-			json object = json::object();  // Stays empty for a type without data
-			void* component = type.Find(registry, entity);
-			for (const ComponentField& field : type.Fields)
-			{
-				const FieldValue value = field.Get(component);
-				if (!WriteKept(object, registry, entity, type.Name, field, value, context))
-					std::visit(FieldWriter{ field, object, registry, context }, value);
-			}
-			root[type.Name] = object;
+			if (type.Saved && type.Has(registry, entity))
+				root[type.Name] = WriteFields(type, registry, entity, context);
 		}
 
 		// What we could not read goes back as it was

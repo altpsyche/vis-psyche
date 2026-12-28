@@ -1,6 +1,7 @@
 // Editor/src/Core/Layout.h
 // Chapter 67d: Themes and Layouts — which panels are open, and where.
 // Chapter 69: Scene Hierarchy — one more panel.
+// Chapter 70: Inspector — another one.
 
 #pragma once
 
@@ -21,6 +22,7 @@ namespace Editor
 		bool Viewport = true;
 		bool Console = true;
 		bool Hierarchy = true;  // Chapter 69
+		bool Inspector = true;  // Chapter 70
 	};
 
 	struct Layout

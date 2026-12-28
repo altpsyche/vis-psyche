@@ -1,5 +1,6 @@
 // Editor/src/Icons.h
 // Chapter 69: Scene Hierarchy — letters of the font "Font Awesome 6 Free" that are icons.
+// Chapter 70: Inspector — more of them.
 
 #pragma once
 
@@ -15,7 +16,13 @@ namespace Editor::Icons
 	inline constexpr const char* Cubes = "\xEF\x86\xB3";       // f1b3 cubes
 	inline constexpr const char* Eye = "\xEF\x81\xAE";         // f06e eye
 	inline constexpr const char* EyeOff = "\xEF\x81\xB0";      // f070 eye-slash
+	inline constexpr const char* Link = "\xEF\x83\x81";        // f0c1 link
+	inline constexpr const char* Lock = "\xEF\x80\xA3";        // f023 lock
+	inline constexpr const char* LockOpen = "\xEF\x8F\x81";    // f3c1 lock-open
+	inline constexpr const char* Menu = "\xEF\x85\x82";        // f142 ellipsis-vertical
 	inline constexpr const char* Options = "\xEF\x87\x9E";     // f1de sliders
+	inline constexpr const char* Reset = "\xEF\x83\xA2";       // f0e2 arrow-rotate-left
 	inline constexpr const char* Sky = "\xEF\x9B\x84";         // f6c4 cloud-sun
 	inline constexpr const char* Sun = "\xEF\x86\x85";         // f185 sun
+	inline constexpr const char* Target = "\xEF\x81\x9B";      // f05b crosshairs
 }
