@@ -1,6 +1,7 @@
 // Tests/src/GameLibraryTests.cpp
 // Chapter 66d: The Game as a Library — loads the small game in Tests/game, and nothing of it may be left. Works without a window.
 // Chapter 66e: Reloading the Game — a new build replaces the game, and one that does not work changes nothing.
+// Chapter 67f: Never Losing Work — the application hears of it before the scene goes.
 
 #include <doctest.h>
 
@@ -330,6 +331,33 @@ TEST_CASE_FIXTURE(GameFixture, "A new build that cannot be loaded changes nothin
 
 	Build(TEST_GAME_2);  // Repaired
 	CHECK(Reload());
+	CHECK(Order.Version == 2);
+}
+
+TEST_CASE_FIXTURE(GameFixture, "The application can still read the scene before the old game goes")
+{
+	Build(TEST_GAME);
+	REQUIRE(LoadBuild());
+	const entt::entity entity = TestScene.Create("Mine");
+	int calls = 0;
+	const auto look = [&]
+	{
+		calls++;
+		CHECK(Registry.valid(entity));
+		CHECK(ComponentRegistry::Find("GameValue"));
+		CHECK(Order.Version == 1);
+	};
+
+	Build(TEST_WRONG_GAME);  // Refused, so nothing goes
+	CHECK(!Game.ReloadChanged(look));
+	CHECK(!Game.ReloadChanged(look));
+	CHECK(calls == 0);
+
+	Build(TEST_GAME_2);
+	CHECK(!Game.ReloadChanged(look));
+	CHECK(Game.ReloadChanged(look));
+	CHECK(calls == 1);
+	CHECK(!Registry.valid(entity));
 	CHECK(Order.Version == 2);
 }
 

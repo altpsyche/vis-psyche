@@ -3,6 +3,7 @@
 // Chapter 67c: Preferences — keeps the options of all panels in one file, and slows down while nothing happens.
 // Chapter 67d: Themes and Layouts — themes, sizes and named layouts.
 // Chapter 67e: Scene Documents — scenes can be made, opened, changed and saved.
+// Chapter 67f: Never Losing Work — keeps the scene when the game is built again.
 
 #pragma once
 
@@ -38,6 +39,7 @@ namespace Editor
 		void OnEvent(VizEngine::Event& event) override;
 		void OnImGuiRender() override;
 		bool CanQuit() override { return m_SceneFiles.CanQuit(); }
+		std::string KeepScene() override;
 		void OnDestroy() override;
 
 	private:
@@ -67,6 +69,7 @@ namespace Editor
 		unsigned int m_Hook = 0;
 
 		SceneFiles m_SceneFiles;  // Chapter 67e
+		bool m_IsSameScene = false;  // It comes again after a new build of the game (Chapter 67f)
 
 		OpenPanels m_Open;
 		bool m_ShowPreferences = false;

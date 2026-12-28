@@ -9,6 +9,9 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <utility>
 
 namespace fs = std::filesystem;
 
@@ -18,14 +21,24 @@ namespace Editor
 
 	void SceneDocument::MarkSaved()
 	{
-		m_Saved = VizEngine::WriteSceneText(m_Runtime.GetScene());
-		m_Fault = VizEngine::CheckScene(m_Runtime.GetScene());
+		m_Saved.clear();
+		Compare();
+		m_Saved = m_Text;
 		m_IsChanged = false;
+		WatchFile();
+	}
+
+	void SceneDocument::MarkUnsaved()
+	{
+		m_Saved.clear();  // No scene has this text
+		Compare();
+		WatchFile();
 	}
 
 	void SceneDocument::Compare()
 	{
-		m_IsChanged = VizEngine::WriteSceneText(m_Runtime.GetScene()) != m_Saved;
+		m_Text = VizEngine::WriteSceneText(m_Runtime.GetScene());
+		m_IsChanged = m_Text != m_Saved;
 		m_Fault = VizEngine::CheckScene(m_Runtime.GetScene());
 	}
 
@@ -33,8 +46,35 @@ namespace Editor
 	{
 		if (!VizEngine::SaveScene(Paths::Resolve(path), m_Runtime.GetScene())) return false;
 		m_Runtime.SetScenePath(path);
+		m_WatchedPath.clear();  // This change is our own
 		MarkSaved();
 		return true;
+	}
+
+	// Not the scene in it: git also writes files again that are the same as before
+	static std::string ReadFile(const std::string& path)
+	{
+		std::ifstream stream(Paths::Resolve(path), std::ios::binary);
+		return std::string(std::istreambuf_iterator<char>(stream), {});
+	}
+
+	void SceneDocument::WatchFile()
+	{
+		// The same file goes on. Otherwise we would miss a change that comes together with a new build of the game
+		if (GetPath() == m_WatchedPath) return;
+		m_WatchedPath = GetPath();
+		m_Watch = {};
+		m_FileText.clear();
+		if (m_WatchedPath.empty()) return;
+		m_Watch.Add(Paths::Resolve(m_WatchedPath));
+		m_FileText = ReadFile(m_WatchedPath);
+	}
+
+	bool SceneDocument::HasFileChanged()
+	{
+		if (!m_Watch.HasChanged()) return false;
+		const std::string old = std::exchange(m_FileText, ReadFile(m_WatchedPath));
+		return m_FileText != old;
 	}
 
 	std::string SceneDocument::GetName() const

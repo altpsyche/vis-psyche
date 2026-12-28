@@ -11,6 +11,8 @@ add_library(EditorCore STATIC
     src/Core/LogHistory.h
     src/Core/NamedFiles.cpp
     src/Core/NamedFiles.h
+    src/Core/Recovery.cpp
+    src/Core/Recovery.h
     src/Core/RenderingOptions.cpp
     src/Core/RenderingOptions.h
     src/Core/SceneDocument.cpp

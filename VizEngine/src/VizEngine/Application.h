@@ -7,10 +7,12 @@
 // Chapter 65: Scene Runtime — OnSceneLoaded added.
 // Chapter 65b: The Engine Draws — the scene is there before OnRender().
 // Chapter 67e: Scene Documents — CanQuit added.
+// Chapter 67f: Never Losing Work — KeepScene added.
 
 #pragma once
 
 #include <memory>
+#include <string>
 #include "Core.h"
 
 namespace VizEngine
@@ -86,6 +88,12 @@ namespace VizEngine
 		 * @return False: the program goes on. It can ask the user something first, and then call Quit() again
 		 */
 		virtual bool CanQuit() { return true; }
+
+		/**
+		 * Called when there is a new build of the game, before the old one goes and the scene with it (Chapter 67f).
+		 * @return A text from WriteSceneText(), if the scene has something that is not in its file. Empty: the file is enough
+		 */
+		virtual std::string KeepScene() { return ""; }
 
 		/**
 		 * Called once after the game loop ends.

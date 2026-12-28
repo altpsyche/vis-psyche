@@ -1,8 +1,10 @@
 // Editor/src/Core/SceneDocument.h
 // Chapter 67e: Scene Documents — what is saved of the open scene, and what is not.
+// Chapter 67f: Never Losing Work — a scene that is not saved from the beginning, and a file that others change.
 
 #pragma once
 
+#include <VizEngine/Core/FileWatch.h>
 #include <VizEngine/Core/SceneRuntime.h>
 
 #include <string>
@@ -22,12 +24,16 @@ namespace Editor
 		/** After loading. The file can look different, because people edit it. So this is the text of the scene, not of the file. */
 		void MarkSaved();
 
+		/** After loading a text that is in no scene file. The scene counts as changed until it is saved (Chapter 67f). */
+		void MarkUnsaved();
+
 		/** Looks at the whole scene: 0.3 ms for the street, 11 ms for 6000 entities. Not in each frame. */
 		void Compare();
 
 		// The results of the last Compare()
 		bool IsChanged() const { return m_IsChanged; }
 		const std::string& GetFault() const { return m_Fault; }  // Why the scene cannot be saved, or empty
+		const std::string& GetText() const { return m_Text; }    // Chapter 67f
 
 		/**
 		 * @param path Such as "assets/scenes/street.scene". It becomes the path of the scene
@@ -35,14 +41,30 @@ namespace Editor
 		 */
 		bool Save(const std::string& path);
 
+		/**
+		 * True once after somebody else has written other contents into the scene file (Chapter 67f).
+		 * Call it a few times per second.
+		 */
+		bool HasFileChanged();
+
+		const std::string& GetPath() const { return m_Runtime.GetScenePath(); }
+
 		/** Without folder and ending. */
 		std::string GetName() const;
 
 	private:
+		void WatchFile();
+
 		VizEngine::SceneRuntime& m_Runtime;
 		std::string m_Saved;
+		std::string m_Text;
 		std::string m_Fault;
 		bool m_IsChanged = false;
+
+		// Chapter 67f
+		VizEngine::FileWatch m_Watch;
+		std::string m_WatchedPath;
+		std::string m_FileText;
 	};
 
 	/** A camera, a sun and a sky, without any file. */

@@ -124,13 +124,14 @@ namespace VizEngine
 					Shader::ReloadChanged();
 					Assets::ReloadChanged();
 					m_Actions.ReloadChanged();  // Chapter 64
-					if (m_Game.ReloadChanged())  // Chapter 66e
+					std::string text;  // What the application does not want to lose (Chapter 67f)
+					if (m_Game.ReloadChanged([&] { text = app->KeepScene(); }))  // Chapter 66e
 					{
 						// At once, or the next picture would be empty. The scene that was open, and not
 						// the one that VP_GAME() asks for: that is where a new game starts. Also without a game,
 						// or an editor would save an empty scene over the file (Chapter 67e)
-						if (!m_SceneRuntime.GetScenePath().empty())
-							m_SceneRuntime.SwitchScene(m_SceneRuntime.GetScenePath());
+						if (!text.empty() || !m_SceneRuntime.GetScenePath().empty())
+							m_SceneRuntime.RestoreScene(std::move(text), m_SceneRuntime.GetScenePath());
 						SwitchScene();
 						prevTime = glfwGetTime();
 					}

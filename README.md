@@ -52,6 +52,7 @@ git clone --recursive https://github.com/altpsyche/vis-psyche-docs.git
 **Editor** (in progress)
 - Opens the Sandbox or any game, and loads the game again after a new build
 - New, Open, Save and Save As for scenes, with a question before changes are lost
+- Unsaved changes come back after a crash, and survive a new build of the game
 - A viewport with its own camera, and a console with the log
 - Panels that dock, layouts with names, themes, preferences, and keys that you can change
 
@@ -242,7 +243,7 @@ On Windows, the program is `build\bin\Debug\Editor.exe`. The scenes of the Sandb
 
 You can change the Ctrl keys in the preferences, on the page **Keys**. Preferences, themes and layouts are files in the user folder, in `VizPsyche/Editor`.
 
-Save often: there is no automatic saving yet. A crash or a new build of the game loses the changes that are not saved.
+The editor never writes into your scene files on its own. It keeps a copy of what is not saved in the user folder, and asks after a crash whether you want it back.
 
 ---
 

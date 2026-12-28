@@ -93,6 +93,7 @@ namespace Editor
 		m_Idle.DescribeOptions(m_File);
 		m_Preferences.AddKeys(m_File, m_Commands);
 		m_Layouts.DescribeOptions(m_File);
+		m_SceneFiles.DescribeOptions(m_File);
 		DescribePanels(m_File, m_Open);
 
 		m_File.Load();
@@ -108,12 +109,20 @@ namespace Editor
 
 	void EditorApp::OnSceneLoaded(VizEngine::Scene& scene)
 	{
-		m_Viewport.OnSceneLoaded(scene, Engine::Get().GetSceneRuntime().GetScenePath());
+		if (!m_IsSameScene)
+			m_Viewport.OnSceneLoaded(scene, Engine::Get().GetSceneRuntime().GetScenePath());
 		m_SceneFiles.OnSceneLoaded();
+	}
+
+	std::string EditorApp::KeepScene()
+	{
+		m_IsSameScene = true;  // A new scene has no path, so the viewport cannot know it
+		return m_SceneFiles.KeepScene();
 	}
 
 	void EditorApp::OnUpdate(float)
 	{
+		m_IsSameScene = false;
 		m_Viewport.Update();
 	}
 

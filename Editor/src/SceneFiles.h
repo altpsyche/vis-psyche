@@ -1,9 +1,11 @@
 // Editor/src/SceneFiles.h
 // Chapter 67e: Scene Documents — New, Open, Save and Save As, with their popups.
+// Chapter 67f: Never Losing Work — asks after a crash, and when somebody else has changed the file.
 
 #pragma once
 
 #include "Commands.h"
+#include "Core/Recovery.h"
 #include "Core/SceneDocument.h"
 #include "Core/Theme.h"
 
@@ -31,10 +33,14 @@ namespace Editor
 		/** For Application::CanQuit(). If something is not saved, it asks, and quits after the answer. */
 		bool CanQuit();
 
+		/** For Application::KeepScene(). */
+		std::string KeepScene();
+
 		void ShowMessage(const std::string& text);
+		void DescribeOptions(VizEngine::FieldFile& file) { m_Recovery.DescribeOptions(file); }
 
 	private:
-		enum class Popup { None, Open, SaveAs, Question, Message };
+		enum class Popup { None, Open, SaveAs, Question, Message, Recovery, FileChange };
 
 		void New();
 		void Open(const std::string& path);
@@ -50,7 +56,13 @@ namespace Editor
 		void DrawSaveAs();
 		void DrawQuestion();
 		void DrawMessage();
+		void DrawRecovery();
+		void DrawFileChange();
 		void DrawName(const Theme& theme);
+
+		// Chapter 67f
+		void CheckFile();
+		bool WaitsForAnswer() const { return !m_ChangedPath.empty() && m_ChangedPath == m_Document.GetPath(); }
 
 		SceneDocument m_Document;
 		std::string m_Title;
@@ -60,6 +72,13 @@ namespace Editor
 		std::function<void()> m_Next;  // What the user wanted to do, before the question came
 		std::string m_Opening;         // Empty as soon as the scene is there
 		bool m_CanQuit = false;
+
+		// Chapter 67f
+		Recovery m_Recovery{ Recovery::GetProjectFile() };
+		bool m_HasRecovery = false;    // The user has not answered yet
+		bool m_IsUnsaved = false;      // The scene that comes next is in no file
+		std::string m_ChangedPath;     // A scene that has two versions now, ours and the one in the file
+		double m_NextFileCheck = 0.0;
 
 		// Only one is open at a time
 		Popup m_Popup = Popup::None;

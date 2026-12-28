@@ -184,7 +184,7 @@ namespace VizEngine
 		return Start(next, OpenGame(next, "Build both together again"));
 	}
 
-	bool GameLibrary::ReloadChanged()
+	bool GameLibrary::ReloadChanged(const std::function<void()>& beforeUnload)
 	{
 		if (!m_Watch.HasChanged()) return false;
 
@@ -199,6 +199,7 @@ namespace VizEngine
 			return false;
 		}
 		VP_CORE_INFO("There is a new version of the game");
+		if (beforeUnload) beforeUnload();  // Chapter 67f
 
 		const fs::path old = m_Library ? m_File : fs::path();
 		Close();

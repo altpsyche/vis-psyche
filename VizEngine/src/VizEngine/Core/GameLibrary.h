@@ -1,6 +1,7 @@
 // VizEngine/src/VizEngine/Core/GameLibrary.h
 // Chapter 66d: The Game as a Library — loads the code of a game, and unloads it without a trace.
 // Chapter 66e: Reloading the Game — loads a copy, and replaces it when there is a new build. The text has a hash of all headers.
+// Chapter 67f: Never Losing Work — says when the old game is about to go.
 
 #pragma once
 
@@ -75,9 +76,10 @@ namespace VizEngine
 		/**
 		 * If there is a new build that fits, replace the game. Call it between two frames, a few times per second.
 		 * If VP_GAME() of the new one throws, the old one starts again (Chapter 66e).
+		 * @param beforeUnload Runs while the scene and the old game are still there, and only if they will go (Chapter 67f)
 		 * @return True if the game was unloaded. The scene is empty then, and GetScenePath() still knows the file
 		 */
-		bool ReloadChanged();
+		bool ReloadChanged(const std::function<void()>& beforeUnload = {});
 
 		/**
 		 * Remove everything that has been added since Load(), and then the library. The scene is empty afterwards.
