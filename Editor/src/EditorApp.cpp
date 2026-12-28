@@ -61,6 +61,7 @@ namespace Editor
 		{
 			m_Commands.push_back({ menu, name, keys, [&value] { value = !value; }, [&value] { return value; } });
 		};
+		m_SceneFiles.AddCommands(m_Commands);
 		m_Commands.push_back({ "File", "Preferences", "Ctrl+Comma", [this] { m_ShowPreferences = true; } });
 		m_Commands.push_back({ "File", "Quit", "Ctrl+Q", [] { Engine::Get().Quit(); } });
 		addSwitch("View", "Lights and Cameras", "Ctrl+L", m_Viewport.Options.ShowShapes);
@@ -68,6 +69,12 @@ namespace Editor
 		m_Commands.push_back({ "View", "Go to the Camera of the Scene", "", [this]
 		{
 			m_Viewport.GoToSceneCamera(Engine::Get().GetSceneRuntime().GetScene());
+		} });
+		m_Commands.push_back({ "View", "Move the Camera of the Scene Here", "", [this]
+		{
+			const std::string fault = MoveSceneCamera(Engine::Get().GetSceneRuntime().GetScene(), m_Viewport.GetCameraPlace());
+			if (!fault.empty())
+				m_SceneFiles.ShowMessage(fault);
 		} });
 		addSwitch("Window", ViewportPanel::Name, "", m_Open.Viewport);
 		addSwitch("Window", ConsolePanel::Name, "", m_Open.Console);
@@ -102,6 +109,7 @@ namespace Editor
 	void EditorApp::OnSceneLoaded(VizEngine::Scene& scene)
 	{
 		m_Viewport.OnSceneLoaded(scene, Engine::Get().GetSceneRuntime().GetScenePath());
+		m_SceneFiles.OnSceneLoaded();
 	}
 
 	void EditorApp::OnUpdate(float)
@@ -122,8 +130,9 @@ namespace Editor
 		m_Appearance.Update();
 		DrawMenuBar(m_Commands);
 		m_ResetLayout |= m_Layouts.DrawMenu(m_Open);
-		// A key without Ctrl may be a command now, but not while it moves the camera (Chapter 67c)
-		if (!m_Preferences.IsWaitingForKey() && !VizEngine::Input::IsCursorCaptured())
+		// A key without Ctrl may be a command now, but not while it moves the camera (Chapter 67c).
+		// ImGui would also run it behind a popup that waits for an answer (Chapter 67e)
+		if (!m_Preferences.IsWaitingForKey() && !VizEngine::Input::IsCursorCaptured() && !ImGui::GetTopMostPopupModal())
 			RunShortcuts(m_Commands);
 		PlacePanels();
 		m_Viewport.Draw(m_Open.Viewport);
@@ -138,7 +147,19 @@ namespace Editor
 		if (m_WasWidgetActive && !isWidgetActive)
 			m_File.Save();
 		m_WasWidgetActive = isWidgetActive;
+		DrawSceneFiles(isWidgetActive);
 		UpdateIdle();
+	}
+
+	// Chapter 67e
+	void EditorApp::DrawSceneFiles(bool isWidgetActive)
+	{
+		// Only what can change a scene. Moving the mouse is no reason to look at all entities
+		bool hasInput = false;
+		for (const ImGuiInputEvent& event : ImGui::GetCurrentContext()->InputEventsTrail)
+			hasInput |= event.Type == ImGuiInputEventType_MouseButton || event.Type == ImGuiInputEventType_Key;
+		m_SceneFiles.Draw(m_Appearance.GetTheme(), hasInput, isWidgetActive || VizEngine::Input::IsCursorCaptured());
+		m_Viewport.SetScenePath(Engine::Get().GetSceneRuntime().GetScenePath());  // Save As changes it
 	}
 
 	void EditorApp::ApplyRendering()

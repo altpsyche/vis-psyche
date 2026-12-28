@@ -16,6 +16,7 @@
 // Chapter 67: Views — owns the view of the window and all others, and draws them.
 // Chapter 67b: The Editor Program — the window can stay without a picture of the scene.
 // Chapter 67c: Preferences — waits between two frames on request.
+// Chapter 67e: Scene Documents — the application can refuse to quit, and change the title of the window.
 
 #pragma once
 
@@ -100,6 +101,7 @@ namespace VizEngine
 
 		/**
 		 * Request the engine to quit at the end of the current frame.
+		 * The application can refuse it, see Application::CanQuit() (Chapter 67e).
 		 */
 		void Quit();
 
@@ -157,6 +159,7 @@ namespace VizEngine
 		 */
 		GraphicsSettings& GetGraphicsSettings() { return m_Settings.Graphics; }
 
+		void SetTitle(const std::string& title);  // Of the window (Chapter 67e)
 		void SetVSync(bool enable);
 
 		/**

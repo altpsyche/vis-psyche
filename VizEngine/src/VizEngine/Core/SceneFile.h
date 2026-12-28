@@ -1,11 +1,13 @@
 // VizEngine/src/VizEngine/Core/SceneFile.h
 // Chapter 59: Scene Files — a whole scene as one JSON file.
 // Chapter 60: Prefabs — copies of a prefab are links, and a scene with a missing one is not saved.
+// Chapter 67e: Scene Documents — a scene as text in memory, and why it cannot be saved.
 
 #pragma once
 
 #include "VizEngine/Core.h"
 #include <filesystem>
+#include <string>
 
 namespace VizEngine
 {
@@ -26,4 +28,19 @@ namespace VizEngine
 	 * @return False if there is no such file, or if it is not a scene. Then the scene is unchanged
 	 */
 	VizEngine_API bool LoadScene(const std::filesystem::path& file, Scene& scene);
+
+	/**
+	 * What SaveScene() would write now, letter by letter (Chapter 67e). Two equal texts are two equal scenes.
+	 * It does not ask CheckScene(), so what a file could not keep is missing in the text.
+	 */
+	VizEngine_API std::string WriteSceneText(Scene& scene);
+
+	/**
+	 * LoadScene() for a text (Chapter 67e).
+	 * @param name Only for the log
+	 */
+	VizEngine_API bool ReadSceneText(const std::string& text, const std::string& name, Scene& scene);
+
+	/** Why SaveScene() would refuse this scene (Chapter 67e). Empty if it can be saved. */
+	VizEngine_API std::string CheckScene(const Scene& scene);
 }

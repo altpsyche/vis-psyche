@@ -1,11 +1,13 @@
 // Editor/src/Core/EditorCamera.h
 // Chapter 67b: The Editor Program — a camera that belongs to no scene.
 // Chapter 67c: Preferences — options, smooth movement, and a place that can be kept.
+// Chapter 67e: Scene Documents — the camera of the scene can come here.
 
 #pragma once
 
 #include <VizEngine/Core/Camera.h>
 #include <VizEngine/Core/FieldFile.h>
+#include <VizEngine/Core/Scene.h>
 
 namespace Editor
 {
@@ -42,6 +44,12 @@ namespace Editor
 		float Pitch = -0.44f;  // Radians. Together, it looks at the origin
 		float Yaw = -0.785f;
 	};
+
+	/**
+	 * Move the active camera of the scene (Chapter 67e). It keeps its parent, its scale and its lens.
+	 * @return Why that is not possible, or an empty text
+	 */
+	std::string MoveSceneCamera(VizEngine::Scene& scene, const CameraPlace& place);
 
 	/**
 	 * One speed is behind everything: flying, shifting and the wheel. So a small room and a whole

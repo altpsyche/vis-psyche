@@ -13,6 +13,8 @@ add_library(EditorCore STATIC
     src/Core/NamedFiles.h
     src/Core/RenderingOptions.cpp
     src/Core/RenderingOptions.h
+    src/Core/SceneDocument.cpp
+    src/Core/SceneDocument.h
     src/Core/Style.cpp
     src/Core/Style.h
     src/Core/Theme.cpp
@@ -30,6 +32,8 @@ add_executable(Editor
     src/Appearance.h
     src/Layouts.cpp
     src/Layouts.h
+    src/SceneFiles.cpp
+    src/SceneFiles.h
     src/Commands.cpp
     src/Commands.h
     src/Panels/ViewportPanel.cpp

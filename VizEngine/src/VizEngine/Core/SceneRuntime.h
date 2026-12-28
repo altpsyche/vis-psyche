@@ -3,6 +3,7 @@
 // Chapter 66: Behaviours — starts them, and runs them before the systems.
 // Chapter 66b: Messages — the scene has to know that the game is stopped.
 // Chapter 66c: Timers and Coroutines — what waits in a behaviour goes on before its update.
+// Chapter 67e: Scene Documents — a scene can also come from a text.
 
 #pragma once
 
@@ -10,6 +11,7 @@
 #include "VizEngine/Core/Scene.h"
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace VizEngine
@@ -57,7 +59,20 @@ namespace VizEngine
 		 * in the middle of a loop. Then it calls Application::OnSceneLoaded().
 		 * The last request counts. If the file is missing or broken, the old scene stays.
 		 */
-		void SwitchScene(const std::string& path) { m_WantedPath = path; }
+		void SwitchScene(const std::string& path) { RestoreScene("", path); }
+
+		/**
+		 * The same with a text from WriteSceneText() instead of a file (Chapter 67e).
+		 * @param path What GetScenePath() says afterwards. Empty for a scene that has no file yet
+		 */
+		void RestoreScene(std::string text, const std::string& path)
+		{
+			m_WantedText = std::move(text);
+			m_WantedPath = path;
+		}
+
+		/** After the scene has been saved under another name (Chapter 67e). */
+		void SetScenePath(const std::string& path) { m_ScenePath = path; }
 
 		/**
 		 * Add game logic. Not from inside a system.
@@ -106,6 +121,7 @@ namespace VizEngine
 		Scene m_Scene;
 		std::string m_ScenePath;
 		std::string m_WantedPath;
+		std::string m_WantedText;  // Empty: read the file
 		std::vector<System> m_Systems;
 		bool m_SmoothMotion = true;
 	};

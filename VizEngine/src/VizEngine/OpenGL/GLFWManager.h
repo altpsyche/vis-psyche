@@ -5,6 +5,7 @@
 // Chapter 54: Debug and Release Builds — debug context on request.
 // Chapter 64: Input Actions — Escape no longer closes the window, Input hears of each press.
 // Chapter 67c: Preferences — waits for events, starts maximized.
+// Chapter 67e: Scene Documents — the title can change, and the window can stay open.
 
 #pragma once
 
@@ -27,6 +28,8 @@ namespace VizEngine
         void WaitEvents(double seconds);  // Returns after the first event, or when the time is over (Chapter 67c)
         void ProcessInput();
         bool WindowShouldClose();
+        void KeepOpen();                          // After WindowShouldClose() (Chapter 67e)
+        void SetTitle(const std::string& title);  // Chapter 67e
         void SwapBuffers();
         GLFWwindow* GetWindow() const;
 

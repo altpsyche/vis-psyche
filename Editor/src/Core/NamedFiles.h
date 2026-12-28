@@ -1,5 +1,6 @@
 // Editor/src/Core/NamedFiles.h
 // Chapter 67d: Themes and Layouts — files in a folder that the user gives names to.
+// Chapter 67e: Scene Documents — CheckName is public, scenes follow the same rules.
 
 #pragma once
 
@@ -29,6 +30,9 @@ namespace Editor
 		/** Where the file is. Empty if there is none with this name. */
 		std::filesystem::path Find(const std::string& name) const;
 		bool IsSupplied(const std::string& name) const;
+
+		/** Works as a file on every system? @return What is wrong with it, or an empty text */
+		static std::string CheckName(const std::string& name);
 
 		/** For a new name. @return What is wrong with it, or an empty text */
 		std::string Check(const std::string& name) const;

@@ -82,8 +82,16 @@ namespace VizEngine
 			double nextFileCheck = prevTime;
 
 			// Main game loop
-			while (m_Running && !m_Window->WindowShouldClose())
+			while (success)
 			{
+				// The button of the window is a wish like Quit(). The application may refuse both (Chapter 67e)
+				if (!m_Running || m_Window->WindowShouldClose())
+				{
+					if (app->CanQuit()) break;
+					m_Running = true;
+					m_Window->KeepOpen();
+				}
+
 				// Nobody is in a loop over the entities now. The time for loading is no time of the game (Chapter 65)
 				if (SwitchScene())
 					prevTime = glfwGetTime();
@@ -119,8 +127,9 @@ namespace VizEngine
 					if (m_Game.ReloadChanged())  // Chapter 66e
 					{
 						// At once, or the next picture would be empty. The scene that was open, and not
-						// the one that VP_GAME() asks for: that is where a new game starts
-						if (m_Game.IsLoaded() && !m_SceneRuntime.GetScenePath().empty())
+						// the one that VP_GAME() asks for: that is where a new game starts. Also without a game,
+						// or an editor would save an empty scene over the file (Chapter 67e)
+						if (!m_SceneRuntime.GetScenePath().empty())
 							m_SceneRuntime.SwitchScene(m_SceneRuntime.GetScenePath());
 						SwitchScene();
 						prevTime = glfwGetTime();
@@ -464,6 +473,11 @@ namespace VizEngine
 
 		VP_CORE_INFO("Engine initialized successfully");
 		return true;
+	}
+
+	void Engine::SetTitle(const std::string& title)
+	{
+		GetWindow().SetTitle(title);
 	}
 
 	void Engine::SetVSync(bool enable)

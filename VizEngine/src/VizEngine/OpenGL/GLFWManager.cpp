@@ -95,6 +95,16 @@ namespace VizEngine
         return glfwWindowShouldClose(m_Window);
     }
 
+    void GLFWManager::KeepOpen()
+    {
+        glfwSetWindowShouldClose(m_Window, GLFW_FALSE);
+    }
+
+    void GLFWManager::SetTitle(const std::string& title)
+    {
+        glfwSetWindowTitle(m_Window, title.c_str());
+    }
+
     void GLFWManager::PollEvents()
     {
         glfwPollEvents();

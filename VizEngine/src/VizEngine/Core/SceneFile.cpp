@@ -74,44 +74,69 @@ namespace VizEngine
 		root["Entities"] = std::move(entities);
 	}
 
-	bool SaveScene(const fs::path& file, Scene& scene)
+	// Everything that belongs into the file
+	static std::vector<entt::entity> CollectScene(const Scene& scene)
 	{
-		entt::registry& registry = scene.GetRegistry();
-		for (entt::entity entity : registry.view<entt::entity>(entt::exclude<Transient>))
-			scene.GetID(entity);  // Every entity that we save needs one from here on (Chapter 62)
-
 		std::vector<entt::entity> saved;
 		for (entt::entity root : scene.GetRoots())
 			Collect(scene, root, saved);
+		return saved;
+	}
+
+	std::string CheckScene(const Scene& scene)
+	{
+		const entt::registry& registry = scene.GetRegistry();
+		const std::vector<entt::entity> saved = CollectScene(scene);
 
 		// Its parts are not there, so references to them would get lost (Chapter 60)
 		for (entt::entity entity : saved)
 		{
 			const auto* copy = registry.try_get<PrefabCopy>(entity);
-			if (!copy || !copy->Source->IsMissing) continue;
-			VP_CORE_ERROR("The scene is not saved, because {} is missing. Repair it and load the scene again, or delete the copy", copy->Source->Path);
-			return false;
+			if (copy && copy->Source->IsMissing)
+				return copy->Source->Path + " is missing. Repair it and load the scene again, or delete the copy";
 		}
 
 		// They would be in neither of the two files (Chapter 60b)
 		for (entt::entity entity : saved)
 		{
 			const auto* part = registry.try_get<PrefabPart>(entity);
-			if (!part || !part->IsNew) continue;
-			VP_CORE_ERROR("The scene is not saved, because {} has new parts. Apply them to the prefab, or revert the copy", registry.get<PrefabCopy>(part->Copy).Source->Path);
-			return false;
+			if (part && part->IsNew)
+				return registry.get<PrefabCopy>(part->Copy).Source->Path + " has new parts. Apply them to the prefab, or revert the copy";
 		}
+		return "";
+	}
+
+	static json WriteScene(Scene& scene)
+	{
+		for (entt::entity entity : scene.GetRegistry().view<entt::entity>(entt::exclude<Transient>))
+			scene.GetID(entity);  // Every entity that we save needs one from here on (Chapter 62)
 
 		json root;
 		root["Version"] = s_Version;
 		if (const entt::entity camera = scene.GetActiveCamera(); camera != entt::null)
 			root["Camera"] = scene.GetID(camera).ToText();
 		FileContext context;
-		WriteEntities(root, scene, saved, context);
+		WriteEntities(root, scene, CollectScene(scene), context);
+		return root;
+	}
+
+	bool SaveScene(const fs::path& file, Scene& scene)
+	{
+		if (const std::string fault = CheckScene(scene); !fault.empty())
+		{
+			VP_CORE_ERROR("The scene is not saved, because {}", fault);
+			return false;
+		}
+		const json root = WriteScene(scene);
 		if (!WriteJson(file, root)) return false;
 
 		VP_CORE_INFO("Saved {} entities to {}", root["Entities"].size(), Paths::ToUtf8(file));
 		return true;
+	}
+
+	std::string WriteSceneText(Scene& scene)
+	{
+		return WriteScene(scene).dump(2) + '\n';  // As in WriteJson()
 	}
 
 	// The ID in an entry of a JSON object. Nothing if it is missing or wrong
@@ -128,11 +153,9 @@ namespace VizEngine
 		return object != entry.end() && object->is_object() ? *object : s_Empty;
 	}
 
-	bool ReadRoot(const fs::path& file, json& root)
+	// After parsing, wherever the text came from (Chapter 67e)
+	static bool CheckRoot(const json& root, const std::string& name)
 	{
-		const std::string name = Paths::ToUtf8(file);
-		std::ifstream stream(file);
-		root = json::parse(stream, nullptr, false);  // false: no exception (Chapter 55)
 		if (!root.is_object() || !root.contains("Entities") || !root["Entities"].is_array())
 		{
 			VP_CORE_ERROR("{} is missing or has no entities", name);
@@ -145,6 +168,13 @@ namespace VizEngine
 			return false;
 		}
 		return true;
+	}
+
+	bool ReadRoot(const fs::path& file, json& root)
+	{
+		std::ifstream stream(file);
+		root = json::parse(stream, nullptr, false);  // false: no exception (Chapter 55)
+		return CheckRoot(root, Paths::ToUtf8(file));
 	}
 
 	void ReadMaterials(const json& root, const std::string& file, FileContext& context)
@@ -162,13 +192,8 @@ namespace VizEngine
 		}
 	}
 
-	bool LoadScene(const fs::path& file, Scene& scene)
+	static void ReadScene(const json& root, const std::string& name, Scene& scene)
 	{
-		// First look at the text. If something is wrong here, the scene stays as it is
-		const std::string name = Paths::ToUtf8(file);
-		json root;
-		if (!ReadRoot(file, root)) return false;
-
 		scene.Clear();
 		entt::registry& registry = scene.GetRegistry();
 		FileContext context;
@@ -226,6 +251,22 @@ namespace VizEngine
 			VP_CORE_WARN("{}: the scene has no camera", name);
 
 		VP_CORE_INFO("Loaded {} entities from {}", created.size(), name);
+	}
+
+	// Both first look at the text. If something is wrong there, the scene stays as it is
+	bool LoadScene(const fs::path& file, Scene& scene)
+	{
+		json root;
+		if (!ReadRoot(file, root)) return false;
+		ReadScene(root, Paths::ToUtf8(file), scene);
+		return true;
+	}
+
+	bool ReadSceneText(const std::string& text, const std::string& name, Scene& scene)
+	{
+		const json root = json::parse(text, nullptr, false);
+		if (!CheckRoot(root, name)) return false;
+		ReadScene(root, name, scene);
 		return true;
 	}
 }

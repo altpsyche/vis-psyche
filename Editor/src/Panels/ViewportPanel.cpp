@@ -32,7 +32,7 @@ namespace Editor
 	void ViewportPanel::OnSceneLoaded(VizEngine::Scene& scene, const std::string& path)
 	{
 		// After each build of the game, the same scene comes again (Chapter 66e). Then the user wants to stay
-		if (path == m_ScenePath) return;
+		if (!path.empty() && path == m_ScenePath) return;
 		SavePlace();
 		m_ScenePath = path;
 		GoToSceneCamera(scene);

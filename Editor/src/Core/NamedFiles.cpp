@@ -28,7 +28,7 @@ namespace Editor
 	}
 
 	// The same rules on all systems, because people give their themes to others
-	static std::string CheckText(const std::string& name)
+	std::string NamedFiles::CheckName(const std::string& name)
 	{
 		if (name.empty()) return "Give it a name";
 		if (name.size() > s_MaxLength) return "The name is too long";
@@ -52,7 +52,7 @@ namespace Editor
 			std::string name = VizEngine::Paths::ToUtf8(i->path().filename());
 			if (!name.ends_with(m_Ending)) continue;
 			name.resize(name.size() - m_Ending.size());
-			if (CheckText(name).empty())
+			if (CheckName(name).empty())
 				names.push_back(name);
 		}
 		std::sort(names.begin(), names.end(), [](const std::string& a, const std::string& b) { return ToLower(a) < ToLower(b); });
@@ -81,7 +81,7 @@ namespace Editor
 
 	fs::path NamedFiles::Find(const std::string& name) const
 	{
-		if (!CheckText(name).empty()) return {};  // Somebody may have written "../x" into the preferences
+		if (!CheckName(name).empty()) return {};  // Somebody may have written "../x" into the preferences
 		std::error_code error;
 		for (const fs::path& folder : { m_Supplied, m_Folder })
 		{
@@ -94,7 +94,7 @@ namespace Editor
 	std::string NamedFiles::Check(const std::string& name) const
 	{
 		if (m_Folder.empty()) return "There is no folder for your files. The log says why";
-		if (const std::string fault = CheckText(name); !fault.empty()) return fault;
+		if (const std::string fault = CheckName(name); !fault.empty()) return fault;
 		for (const std::string& other : List())
 		{
 			if (ToLower(other) == ToLower(name)) return "There is one with this name";

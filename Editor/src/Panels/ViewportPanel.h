@@ -1,6 +1,7 @@
 // Editor/src/Panels/ViewportPanel.h
 // Chapter 67b: The Editor Program — the scene, seen by the camera of the editor.
 // Chapter 67c: Preferences — options, an overlay, and the camera returns to where it was in each scene.
+// Chapter 67e: Scene Documents — a new scene has no path.
 
 #pragma once
 
@@ -46,6 +47,10 @@ namespace Editor
 		void SavePlace();  // Of the camera, in the scene that is open
 		void GoToSceneCamera(VizEngine::Scene& scene);
 		bool IsMoving() const { return m_Camera.IsMoving(); }
+
+		// Chapter 67e
+		const CameraPlace& GetCameraPlace() const { return m_Camera.Place; }
+		void SetScenePath(const std::string& path) { m_ScenePath = path; }  // After saving. The camera stays
 
 	private:
 		CameraInput ReadInput();

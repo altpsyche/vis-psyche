@@ -6,6 +6,7 @@
 // Chapter 63b: Fixed Time Step — OnFixedUpdate added.
 // Chapter 65: Scene Runtime — OnSceneLoaded added.
 // Chapter 65b: The Engine Draws — the scene is there before OnRender().
+// Chapter 67e: Scene Documents — CanQuit added.
 
 #pragma once
 
@@ -79,6 +80,12 @@ namespace VizEngine
 		 * @param e The event to handle
 		 */
 		virtual void OnEvent(Event& e) { (void)e; }
+
+		/**
+		 * Called when the user closes the window, and after Engine::Quit() (Chapter 67e).
+		 * @return False: the program goes on. It can ask the user something first, and then call Quit() again
+		 */
+		virtual bool CanQuit() { return true; }
 
 		/**
 		 * Called once after the game loop ends.

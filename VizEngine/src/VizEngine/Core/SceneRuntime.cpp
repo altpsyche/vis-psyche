@@ -117,10 +117,15 @@ namespace VizEngine
 
 	bool SceneRuntime::LoadWantedScene()
 	{
-		if (m_WantedPath.empty()) return false;
+		if (m_WantedPath.empty() && m_WantedText.empty()) return false;
 
 		const std::string path = std::exchange(m_WantedPath, "");
-		if (!LoadScene(Paths::Resolve(path), m_Scene)) return false;
+		const std::string text = std::exchange(m_WantedText, "");  // Chapter 67e
+		if (!text.empty())
+		{
+			if (!ReadSceneText(text, path.empty() ? "a new scene" : path, m_Scene)) return false;
+		}
+		else if (!LoadScene(Paths::Resolve(path), m_Scene)) return false;
 		m_ScenePath = path;
 		return true;
 	}
@@ -131,6 +136,7 @@ namespace VizEngine
 		m_Scene.Clear();
 		m_ScenePath.clear();
 		m_WantedPath.clear();
+		m_WantedText.clear();
 		SetRunning(true);
 		m_SmoothMotion = true;
 	}

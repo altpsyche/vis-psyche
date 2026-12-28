@@ -51,6 +51,29 @@ namespace Editor
 		Place.Position += (up * input.Shift.y - right * input.Shift.x) * Options.Speed * 0.002f;
 	}
 
+	std::string MoveSceneCamera(VizEngine::Scene& scene, const CameraPlace& place)
+	{
+		entt::registry& registry = scene.GetRegistry();
+		const entt::entity camera = scene.GetActiveCamera();
+		if (!registry.valid(camera) || !registry.all_of<VizEngine::Transform>(camera)) return "The scene has no camera.";
+		if (registry.all_of<VizEngine::PrefabPart>(camera))
+			return "The camera belongs to a prefab. A scene does not save where the parts of a copy are.";
+
+		// Looking up is a negative angle around the x axis (Chapter 53)
+		VizEngine::Transform world(place.Position, glm::vec3(-place.Pitch, place.Yaw, 0.0f));
+		if (const entt::entity parent = scene.GetParent(camera); parent != entt::null)
+		{
+			const glm::mat4 parentWorld = scene.ComputeWorldMatrix(parent);
+			if (glm::determinant(parentWorld) == 0.0f) return "A parent of the camera has a scale of 0.";
+			world = VizEngine::Transform::FromMatrix(glm::inverse(parentWorld) * world.GetModelMatrix());
+		}
+		auto& transform = registry.get<VizEngine::Transform>(camera);
+		transform.Position = world.Position;
+		transform.Rotation = world.Rotation;
+		scene.SkipSmoothing(camera);  // A jump, and no movement (Chapter 63b)
+		return "";
+	}
+
 	void EditorCamera::MoveTo(const VizEngine::Camera& camera, float nearPlane, float farPlane)
 	{
 		Place = { camera.GetPosition(), std::clamp(camera.GetPitch(), -1.5f, 1.5f), camera.GetYaw() };

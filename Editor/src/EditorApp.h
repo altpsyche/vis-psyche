@@ -2,6 +2,7 @@
 // Chapter 67b: The Editor Program — an application like the Sandbox, but it only shows scenes that others have made.
 // Chapter 67c: Preferences — keeps the options of all panels in one file, and slows down while nothing happens.
 // Chapter 67d: Themes and Layouts — themes, sizes and named layouts.
+// Chapter 67e: Scene Documents — scenes can be made, opened, changed and saved.
 
 #pragma once
 
@@ -15,6 +16,7 @@
 #include "Panels/ConsolePanel.h"
 #include "Panels/PreferencesPanel.h"
 #include "Panels/ViewportPanel.h"
+#include "SceneFiles.h"
 
 #include <VizEngine/Application.h>
 #include <VizEngine/Core/FieldFile.h>
@@ -35,6 +37,7 @@ namespace Editor
 		void OnUpdate(float deltaTime) override;
 		void OnEvent(VizEngine::Event& event) override;
 		void OnImGuiRender() override;
+		bool CanQuit() override { return m_SceneFiles.CanQuit(); }
 		void OnDestroy() override;
 
 	private:
@@ -43,6 +46,7 @@ namespace Editor
 		void ApplyRendering();
 		void UpdateIdle();
 		void PlacePanels();
+		void DrawSceneFiles(bool isWidgetActive);
 
 		std::vector<Command> m_Commands;
 		ViewportPanel m_Viewport;
@@ -61,6 +65,8 @@ namespace Editor
 		Appearance m_Appearance;
 		Layouts m_Layouts;
 		unsigned int m_Hook = 0;
+
+		SceneFiles m_SceneFiles;  // Chapter 67e
 
 		OpenPanels m_Open;
 		bool m_ShowPreferences = false;
