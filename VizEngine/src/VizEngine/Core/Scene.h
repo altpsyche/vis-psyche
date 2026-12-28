@@ -11,6 +11,7 @@
 // Chapter 66: Behaviours — IsActive, and removing while a behaviour runs.
 // Chapter 66b: Messages — the scene knows whether somebody can get one now.
 // Chapter 66d: The Game as a Library — Renew.
+// Chapter 69: Scene Hierarchy — Place, for the order of children and roots.
 
 #pragma once
 
@@ -97,6 +98,13 @@ namespace VizEngine
         // Returns false if this is not possible, for example below one of its own children,
         // or for a part of a prefab copy that would leave the copy (Chapter 60)
         bool SetParent(entt::entity child, entt::entity parent, bool keepWorld = true);
+
+        // SetParent(), and also the place among the children of the parent, or among the roots (Chapter 69).
+        // before: the one that comes next, which must be there already. entt::null: the entity becomes the last one.
+        // Without a Transform, an entity can only change its place among the roots.
+        // Returns false if SetParent() does, or if an entity of the scene would come before a part
+        // of a prefab copy, because no file could say that
+        bool Place(entt::entity entity, entt::entity parent, entt::entity before, bool keepWorld = true);
 
         // The name of the entity in files (Chapter 59). It gets one now if it has none,
         // because somebody has created it directly in the registry

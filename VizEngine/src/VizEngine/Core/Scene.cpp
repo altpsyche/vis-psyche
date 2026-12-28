@@ -34,6 +34,27 @@ namespace VizEngine
         links.Parent = links.Previous = links.Next = entt::null;
     }
 
+    // Put an entity without a parent into the list of the children. before entt::null: at the end (Chapter 69)
+    static void Link(entt::registry& registry, entt::entity entity, entt::entity parent, entt::entity before)
+    {
+        auto& parentLinks = registry.get_or_emplace<Hierarchy>(parent);
+        auto& links = registry.get_or_emplace<Hierarchy>(entity);
+
+        links.Parent = parent;
+        links.Next = before;
+        links.Previous = before != entt::null ? registry.get<Hierarchy>(before).Previous : parentLinks.LastChild;
+
+        if (links.Previous != entt::null)
+            registry.get<Hierarchy>(links.Previous).Next = entity;
+        else
+            parentLinks.FirstChild = entity;
+
+        if (before != entt::null)
+            registry.get<Hierarchy>(before).Previous = entity;
+        else
+            parentLinks.LastChild = entity;
+    }
+
     // EnTT calls this before a Hierarchy goes away, also when somebody destroys the entity
     // through the registry. No other entity may keep a link to it
     static void OnHierarchyDestroyed(entt::registry& registry, entt::entity entity)
@@ -289,23 +310,48 @@ namespace VizEngine
         if (parent != entt::null)
         {
             parentWorld = ComputeWorldMatrix(parent);
-
-            // Append it to the children of the parent
-            auto& parentLinks = m_Registry.get_or_emplace<Hierarchy>(parent);
-            auto& childLinks = m_Registry.get_or_emplace<Hierarchy>(child);
-            childLinks.Parent = parent;
-            childLinks.Previous = parentLinks.LastChild;
-            if (parentLinks.LastChild != entt::null)
-                m_Registry.get<Hierarchy>(parentLinks.LastChild).Next = child;
-            else
-                parentLinks.FirstChild = child;
-            parentLinks.LastChild = child;
+            Link(m_Registry, child, parent, entt::null);
         }
 
         // world = parentWorld * local. A parent with a scale of 0 has no inverse
         if (keepWorld && glm::determinant(parentWorld) != 0.0f)
             m_Registry.get<Transform>(child) = Transform::FromMatrix(glm::inverse(parentWorld) * world);
         SkipSmoothing(child);  // The old places were relative to the old parent (Chapter 63b)
+        return true;
+    }
+
+    bool Scene::Place(entt::entity entity, entt::entity parent, entt::entity before, bool keepWorld)
+    {
+        if (!m_Registry.valid(entity)) return false;
+        if (before != entt::null)
+        {
+            if (!m_Registry.valid(before) || before == entity || GetParent(before) != parent) return false;
+            if (m_Registry.all_of<PrefabPart>(before) && !m_Registry.all_of<PrefabPart>(entity)) return false;
+        }
+
+        // SetParent() refuses an entity without a Transform, even if nothing changes
+        if (GetParent(entity) != parent && !SetParent(entity, parent, keepWorld)) return false;
+
+        if (parent != entt::null)
+        {
+            Unlink(m_Registry, entity);
+            Link(m_Registry, entity, parent, before);
+            return true;
+        }
+
+        // The roots have no list, only numbers. They exchange those that they have, so the others keep their order
+        GetID(entity);
+        if (before != entt::null)
+            GetID(before);
+        std::vector<entt::entity> roots = GetRoots();
+        std::vector<uint64_t> orders;
+        for (entt::entity root : roots)
+            orders.push_back(m_Registry.get<Identity>(root).Order);
+
+        roots.erase(std::find(roots.begin(), roots.end(), entity));
+        roots.insert(std::find(roots.begin(), roots.end(), before), entity);  // The end, if there is no "before"
+        for (size_t i = 0; i < roots.size(); i++)
+            m_Registry.get<Identity>(roots[i]).Order = orders[i];
         return true;
     }
 

@@ -1,5 +1,6 @@
 // Editor/src/Appearance.h
 // Chapter 67d: Themes and Layouts — the theme, the fonts and the sizes of the editor.
+// Chapter 69: Scene Hierarchy — a font with icons.
 
 #pragma once
 

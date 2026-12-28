@@ -22,7 +22,8 @@ namespace Editor
 		IMGUI_CHECKVERSION();
 
 		// Only here. The Sandbox and the games keep their panels as they are
-		ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+		// Arrow keys move through lists and trees (Chapter 69)
+		ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable | ImGuiConfigFlags_NavEnableKeyboard;
 
 		// The scene stays as it is in the file: no behaviour starts, no system of the game runs (Chapter 65)
 		auto& runtime = Engine::Get().GetSceneRuntime();
@@ -31,8 +32,9 @@ namespace Editor
 		// Lights and cameras have no mesh (Chapter 61). The long name, because the game may have a system "Shapes"
 		runtime.AddSystem("Editor: Shapes", VizEngine::Phase::LateUpdate, [this](VizEngine::Scene& scene, float)
 		{
-			if (m_Viewport.Options.ShowShapes)
-				VizEngine::DrawEntityShapes(scene, entt::null, true, 16.0f / 9.0f, &Engine::Get().GetSceneRenderer(), true);
+			// The selected one always, the others only if somebody wants to see them (Chapter 69)
+			VizEngine::DrawEntityShapes(scene, m_Selection.GetMain(), m_Viewport.Options.ShowShapes, 16.0f / 9.0f,
+				&Engine::Get().GetSceneRenderer(), true);
 		}, VizEngine::RunWhenStopped);
 
 		m_Viewport.Create();
@@ -76,6 +78,7 @@ namespace Editor
 			if (!fault.empty())
 				m_SceneFiles.ShowMessage(fault);
 		} });
+		addSwitch("Window", HierarchyPanel::Name, "", m_Open.Hierarchy);
 		addSwitch("Window", ViewportPanel::Name, "", m_Open.Viewport);
 		addSwitch("Window", ConsolePanel::Name, "", m_Open.Console);
 		m_Commands.push_back({ "Window", "Reset Layout", "", [this] { m_ResetLayout = true; } });
@@ -86,6 +89,7 @@ namespace Editor
 	{
 		m_Appearance.DescribeOptions(m_File);
 		m_Preferences.AddPart("Appearance", "Appearance Theme Colors", [this] { m_Appearance.DrawTheme(); });
+		m_Hierarchy.DescribeOptions(m_File);
 		m_Viewport.DescribeOptions(m_File);
 		m_Rendering.Read({});  // The values before Load() are the defaults
 		m_Rendering.Describe(m_File);
@@ -112,6 +116,7 @@ namespace Editor
 		if (!m_IsSameScene)
 			m_Viewport.OnSceneLoaded(scene, Engine::Get().GetSceneRuntime().GetScenePath());
 		m_SceneFiles.OnSceneLoaded();
+		m_Selection.Update(scene);  // The entities are new, also if it is the same scene (Chapter 69)
 	}
 
 	std::string EditorApp::KeepScene()
@@ -123,7 +128,8 @@ namespace Editor
 	void EditorApp::OnUpdate(float)
 	{
 		m_IsSameScene = false;
-		m_Viewport.Update();
+		m_Selection.Update(Engine::Get().GetSceneRuntime().GetScene());
+		m_Viewport.Update(m_Selection.GetMain());
 	}
 
 	void EditorApp::OnEvent(VizEngine::Event& event)
@@ -144,6 +150,7 @@ namespace Editor
 		if (!m_Preferences.IsWaitingForKey() && !VizEngine::Input::IsCursorCaptured() && !ImGui::GetTopMostPopupModal())
 			RunShortcuts(m_Commands);
 		PlacePanels();
+		m_Hierarchy.Draw(m_Open.Hierarchy, Engine::Get().GetSceneRuntime().GetScene(), m_Selection, m_Appearance.GetTheme());
 		m_Viewport.Draw(m_Open.Viewport);
 		m_Console.Draw(m_Open.Console, m_Appearance);
 
@@ -204,11 +211,26 @@ namespace Editor
 			ImGui::DockBuilderRemoveNode(space);
 			ImGui::DockBuilderAddNode(space, ImGuiDockNodeFlags_DockSpace);
 			ImGui::DockBuilderSetNodeSize(space, ImGui::GetMainViewport()->WorkSize);
-			ImGuiID bottom = 0, rest = 0;
+			ImGuiID bottom = 0, left = 0, rest = 0;
 			ImGui::DockBuilderSplitNode(space, ImGuiDir_Down, 0.25f, &bottom, &rest);
+			ImGui::DockBuilderSplitNode(rest, ImGuiDir_Left, 0.25f, &left, &rest);
+			ImGui::DockBuilderDockWindow(HierarchyPanel::Name, left);
 			ImGui::DockBuilderDockWindow(ViewportPanel::Name, rest);
 			ImGui::DockBuilderDockWindow(ConsolePanel::Name, bottom);
 			ImGui::DockBuilderFinish(space);
+		}
+		else if (!ImGui::FindWindowSettingsByID(ImHashStr(HierarchyPanel::Name)))
+		{
+			// The layout is older than the panel. It gets a place next to the viewport (Chapter 69)
+			const ImGuiWindowSettings* viewport = ImGui::FindWindowSettingsByID(ImHashStr(ViewportPanel::Name));
+			if (const ImGuiDockNode* node = viewport ? ImGui::DockBuilderGetNode(viewport->DockId) : nullptr)
+			{
+				ImGui::DockBuilderSetNodeSize(node->ID, node->SizeRef);  // The one in the file. It has no other before the first frame
+				ImGuiID left = 0, rest = 0;
+				ImGui::DockBuilderSplitNode(viewport->DockId, ImGuiDir_Left, 0.25f, &left, &rest);
+				ImGui::DockBuilderDockWindow(HierarchyPanel::Name, left);
+				ImGui::DockBuilderFinish(space);
+			}
 		}
 		ImGui::DockSpaceOverViewport(space);
 	}

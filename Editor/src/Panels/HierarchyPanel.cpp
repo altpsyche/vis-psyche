@@ -1,0 +1,480 @@
+// Editor/src/Panels/HierarchyPanel.cpp
+
+#include "HierarchyPanel.h"
+#include "Core/SceneEditing.h"
+#include "Icons.h"
+
+#include <VizEngine/Core/Components.h>
+#include <VizEngine/Core/Prefab.h>
+#include <VizEngine/Engine.h>
+#include <VizEngine/GUI/Inspector.h>
+
+#include <imgui.h>
+#include <imgui_internal.h>  // FocusItem(), BeginDragDropTargetCustom()
+
+#include <algorithm>
+#include <iterator>
+#include <utility>
+
+namespace Editor
+{
+	using VizEngine::Scene;
+
+	static constexpr const char* s_Payload = "Entities";  // What is dragged is always the selection
+
+	static ImVec4 ToColor(const glm::vec3& color, float alpha = 1.0f)
+	{
+		return ImVec4(color.x, color.y, color.z, alpha);
+	}
+
+	static const char* GetIcon(EntityKind kind)
+	{
+		switch (kind)
+		{
+			case EntityKind::Prefab: return Icons::Cubes;
+			case EntityKind::Camera: return Icons::Camera;
+			case EntityKind::Sun: return Icons::Sun;
+			case EntityKind::Light: return Icons::Bulb;
+			case EntityKind::Sky: return Icons::Sky;
+			case EntityKind::Mesh: return Icons::Cube;
+			case EntityKind::Other: return Icons::Component;
+			case EntityKind::Empty: break;
+		}
+		return Icons::Circle;
+	}
+
+	// ImGui keeps one number for each line. The entity itself is better than its place in the list, which changes
+	static ImGuiSelectionUserData ToUserData(entt::entity entity)
+	{
+		return static_cast<ImGuiSelectionUserData>(entt::to_integral(entity));
+	}
+
+	static int FindLine(const std::vector<HierarchyLine>& lines, ImGuiSelectionUserData data)
+	{
+		const auto line = std::find_if(lines.begin(), lines.end(), [data](const HierarchyLine& each) { return ToUserData(each.Entity) == data; });
+		return line != lines.end() ? static_cast<int>(line - lines.begin()) : -1;
+	}
+
+	// =========================================================================
+	// The Panel
+	// =========================================================================
+
+	void HierarchyPanel::Draw(bool& isOpen, Scene& scene, Selection& selection, const Theme& theme)
+	{
+		if (!isOpen) return;
+		if (!ImGui::Begin(Name, &isOpen))
+		{
+			ImGui::End();
+			return;
+		}
+		DrawTop(scene, selection);
+		m_Lines = ListLines(scene, Options, m_Open, m_Search);
+
+		const float bottom = ImGui::GetTextLineHeightWithSpacing();
+		DrawLines(scene, selection, theme);
+		ImGui::SetCursorPosY(ImGui::GetWindowHeight() - ImGui::GetStyle().WindowPadding.y - bottom + ImGui::GetStyle().ItemSpacing.y);
+
+		// The search can hide some of the selected ones, so the number is always there
+		const size_t count = scene.GetRegistry().view<VizEngine::Identity>().size();
+		ImGui::TextDisabled("%zu entities, %zu selected", count, selection.GetCount());
+		ImGui::End();
+	}
+
+	void HierarchyPanel::DrawTop(Scene& scene, const Selection& selection)
+	{
+		const float button = ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.x;
+		ImGui::SetNextItemWidth(-button);
+		const bool wasSearch = m_Search[0] != '\0';
+		ImGui::InputTextWithHint("##Search", "Search name or component", m_Search, sizeof(m_Search), ImGuiInputTextFlags_EscapeClearsAll);
+
+		// What the search has found is probably in a closed branch
+		if (wasSearch && m_Search[0] == '\0' && Options.Follow)
+		{
+			OpenTo(scene, selection.GetMain(), m_Open);
+			m_ScrollToMain = true;
+		}
+
+		ImGui::SameLine();
+		if (ImGui::Button(Icons::Options, ImVec2(ImGui::GetFrameHeight(), 0.0f)))
+			ImGui::OpenPopup("Options");
+		ImGui::SetItemTooltip("Options, also in the preferences");
+		if (ImGui::BeginPopup("Options"))
+		{
+			VizEngine::FieldFile fields{ std::filesystem::path() };  // Only for the names, as in Appearance::DrawTheme()
+			DescribeOptions(fields);
+			for (const VizEngine::ComponentField& field : fields.GetGroups()[0].Type.Fields)
+			{
+				ImGui::SetNextItemWidth(8.0f * ImGui::GetFontSize());
+				VizEngine::DrawField(VizEngine::Engine::Get().GetUIManager(), field, field.Get(&Options));
+			}
+			ImGui::EndPopup();
+		}
+	}
+
+	void HierarchyPanel::DrawLines(Scene& scene, Selection& selection, const Theme& theme)
+	{
+		ImGuiTableFlags flags = ImGuiTableFlags_ScrollY | ImGuiTableFlags_NoPadOuterX;
+		if (Options.Stripes)
+			flags |= ImGuiTableFlags_RowBg;
+		if (Options.ShowKind)
+			flags |= ImGuiTableFlags_Resizable;
+		const ImVec2 size(0.0f, -ImGui::GetTextLineHeightWithSpacing());
+		if (!ImGui::BeginTable("Entities", 3, flags, size)) return;
+
+		ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch);
+		ImGui::TableSetupColumn("Kind", ImGuiTableColumnFlags_WidthFixed | (Options.ShowKind ? 0 : ImGuiTableColumnFlags_Disabled),
+			6.0f * ImGui::GetFontSize());
+		ImGui::TableSetupColumn("On", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoResize, 1.6f * ImGui::GetFontSize());
+
+		// ImGui knows the rules for mouse and keyboard, we have the selection. Both sides only exchange requests
+		const ImGuiMultiSelectIO* io = ImGui::BeginMultiSelect(ImGuiMultiSelectFlags_ClearOnEscape | ImGuiMultiSelectFlags_ClearOnClickVoid,
+			static_cast<int>(selection.GetCount()), static_cast<int>(m_Lines.size()));
+		ApplyRequests(selection, *io);
+
+		const float padding = std::max(0.0f, 0.5f * (Options.RowHeight - 1.0f) * ImGui::GetFontSize());
+		ImGui::PushStyleVarY(ImGuiStyleVar_FramePadding, padding);
+		ImGui::PushStyleVarY(ImGuiStyleVar_CellPadding, 0.0f);
+		ImGui::PushStyleVarY(ImGuiStyleVar_ItemSpacing, 0.0f);
+
+		ImGuiListClipper clipper;
+		clipper.Begin(static_cast<int>(m_Lines.size()));
+		const auto include = [&](int index)
+		{
+			if (index >= 0)
+				clipper.IncludeItemByIndex(index);
+		};
+		include(FindLine(m_Lines, io->RangeSrcItem));  // Shift starts from it, also if nobody sees it
+		if (m_ScrollToMain)
+			include(FindLine(m_Lines, ToUserData(selection.GetMain())));
+		if (m_Focus != entt::null)
+			include(FindLine(m_Lines, ToUserData(m_Focus)));
+
+		m_DropFault = std::exchange(m_NextDropFault, "");
+		while (clipper.Step())
+		{
+			for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
+				DrawLine(scene, selection, theme, i);
+		}
+		m_ScrollToMain = false;
+		ImGui::PopStyleVar(3);
+
+		ApplyRequests(selection, *ImGui::EndMultiSelect());
+
+		// Near an edge, a dragged entity moves the list
+		const ImGuiPayload* payload = ImGui::GetDragDropPayload();
+		if (payload && payload->IsDataType(s_Payload))
+		{
+			const float edge = 2.0f * ImGui::GetFontSize();
+			const float top = ImGui::GetMousePos().y - ImGui::GetWindowPos().y;
+			const float bottom = ImGui::GetWindowHeight() - top;
+			const float step = 20.0f * ImGui::GetFontSize() * ImGui::GetIO().DeltaTime;
+			if (top < edge)
+				ImGui::SetScrollY(std::max(0.0f, ImGui::GetScrollY() - step));
+			else if (bottom < edge)
+				ImGui::SetScrollY(std::min(ImGui::GetScrollMaxY(), ImGui::GetScrollY() + step));
+		}
+		const float end = ImGui::GetCurrentTable()->RowPosY2;  // Of the last line
+		ImGui::EndTable();
+		DropBelowAll(scene, selection, theme, end);
+	}
+
+	void HierarchyPanel::ApplyRequests(Selection& selection, const ImGuiMultiSelectIO& io) const
+	{
+		for (const ImGuiSelectionRequest& request : io.Requests)
+		{
+			if (request.Type == ImGuiSelectionRequestType_SetAll)
+			{
+				selection.Clear();
+				for (const HierarchyLine& line : m_Lines)
+				{
+					if (request.Selected && line.IsMatch)
+						selection.Add(line.ID);
+				}
+				continue;
+			}
+
+			// The one that was clicked comes last, so that it becomes the main one
+			int first = FindLine(m_Lines, request.RangeFirstItem);
+			int last = FindLine(m_Lines, request.RangeLastItem);
+			if (first < 0 || last < 0) continue;
+			const int step = request.RangeDirection < 0 ? -1 : 1;
+			if (step < 0)
+				std::swap(first, last);
+			for (int i = first; i != last + step; i += step)
+			{
+				if (request.Selected)
+					selection.Add(m_Lines[i].ID);
+				else
+					selection.Remove(m_Lines[i].ID);
+			}
+		}
+	}
+
+	// =========================================================================
+	// One Line
+	// =========================================================================
+
+	void HierarchyPanel::DrawLine(Scene& scene, Selection& selection, const Theme& theme, int index)
+	{
+		const HierarchyLine line = m_Lines[index];
+		const entt::registry& registry = scene.GetRegistry();
+		ImGui::PushID(static_cast<int>(entt::to_integral(line.Entity)));
+		ImGui::TableNextRow();
+		ImGui::TableNextColumn();
+
+		const float left = ImGui::GetCursorScreenPos().x;
+		const float indent = ImGui::GetStyle().IndentSpacing;
+		ImGui::SetCursorPosX(ImGui::GetCursorPosX() + line.Depth * indent);
+
+		// The node has no text, because the icon has another color than the name
+		ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_OpenOnDoubleClick | ImGuiTreeNodeFlags_NoTreePushOnOpen
+			| ImGuiTreeNodeFlags_SpanAllColumns | ImGuiTreeNodeFlags_AllowOverlap | ImGuiTreeNodeFlags_FramePadding;
+		if (!line.HasChildren)
+			flags |= ImGuiTreeNodeFlags_Leaf;
+		if (selection.Contains(line.ID))
+			flags |= ImGuiTreeNodeFlags_Selected;
+		ImGui::SetNextItemOpen(line.IsOpen);
+		ImGui::SetNextItemSelectionUserData(ToUserData(line.Entity));
+		ImGui::TreeNodeEx("##Line", flags);
+
+		// A search opens its branches itself
+		if (ImGui::IsItemToggledOpen() && m_Search[0] == '\0')
+		{
+			if (ImGui::GetIO().KeyAlt)
+				OpenBranch(scene, line.Entity, m_Open, !line.IsOpen);
+			else if (line.IsOpen)
+				m_Open.erase(line.ID);
+			else
+				m_Open.insert(line.ID);
+		}
+
+		// ImGui closes a branch with the left arrow. If there is nothing to close, we go to the parent
+		if (ImGui::IsItemFocused() && ImGui::IsKeyPressed(ImGuiKey_LeftArrow) && !(line.IsOpen && line.HasChildren))
+		{
+			const auto parent = std::find_if(std::make_reverse_iterator(m_Lines.begin() + index), m_Lines.rend(),
+				[&line](const HierarchyLine& other) { return other.Depth < line.Depth; });
+			if (parent != m_Lines.rend())
+			{
+				m_Focus = parent->Entity;
+				selection.Clear();
+				selection.Add(parent->ID);
+			}
+		}
+		if (m_Focus == line.Entity)
+		{
+			ImGui::FocusItem();
+			m_Focus = entt::null;
+		}
+		if (m_ScrollToMain && line.Entity == selection.GetMain())
+			ImGui::SetScrollHereY();
+
+		if (ImGui::BeginDragDropSource())
+		{
+			ImGui::SetDragDropPayload(s_Payload, nullptr, 0);
+			if (selection.GetCount() > 1)
+				ImGui::Text("%zu entities", selection.GetCount());
+			else
+				ImGui::TextUnformatted(GetName(scene, line.Entity).c_str());
+			if (!m_DropFault.empty())
+			{
+				ImGui::PushTextWrapPos(20.0f * ImGui::GetFontSize());
+				ImGui::TextColored(ToColor(theme.Error), "%s", m_DropFault.c_str());
+				ImGui::PopTextWrapPos();
+			}
+			ImGui::EndDragDropSource();
+		}
+		DropOnLine(scene, selection, theme, line);
+
+		if (Options.ShowGuides)
+		{
+			const float top = ImGui::GetItemRectMin().y;
+			const float bottom = ImGui::GetItemRectMax().y;
+			for (int depth = 0; depth < line.Depth; depth++)
+			{
+				const float x = left + depth * indent + ImGui::GetStyle().FramePadding.x + 0.5f * ImGui::GetFontSize();
+				ImGui::GetWindowDrawList()->AddLine(ImVec2(x, top), ImVec2(x, bottom), ImGui::GetColorU32(ImGuiCol_TreeLines));
+			}
+		}
+
+		// What the scene does not own has the color of the accent, what does nothing is dim
+		glm::vec3 color = theme.Text;
+		if (registry.all_of<VizEngine::PrefabCopy>(line.Entity))
+			color = theme.Accent;
+		else if (registry.all_of<VizEngine::PrefabPart>(line.Entity))
+			color = glm::mix(theme.Text, theme.Accent, 0.6f);
+		if (!line.IsMatch || !scene.IsActive(line.Entity))
+			color = theme.DimText;
+		if (VizEngine::IsPrefabMissing(scene, line.Entity))
+			color = theme.Error;
+
+		if (Options.ShowIcons)
+		{
+			// The icons are not equally wide, but the names begin at the same place
+			const char* icon = GetIcon(GetKind(scene, line.Entity));
+			const float width = 1.5f * ImGui::GetFontSize();
+			ImGui::SameLine(0.0f, 0.0f);
+			const ImVec2 place = ImGui::GetCursorScreenPos();
+			ImGui::GetWindowDrawList()->AddText(
+				ImVec2(place.x + 0.5f * (width - ImGui::CalcTextSize(icon).x), place.y + ImGui::GetStyle().FramePadding.y),
+				ImGui::GetColorU32(ToColor(color, 0.8f)), icon);
+			ImGui::Dummy(ImVec2(width, 0.0f));
+		}
+		ImGui::SameLine(0.0f, Options.ShowIcons ? 0.3f * ImGui::GetFontSize() : 0.0f);
+		ImGui::PushStyleColor(ImGuiCol_Text, ToColor(color));
+		ImGui::TextUnformatted(GetName(scene, line.Entity).c_str());
+		ImGui::PopStyleColor();
+		if (Options.ShowCount && line.HasChildren)
+		{
+			ImGui::SameLine();
+			ImGui::TextDisabled("%d", CountBelow(scene, line.Entity));
+		}
+
+		if (ImGui::TableNextColumn())
+		{
+			ImGui::AlignTextToFramePadding();
+			ImGui::TextDisabled("%s", GetKindName(scene, line.Entity).c_str());
+		}
+		ImGui::TableNextColumn();
+		DrawSwitch(scene, selection, theme, line.Entity);
+		ImGui::PopID();
+	}
+
+	void HierarchyPanel::DrawSwitch(Scene& scene, const Selection& selection, const Theme& theme, entt::entity entity)
+	{
+		const bool isOn = scene.IsEnabled(entity);
+		const std::string fault = CheckChange(scene, entity);
+
+		// The arrow keys should stay in the tree
+		ImGui::PushItemFlag(ImGuiItemFlags_NoNav, true);
+		const bool isPressed = ImGui::InvisibleButton("Switch", ImVec2(1.6f * ImGui::GetFontSize(), ImGui::GetFrameHeight()));
+		ImGui::PopItemFlag();
+		const bool isHovered = ImGui::IsItemHovered();
+		ImGui::SetItemTooltip("%s", !fault.empty() ? fault.c_str() : isOn ? "Switch off, with everything below" : "Switch on");
+
+		const char* icon = isOn ? Icons::Eye : Icons::EyeOff;
+		const ImVec2 min = ImGui::GetItemRectMin();
+		const ImVec2 max = ImGui::GetItemRectMax();
+		const ImVec2 size = ImGui::CalcTextSize(icon);
+		const float alpha = !fault.empty() ? 0.3f : isHovered || !isOn ? 1.0f : 0.6f;
+		ImGui::GetWindowDrawList()->AddText(ImVec2(0.5f * (min.x + max.x - size.x), 0.5f * (min.y + max.y - size.y)),
+			ImGui::GetColorU32(ToColor(isHovered && fault.empty() ? theme.Text : theme.DimText, alpha)), icon);
+
+		if (!isPressed || !fault.empty()) return;
+
+		// One of the selected lines switches all of them, except for the parts of prefabs
+		if (!selection.Contains(scene.GetID(entity)))
+		{
+			scene.SetEnabled(entity, !isOn);
+			return;
+		}
+		for (entt::entity each : selection.GetEntities(scene))
+		{
+			if (CheckChange(scene, each).empty())
+				scene.SetEnabled(each, !isOn);
+		}
+	}
+
+	// =========================================================================
+	// Dragging
+	// =========================================================================
+
+	static entt::entity GetNextSibling(const Scene& scene, entt::entity entity)
+	{
+		const entt::entity parent = scene.GetParent(entity);
+		const std::vector<entt::entity> siblings = parent != entt::null ? scene.GetChildren(parent) : scene.GetRoots();
+		const auto place = std::find(siblings.begin(), siblings.end(), entity);
+		return place != siblings.end() && place + 1 != siblings.end() ? *(place + 1) : entt::null;
+	}
+
+	void HierarchyPanel::DropOnLine(Scene& scene, const Selection& selection, const Theme& theme, const HierarchyLine& line)
+	{
+		const ImVec2 min = ImGui::GetItemRectMin();
+		const ImVec2 max = ImGui::GetItemRectMax();
+		if (!ImGui::BeginDragDropTarget()) return;
+
+		// The upper and the lower quarter mean between two lines. That only makes sense if the lines show the order of the scene
+		const float part = (ImGui::GetMousePos().y - min.y) / (max.y - min.y);
+		const bool canOrder = Options.Order == static_cast<int>(LineOrder::Scene) && m_Search[0] == '\0';
+		const bool isAbove = canOrder && part < 0.25f;
+		const bool isBelow = canOrder && part > 0.75f;
+
+		entt::entity parent = line.Entity;
+		entt::entity before = entt::null;
+		if (isAbove)
+		{
+			parent = scene.GetParent(line.Entity);
+			before = line.Entity;
+		}
+		else if (isBelow && line.IsOpen && line.HasChildren)
+			before = scene.GetChildren(line.Entity).front();  // The next line is its first child
+		else if (isBelow)
+		{
+			parent = scene.GetParent(line.Entity);
+			before = GetNextSibling(scene, line.Entity);
+		}
+
+		if (Drop(scene, selection, parent, before))
+		{
+			const ImU32 color = ImGui::GetColorU32(ToColor(m_NextDropFault.empty() ? theme.Accent : theme.Error));
+			ImDrawList* list = ImGui::GetWindowDrawList();
+			ImGui::TablePushBackgroundChannel();  // Across all columns
+			if (isAbove || isBelow)
+			{
+				const float y = isAbove ? min.y : max.y;
+				list->AddLine(ImVec2(min.x, y), ImVec2(max.x, y), color, 2.0f);
+			}
+			else
+				list->AddRect(min, max, color, 0.0f, 0, 2.0f);
+			ImGui::TablePopBackgroundChannel();
+		}
+		ImGui::EndDragDropTarget();
+	}
+
+	// The empty space under the last line: no parent, and the last place
+	void HierarchyPanel::DropBelowAll(Scene& scene, const Selection& selection, const Theme& theme, float top)
+	{
+		const ImRect rest(ImVec2(ImGui::GetItemRectMin().x, top), ImGui::GetItemRectMax());  // The last item is the whole table
+		if (rest.GetHeight() <= 0.0f || !ImGui::BeginDragDropTargetCustom(rest, ImGui::GetID("Rest"))) return;
+		if (Drop(scene, selection, entt::null, entt::null))
+		{
+			ImGui::GetWindowDrawList()->AddLine(rest.Min, ImVec2(rest.Max.x, rest.Min.y),
+				ImGui::GetColorU32(ToColor(m_NextDropFault.empty() ? theme.Accent : theme.Error)), 2.0f);
+		}
+		ImGui::EndDragDropTarget();
+	}
+
+	// True as long as the entities are over this place
+	bool HierarchyPanel::Drop(Scene& scene, const Selection& selection, entt::entity parent, entt::entity before)
+	{
+		const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(s_Payload,
+			ImGuiDragDropFlags_AcceptBeforeDelivery | ImGuiDragDropFlags_AcceptNoDrawDefaultRect);
+		if (!payload) return false;
+
+		const std::vector<entt::entity> entities = selection.GetOutermost(scene);
+		m_NextDropFault = CheckMove(scene, entities, parent, before);
+		if (payload->IsDelivery() && m_NextDropFault.empty())
+		{
+			MoveEntities(scene, entities, parent, before, Options.KeepPlace);
+			if (parent != entt::null && Options.Follow)
+				m_Open.insert(scene.GetID(parent));
+		}
+		return true;
+	}
+
+	void HierarchyPanel::DescribeOptions(VizEngine::FieldFile& file)
+	{
+		file.AddGroup("Hierarchy", Options)
+			.Choice("Order", &HierarchyOptions::Order, { "Scene", "Name", "Kind" }).Help("Only of the lines. Dropping between two of them works in the order of the scene")
+			.Field("Icons", &HierarchyOptions::ShowIcons)
+			.Field("Kind", &HierarchyOptions::ShowKind).Help("A column that says what the entity is")
+			.Field("Number Below", &HierarchyOptions::ShowCount).Help("How many entities are in the branch")
+			.Field("Guides", &HierarchyOptions::ShowGuides).Help("Lines from a parent down to its last child")
+			.Field("Stripes", &HierarchyOptions::Stripes)
+			.Field("Row Height", &HierarchyOptions::RowHeight, { 1.0f, 2.5f })
+			.Field("Parts of Prefabs", &HierarchyOptions::ShowParts)
+			.Field("Switched Off", &HierarchyOptions::ShowDisabled)
+			.Field("Made by Code", &HierarchyOptions::ShowTransient).Help("Entities that no scene file contains")
+			.Field("Follow", &HierarchyOptions::Follow).Help("Open branches after a search or a drop, so that the selected entity is visible")
+			.Field("Keep Place", &HierarchyOptions::KeepPlace).Help("A dropped entity stays where it is in the world. Otherwise its numbers stay, and it moves");
+	}
+}

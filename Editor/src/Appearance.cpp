@@ -44,6 +44,7 @@ namespace Editor
 		// The first font is the one that everything uses
 		if (!AddFont("Roboto-Medium.ttf"))
 			ImGui::GetIO().Fonts->AddFontDefault();
+		AddFont("FontAwesome6-Solid.ttf", true);  // Icons are letters too, see Icons.h (Chapter 69)
 
 		// Cousine has only Latin letters. What it does not have comes from Roboto
 		m_CodeFont = AddFont("Cousine-Regular.ttf");

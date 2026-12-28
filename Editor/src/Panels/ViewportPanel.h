@@ -2,6 +2,7 @@
 // Chapter 67b: The Editor Program — the scene, seen by the camera of the editor.
 // Chapter 67c: Preferences — options, an overlay, and the camera returns to where it was in each scene.
 // Chapter 67e: Scene Documents — a new scene has no path.
+// Chapter 69: Scene Hierarchy — the selected entity has an outline.
 
 #pragma once
 
@@ -36,8 +37,8 @@ namespace Editor
 		void Create();
 		void OnSceneLoaded(VizEngine::Scene& scene, const std::string& path);
 
-		/** Before the picture: move the camera and give it to the view. */
-		void Update();
+		/** Before the picture: move the camera and give it to the view. The selected entity gets the outline (Chapter 69). */
+		void Update(entt::entity selected);
 
 		/** The panel itself. It also notes how large the next picture has to be. */
 		void Draw(bool& isOpen);

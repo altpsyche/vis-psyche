@@ -4,6 +4,8 @@ project(Editor)
 add_library(EditorCore STATIC
     src/Core/EditorCamera.cpp
     src/Core/EditorCamera.h
+    src/Core/HierarchyLines.cpp
+    src/Core/HierarchyLines.h
     src/Core/IdleTimer.h
     src/Core/Layout.cpp
     src/Core/Layout.h
@@ -17,6 +19,10 @@ add_library(EditorCore STATIC
     src/Core/RenderingOptions.h
     src/Core/SceneDocument.cpp
     src/Core/SceneDocument.h
+    src/Core/SceneEditing.cpp
+    src/Core/SceneEditing.h
+    src/Core/Selection.cpp
+    src/Core/Selection.h
     src/Core/Style.cpp
     src/Core/Style.h
     src/Core/Theme.cpp
@@ -38,6 +44,9 @@ add_executable(Editor
     src/SceneFiles.h
     src/Commands.cpp
     src/Commands.h
+    src/Icons.h
+    src/Panels/HierarchyPanel.cpp
+    src/Panels/HierarchyPanel.h
     src/Panels/ViewportPanel.cpp
     src/Panels/ViewportPanel.h
     src/Panels/ConsolePanel.cpp

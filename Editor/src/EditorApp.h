@@ -4,6 +4,7 @@
 // Chapter 67d: Themes and Layouts — themes, sizes and named layouts.
 // Chapter 67e: Scene Documents — scenes can be made, opened, changed and saved.
 // Chapter 67f: Never Losing Work — keeps the scene when the game is built again.
+// Chapter 69: Scene Hierarchy — the tree of the scene, and what is selected in it.
 
 #pragma once
 
@@ -13,8 +14,10 @@
 #include "Core/Layout.h"
 #include "Core/LogHistory.h"
 #include "Core/RenderingOptions.h"
+#include "Core/Selection.h"
 #include "Layouts.h"
 #include "Panels/ConsolePanel.h"
+#include "Panels/HierarchyPanel.h"
 #include "Panels/PreferencesPanel.h"
 #include "Panels/ViewportPanel.h"
 #include "SceneFiles.h"
@@ -70,6 +73,10 @@ namespace Editor
 
 		SceneFiles m_SceneFiles;  // Chapter 67e
 		bool m_IsSameScene = false;  // It comes again after a new build of the game (Chapter 67f)
+
+		// Chapter 69. All panels share the selection
+		Selection m_Selection;
+		HierarchyPanel m_Hierarchy;
 
 		OpenPanels m_Open;
 		bool m_ShowPreferences = false;

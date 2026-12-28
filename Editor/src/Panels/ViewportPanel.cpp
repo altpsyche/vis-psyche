@@ -61,8 +61,10 @@ namespace Editor
 		m_Camera.MoveTo(scene.GetCamera(entity, 1.0f), lens->NearPlane, lens->FarPlane);
 	}
 
-	void ViewportPanel::Update()
+	void ViewportPanel::Update(entt::entity selected)
 	{
+		m_View->SelectedObject = selected;
+
 		// Not the time of the game, which can stand still (Chapter 63)
 		m_Camera.Update(ReadInput(), Engine::Get().GetClock().GetUnscaledDelta());
 
