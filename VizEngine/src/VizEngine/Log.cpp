@@ -3,7 +3,6 @@
 #include "Log.h"
 #include "spdlog/sinks/rotating_file_sink.h"
 #include "spdlog/sinks/stdout_color_sinks.h"
-#include <vector>
 
 namespace VizEngine
 {
@@ -11,7 +10,7 @@ namespace VizEngine
     std::shared_ptr<spdlog::logger> Log::s_CoreLogger;
     std::shared_ptr<spdlog::logger> Log::s_ClientLogger;
 
-    void Log::Init(const std::filesystem::path& file)
+    void Log::Init(const std::filesystem::path& file, const std::vector<spdlog::sink_ptr>& more)
     {
         // Both loggers write to the same sinks: the console, and a file if we have a name (Chapter 54)
         std::vector<spdlog::sink_ptr> sinks;
@@ -36,6 +35,8 @@ namespace VizEngine
                 fileError = e.what();
             }
         }
+
+        sinks.insert(sinks.end(), more.begin(), more.end());  // Chapter 67b
 
         // "VizPsyche" for engine messages, "Client" for application messages
         s_CoreLogger = std::make_shared<spdlog::logger>("VizPsyche", sinks.begin(), sinks.end());

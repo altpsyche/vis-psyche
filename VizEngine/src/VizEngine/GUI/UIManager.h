@@ -7,6 +7,7 @@
 // Chapter 55: Projects and Paths — imgui.ini is in the user folder.
 // Chapter 57: Hot Reload — ErrorText added.
 // Chapter 58: Component Registry — DragFloat, DragInt, InputText and InputID added.
+// Chapter 67b: The Editor Program — panels ignore the mouse while the cursor is captured.
 
 #pragma once
 

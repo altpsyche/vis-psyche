@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Renderer/EntityShapes.h
 // Chapter 61: Debug Drawing — shows what an entity without a mesh is, and how far it reaches.
+// Chapter 67b: The Editor Program — also for the active camera, if nobody looks through it.
 
 #pragma once
 
@@ -19,7 +20,8 @@ namespace VizEngine
 	 * @param all The lights and cameras that are not selected too
 	 * @param aspectRatio Of the window, for the views of the cameras
 	 * @param renderer Knows where the sunlight really comes from. nullptr: no shape for the sun
+	 * @param activeCameraToo For a picture that another camera takes (Chapter 67b)
 	 */
 	VizEngine_API void DrawEntityShapes(const Scene& scene, entt::entity selected, bool all,
-		float aspectRatio, const SceneRenderer* renderer);
+		float aspectRatio, const SceneRenderer* renderer, bool activeCameraToo = false);
 }

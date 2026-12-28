@@ -14,6 +14,7 @@
 // Chapter 66d: The Game as a Library — loads the game before the first scene, and unloads it after the last frame.
 // Chapter 66e: Reloading the Game — looks for a new build of the game too.
 // Chapter 67: Views — owns the view of the window and all others, and draws them.
+// Chapter 67b: The Editor Program — the window can stay without a picture of the scene.
 
 #pragma once
 
@@ -66,6 +67,9 @@ namespace VizEngine
 		// Load shaders, textures, materials and input actions again when their files change (Chapter 57),
 		// and the game after a new build (Chapter 66e)
 		bool HotReload = true;
+
+		// False for a program that shows the scene only in views of its own, such as an editor (Chapter 67b)
+		bool SceneInWindow = true;
 	};
 
 	/**
@@ -221,6 +225,7 @@ namespace VizEngine
 		Application* m_App = nullptr;  // Stored for event routing
 		float m_DeltaTime = 0.0f;
 		bool m_Running = false;
+		bool m_SceneInWindow = true;  // Chapter 67b
 		bool m_HasDebugContext = false;
 	};
 }

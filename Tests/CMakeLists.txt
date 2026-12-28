@@ -27,9 +27,10 @@ add_executable(VizEngineTests
     src/MessageTests.cpp
     src/TaskTests.cpp
     src/GameLibraryTests.cpp
+    src/EditorTests.cpp
 )
 
-target_link_libraries(VizEngineTests PRIVATE VizEngine)
+target_link_libraries(VizEngineTests PRIVATE VizEngine EditorCore)
 
 # doctest is a single header. We do not need its own CMake file
 target_include_directories(VizEngineTests PRIVATE ${CMAKE_SOURCE_DIR}/VizEngine/vendor/doctest/doctest)

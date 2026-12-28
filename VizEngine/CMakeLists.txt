@@ -126,6 +126,7 @@ src/VizEngine/Engine.h
     # GUI headers
     src/VizEngine/GUI/UIManager.h
     src/VizEngine/GUI/Inspector.h
+    src/VizEngine/GUI/ImGuiConfig.h
     # OpenGL headers
     src/VizEngine/OpenGL/ErrorHandling.h
     src/VizEngine/OpenGL/GLFWManager.h
@@ -253,6 +254,7 @@ target_compile_definitions(VizEngine
         VP_ENGINE_VERSION="${VizPsyche_VERSION}"  # A game has to have the same (Chapter 66d)
     PRIVATE
         VP_BUILD_DLL
+        "IMGUI_USER_CONFIG=\"VizEngine/GUI/ImGuiConfig.h\""  # Chapter 67b
         _CRT_SECURE_NO_WARNINGS
 )
 
@@ -288,6 +290,16 @@ target_link_libraries(VizEngine
         $<$<PLATFORM_ID:Windows>:opengl32>
         $<$<PLATFORM_ID:Linux>:GL>
 )
+
+# =============================================================================
+# ImGui for a Program (Chapter 67b)
+# =============================================================================
+# Only headers: the code is in the engine library, so there is one ImGui with one context.
+# A program that links this target can include imgui.h. Games and the Sandbox use UIManager
+add_library(VizEngineImGui INTERFACE)
+target_link_libraries(VizEngineImGui INTERFACE VizEngine)
+target_include_directories(VizEngineImGui INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/vendor/imgui)
+target_compile_definitions(VizEngineImGui INTERFACE "IMGUI_USER_CONFIG=\"VizEngine/GUI/ImGuiConfig.h\"")
 
 # =============================================================================
 # Projects (Chapter 55)

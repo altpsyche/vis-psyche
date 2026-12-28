@@ -1,5 +1,6 @@
 // Tests/src/PathsTests.cpp
 // Chapter 55: Projects and Paths — every path must lead to the right folder, or to an error.
+// Chapter 67b: The Editor Program — a user folder without a project.
 
 #include <doctest.h>
 
@@ -107,4 +108,21 @@ TEST_CASE("The paths file can name the library of a game")  // Chapter 66d
 	folder.Write("paths.json", R"({ "engine": "engine", "project": "game/Game.vizproject", "library": "" })");
 	REQUIRE(folder.Init() == "");
 	CHECK(Paths::GetGameLibrary().empty());
+}
+
+TEST_CASE("A program can have a user folder of its own")
+{
+	TestFolder folder;
+	Paths::SetUserFolder("VizPsyche Tests Program");
+	const fs::path file = Paths::GetUserFile(".log");  // Before Init()
+	REQUIRE(folder.Init() == "");
+	const fs::path same = Paths::GetUserFile(".log");
+	Paths::SetUserFolder("");
+	const fs::path project = Paths::GetUserFile(".log");
+
+	CHECK(file.parent_path().filename() == "VizPsyche Tests Program");
+	CHECK(same.parent_path() == file.parent_path());
+	CHECK(project.parent_path().filename() == "VizPsyche Tests");
+	fs::remove(file.parent_path());
+	fs::remove(project.parent_path());
 }

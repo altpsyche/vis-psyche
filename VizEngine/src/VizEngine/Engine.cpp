@@ -329,7 +329,7 @@ namespace VizEngine
 
 		Scene& scene = m_SceneRuntime.GetScene();
 		const entt::entity camera = scene.GetActiveCamera();
-		const bool hasCamera = camera != entt::null && scene.GetRegistry().all_of<WorldTransform, CameraLens>(camera);
+		const bool hasCamera = m_SceneInWindow && camera != entt::null && scene.GetRegistry().all_of<WorldTransform, CameraLens>(camera);
 		if (hasCamera && window.Width > 0 && window.Height > 0)
 			window.ActiveCamera = scene.GetCamera(camera, static_cast<float>(window.Width) / static_cast<float>(window.Height));
 
@@ -446,6 +446,7 @@ namespace VizEngine
 		// Create subsystems
 		m_UIManager = std::make_unique<UIManager>(m_Window->GetWindow());
 		m_Renderer = std::make_unique<Renderer>();
+		m_SceneInWindow = config.SceneInWindow;  // Chapter 67b
 		m_WindowView = std::make_unique<RenderView>("Window", 0, 0, true);  // DrawScene() sets the size (Chapter 67)
 		m_Actions.Load(Paths::Resolve("assets/input.json"));  // Chapter 64
 

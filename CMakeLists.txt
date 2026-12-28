@@ -51,6 +51,7 @@ set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
 add_subdirectory(VizEngine/vendor/glfw)
 add_subdirectory(VizEngine)
 add_subdirectory(Player)  # Starts games that are libraries, also those of other folders (Chapter 66d)
+add_subdirectory(Editor)  # Opens the same games (Chapter 67b)
 
 # A project in another folder includes this file, but wants only the engine (Chapter 55)
 if(PROJECT_IS_TOP_LEVEL)

@@ -1,10 +1,14 @@
 // VizEngine/src/VizEngine/GUI/UIManager.cpp
 
 #include "UIManager.h"
+#include "VizEngine/Core/Input.h"
 #include "VizEngine/Core/Paths.h"
 #include "VizEngine/Events/Event.h"
+#include "VizEngine/Log.h"
 
 #include <cstdarg>
+#include <set>
+#include <utility>
 #include <GLFW/glfw3.h>
 #include "imgui.h"
 #include "misc/cpp/imgui_stdlib.h"
@@ -13,6 +17,18 @@
 
 namespace VizEngine
 {
+	// Chapter 67b
+	void ReportImGuiMistake(const char* condition, const char* file, int line)
+	{
+		// The same mistake usually happens in each frame
+		static std::set<std::pair<std::string, int>> s_Known;
+		if (s_Known.insert({ file, line }).second)
+			VP_CORE_ERROR("ImGui: {} ({}:{})", condition, file, line);
+#ifdef VP_DEBUG_BUILD
+		VP_DEBUG_BREAK();
+#endif
+	}
+
 	UIManager::UIManager(GLFWwindow* window)
 	{
 		Init(window);
@@ -52,6 +68,13 @@ namespace VizEngine
 
 	void UIManager::BeginFrame()
 	{
+		// A captured cursor has no place, but ImGui gets one, and would move other panels with the wheel (Chapter 67b)
+		ImGuiIO& io = ImGui::GetIO();
+		if (Input::IsCursorCaptured())
+			io.ConfigFlags |= ImGuiConfigFlags_NoMouse;
+		else
+			io.ConfigFlags &= ~ImGuiConfigFlags_NoMouse;
+
 		ImGui_ImplOpenGL3_NewFrame();
 		ImGui_ImplGlfw_NewFrame();
 		ImGui::NewFrame();

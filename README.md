@@ -193,6 +193,8 @@ You can also use assets of your own: change the paths in `Sandbox/assets/materia
 build/bin/Player build/bin/MyGame.paths.json
 ```
 
+`Editor` opens the same file and shows the scene of the game. Without an argument, it opens the Sandbox project.
+
 ---
 
 ## Dependencies

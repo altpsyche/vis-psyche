@@ -2,12 +2,14 @@
 // Chapter 5: Logging System — VP_INFO/VP_WARN/VP_ERROR macros via spdlog, core and client loggers.
 // Chapter 54: Debug and Release Builds — log file, assertions follow VP_DEBUG_BUILD.
 // Chapter 55: Projects and Paths — the log file can be in any folder.
+// Chapter 67b: The Editor Program — a program can add a place of its own for the messages.
 
 #pragma once
 
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <vector>
 #include "Core.h"
 #include "spdlog/spdlog.h"
 
@@ -24,7 +26,8 @@ namespace VizEngine
 
         /// @brief Initialize the logging system. Call once at startup.
         /// @param file Also write to this file (Chapter 54). Without a name there is only the console.
-        static void Init(const std::filesystem::path& file = {});
+        /// @param more Other places that get each message, such as a panel (Chapter 67b).
+        static void Init(const std::filesystem::path& file = {}, const std::vector<spdlog::sink_ptr>& more = {});
 
         /// @brief Set log level for core (engine) logger.
         static void SetCoreLogLevel(LogLevel level);

@@ -3,6 +3,7 @@
 // Chapter 56: Asset Manager — Clean added.
 // Chapter 65: Scene Runtime — GetStartScene added.
 // Chapter 66d: The Game as a Library — GetGameLibrary added.
+// Chapter 67b: The Editor Program — SetUserFolder added.
 
 #pragma once
 
@@ -51,6 +52,13 @@ namespace VizEngine
 		 */
 		static std::filesystem::path GetUserFile(const std::string& ending);
 
+		/**
+		 * For a program that opens many projects, but has only one log and one set of settings (Chapter 67b).
+		 * Call it first. Then GetUserFile() works even if Init() fails.
+		 * @param name Instead of the name of the project
+		 */
+		static void SetUserFolder(const std::string& name) { s_UserFolder = name; }
+
 		static const std::string& GetProjectName() { return s_ProjectName; }
 
 		/** The first scene of the project, such as "assets/scenes/sandbox.scene". Can be empty (Chapter 65). */
@@ -71,5 +79,6 @@ namespace VizEngine
 		static std::string s_StartScene;
 		static std::filesystem::path s_GameLibrary;
 		static std::string s_ProgramName;
+		static std::string s_UserFolder;  // Empty: the name of the project
 	};
 }

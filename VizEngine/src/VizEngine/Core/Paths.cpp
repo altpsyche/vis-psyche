@@ -23,6 +23,7 @@ namespace VizEngine
 	std::string Paths::s_StartScene;
 	fs::path Paths::s_GameLibrary;
 	std::string Paths::s_ProgramName;
+	std::string Paths::s_UserFolder;
 
 	// JSON files and our source code are UTF-8. A path made from a std::string is not, on Windows
 	static fs::path FromUtf8(const std::string& text)
@@ -166,11 +167,12 @@ namespace VizEngine
 	{
 		// Without a project there is no name for the folder
 		fs::path folder = GetDataFolder();
-		if (folder.empty() || s_ProjectName.empty())
+		const std::string& name = s_UserFolder.empty() ? s_ProjectName : s_UserFolder;  // Chapter 67b
+		if (folder.empty() || name.empty())
 			return {};
 
 		std::error_code ignored;
-		folder = folder / "VizPsyche" / FromUtf8(s_ProjectName);
+		folder = folder / "VizPsyche" / FromUtf8(name);
 		fs::create_directories(folder, ignored);
 		return fs::is_directory(folder, ignored) ? folder / FromUtf8(s_ProgramName + ending) : fs::path();
 	}

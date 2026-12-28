@@ -36,10 +36,11 @@ namespace VizEngine
 	}
 
 	void DrawEntityShapes(const Scene& scene, entt::entity selected, bool all,
-		float aspectRatio, const SceneRenderer* renderer)
+		float aspectRatio, const SceneRenderer* renderer, bool activeCameraToo)
 	{
 		const auto& registry = scene.GetRegistry();
-		const entt::entity activeCamera = scene.GetActiveCamera();
+		// We are inside the view of the active camera, so there is nothing to see. Unless we use another one (Chapter 67b)
+		const entt::entity hidden = activeCameraToo ? entt::entity(entt::null) : scene.GetActiveCamera();
 
 		for (auto [entity, world, light] :
 			registry.view<const WorldTransform, const PointLight>(entt::exclude<Inactive>).each())
@@ -48,11 +49,10 @@ namespace VizEngine
 				DebugDraw::Sphere(world.GetPosition(), light.GetRange(), GetLightColor(light.Diffuse));
 		}
 
-		// We are inside the view of the active camera, so there is nothing to see
 		for (auto [entity, world, lens] :
 			registry.view<const WorldTransform, const CameraLens>(entt::exclude<Inactive>).each())
 		{
-			if ((all || entity == selected) && entity != activeCamera)
+			if ((all || entity == selected) && entity != hidden)
 				DebugDraw::Frustum(scene.GetCamera(entity, aspectRatio).GetViewProjectionMatrix(), glm::vec4(1.0f));
 		}
 
@@ -62,7 +62,7 @@ namespace VizEngine
 			DrawSun(*renderer);
 
 		// The selected entity can be gone. With a mesh, it has an outline already
-		if (registry.valid(selected) && selected != activeCamera
+		if (registry.valid(selected) && selected != hidden
 			&& registry.all_of<WorldTransform>(selected) && !registry.all_of<MeshRenderer>(selected))
 		{
 			DebugDraw::Axes(registry.get<WorldTransform>(selected).Matrix);
