@@ -1,5 +1,6 @@
 #include "SceneFile.h"
 #include "Assets.h"
+#include "ComponentRegistry.h"
 #include "Components.h"
 #include "JsonFiles.h"
 #include "Paths.h"
@@ -7,6 +8,8 @@
 #include "VizEngine/Log.h"
 
 #include <fstream>
+#include <map>
+#include <set>
 
 namespace fs = std::filesystem;
 
@@ -39,11 +42,12 @@ namespace VizEngine
 		for (entt::entity entity : saved)
 			context.IDs.try_emplace(entity, scene.GetID(entity));  // A part can have its ID already (Chapter 60b)
 
+		const std::set<entt::entity> written(saved.begin(), saved.end());
 		json entities = json::array();
 		for (entt::entity entity : saved)
 		{
-			// The link stands for it (Chapter 60)
-			if (const auto* part = registry.try_get<PrefabPart>(entity); part && part->Copy != copy) continue;
+			// The link stands for it (Chapter 60), if there is one (Chapter 69b)
+			if (const auto* part = registry.try_get<PrefabPart>(entity); part && part->Copy != copy && written.contains(part->Copy)) continue;
 
 			json entry;
 			entry["ID"] = context.IDs[entity].ToText();
@@ -192,12 +196,10 @@ namespace VizEngine
 		}
 	}
 
-	static void ReadScene(const json& root, const std::string& name, Scene& scene)
+	// Add all entities of the text to the scene, in its order
+	static std::vector<entt::entity> ReadEntities(const json& root, const std::string& name, Scene& scene, FileContext& context)
 	{
-		scene.Clear();
 		entt::registry& registry = scene.GetRegistry();
-		FileContext context;
-		ReadMaterials(root, name, context);
 
 		// First all entities, without anything. A component or a child can come before what it points to
 		std::vector<entt::entity> created;
@@ -243,6 +245,15 @@ namespace VizEngine
 			if (parent == context.Entities.end() || !scene.SetParent(created[i], parent->second, false))
 				VP_CORE_WARN("{}: {} cannot be the parent of an entity. That one gets no parent", name, entry["Parent"].dump());
 		}
+		return created;
+	}
+
+	static void ReadScene(const json& root, const std::string& name, Scene& scene)
+	{
+		scene.Clear();
+		FileContext context;
+		ReadMaterials(root, name, context);
+		const std::vector<entt::entity> created = ReadEntities(root, name, scene, context);
 
 		const auto id = ReadID(root, "Camera");
 		if (const auto camera = id ? context.Entities.find(*id) : context.Entities.end(); camera != context.Entities.end())
@@ -268,5 +279,124 @@ namespace VizEngine
 		if (!CheckRoot(root, name)) return false;
 		ReadScene(root, name, scene);
 		return true;
+	}
+
+	// =========================================================================
+	// Some entities as text (Chapter 69b)
+	// =========================================================================
+
+	std::string WriteBranches(Scene& scene, const std::vector<entt::entity>& entities)
+	{
+		std::vector<entt::entity> saved;
+		for (entt::entity entity : entities)
+			Collect(scene, entity, saved);
+
+		// A parent or a reference outside of the text keeps its ID. Perhaps the scene has it when the text comes back
+		entt::registry& registry = scene.GetRegistry();
+		FileContext context = MakeContext(registry);
+		for (entt::entity entity : saved)
+			context.IDs[entity] = scene.GetID(entity);
+
+		// The ID of a part starts at its outermost copy (Chapter 60b). In the text, that can be another one than in the scene
+		const std::set<entt::entity> written(saved.begin(), saved.end());
+		for (entt::entity entity : saved)
+		{
+			entt::entity copy = entity;
+			for (const PrefabPart* part; (part = registry.try_get<PrefabPart>(copy)) && written.contains(part->Copy);)
+				copy = part->Copy;
+			if (copy != entity)
+				context.IDs[entity] = UUID::Combine(context.IDs[copy], GetPartID(registry, registry.get<PrefabPart>(entity), copy));
+		}
+
+		json root;
+		WriteEntities(root, scene, saved, context);
+		return root.dump(2) + '\n';
+	}
+
+	// Wherever they are in the text, also in components that nobody has registered
+	static void ReplaceIDs(json& value, const std::map<std::string, std::string>& ids)
+	{
+		if (value.is_string())
+		{
+			const auto id = ids.find(value.get<std::string>());
+			if (id != ids.end()) value = id->second;
+		}
+		else if (value.is_structured())
+		{
+			for (json& each : value)
+				ReplaceIDs(each, ids);
+		}
+	}
+
+	// A material without a file that the scene has already is used again. Otherwise, each copy would bring another one
+	static void ShareMaterials(Scene& scene, std::vector<std::shared_ptr<Material>>& materials)
+	{
+		if (materials.empty()) return;
+		entt::registry& registry = scene.GetRegistry();
+		for (entt::entity entity : registry.view<entt::entity>(entt::exclude<PrefabCopy, PrefabPart>))  // Those belong to the prefab
+		{
+			for (const ComponentType& type : ComponentRegistry::GetAll())
+			{
+				void* component = type.Find(registry, entity);
+				if (!component) continue;
+				for (const ComponentField& field : type.Fields)
+				{
+					const FieldValue value = field.Get(component);
+					auto* const* known = std::get_if<std::shared_ptr<Material>*>(&value);
+					if (!known || !**known || !Assets::FindID(**known).empty()) continue;
+					for (auto& material : materials)
+					{
+						if (material->Name == (**known)->Name && WriteMaterial(*material) == WriteMaterial(***known))
+							material = **known;
+					}
+				}
+			}
+		}
+	}
+
+	std::vector<entt::entity> ReadBranches(const std::string& text, const std::string& name, Scene& scene)
+	{
+		json root = json::parse(text, nullptr, false);
+		if (!CheckRoot(root, name)) return {};
+
+		std::map<std::string, std::string> ids;  // From the old to the new ones
+		for (const json& entry : root["Entities"])
+		{
+			const UUID id = ReadID(entry, "ID").value_or(UUID());
+			const UUID newID = UUID::Create();
+			ids[id.ToText()] = newID.ToText();
+
+			const auto link = entry.find("Prefab");
+			if (link == entry.end() || !link->is_string()) continue;
+			const auto prefab = Assets::GetPrefab(link->get<std::string>());
+			if (!IsComplete(*prefab))
+			{
+				VP_CORE_ERROR("{}: {} is missing, so nothing is added", name, prefab->Path);
+				return {};
+			}
+			for (const UUID& part : CollectIDs(*prefab))
+				ids.try_emplace(UUID::Combine(id, part).ToText(), UUID::Combine(newID, part).ToText());
+		}
+
+		FileContext context = MakeContext(scene.GetRegistry());
+		std::vector<bool> isOutermost;
+		for (json& entry : root["Entities"])
+		{
+			const auto parent = ReadID(entry, "Parent");
+			isOutermost.push_back(!parent || !ids.contains(parent->ToText()));
+			if (parent && isOutermost.back() && !context.Entities.contains(*parent))
+				entry.erase("Parent");  // It was in another scene
+		}
+		ReplaceIDs(root["Entities"], ids);
+		ReadMaterials(root, name, context);
+		ShareMaterials(scene, context.Materials);
+
+		std::vector<entt::entity> outermost;
+		const std::vector<entt::entity> created = ReadEntities(root, name, scene, context);
+		for (size_t i = 0; i < created.size(); i++)
+		{
+			if (isOutermost[i]) outermost.push_back(created[i]);
+		}
+		return outermost;
 	}
 }

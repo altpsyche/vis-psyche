@@ -85,16 +85,25 @@ namespace Editor
 		return name.substr(0, name.rfind('.'));
 	}
 
+	void AddSun(entt::registry& registry, entt::entity entity)
+	{
+		registry.emplace<VizEngine::DirectionalLight>(entity, glm::vec3(-0.5f, -0.7f, 0.5f), glm::vec3(4.0f, 3.9f, 3.7f));
+	}
+
+	void AddSky(entt::registry& registry, entt::entity entity)
+	{
+		registry.emplace<VizEngine::Environment>(entity).IBLIntensity = 1.0f;
+		registry.emplace<VizEngine::Atmosphere>(entity);
+		registry.emplace<VizEngine::PostProcessing>(entity);
+	}
+
 	void MakeNewScene(VizEngine::Scene& scene)
 	{
 		entt::registry& registry = scene.GetRegistry();
 
 		// The sky takes the direction of the first light (Chapter 58c)
-		const entt::entity sky = scene.Create("Sky");
-		registry.emplace<VizEngine::Environment>(sky).IBLIntensity = 1.0f;
-		registry.emplace<VizEngine::Atmosphere>(sky);
-		registry.emplace<VizEngine::PostProcessing>(sky);
-		registry.emplace<VizEngine::DirectionalLight>(scene.Create("Sun"), glm::vec3(-0.5f, -0.7f, 0.5f), glm::vec3(4.0f, 3.9f, 3.7f));
+		AddSky(registry, scene.Create("Sky"));
+		AddSun(registry, scene.Create("Sun"));
 
 		const entt::entity camera = scene.Create("Camera");
 		registry.emplace<VizEngine::Transform>(camera, glm::vec3(0.0f, 1.7f, -8.0f));
@@ -120,16 +129,19 @@ namespace Editor
 		return paths;
 	}
 
-	std::vector<std::string> ListScenes()
+	static std::vector<std::string> ListFiles(const std::string& ending)
 	{
-		std::vector<std::string> scenes;
+		std::vector<std::string> files;
 		ForEachEntry([&](const fs::directory_entry& entry, const std::string& path)
 		{
 			std::error_code error;
-			if (path.ends_with(".scene") && entry.is_regular_file(error)) scenes.push_back(path);
+			if (path.ends_with(ending) && entry.is_regular_file(error)) files.push_back(path);
 		});
-		return Sort(std::move(scenes));
+		return Sort(std::move(files));
 	}
+
+	std::vector<std::string> ListScenes() { return ListFiles(".scene"); }
+	std::vector<std::string> ListPrefabs() { return ListFiles(".prefab"); }
 
 	std::vector<std::string> ListFolders()
 	{

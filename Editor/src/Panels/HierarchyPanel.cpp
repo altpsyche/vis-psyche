@@ -8,6 +8,7 @@
 #include <VizEngine/Core/Prefab.h>
 #include <VizEngine/Engine.h>
 #include <VizEngine/GUI/Inspector.h>
+#include <VizEngine/GUI/UIManager.h>
 
 #include <imgui.h>
 #include <imgui_internal.h>  // FocusItem(), BeginDragDropTargetCustom()
@@ -71,7 +72,20 @@ namespace Editor
 		m_Lines = ListLines(scene, Options, m_Open, m_Search);
 
 		const float bottom = ImGui::GetTextLineHeightWithSpacing();
+		m_Hovered = entt::null;
 		DrawLines(scene, selection, theme);
+
+		// Not inside the list, because a command can delete the entity whose line is drawn right now (Chapter 69b)
+		if (ImGui::IsItemHovered() && ImGui::IsMouseReleased(ImGuiMouseButton_Right))
+		{
+			m_IsMenuOnLine = m_Hovered != entt::null;
+			ImGui::OpenPopup("Menu");
+		}
+		if (ImGui::BeginPopup("Menu"))
+		{
+			DrawMenu(m_IsMenuOnLine);
+			ImGui::EndPopup();
+		}
 		ImGui::SetCursorPosY(ImGui::GetWindowHeight() - ImGui::GetStyle().WindowPadding.y - bottom + ImGui::GetStyle().ItemSpacing.y);
 
 		// The search can hide some of the selected ones, so the number is always there
@@ -129,7 +143,9 @@ namespace Editor
 		// ImGui knows the rules for mouse and keyboard, we have the selection. Both sides only exchange requests
 		const ImGuiMultiSelectIO* io = ImGui::BeginMultiSelect(ImGuiMultiSelectFlags_ClearOnEscape | ImGuiMultiSelectFlags_ClearOnClickVoid,
 			static_cast<int>(selection.GetCount()), static_cast<int>(m_Lines.size()));
-		ApplyRequests(selection, *io);
+		// When the keyboard goes into the text field of a line, ImGui clears the selection. We keep it (Chapter 69b)
+		if (m_Renamed == entt::null || ImGui::GetCurrentContext()->NavJustMovedToId == 0)
+			ApplyRequests(selection, *io);
 
 		const float padding = std::max(0.0f, 0.5f * (Options.RowHeight - 1.0f) * ImGui::GetFontSize());
 		ImGui::PushStyleVarY(ImGuiStyleVar_FramePadding, padding);
@@ -148,6 +164,8 @@ namespace Editor
 			include(FindLine(m_Lines, ToUserData(selection.GetMain())));
 		if (m_Focus != entt::null)
 			include(FindLine(m_Lines, ToUserData(m_Focus)));
+		if (m_Renamed != entt::null)
+			include(FindLine(m_Lines, ToUserData(m_Renamed)));
 
 		m_DropFault = std::exchange(m_NextDropFault, "");
 		while (clipper.Step())
@@ -237,6 +255,9 @@ namespace Editor
 		ImGui::SetNextItemSelectionUserData(ToUserData(line.Entity));
 		ImGui::TreeNodeEx("##Line", flags);
 
+		if (ImGui::IsItemHovered())
+			m_Hovered = line.Entity;
+
 		// A search opens its branches itself
 		if (ImGui::IsItemToggledOpen() && m_Search[0] == '\0')
 		{
@@ -320,9 +341,14 @@ namespace Editor
 			ImGui::Dummy(ImVec2(width, 0.0f));
 		}
 		ImGui::SameLine(0.0f, Options.ShowIcons ? 0.3f * ImGui::GetFontSize() : 0.0f);
-		ImGui::PushStyleColor(ImGuiCol_Text, ToColor(color));
-		ImGui::TextUnformatted(GetName(scene, line.Entity).c_str());
-		ImGui::PopStyleColor();
+		if (m_Renamed == line.Entity)
+			DrawNameField(scene, line.Entity);
+		else
+		{
+			ImGui::PushStyleColor(ImGuiCol_Text, ToColor(color));
+			ImGui::TextUnformatted(GetName(scene, line.Entity).c_str());
+			ImGui::PopStyleColor();
+		}
 		if (Options.ShowCount && line.HasChildren)
 		{
 			ImGui::SameLine();
@@ -337,6 +363,48 @@ namespace Editor
 		ImGui::TableNextColumn();
 		DrawSwitch(scene, selection, theme, line.Entity);
 		ImGui::PopID();
+	}
+
+	// Chapter 69b
+	bool HierarchyPanel::HasLine(Scene& scene, entt::entity entity) const
+	{
+		return FindLine(ListLines(scene, Options, m_Open, m_Search), ToUserData(entity)) >= 0;
+	}
+
+	void HierarchyPanel::ShowMain(Scene& scene, const Selection& selection)
+	{
+		if (!HasLine(scene, selection.GetMain()))
+			m_Search[0] = '\0';
+		if (!Options.Follow) return;
+		OpenTo(scene, selection.GetMain(), m_Open);
+		m_ScrollToMain = true;
+		m_Focus = selection.GetMain();  // The arrow keys go on from here
+	}
+
+	void HierarchyPanel::StartRenaming(Scene& scene, entt::entity entity)
+	{
+		m_Renamed = entity;
+		m_IsRenamingNew = true;
+		m_NewName = GetName(scene, entity);
+		OpenTo(scene, entity, m_Open);
+	}
+
+	void HierarchyPanel::DrawNameField(Scene& scene, entt::entity entity)
+	{
+		const bool isNew = std::exchange(m_IsRenamingNew, false);
+		if (isNew)
+			ImGui::SetKeyboardFocusHere();
+		ImGui::SetNextItemWidth(-FLT_MIN);
+		VizEngine::Engine::Get().GetUIManager().InputText("##Name", m_NewName);
+
+		// Enter, or a click somewhere else. Escape has given back the old text already
+		if (ImGui::IsItemDeactivated())
+		{
+			RenameEntity(scene, entity, m_NewName);  // Without a name, the old one stays
+			m_Renamed = entt::null;
+			if (!ImGui::IsAnyMouseDown())
+				m_Focus = entity;  // The arrow keys go on from here
+		}
 	}
 
 	void HierarchyPanel::DrawSwitch(Scene& scene, const Selection& selection, const Theme& theme, entt::entity entity)
@@ -377,14 +445,6 @@ namespace Editor
 	// =========================================================================
 	// Dragging
 	// =========================================================================
-
-	static entt::entity GetNextSibling(const Scene& scene, entt::entity entity)
-	{
-		const entt::entity parent = scene.GetParent(entity);
-		const std::vector<entt::entity> siblings = parent != entt::null ? scene.GetChildren(parent) : scene.GetRoots();
-		const auto place = std::find(siblings.begin(), siblings.end(), entity);
-		return place != siblings.end() && place + 1 != siblings.end() ? *(place + 1) : entt::null;
-	}
 
 	void HierarchyPanel::DropOnLine(Scene& scene, const Selection& selection, const Theme& theme, const HierarchyLine& line)
 	{

@@ -38,6 +38,8 @@ add_executable(Editor
     src/EditorApp.h
     src/Appearance.cpp
     src/Appearance.h
+    src/EntityCommands.cpp
+    src/EntityCommands.h
     src/Layouts.cpp
     src/Layouts.h
     src/SceneFiles.cpp

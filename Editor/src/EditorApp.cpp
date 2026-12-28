@@ -66,6 +66,8 @@ namespace Editor
 		m_SceneFiles.AddCommands(m_Commands);
 		m_Commands.push_back({ "File", "Preferences", "Ctrl+Comma", [this] { m_ShowPreferences = true; } });
 		m_Commands.push_back({ "File", "Quit", "Ctrl+Q", [] { Engine::Get().Quit(); } });
+		m_Entities.AddCommands(m_Commands);
+		m_Hierarchy.DrawMenu = [this](bool isOnLine) { m_Entities.DrawMenu(m_Commands, isOnLine); };
 		addSwitch("View", "Lights and Cameras", "Ctrl+L", m_Viewport.Options.ShowShapes);
 		addSwitch("View", "Overlay", "", m_Viewport.Options.ShowOverlay);
 		m_Commands.push_back({ "View", "Go to the Camera of the Scene", "", [this]
@@ -90,6 +92,7 @@ namespace Editor
 		m_Appearance.DescribeOptions(m_File);
 		m_Preferences.AddPart("Appearance", "Appearance Theme Colors", [this] { m_Appearance.DrawTheme(); });
 		m_Hierarchy.DescribeOptions(m_File);
+		m_Entities.DescribeOptions(m_File);
 		m_Viewport.DescribeOptions(m_File);
 		m_Rendering.Read({});  // The values before Load() are the defaults
 		m_Rendering.Describe(m_File);
@@ -144,6 +147,7 @@ namespace Editor
 	{
 		m_Appearance.Update();
 		DrawMenuBar(m_Commands);
+		m_Entities.Draw(m_Appearance.GetTheme());
 		m_ResetLayout |= m_Layouts.DrawMenu(m_Open);
 		// A key without Ctrl may be a command now, but not while it moves the camera (Chapter 67c).
 		// ImGui would also run it behind a popup that waits for an answer (Chapter 67e)

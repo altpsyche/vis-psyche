@@ -1,6 +1,7 @@
 // Editor/src/Core/SceneDocument.h
 // Chapter 67e: Scene Documents — what is saved of the open scene, and what is not.
 // Chapter 67f: Never Losing Work — a scene that is not saved from the beginning, and a file that others change.
+// Chapter 69b: Editing Entities — AddSun, AddSky and ListPrefabs.
 
 #pragma once
 
@@ -67,11 +68,18 @@ namespace Editor
 		std::string m_FileText;
 	};
 
+	// Also for the menu Create (Chapter 69b)
+	void AddSun(entt::registry& registry, entt::entity entity);
+	void AddSky(entt::registry& registry, entt::entity entity);
+
 	/** A camera, a sun and a sky, without any file. */
 	void MakeNewScene(VizEngine::Scene& scene);
 
 	/** The scenes of the project, such as "assets/scenes/street.scene", in the order of the alphabet. */
 	std::vector<std::string> ListScenes();
+
+	/** The same for prefabs, such as "assets/prefabs/lamp.prefab" (Chapter 69b). */
+	std::vector<std::string> ListPrefabs();
 
 	/** All folders of the project where a scene can be, such as "assets/scenes". That one is always there. */
 	std::vector<std::string> ListFolders();

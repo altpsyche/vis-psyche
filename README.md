@@ -55,9 +55,10 @@ git clone --recursive https://github.com/altpsyche/vis-psyche-docs.git
 - Unsaved changes come back after a crash, and survive a new build of the game
 - A viewport with its own camera, and a console with the log
 - A tree of all entities, with search and icons. Select one or several, drag them to another place, switch them on and off
+- Create, group, duplicate, rename and delete entities. Copy and paste them through the clipboard of the system, also into another scene
 - Panels that dock, layouts with names, themes, preferences, and keys that you can change
 
-**Not there yet**: physics, audio, text and user interface for games, animation, and export. The editor cannot create or delete entities or change their components yet. Those, undo, gizmos and play mode are the next chapters.
+**Not there yet**: physics, audio, text and user interface for games, animation, and export. The editor cannot change the components of entities yet. That, undo, gizmos and play mode are the next chapters.
 
 **Tested on**: Linux. A Windows build made with Clang passes all tests in Wine. The current version has not been tried with Visual Studio or on a real Windows.
 
@@ -271,6 +272,9 @@ On Windows, the program is `build\bin\Debug\Editor.exe`. The scenes of the Sandb
 | Click, Shift+click, Ctrl+click in the hierarchy | Select one or several entities |
 | Drag in the hierarchy | Change order and parent |
 | Arrows, Ctrl+A, Escape in the hierarchy | Move, select all, select nothing |
+| Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+Shift+V | Cut, copy, paste entities, paste below the selected one |
+| Ctrl+D, Ctrl+G | Duplicate, group |
+| F2, Delete | Rename, delete |
 | Ctrl+, | Preferences |
 | Ctrl+Q | Quit |
 

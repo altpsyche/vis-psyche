@@ -5,6 +5,7 @@
 // Chapter 67e: Scene Documents — scenes can be made, opened, changed and saved.
 // Chapter 67f: Never Losing Work — keeps the scene when the game is built again.
 // Chapter 69: Scene Hierarchy — the tree of the scene, and what is selected in it.
+// Chapter 69b: Editing Entities — commands that change what is selected.
 
 #pragma once
 
@@ -15,6 +16,7 @@
 #include "Core/LogHistory.h"
 #include "Core/RenderingOptions.h"
 #include "Core/Selection.h"
+#include "EntityCommands.h"
 #include "Layouts.h"
 #include "Panels/ConsolePanel.h"
 #include "Panels/HierarchyPanel.h"
@@ -77,6 +79,7 @@ namespace Editor
 		// Chapter 69. All panels share the selection
 		Selection m_Selection;
 		HierarchyPanel m_Hierarchy;
+		EntityCommands m_Entities{ m_Selection, m_Hierarchy, m_Viewport, [this](const std::string& fault) { m_SceneFiles.ShowMessage(fault); } };  // Chapter 69b
 
 		OpenPanels m_Open;
 		bool m_ShowPreferences = false;

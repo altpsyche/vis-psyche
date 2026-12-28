@@ -3,6 +3,7 @@
 // Chapter 60: Prefabs — the contents of a prefab, and what its file has in common with a scene file.
 // Chapter 60b: Editing Prefabs — prefabs inside of a prefab.
 // Chapter 67c: Preferences — single fields, for objects that are no components.
+// Chapter 69b: Editing Entities — IsComplete and CollectIDs, for the copies in a text.
 // Only for the .cpp files of the engine. Applications use ComponentFile.h, Assets.h and SceneFile.h
 
 #pragma once
@@ -64,6 +65,10 @@ namespace VizEngine
 	// False if the file is missing or makes no sense. The log says why
 	bool ReadPrefab(const std::filesystem::path& file, Prefab& prefab);
 	bool ConnectPrefab(Prefab& prefab);  // Fill in Nested and Root. False if it contains itself (Chapter 60b)
+
+	// Chapter 69b
+	bool IsComplete(const Prefab& prefab);  // No file is missing, also not inside
+	std::vector<UUID> CollectIDs(const Prefab& prefab);  // Of everything in the file, also inside of nested prefabs. The root comes first
 
 	// The ID of a part in the scene, or in the file of a copy further out (Chapter 60b)
 	UUID GetPartID(const entt::registry& registry, const PrefabPart& part, entt::entity fileOf = entt::null);

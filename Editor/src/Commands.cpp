@@ -32,6 +32,21 @@ namespace Editor
 		return (result & ~ImGuiMod_Mask_) ? result : 0;  // Ctrl alone is no command
 	}
 
+	static void DrawMenuItem(const Command& command)
+	{
+		if (ImGui::MenuItem(command.Name.c_str(), command.Keys.c_str(), command.IsOn && command.IsOn(), !command.IsPossible || command.IsPossible()))
+			command.Run();
+	}
+
+	void DrawMenuItems(const std::vector<Command>& commands, const std::string& menu)
+	{
+		for (const Command& command : commands)
+		{
+			if (command.Menu == menu)
+				DrawMenuItem(command);
+		}
+	}
+
 	void DrawMenuBar(const std::vector<Command>& commands)
 	{
 		if (!ImGui::BeginMainMenuBar()) return;
@@ -40,8 +55,7 @@ namespace Editor
 		for (const Command& command : commands)
 		{
 			if (!ImGui::BeginMenu(command.Menu.c_str())) continue;
-			if (ImGui::MenuItem(command.Name.c_str(), command.Keys.c_str(), command.IsOn && command.IsOn()))
-				command.Run();
+			DrawMenuItem(command);
 			ImGui::EndMenu();
 		}
 		ImGui::EndMainMenuBar();
@@ -52,7 +66,9 @@ namespace Editor
 		for (const Command& command : commands)
 		{
 			const ImGuiKeyChord keys = ToKeys(command.Keys);
-			if (keys && ImGui::Shortcut(keys, ImGuiInputFlags_RouteGlobal))
+			// In a text field, Delete belongs to the text. ImGui knows that only for keys that write something (Chapter 69b)
+			if (!(keys & ImGuiMod_Mask_) && ImGui::GetIO().WantTextInput) continue;
+			if (keys && ImGui::Shortcut(keys, ImGuiInputFlags_RouteGlobal) && (!command.IsPossible || command.IsPossible()))
 				command.Run();
 		}
 	}

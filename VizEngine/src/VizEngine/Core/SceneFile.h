@@ -2,12 +2,15 @@
 // Chapter 59: Scene Files — a whole scene as one JSON file.
 // Chapter 60: Prefabs — copies of a prefab are links, and a scene with a missing one is not saved.
 // Chapter 67e: Scene Documents — a scene as text in memory, and why it cannot be saved.
+// Chapter 69b: Editing Entities — some entities as text, and back into a scene.
 
 #pragma once
 
 #include "VizEngine/Core.h"
+#include <entt/entity/entity.hpp>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 namespace VizEngine
 {
@@ -43,4 +46,20 @@ namespace VizEngine
 
 	/** Why SaveScene() would refuse this scene (Chapter 67e). Empty if it can be saved. */
 	VizEngine_API std::string CheckScene(const Scene& scene);
+
+	/**
+	 * These entities and everything below them, in the format of a scene file (Chapter 69b). Transient ones are left out.
+	 * A part of a prefab copy whose root is not among them becomes an entity of its own.
+	 * @param entities None of them is below another one
+	 */
+	VizEngine_API std::string WriteBranches(Scene& scene, const std::vector<entt::entity>& entities);
+
+	/**
+	 * Add the entities of such a text, or of a whole scene file, to the scene (Chapter 69b). All get new IDs, and references
+	 * between them follow. A parent or a reference outside of the text stays if the scene has that entity.
+	 * @param name Only for the log
+	 * @return Those without a parent in the text. Empty if the text makes no sense or needs a prefab that is not there.
+	 * Then the scene is unchanged
+	 */
+	VizEngine_API std::vector<entt::entity> ReadBranches(const std::string& text, const std::string& name, Scene& scene);
 }

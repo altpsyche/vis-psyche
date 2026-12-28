@@ -53,7 +53,7 @@ namespace VizEngine
 			[&](const auto& entry) { return Contains(*entry.second, path); });
 	}
 
-	static bool IsComplete(const Prefab& prefab)
+	bool IsComplete(const Prefab& prefab)
 	{
 		return !prefab.IsMissing && std::all_of(prefab.Nested.begin(), prefab.Nested.end(),
 			[](const auto& entry) { return IsComplete(*entry.second); });
@@ -65,8 +65,7 @@ namespace VizEngine
 		return IsComplete(*copy.Source) && copy.Source == Assets::GetPrefab(copy.Source->Path);
 	}
 
-	// The IDs of everything in the file, also inside of nested prefabs. The root comes first
-	static std::vector<UUID> CollectIDs(const Prefab& prefab)
+	std::vector<UUID> CollectIDs(const Prefab& prefab)
 	{
 		std::vector<UUID> ids;
 		for (const json& entry : prefab.Entities)

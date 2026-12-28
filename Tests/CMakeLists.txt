@@ -31,6 +31,7 @@ add_executable(VizEngineTests
     src/FieldFileTests.cpp
     src/ThemeTests.cpp
     src/SceneDocumentTests.cpp
+    src/EditingTests.cpp
     src/HierarchyTests.cpp
 )
 
