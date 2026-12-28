@@ -155,3 +155,4 @@ A review by a fresh agent (Fable) found that the plan was strong on the inside o
 | 25 | A plain material editor in 72b, and 83b replaces its inside |
 | 26 | Release with debug information is the default for editor and template |
 | 27 | 0.1 is made after 73b, and published when 73c has been built with it |
+| 28 | New order after Ch 68 (2026-12-28, user): 69 Hierarchy, 69b Changes in Copies, 70 Inspector, 70b Undo, 71 Viewport Tools, 71b Gizmos, 71c Play Mode (was 68c), 72 Asset Browser, 72b Materials and New Assets, 72c Creating and Opening Projects (was 68b), 73 Project Settings, 73b, 73c. First edit, then play, then assets, then projects. Older plans still use the old numbers |
