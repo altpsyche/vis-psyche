@@ -6,6 +6,7 @@
 // Chapter 66: Behaviours — which functions a class has, and the field Enabled.
 // Chapter 66b: Messages — which messages a class receives, and a field that chooses one.
 // Chapter 66d: The Game as a Library — forgets the types of a game.
+// Chapter 67c: Preferences — help for a field. FieldFile uses the descriptions for objects that are no components.
 
 #pragma once
 
@@ -51,6 +52,7 @@ namespace VizEngine
 		bool Hidden = false;  // Not in the inspector, but copied and saved
 		bool Color = false;   // From 0 to 1, with a color picker (Chapter 58b)
 		std::vector<std::string> Choices = {};  // Names for the values 0, 1, 2... of an int (Chapter 58b)
+		std::string Help = {};  // Appears under the mouse (Chapter 67c)
 	};
 
 	// A function of a behaviour that gets a message (Chapter 66b)
@@ -131,6 +133,13 @@ namespace VizEngine
 		{
 			Field(name, member);
 			m_Type.Fields.back().Choices = choices;
+			return *this;
+		}
+
+		// For the field before it: what it does, in a sentence (Chapter 67c)
+		ComponentBuilder& Help(const std::string& text)
+		{
+			m_Type.Fields.back().Help = text;
 			return *this;
 		}
 

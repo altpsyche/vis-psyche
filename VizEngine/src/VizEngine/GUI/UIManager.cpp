@@ -165,6 +165,11 @@ namespace VizEngine
 		ImGui::SameLine();
 	}
 
+	void UIManager::Tooltip(const std::string& text)
+	{
+		ImGui::SetItemTooltip("%s", text.c_str());
+	}
+
 	bool UIManager::Button(const char* label)
 	{
 		return ImGui::Button(label);

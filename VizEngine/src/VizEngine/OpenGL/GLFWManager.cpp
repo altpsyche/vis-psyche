@@ -11,10 +11,10 @@
 
 namespace VizEngine
 {
-    GLFWManager::GLFWManager(unsigned int width, unsigned int height, const std::string& title, bool debugContext)
+    GLFWManager::GLFWManager(unsigned int width, unsigned int height, const std::string& title, bool debugContext, bool maximized)
         : m_Window(nullptr)
     {
-        Init(width, height, title, debugContext);
+        Init(width, height, title, debugContext, maximized);
     }
 
     GLFWManager::~GLFWManager()
@@ -22,7 +22,7 @@ namespace VizEngine
         Shutdown();
     }
 
-    void GLFWManager::Init(unsigned int width, unsigned int height, const std::string& title, bool debugContext)
+    void GLFWManager::Init(unsigned int width, unsigned int height, const std::string& title, bool debugContext, bool maximized)
     {
         // Initialize GLFW
         if (!glfwInit())
@@ -40,6 +40,7 @@ namespace VizEngine
         glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
 #endif
         glfwWindowHint(GLFW_OPENGL_DEBUG_CONTEXT, debugContext ? GLFW_TRUE : GLFW_FALSE);
+        glfwWindowHint(GLFW_MAXIMIZED, maximized ? GLFW_TRUE : GLFW_FALSE);  // Chapter 67c
 
         // Create window
         m_Window = glfwCreateWindow(width, height, title.c_str(), NULL, NULL);
@@ -97,6 +98,11 @@ namespace VizEngine
     void GLFWManager::PollEvents()
     {
         glfwPollEvents();
+    }
+
+    void GLFWManager::WaitEvents(double seconds)
+    {
+        glfwWaitEventsTimeout(seconds);
     }
 
     void GLFWManager::SwapBuffers()

@@ -2,9 +2,12 @@
 
 #include "EditorApp.h"
 
+#include <VizEngine/Core/Input.h>
 #include <VizEngine/Core/SceneRuntime.h>
 #include <VizEngine/Engine.h>
+#include <VizEngine/Events/ApplicationEvent.h>
 #include <VizEngine/Renderer/EntityShapes.h>
+#include <VizEngine/Renderer/SceneRenderer.h>
 
 #include <imgui.h>
 #include <imgui_internal.h>  // DockBuilder
@@ -28,26 +31,57 @@ namespace Editor
 		// Lights and cameras have no mesh (Chapter 61). The long name, because the game may have a system "Shapes"
 		runtime.AddSystem("Editor: Shapes", VizEngine::Phase::LateUpdate, [this](VizEngine::Scene& scene, float)
 		{
-			if (m_ShowShapes)
+			if (m_Viewport.Options.ShowShapes)
 				VizEngine::DrawEntityShapes(scene, entt::null, true, 16.0f / 9.0f, &Engine::Get().GetSceneRenderer(), true);
 		}, VizEngine::RunWhenStopped);
 
 		m_Viewport.Create();
 		AddCommands();
+		LoadPreferences();
 	}
 
 	void EditorApp::AddCommands()
 	{
 		// A command that switches something on and off
-		const auto addSwitch = [this](const char* menu, const char* name, ImGuiKeyChord keys, bool& value)
+		const auto addSwitch = [this](const char* menu, const char* name, const char* keys, bool& value)
 		{
 			m_Commands.push_back({ menu, name, keys, [&value] { value = !value; }, [&value] { return value; } });
 		};
-		m_Commands.push_back({ "File", "Quit", ImGuiMod_Ctrl | ImGuiKey_Q, [] { Engine::Get().Quit(); } });
-		addSwitch("View", "Lights and Cameras", ImGuiMod_Ctrl | ImGuiKey_L, m_ShowShapes);
-		addSwitch("Window", ViewportPanel::Name, 0, m_ShowViewport);
-		addSwitch("Window", ConsolePanel::Name, 0, m_ShowConsole);
-		m_Commands.push_back({ "Window", "Reset Layout", 0, [this] { m_ResetLayout = true; } });
+		m_Commands.push_back({ "File", "Preferences", "Ctrl+Comma", [this] { m_ShowPreferences = true; } });
+		m_Commands.push_back({ "File", "Quit", "Ctrl+Q", [] { Engine::Get().Quit(); } });
+		addSwitch("View", "Lights and Cameras", "Ctrl+L", m_Viewport.Options.ShowShapes);
+		addSwitch("View", "Overlay", "", m_Viewport.Options.ShowOverlay);
+		m_Commands.push_back({ "View", "Go to the Camera of the Scene", "", [this]
+		{
+			m_Viewport.GoToSceneCamera(Engine::Get().GetSceneRuntime().GetScene());
+		} });
+		addSwitch("Window", ViewportPanel::Name, "", m_Open.Viewport);
+		addSwitch("Window", ConsolePanel::Name, "", m_Open.Console);
+		m_Commands.push_back({ "Window", "Reset Layout", "", [this] { m_ResetLayout = true; } });
+	}
+
+	// Chapter 67c
+	void EditorApp::LoadPreferences()
+	{
+		m_Viewport.DescribeOptions(m_File);
+		m_Rendering.Read({});  // The values before Load() are the defaults
+		m_Rendering.Describe(m_File);
+		m_Console.DescribeOptions(m_File);
+		m_Idle.DescribeOptions(m_File);
+		m_Preferences.AddKeys(m_File, m_Commands);
+		m_File.AddGroup("Panels", m_Open)
+			.NotInInspector()  // The menu does it
+			.Field(ViewportPanel::Name, &OpenPanels::Viewport)
+			.Field(ConsolePanel::Name, &OpenPanels::Console);
+
+		m_File.Load();
+		m_Preferences.CheckKeys(m_File);
+	}
+
+	void EditorApp::OnDestroy()
+	{
+		m_File.Save();
+		m_Viewport.SavePlace();
 	}
 
 	void EditorApp::OnSceneLoaded(VizEngine::Scene& scene)
@@ -60,13 +94,51 @@ namespace Editor
 		m_Viewport.Update();
 	}
 
+	void EditorApp::OnEvent(VizEngine::Event& event)
+	{
+		if (event.GetEventType() == VizEngine::EventType::WindowFocus)
+			m_HasFocus = true;
+		else if (event.GetEventType() == VizEngine::EventType::WindowLostFocus)
+			m_HasFocus = false;
+	}
+
 	void EditorApp::OnImGuiRender()
 	{
 		DrawMenuBar(m_Commands);
-		RunShortcuts(m_Commands);
+		// A key without Ctrl may be a command now, but not while it moves the camera (Chapter 67c)
+		if (!m_Preferences.IsWaitingForKey() && !VizEngine::Input::IsCursorCaptured())
+			RunShortcuts(m_Commands);
 		PlacePanels();
-		m_Viewport.Draw(m_ShowViewport);
-		m_Console.Draw(m_ShowConsole);
+		m_Viewport.Draw(m_Open.Viewport);
+		m_Console.Draw(m_Open.Console);
+
+		m_Rendering.Read(Engine::Get().GetSettings());
+		m_Preferences.Draw(m_ShowPreferences, m_File);
+		ApplyRendering();
+
+		// When a slider or a menu is let go, not in each frame in which it moves
+		const bool isWidgetActive = ImGui::IsAnyItemActive();
+		if (m_WasWidgetActive && !isWidgetActive)
+			m_File.Save();
+		m_WasWidgetActive = isWidgetActive;
+		UpdateIdle();
+	}
+
+	void EditorApp::ApplyRendering()
+	{
+		Engine& engine = Engine::Get();
+		if (m_Rendering.Write(engine.GetGraphicsSettings()))
+			engine.GetSceneRenderer().ApplyGraphics(engine.GetGraphicsSettings());
+		if (m_Rendering.VSync != engine.GetSettings().Window.VSync)
+			engine.SetVSync(m_Rendering.VSync);
+	}
+
+	void EditorApp::UpdateIdle()
+	{
+		// The trail has everything that ImGui got from mouse and keyboard for this frame
+		const bool hasInput = !ImGui::GetCurrentContext()->InputEventsTrail.empty() || ImGui::IsAnyMouseDown();
+		m_Idle.Update(ImGui::GetTime(), hasInput || m_Viewport.IsMoving(), m_HasFocus);
+		Engine::Get().SetIdleWait(m_Idle.GetWait());
 	}
 
 	// The whole window below the menu bar is a place for panels. ImGui keeps the user's own layout in a file
@@ -75,8 +147,9 @@ namespace Editor
 		const ImGuiID space = ImHashStr("Editor");
 		if (m_ResetLayout || !ImGui::DockBuilderGetNode(space))
 		{
+			if (m_ResetLayout)
+				m_Open = {};
 			m_ResetLayout = false;
-			m_ShowViewport = m_ShowConsole = true;
 
 			ImGui::DockBuilderRemoveNode(space);
 			ImGui::DockBuilderAddNode(space, ImGuiDockNodeFlags_DockSpace);

@@ -119,6 +119,14 @@ namespace VizEngine
 	void DrawField(UIManager& uiManager, entt::registry& registry, const ComponentField& field, const FieldValue& value)
 	{
 		std::visit(FieldDrawer{ uiManager, registry, field }, value);
+		if (!field.Help.empty())
+			uiManager.Tooltip(field.Help);  // Chapter 67c
+	}
+
+	void DrawField(UIManager& uiManager, const ComponentField& field, const FieldValue& value)
+	{
+		entt::registry noEntities;
+		DrawField(uiManager, noEntities, field, value);
 	}
 
 	void DrawInspector(UIManager& uiManager, entt::registry& registry, entt::entity entity)

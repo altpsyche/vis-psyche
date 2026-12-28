@@ -4,8 +4,11 @@ project(Editor)
 add_library(EditorCore STATIC
     src/Core/EditorCamera.cpp
     src/Core/EditorCamera.h
+    src/Core/IdleTimer.h
     src/Core/LogHistory.cpp
     src/Core/LogHistory.h
+    src/Core/RenderingOptions.cpp
+    src/Core/RenderingOptions.h
 )
 target_link_libraries(EditorCore PUBLIC VizEngine)
 target_include_directories(EditorCore PUBLIC src)
@@ -21,6 +24,8 @@ add_executable(Editor
     src/Panels/ViewportPanel.h
     src/Panels/ConsolePanel.cpp
     src/Panels/ConsolePanel.h
+    src/Panels/PreferencesPanel.cpp
+    src/Panels/PreferencesPanel.h
 )
 target_link_libraries(Editor PRIVATE EditorCore VizEngineImGui)
 

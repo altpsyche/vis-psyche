@@ -15,6 +15,7 @@
 // Chapter 66e: Reloading the Game — looks for a new build of the game too.
 // Chapter 67: Views — owns the view of the window and all others, and draws them.
 // Chapter 67b: The Editor Program — the window can stay without a picture of the scene.
+// Chapter 67c: Preferences — waits between two frames on request.
 
 #pragma once
 
@@ -159,6 +160,12 @@ namespace VizEngine
 		void SetVSync(bool enable);
 
 		/**
+		 * Wait before each frame until something happens, but at most this long (Chapter 67c). 0: never wait.
+		 * For programs in which nothing moves by itself. The clock of the game stands still while we wait.
+		 */
+		void SetIdleWait(double seconds) { m_IdleWait = seconds; }
+
+		/**
 		 * Back to the values of CreateApplication(), also for the size of the window.
 		 */
 		void ResetSettings();
@@ -224,6 +231,8 @@ namespace VizEngine
 
 		Application* m_App = nullptr;  // Stored for event routing
 		float m_DeltaTime = 0.0f;
+		double m_IdleWait = 0.0;  // Seconds (Chapter 67c)
+		bool m_HasNewEvent = false;  // Ends the wait
 		bool m_Running = false;
 		bool m_SceneInWindow = true;  // Chapter 67b
 		bool m_HasDebugContext = false;

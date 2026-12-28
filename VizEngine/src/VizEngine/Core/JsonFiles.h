@@ -2,10 +2,12 @@
 // Chapter 59: Scene Files — what the files for components, materials and scenes have in common.
 // Chapter 60: Prefabs — the contents of a prefab, and what its file has in common with a scene file.
 // Chapter 60b: Editing Prefabs — prefabs inside of a prefab.
+// Chapter 67c: Preferences — single fields, for objects that are no components.
 // Only for the .cpp files of the engine. Applications use ComponentFile.h, Assets.h and SceneFile.h
 
 #pragma once
 
+#include "VizEngine/Core/ComponentRegistry.h"
 #include "VizEngine/Core/UUID.h"
 #include "json.hpp"  // Comes with tinygltf
 
@@ -39,6 +41,10 @@ namespace VizEngine
 	FileContext MakeContext(entt::registry& registry);  // With all entities of a scene
 	json WriteComponents(entt::registry& registry, entt::entity entity, FileContext& context);
 	void ReadComponents(const json& components, entt::registry& registry, entt::entity entity, const FileContext& context);
+
+	// One field of any object (Chapter 67c). Without an entry, the value stays
+	void WriteField(json& object, const ComponentField& field, const FieldValue& value);
+	void ReadField(const json& object, const ComponentField& field, const FieldValue& value);
 
 	// What a prefab file contains (Chapter 60). It never changes: a new version of the file is a new object
 	struct Prefab

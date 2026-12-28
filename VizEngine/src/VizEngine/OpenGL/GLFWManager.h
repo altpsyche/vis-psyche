@@ -4,6 +4,7 @@
 // Chapter 25: Event System — GLFW callbacks dispatch events.
 // Chapter 54: Debug and Release Builds — debug context on request.
 // Chapter 64: Input Actions — Escape no longer closes the window, Input hears of each press.
+// Chapter 67c: Preferences — waits for events, starts maximized.
 
 #pragma once
 
@@ -18,10 +19,12 @@ namespace VizEngine
     class VizEngine_API GLFWManager
     {
     public:
-        GLFWManager(unsigned int width, unsigned int height, const std::string& title, bool debugContext = false);
+        GLFWManager(unsigned int width, unsigned int height, const std::string& title, bool debugContext = false,
+            bool maximized = false);
         ~GLFWManager();
 
         void PollEvents();
+        void WaitEvents(double seconds);  // Returns after the first event, or when the time is over (Chapter 67c)
         void ProcessInput();
         bool WindowShouldClose();
         void SwapBuffers();
@@ -41,7 +44,7 @@ namespace VizEngine
         static void WindowCloseCallback(GLFWwindow* window);
         static void WindowFocusCallback(GLFWwindow* window, int focused);
         static void CharCallback(GLFWwindow* window, unsigned int codepoint);
-        void Init(unsigned int width, unsigned int height, const std::string& title, bool debugContext);
+        void Init(unsigned int width, unsigned int height, const std::string& title, bool debugContext, bool maximized);
         void Shutdown();
     };
 }

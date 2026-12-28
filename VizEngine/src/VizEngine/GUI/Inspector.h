@@ -3,6 +3,7 @@
 // Chapter 59: Scene Files — a list for a field that points to another entity.
 // Chapter 60: Prefabs — a Transform inside a copy cannot be removed.
 // Chapter 66b: Messages — a list for a field that chooses a message.
+// Chapter 67c: Preferences — fields of objects that are no components, and help under the mouse.
 
 #pragma once
 
@@ -22,4 +23,7 @@ namespace VizEngine
 	 * The widget for one value. The registry is the one that an entity in it belongs to (Chapter 59).
 	 */
 	VizEngine_API void DrawField(UIManager& uiManager, entt::registry& registry, const ComponentField& field, const FieldValue& value);
+
+	/** The same for an object that is no component. It cannot point to an entity (Chapter 67c). */
+	VizEngine_API void DrawField(UIManager& uiManager, const ComponentField& field, const FieldValue& value);
 }

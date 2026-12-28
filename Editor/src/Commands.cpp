@@ -2,10 +2,36 @@
 
 #include "Commands.h"
 
-#include <imgui_internal.h>  // GetKeyChordName()
+#include <map>
+#include <sstream>
 
 namespace Editor
 {
+	ImGuiKeyChord ToKeys(const std::string& text)
+	{
+		// ImGui knows the name of each key, but not the key of a name
+		static const std::map<std::string, ImGuiKeyChord> s_Keys = []
+		{
+			std::map<std::string, ImGuiKeyChord> keys = {
+				{ "Ctrl", ImGuiMod_Ctrl }, { "Shift", ImGuiMod_Shift }, { "Alt", ImGuiMod_Alt }, { "Super", ImGuiMod_Super } };
+			for (int key = ImGuiKey_NamedKey_BEGIN; key < ImGuiKey_GamepadStart; key++)  // The keyboard comes first
+				keys.emplace(ImGui::GetKeyName(static_cast<ImGuiKey>(key)), key);
+			return keys;
+		}();
+
+		ImGuiKeyChord result = 0;
+		std::istringstream stream(text);
+		std::string name;
+		while (std::getline(stream, name, '+'))
+		{
+			const auto key = s_Keys.find(name);
+			if (key == s_Keys.end()) return 0;
+			if ((result & ~ImGuiMod_Mask_) && (key->second & ~ImGuiMod_Mask_)) return 0;  // Two keys
+			result |= key->second;
+		}
+		return (result & ~ImGuiMod_Mask_) ? result : 0;  // Ctrl alone is no command
+	}
+
 	void DrawMenuBar(const std::vector<Command>& commands)
 	{
 		if (!ImGui::BeginMainMenuBar()) return;
@@ -14,8 +40,7 @@ namespace Editor
 		for (const Command& command : commands)
 		{
 			if (!ImGui::BeginMenu(command.Menu.c_str())) continue;
-			const char* keys = command.Keys ? ImGui::GetKeyChordName(command.Keys) : nullptr;
-			if (ImGui::MenuItem(command.Name.c_str(), keys, command.IsOn && command.IsOn()))
+			if (ImGui::MenuItem(command.Name.c_str(), command.Keys.c_str(), command.IsOn && command.IsOn()))
 				command.Run();
 			ImGui::EndMenu();
 		}
@@ -26,7 +51,8 @@ namespace Editor
 	{
 		for (const Command& command : commands)
 		{
-			if (command.Keys && ImGui::Shortcut(command.Keys, ImGuiInputFlags_RouteGlobal))
+			const ImGuiKeyChord keys = ToKeys(command.Keys);
+			if (keys && ImGui::Shortcut(keys, ImGuiInputFlags_RouteGlobal))
 				command.Run();
 		}
 	}

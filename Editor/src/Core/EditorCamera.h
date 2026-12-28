@@ -1,9 +1,11 @@
 // Editor/src/Core/EditorCamera.h
 // Chapter 67b: The Editor Program — a camera that belongs to no scene.
+// Chapter 67c: Preferences — options, smooth movement, and a place that can be kept.
 
 #pragma once
 
 #include <VizEngine/Core/Camera.h>
+#include <VizEngine/Core/FieldFile.h>
 
 namespace Editor
 {
@@ -18,6 +20,29 @@ namespace Editor
 		float Wheel = 0.0f;
 	};
 
+	// Chapter 67c
+	struct CameraOptions
+	{
+		float Speed = 5.0f;         // Meters per second. The wheel changes it too
+		float SpeedStep = 20.0f;    // Percent
+		float FastFactor = 3.0f;
+		float Sensitivity = 1.0f;
+		bool InvertMouse = false;
+		float Smoothing = 0.1f;     // Seconds. 0: at once
+		bool SceneLens = true;      // The values below count only without it
+		float FOV = 60.0f;          // Degrees
+		float NearPlane = 0.1f;
+		float FarPlane = 1000.0f;
+	};
+
+	// Where the camera is (Chapter 67c)
+	struct CameraPlace
+	{
+		glm::vec3 Position = glm::vec3(6.0f, 4.0f, -6.0f);
+		float Pitch = -0.44f;  // Radians. Together, it looks at the origin
+		float Yaw = -0.785f;
+	};
+
 	/**
 	 * One speed is behind everything: flying, shifting and the wheel. So a small room and a whole
 	 * street need only one setting.
@@ -25,6 +50,9 @@ namespace Editor
 	class EditorCamera
 	{
 	public:
+		CameraOptions Options;
+		CameraPlace Place;
+
 		void Update(const CameraInput& input, float deltaTime);
 
 		/** Take the place, the direction and the lens of another camera. */
@@ -33,18 +61,21 @@ namespace Editor
 		VizEngine::Camera GetCamera(float aspectRatio) const;
 
 		/** In meters per second. */
-		float GetSpeed() const { return m_Speed; }
+		float GetSpeed() const { return Options.Speed; }
+
+		/** Also after the last key is up, until it has come to rest (Chapter 67c). */
+		bool IsMoving() const { return m_Velocity != glm::vec3(0.0f); }
+
+		/** Give the options and their limits to a file (Chapter 67c). */
+		void DescribeOptions(VizEngine::FieldFile& file);
+		void DescribePlace(VizEngine::FieldFile& file, const std::string& scene);
 
 	private:
-		static constexpr float MinSpeed = 0.1f;
-		static constexpr float MaxSpeed = 200.0f;
-
-		glm::vec3 m_Position = glm::vec3(6.0f, 4.0f, -6.0f);
-		float m_Pitch = -0.44f;  // Radians. Together, it looks at the origin
-		float m_Yaw = -0.785f;
-		float m_FOV = 45.0f;     // Degrees
+		// Of the camera in the scene
+		float m_FOV = 45.0f;  // Degrees
 		float m_NearPlane = 0.1f;
 		float m_FarPlane = 100.0f;
-		float m_Speed = 5.0f;
+
+		glm::vec3 m_Velocity = glm::vec3(0.0f);  // Meters per second (Chapter 67c)
 	};
 }

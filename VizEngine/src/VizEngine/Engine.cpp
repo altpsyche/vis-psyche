@@ -88,6 +88,17 @@ namespace VizEngine
 				if (SwitchScene())
 					prevTime = glfwGetTime();
 
+				// Waiting is no time of the game either (Chapter 67c)
+				if (m_IdleWait > 0.0)
+				{
+					// Again and again, because Wayland also wakes us for messages that are no input
+					m_HasNewEvent = false;
+					const double end = glfwGetTime() + m_IdleWait;
+					for (double rest = m_IdleWait; rest > 0.0 && !m_HasNewEvent; rest = end - glfwGetTime())
+						m_Window->WaitEvents(rest);
+					prevTime = glfwGetTime();
+				}
+
 				// Delta time calculation
 				double currentTime = glfwGetTime();
 				m_DeltaTime = static_cast<float>(currentTime - prevTime);
@@ -397,7 +408,8 @@ namespace VizEngine
 				m_Settings.Window.Width,
 				m_Settings.Window.Height,
 				config.Title.c_str(),
-				graphicsDebug
+				graphicsDebug,
+				m_Settings.Window.Maximized
 			);
 		}
 		catch (const std::exception& e)
@@ -478,8 +490,12 @@ namespace VizEngine
 		glfwGetWindowSize(m_Window->GetWindow(), &width, &height);
 
 		// A minimized window can have the size 0
-		const bool maximized = glfwGetWindowAttrib(m_Window->GetWindow(), GLFW_MAXIMIZED) == GLFW_TRUE;
-		if (maximized || std::min(width, height) < WindowSettings::MinSize)
+		if (std::min(width, height) < WindowSettings::MinSize)
+			return;
+
+		// A maximized one has the size of the screen. Keep the one from before (Chapter 67c)
+		m_Settings.Window.Maximized = glfwGetWindowAttrib(m_Window->GetWindow(), GLFW_MAXIMIZED) == GLFW_TRUE;
+		if (m_Settings.Window.Maximized)
 			return;
 
 		m_Settings.Window.Width = width;
@@ -488,6 +504,8 @@ namespace VizEngine
 
 	void Engine::OnEvent(Event& e)
 	{
+		m_HasNewEvent = true;  // Chapter 67c
+
 		if (e.GetEventType() == EventType::WindowResize)
 		{
 			RememberWindowSize();

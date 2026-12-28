@@ -29,6 +29,7 @@ set(VIZENGINE_SOURCES
     src/VizEngine/Core/Behaviour.cpp
     src/VizEngine/Core/Messages.cpp
     src/VizEngine/Core/ComponentFile.cpp
+    src/VizEngine/Core/FieldFile.cpp
     src/VizEngine/Core/UUID.cpp
     src/VizEngine/Core/SceneFile.cpp
     src/VizEngine/Core/SceneRuntime.cpp
@@ -111,6 +112,7 @@ set(VIZENGINE_HEADERS
     src/VizEngine/Core/Messages.h
     src/VizEngine/Core/Task.h
     src/VizEngine/Core/ComponentFile.h
+    src/VizEngine/Core/FieldFile.h
     src/VizEngine/Core/UUID.h
     src/VizEngine/Core/JsonFiles.h
     src/VizEngine/Core/SceneFile.h

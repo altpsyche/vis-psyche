@@ -241,6 +241,24 @@ namespace VizEngine
 	}
 
 	// =========================================================================
+	// One field of an object that is no component (Chapter 67c). It cannot point to an entity
+	// =========================================================================
+
+	void WriteField(json& object, const ComponentField& field, const FieldValue& value)
+	{
+		const entt::registry noEntities;
+		FileContext context;
+		std::visit(FieldWriter{ field, object, noEntities, context }, value);
+	}
+
+	void ReadField(const json& object, const ComponentField& field, const FieldValue& value)
+	{
+		const auto entry = object.find(field.Name);
+		if (entry != object.end())
+			std::visit(FieldReader{ field, *entry, FileContext() }, value);
+	}
+
+	// =========================================================================
 	// The root of a copy (Chapter 60)
 	// =========================================================================
 

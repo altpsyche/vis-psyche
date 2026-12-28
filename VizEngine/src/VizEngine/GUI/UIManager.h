@@ -8,6 +8,7 @@
 // Chapter 57: Hot Reload — ErrorText added.
 // Chapter 58: Component Registry — DragFloat, DragInt, InputText and InputID added.
 // Chapter 67b: The Editor Program — panels ignore the mouse while the cursor is captured.
+// Chapter 67c: Preferences — Tooltip added.
 
 #pragma once
 
@@ -73,6 +74,7 @@ namespace VizEngine
 		void ErrorText(const char* fmt, ...);  // In red (Chapter 57)
 		void Separator();
 		void SameLine();
+		void Tooltip(const std::string& text);  // For the last widget, while the mouse rests on it (Chapter 67c)
 
 		// Input widgets
 		bool Button(const char* label);

@@ -28,6 +28,7 @@ add_executable(VizEngineTests
     src/TaskTests.cpp
     src/GameLibraryTests.cpp
     src/EditorTests.cpp
+    src/FieldFileTests.cpp
 )
 
 target_link_libraries(VizEngineTests PRIVATE VizEngine EditorCore)

@@ -1,5 +1,6 @@
 // Editor/src/Core/LogHistory.h
 // Chapter 67b: The Editor Program — keeps the last messages of the log for the console.
+// Chapter 67c: Preferences — equal lines become one, and the limit can change.
 
 #pragma once
 
@@ -9,6 +10,7 @@
 #include <deque>
 #include <mutex>
 #include <string>
+#include <vector>
 
 namespace Editor
 {
@@ -20,6 +22,16 @@ namespace Editor
 		std::string Text;    // One line. A message with several lines becomes several of these
 	};
 
+	// Chapter 67c
+	struct CountedLine
+	{
+		const LogLine* Line = nullptr;
+		int Count = 1;
+	};
+
+	/** Only the last one of equal lines, with their number. The time does not matter. */
+	std::vector<CountedLine> MergeEqual(const std::vector<CountedLine>& lines);
+
 	/**
 	 * Give it to Log::Init(). Then it gets each message, also those from before there is a window.
 	 * When it is full, warnings and errors stay longer than the rest.
@@ -27,7 +39,9 @@ namespace Editor
 	class LogHistory : public spdlog::sinks::base_sink<std::mutex>
 	{
 	public:
-		static constexpr size_t MaxLines = 1000;
+		static constexpr size_t MaxLines = 1000;  // Until somebody calls SetLimit()
+
+		void SetLimit(size_t lines);  // Chapter 67c
 
 		/**
 		 * Copy the lines, if there is something new. The console can then log mistakes while it shows them.
@@ -43,7 +57,10 @@ namespace Editor
 		void flush_() override {}
 
 	private:
+		void RemoveOld();
+
 		std::deque<LogLine> m_Lines;
+		size_t m_Limit = MaxLines;
 		uint64_t m_Version = 1;  // Grows with each change
 	};
 }

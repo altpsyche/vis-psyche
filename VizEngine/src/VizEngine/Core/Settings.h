@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Core/Settings.h
 // Chapter 55b: Settings and Quality Levels — what the user chose, kept in a file.
+// Chapter 67c: Preferences — a maximized window stays maximized.
 
 #pragma once
 
@@ -20,6 +21,7 @@ namespace VizEngine
 		int Width = 800;
 		int Height = 800;
 		bool VSync = true;
+		bool Maximized = false;  // Then Width and Height are those from before (Chapter 67c)
 	};
 
 	enum class QualityLevel

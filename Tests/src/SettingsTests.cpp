@@ -39,7 +39,7 @@ TEST_CASE("Settings survive the way through the file")
 {
 	SettingsFile test;
 	Settings settings;
-	settings.Window = { 1600, 900, false };
+	settings.Window = { 1600, 900, false, true };
 	settings.DebugContext = true;
 	settings.Graphics = { RenderPathType::Deferred, QualityLevel::Custom, false, 24, false, 100, false, 1024 };
 	SaveSettings(test.File, settings);
@@ -49,6 +49,7 @@ TEST_CASE("Settings survive the way through the file")
 	CHECK(loaded.Window.Width == 1600);
 	CHECK(loaded.Window.Height == 900);
 	CHECK_FALSE(loaded.Window.VSync);
+	CHECK(loaded.Window.Maximized);  // Chapter 67c
 	CHECK(loaded.DebugContext == true);
 	CHECK(loaded.Graphics.Path == RenderPathType::Deferred);
 	CHECK(loaded.Graphics.Level == QualityLevel::Custom);

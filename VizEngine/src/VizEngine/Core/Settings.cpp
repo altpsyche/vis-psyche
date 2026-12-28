@@ -121,6 +121,7 @@ namespace VizEngine
 		Read(window, "width", settings.Window.Width, WindowSettings::MinSize, WindowSettings::MaxSize);
 		Read(window, "height", settings.Window.Height, WindowSettings::MinSize, WindowSettings::MaxSize);
 		Read(window, "vsync", settings.Window.VSync);
+		Read(window, "maximized", settings.Window.Maximized);  // Chapter 67c
 
 		Read(root, "debugContext", settings.DebugContext);
 
@@ -150,7 +151,8 @@ namespace VizEngine
 		root["window"] = {
 			{ "width", settings.Window.Width },
 			{ "height", settings.Window.Height },
-			{ "vsync", settings.Window.VSync }
+			{ "vsync", settings.Window.VSync },
+			{ "maximized", settings.Window.Maximized }
 		};
 		if (settings.DebugContext)
 			root["debugContext"] = *settings.DebugContext;

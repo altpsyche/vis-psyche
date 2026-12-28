@@ -1,6 +1,6 @@
 # Ch 67b: The Editor Program
 
-Status: done (text, images, tools and roadmap written 2026-12-28), not committed
+Status: done (text, images, tools and roadmap written 2026-12-28)
 
 ## Goal
 The reader starts a program of their own, `Editor`. It opens a project, also a game that is a library, and shows its scene in a panel. Panels can be docked and rearranged, a camera of the editor flies through the scene, and the log is visible in a console. Options, themes and layouts follow in Ch 67c.
@@ -16,7 +16,7 @@ Decisions marked "derived" follow from the others or from the code and were not 
 | 2 | Keys of the editor | ImGui, in code. Not the actions of Ch 64 | ImGui knows focus and combinations. The actions stay free for the game (68c) |
 | 3 | Camera | Right button with WASD and QE flies, the wheel sets the flying speed meanwhile and moves forward otherwise, the middle button shifts. Orbit in 71 | A pivot needs a selection |
 | 4 | Look | Own style, Roboto Medium, theme files. All of it in 67c | The user wants many options. 67b shows the plain look, 67c changes it |
-| 5 | Division | 67b The Editor Program, 67c Preferences, 67d Scene Documents (was 67c) | One chapter would be over 4000 lines and have two ideas |
+| 5 | Division | 67b The Editor Program, 67c Preferences, 67d Themes and Layouts, 67e Scene Documents (divided again in the grill of 67c) | One chapter would be over 4000 lines and have two ideas |
 | 6 | ImGui version | Tag `v1.92.8-docking` (derived) | The same version as today, so the Sandbox stays the same. 1.93 would change two things at once |
 | 7 | Exporting ImGui | `IMGUI_USER_CONFIG` names a header of ours that sets `IMGUI_API` to `VizEngine_API`. A CMake target `VizEngineImGui` gives a program the include folder and this setting, and only the editor uses it (derived) | One copy with one context. Games and the Sandbox still cannot include `imgui.h` |
 | 8 | Docking switched on | By the editor in `OnCreate()`, not in `UIManager` (derived) | The Sandbox and all games keep their panels as they are |
@@ -86,8 +86,8 @@ Found by the review of a fresh agent, and checked in the code where it matters:
 Hacks: `DockBuilder` is not a public part of ImGui. The picture is one frame behind the size of its panel.
 
 ## Left out
-- Preferences, themes, fonts, scaling, named layouts: 67c
-- Everything that changes the scene, and saving: 67d and later
+- Preferences: 67c. Themes, fonts, scaling, named layouts: 67d
+- Everything that changes the scene, and saving: 67e and later
 - Panels as windows of their own: later, because Wayland does not let a program place them
 - Orbit, focus, picking, grid, statistics: 71
 - Start without a project: 68b

@@ -1,5 +1,6 @@
 // Editor/src/Panels/ViewportPanel.h
 // Chapter 67b: The Editor Program — the scene, seen by the camera of the editor.
+// Chapter 67c: Preferences — options, an overlay, and the camera returns to where it was in each scene.
 
 #pragma once
 
@@ -12,9 +13,23 @@
 
 namespace Editor
 {
+	// Chapter 67c
+	struct ViewportOptions
+	{
+		int Resolution = 100;  // Percent
+		bool ShowShapes = true;
+		bool ShowOverlay = false;
+		bool ShowFrameTime = true;  // The lines of the overlay
+		bool ShowGPUTime = true;
+		bool ShowSize = true;
+		bool ShowCamera = true;
+	};
+
 	class ViewportPanel
 	{
 	public:
+		ViewportOptions Options;
+
 		static constexpr const char* Name = "Viewport";
 
 		void Create();
@@ -26,8 +41,15 @@ namespace Editor
 		/** The panel itself. It also notes how large the next picture has to be. */
 		void Draw(bool& isOpen);
 
+		// Chapter 67c
+		void DescribeOptions(VizEngine::FieldFile& file);
+		void SavePlace();  // Of the camera, in the scene that is open
+		void GoToSceneCamera(VizEngine::Scene& scene);
+		bool IsMoving() const { return m_Camera.IsMoving(); }
+
 	private:
 		CameraInput ReadInput();
+		void DrawOverlay() const;
 
 		VizEngine::RenderView* m_View = nullptr;  // Belongs to the engine
 		EditorCamera m_Camera;
