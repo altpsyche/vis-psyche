@@ -112,9 +112,10 @@ Open a terminal in the repository root and run:
 .\build.bat release
 .\build.bat clean debug
 .\build.bat clean release
+.\build.bat install
 ```
 
-The script automatically detects your installed Visual Studio version.
+`install` makes a package for games in `build\VizPsyche`, see [Installed Engine](#installed-engine). The script automatically detects your installed Visual Studio version.
 
 ### Windows, Option 2: Manual CMake
 
@@ -216,6 +217,34 @@ build/bin/Player build/bin/MyGame.paths.json
 ```
 
 The editor opens the same file.
+
+### Installed Engine
+
+A game does not need this repository. Install the engine into any folder:
+
+```bash
+cmake -B build-release -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build-release
+cmake --install build-release --prefix ../VizPsycheEngine
+```
+
+The folder contains the library, the player, the editor, the shaders and the headers for games. You can move it. The `CMakeLists.txt` of a game:
+
+```cmake
+cmake_minimum_required(VERSION 3.21)
+project(MyGame LANGUAGES CXX)
+
+find_package(VizPsyche 1.0 REQUIRED)
+vizpsyche_add_game(MyGame MyGame.vizproject src/MyGame.cpp)
+```
+
+```bash
+cmake -B build -DCMAKE_PREFIX_PATH=../VizPsycheEngine
+cmake --build build
+../VizPsycheEngine/bin/Editor build/MyGame.paths.json
+```
+
+The code of the game includes `<VizEngine/Game.h>`. It needs the same kind of compiler as the engine, GCC 14 or Clang 20 or newer. A Debug game runs in a Release engine.
 
 ---
 

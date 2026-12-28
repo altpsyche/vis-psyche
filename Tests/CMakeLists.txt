@@ -37,6 +37,7 @@ target_link_libraries(VizEngineTests PRIVATE VizEngine EditorCore)
 
 # doctest is a single header. We do not need its own CMake file
 target_include_directories(VizEngineTests PRIVATE ${CMAKE_SOURCE_DIR}/VizEngine/vendor/doctest/doctest)
+target_compile_definitions(VizEngineTests PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS)  # Or CHECK(pointer) fails in Visual Studio
 
 if(MSVC)
     target_compile_options(VizEngineTests PRIVATE /W4 /utf-8 /Zc:preprocessor)
@@ -65,3 +66,12 @@ target_compile_definitions(VizEngineTests PRIVATE
 
 # ctest runs the program. Its exit code says if all tests passed
 add_test(NAME VizEngineTests COMMAND VizEngineTests)
+
+# Installs the engine, moves it, and builds a game that knows nothing else (Chapter 68)
+add_test(NAME InstalledEngine COMMAND ${CMAKE_COMMAND}
+    -DBUILD=${CMAKE_BINARY_DIR}
+    -DCONFIG=$<CONFIG>
+    -DGENERATOR=${CMAKE_GENERATOR}
+    -DCOMPILER=${CMAKE_CXX_COMPILER}
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/installed/RunTest.cmake
+)

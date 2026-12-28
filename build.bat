@@ -9,12 +9,17 @@ echo.
 REM Parse command line arguments
 set BUILD_TYPE=Release
 set CLEAN_BUILD=0
+set INSTALL=0
 
 :parse_args
 if "%~1"=="" goto :done_parsing
 if /i "%~1"=="debug" set BUILD_TYPE=Debug
 if /i "%~1"=="release" set BUILD_TYPE=Release
 if /i "%~1"=="clean" set CLEAN_BUILD=1
+if /i "%~1"=="install" (
+    set INSTALL=1
+    set BUILD_TYPE=RelWithDebInfo
+)
 shift
 goto :parse_args
 :done_parsing
@@ -68,8 +73,11 @@ echo Generator: !CMAKE_GENERATOR!
 echo.
 
 REM Run CMake to configure the project
-if defined CMAKE_GENERATOR (
-    cmake -G "!CMAKE_GENERATOR!" -A x64 -DCMAKE_BUILD_TYPE=!BUILD_TYPE! ..
+REM Only Visual Studio knows -A. Ninja stops with an error
+if "!CMAKE_GENERATOR:~0,6!"=="Visual" (
+    cmake -G "!CMAKE_GENERATOR!" -A x64 ..
+) else if defined CMAKE_GENERATOR (
+    cmake -G "!CMAKE_GENERATOR!" -DCMAKE_BUILD_TYPE=!BUILD_TYPE! ..
 ) else (
     cmake -DCMAKE_BUILD_TYPE=!BUILD_TYPE! ..
 )
@@ -95,6 +103,13 @@ if %errorlevel% neq 0 (
     popd
     pause
     exit /b 1
+)
+
+REM A package that games find with find_package (Chapter 68)
+if %INSTALL%==1 (
+    cmake --install . --config !BUILD_TYPE! --prefix VizPsyche
+    echo.
+    echo The package is in build\VizPsyche
 )
 
 REM Return to the original directory

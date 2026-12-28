@@ -2,6 +2,7 @@
 // Chapter 66d: The Game as a Library — loads the code of a game, and unloads it without a trace.
 // Chapter 66e: Reloading the Game — loads a copy, and replaces it when there is a new build. The text has a hash of all headers.
 // Chapter 67f: Never Losing Work — says when the old game is about to go.
+// Chapter 68: Installed Engine — asks for the kind of compiler, not for its version.
 
 #pragma once
 
@@ -14,21 +15,28 @@
 #include <functional>
 #include <utility>
 
-// Engine and game only fit together if all of this is the same: the size of a std::string or of a Scene depends on it
-#if defined(__clang__)
-	#define VP_COMPILER __VERSION__  // Contains the word Clang
-#elif defined(__GNUC__)
-	#define VP_COMPILER "GCC " __VERSION__
+// Engine and game only fit together if all of this is the same. The version of the compiler is not in it,
+// because different ones fit (Chapter 68). The kind of compiler matters: EnTT makes the number of a type from its name,
+// and GCC writes "A*" where Clang writes "A *"
+#if defined(_MSC_VER)
+	#ifdef __clang__
+		#define VP_COMPILER_NAME "Clang for MSVC"
+	#else
+		#define VP_COMPILER_NAME "MSVC"
+	#endif
+	#ifdef _DEBUG  // Another standard library, with other sizes
+		#define VP_COMPILER VP_COMPILER_NAME ", Debug"
+	#else
+		#define VP_COMPILER VP_COMPILER_NAME ", Release"
+	#endif
+#elif defined(_LIBCPP_VERSION)
+	#define VP_COMPILER "Clang with libc++"
+#elif defined(__clang__)
+	#define VP_COMPILER "Clang"
 #else
-	#define VP_TEXT_OF(value) #value
-	#define VP_TEXT(value) VP_TEXT_OF(value)
-	#define VP_COMPILER "MSVC " VP_TEXT(_MSC_FULL_VER)
+	#define VP_COMPILER "GCC"
 #endif
-#ifdef VP_DEBUG_BUILD
-	#define VP_GAME_BUILD "engine " VP_ENGINE_VERSION " (" VP_ENGINE_HASH "), " VP_COMPILER ", Debug"
-#else
-	#define VP_GAME_BUILD "engine " VP_ENGINE_VERSION " (" VP_ENGINE_HASH "), " VP_COMPILER ", Release"
-#endif
+#define VP_GAME_BUILD "engine " VP_ENGINE_VERSION " (" VP_ENGINE_HASH "), " VP_COMPILER
 
 // Not VizEngine_API: that one says "import" in a game on Windows
 #ifdef VP_PLATFORM_WINDOWS

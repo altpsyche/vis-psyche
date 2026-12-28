@@ -9,3 +9,7 @@ if(MSVC)
 else()
     target_compile_options(Player PRIVATE -Wall -Wextra -Wpedantic)
 endif()
+
+# A part of the package (Chapter 68). A game has to know where the player is, see vizpsyche_add_game()
+add_executable(VizPsyche::Player ALIAS Player)
+install(TARGETS Player EXPORT VizPsycheTargets)

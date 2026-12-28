@@ -87,10 +87,10 @@ Its main claims were checked in the code.
 | 85, 86 | Papers, menus, prompts |
 | 87 | Voices, stamp, ambience |
 
-### Windows without a Windows computer (proposed, not tried)
+### Windows without a Windows computer (level 1 tried in Ch 68)
 | Level | How | Finds |
 |-------|-----|-------|
-| 1 | On this computer: `clang-cl` with the Microsoft headers and libraries from `xwin`, started with Wine. `clang-cl` and Wine are installed, `xwin` is not | Most compile and link errors, missing exports, paths, start and rendering |
+| 1 | On this computer: `clang-cl` with the Microsoft headers and libraries from `xwin`, started with Wine. Works since Ch 68, all tests pass | Most compile and link errors, missing exports, paths, start and rendering |
 | 2 | CI, when the user has fixed it: MSVC on Windows and GCC on Linux, tests without a window. The engine repository has no workflow yet, only the book has one | What only MSVC reports |
 | 3 | A person with a Windows computer, before each release | Real drivers, installation, window behaviour |
 

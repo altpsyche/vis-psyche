@@ -82,6 +82,7 @@ src/VizEngine/Engine.cpp
 )
 
 set(VIZENGINE_HEADERS
+    src/VizEngine/Game.h
     # Core headers
     src/VizEngine.h
     src/VizEngine/Application.h
@@ -306,49 +307,103 @@ target_compile_definitions(VizEngineImGui INTERFACE "IMGUI_USER_CONFIG=\"VizEngi
 # =============================================================================
 # Projects (Chapter 55)
 # =============================================================================
-# Writes a paths file. It says where the engine, the project and the library of the game are.
-# "library" is empty if the program contains its game itself (Chapter 66d)
-function(vizpsyche_write_paths file project_file library)
-    get_filename_component(project_file "${project_file}" ABSOLUTE)
-    if(NOT EXISTS "${project_file}")
-        message(FATAL_ERROR "There is no project file ${project_file}")
-    endif()
-    file(GENERATE OUTPUT "${file}" CONTENT "{
-  \"engine\": \"${CMAKE_CURRENT_FUNCTION_LIST_DIR}/src/resources\",
-  \"project\": \"${project_file}\",
-  \"library\": \"${library}\"
-}
-")
-endfunction()
+set_property(GLOBAL PROPERTY VIZPSYCHE_RESOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/resources")
+include(cmake/VizPsycheGame.cmake)
 
-# For a program: <program>.paths.json next to it, so it finds its files from any working directory
-function(vizpsyche_add_project target project_file)
-    vizpsyche_write_paths("$<TARGET_FILE_DIR:${target}>/$<TARGET_FILE_BASE_NAME:${target}>.paths.json"
-        "${project_file}" "")
-endfunction()
+# =============================================================================
+# Installed Engine (Chapter 68)
+# =============================================================================
+# The package calls the library VizPsyche::VizEngine. With this, it has the same name in the source tree
+add_library(VizPsyche::VizEngine ALIAS VizEngine)
 
-# For a game: a library that the player loads, and <game>.paths.json next to the player (Chapter 66d).
-# The source files come after the project file
-function(vizpsyche_add_game target project_file)
-    add_library(${target} MODULE ${ARGN})  # MODULE: nobody links it, a program loads it
-    target_link_libraries(${target} PRIVATE VizEngine)
-    add_dependencies(${target} Player)
+# Game.h and everything that it includes. Nobody else sees the other headers, so we can change them
+set(GAME_HEADERS
+    VizEngine/Core.h
+    VizEngine/Core/Assets.h
+    VizEngine/Core/Behaviour.h
+    VizEngine/Core/Bounds.h
+    VizEngine/Core/CPUTimer.h
+    VizEngine/Core/Camera.h
+    VizEngine/Core/ComponentRegistry.h
+    VizEngine/Core/Components.h
+    VizEngine/Core/FileWatch.h
+    VizEngine/Core/GameClock.h
+    VizEngine/Core/GameLibrary.h
+    VizEngine/Core/Input.h
+    VizEngine/Core/InputActions.h
+    VizEngine/Core/Light.h
+    VizEngine/Core/Material.h
+    VizEngine/Core/Mesh.h
+    VizEngine/Core/Messages.h
+    VizEngine/Core/Model.h
+    VizEngine/Core/Paths.h
+    VizEngine/Core/Prefab.h
+    VizEngine/Core/Scene.h
+    VizEngine/Core/SceneRuntime.h
+    VizEngine/Core/Settings.h
+    VizEngine/Core/Task.h
+    VizEngine/Core/TimeAverages.h
+    VizEngine/Core/Transform.h
+    VizEngine/Core/UUID.h
+    VizEngine/Engine.h
+    VizEngine/GUI/UIManager.h
+    VizEngine/Game.h
+    VizEngine/Log.h
+    VizEngine/OpenGL/IndexBuffer.h
+    VizEngine/OpenGL/Texture.h
+    VizEngine/OpenGL/VertexArray.h
+    VizEngine/OpenGL/VertexBuffer.h
+    VizEngine/OpenGL/VertexBufferLayout.h
+    VizEngine/Renderer/DebugDraw.h
+    VizEngine/Renderer/RenderPassData.h
+    VizEngine/Renderer/Sky.h
+)
+foreach(header IN LISTS GAME_HEADERS)
+    get_filename_component(folder ${header} DIRECTORY)
+    install(FILES src/${header} DESTINATION include/${folder})
+endforeach()
 
-    # Without this, GCC marks some static variables in a way that keeps the library in memory forever
-    target_compile_options(${target} PRIVATE $<$<CXX_COMPILER_ID:GNU>:-fno-gnu-unique>)
+# What these headers include themselves. The folder keeps our GLM apart from the one of the system
+install(
+    DIRECTORY
+        include/
+        ${CMAKE_CURRENT_BINARY_DIR}/generated/
+        vendor/glm/glm/
+        vendor/spdlog/include/
+        vendor/entt/src/
+    DESTINATION include/vizpsyche-vendor
+    FILES_MATCHING PATTERN "*.h" PATTERN "*.hpp" PATTERN "*.inl"
+)
+target_include_directories(VizEngine PUBLIC
+    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:include/vizpsyche-vendor>
+)
 
-    # The player looks at this file, and not at the library, which can take seconds to write (Chapter 66e).
-    # While it exists, the library is complete
-    set(stamp "$<TARGET_FILE:${target}>.stamp")
-    add_custom_command(TARGET ${target} PRE_LINK COMMAND ${CMAKE_COMMAND} -E rm -f "${stamp}" VERBATIM)
-    add_custom_command(TARGET ${target} POST_BUILD COMMAND ${CMAKE_COMMAND} -E touch "${stamp}" VERBATIM)
+set(RESOURCES_FOLDER share/vizpsyche/resources)
+install(DIRECTORY src/resources/ DESTINATION ${RESOURCES_FOLDER})
 
-    set(paths_file "$<TARGET_FILE_DIR:Player>/${target}.paths.json")
-    vizpsyche_write_paths("${paths_file}" "${project_file}" "$<TARGET_FILE:${target}>")
+# The library, and a file that describes it to CMake. Player/CMakeLists.txt adds the player to the same file
+set(PACKAGE_FOLDER lib/cmake/VizPsyche)
+install(TARGETS VizEngine EXPORT VizPsycheTargets)
+install(EXPORT VizPsycheTargets NAMESPACE VizPsyche:: DESTINATION ${PACKAGE_FOLDER})
+if(MSVC)
+    install(FILES $<TARGET_PDB_FILE:VizEngine> DESTINATION bin OPTIONAL)  # For the debugger
+endif()
 
-    # What Visual Studio starts for this library
-    set_target_properties(${target} PROPERTIES
-        VS_DEBUGGER_COMMAND "$<TARGET_FILE:Player>"
-        VS_DEBUGGER_COMMAND_ARGUMENTS "\"${paths_file}\""
-    )
-endfunction()
+# What find_package(VizPsyche) looks for
+include(CMakePackageConfigHelpers)
+configure_package_config_file(cmake/VizPsycheConfig.cmake.in VizPsycheConfig.cmake
+    INSTALL_DESTINATION ${PACKAGE_FOLDER}
+    PATH_VARS RESOURCES_FOLDER
+)
+write_basic_package_version_file(VizPsycheConfigVersion.cmake
+    VERSION ${VizPsyche_VERSION}
+    COMPATIBILITY SameMinorVersion
+)
+install(
+    FILES
+        ${CMAKE_CURRENT_BINARY_DIR}/VizPsycheConfig.cmake
+        ${CMAKE_CURRENT_BINARY_DIR}/VizPsycheConfigVersion.cmake
+        cmake/VizPsycheGame.cmake
+    DESTINATION ${PACKAGE_FOLDER}
+)

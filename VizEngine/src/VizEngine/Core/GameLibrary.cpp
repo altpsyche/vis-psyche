@@ -181,7 +181,7 @@ namespace VizEngine
 				return false;
 			}
 		}
-		return Start(next, OpenGame(next, "Build both together again"));
+		return Start(next, OpenGame(next, "Build it with the engine and the kind of compiler of this program"));
 	}
 
 	bool GameLibrary::ReloadChanged(const std::function<void()>& beforeUnload)

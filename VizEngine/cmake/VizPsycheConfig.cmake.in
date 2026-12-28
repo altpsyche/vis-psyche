@@ -1,0 +1,41 @@
+# Chapter 68: What find_package(VizPsyche) reads. CMake replaces the names between two @ when the engine is built.
+@PACKAGE_INIT@
+
+# The game and the engine need the same kind of compiler, see VP_COMPILER in GameLibrary.h.
+# Older versions than these were not tested. The rule of Microsoft is: not older than the one of the library
+set(kind "@CMAKE_CXX_COMPILER_ID@@CMAKE_CXX_SIMULATE_ID@")
+set(oldest "@CMAKE_CXX_COMPILER_VERSION@")
+if(kind STREQUAL "GNU" AND oldest VERSION_GREATER 14)
+    set(oldest 14)
+elseif(kind MATCHES "^Clang" AND oldest VERSION_GREATER 20)
+    set(oldest 20)
+endif()
+
+if(NOT "${CMAKE_CXX_COMPILER_ID}${CMAKE_CXX_SIMULATE_ID}" STREQUAL kind OR CMAKE_CXX_COMPILER_VERSION VERSION_LESS oldest)
+    set(VizPsyche_FOUND FALSE)
+    set(VizPsyche_NOT_FOUND_MESSAGE "This engine needs a game from the compiler ${kind}, version ${oldest} or newer. \
+Yours is ${CMAKE_CXX_COMPILER_ID}${CMAKE_CXX_SIMULATE_ID} ${CMAKE_CXX_COMPILER_VERSION}. Choose another one with -DCMAKE_CXX_COMPILER=")
+    return()
+endif()
+
+# Without a build type, CMake sets no flags at all (Chapter 54)
+get_property(is_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+if(NOT is_multi_config AND NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Debug, Release or RelWithDebInfo" FORCE)
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/VizPsycheTargets.cmake")
+
+# Visual Studio has two standard libraries, and game and engine need the same one. So a Debug game takes the one of
+# the engine. It still has no optimization and all assertions, but fits into a Release engine, as on Linux
+if(MSVC)
+    get_target_property(configurations VizPsyche::VizEngine IMPORTED_CONFIGURATIONS)
+    if(configurations STREQUAL "DEBUG")
+        set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreadedDebugDLL)
+    else()
+        set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreadedDLL)
+    endif()
+endif()
+
+set_property(GLOBAL PROPERTY VIZPSYCHE_RESOURCES "@PACKAGE_RESOURCES_FOLDER@")
+include("${CMAKE_CURRENT_LIST_DIR}/VizPsycheGame.cmake")

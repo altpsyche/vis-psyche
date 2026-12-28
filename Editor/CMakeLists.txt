@@ -59,3 +59,6 @@ endforeach()
 
 # What it opens without an argument
 vizpsyche_add_project(Editor ../Sandbox/Sandbox.vizproject)
+
+# A part of the package (Chapter 68)
+install(TARGETS Editor)
