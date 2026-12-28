@@ -8,10 +8,12 @@ VizPsyche is an open-source 3D graphics engine written in modern C++20 using Ope
 
 ## Table of Contents
 
+- [Documentation](#documentation)
 - [Features](#features)
 - [Prerequisites](#prerequisites)
 - [Building](#building)
 - [Running](#running)
+- [The Editor](#the-editor)
 - [Dependencies](#dependencies)
 - [Troubleshooting](#troubleshooting)
 - [License](#license)
@@ -20,7 +22,7 @@ VizPsyche is an open-source 3D graphics engine written in modern C++20 using Ope
 
 ## Documentation
 
-The full documentation for VizPsyche is available as a submodule in `VizEngine/docs/vis-psyche-docs`. To clone it separately:
+The book is in its own repository, [vis-psyche-docs](https://github.com/altpsyche/vis-psyche-docs): start with the [chapter index](https://github.com/altpsyche/vis-psyche-docs/blob/main/chapters/INDEX.md). The [roadmap](https://github.com/altpsyche/vis-psyche-docs/blob/main/ROADMAP.md) shows what is done and what comes next. Here, the book is a submodule in `VizEngine/docs/vis-psyche-docs`. To clone it separately:
 
 ```bash
 git clone --recursive https://github.com/altpsyche/vis-psyche-docs.git
@@ -35,6 +37,7 @@ git clone --recursive https://github.com/altpsyche/vis-psyche-docs.git
 - Three render paths to compare: Forward, Forward+ and Deferred
 - Ambient occlusion and reflections in screen space, instancing, frustum culling, transparent and cut-out materials
 - A computed sky with sun, moon and stars
+- Several views of a scene in one frame, each with its own camera and size
 - glTF 2.0 models
 
 **Scenes and assets**
@@ -46,10 +49,17 @@ git clone --recursive https://github.com/altpsyche/vis-psyche-docs.git
 - Behaviours, messages, timers and coroutines for game logic
 - Input actions for keyboard, mouse and gamepad, fixed time steps
 
-**Not there yet**: physics, audio, text and user interface for games, animation, an editor and export. The parts for Windows of the game library were written by the documentation, and are not tested.
+**Editor** (in progress)
+- Opens the Sandbox or any game, and loads the game again after a new build
+- New, Open, Save and Save As for scenes, with a question before changes are lost
+- A viewport with its own camera, and a console with the log
+- Panels that dock, layouts with names, themes, preferences, and keys that you can change
+
+**Not there yet**: physics, audio, text and user interface for games, animation, and export. The editor cannot select or change single objects yet. Entity list, inspector, undo, gizmos and play mode are the next chapters.
+
+**Tested on**: Linux. A Windows build made with Clang passes all tests in Wine. The current version has not been tried with Visual Studio or on a real Windows.
 
 ---
-
 
 ## Prerequisites
 
@@ -129,13 +139,24 @@ cmake --open build
 
 Or directly open `build\VizPsyche.sln`.
 
+### Tests
+
+The build makes the tests too. Run them in the repository root:
+
+```bash
+ctest --test-dir build --output-on-failure           # Linux
+ctest --test-dir build -C Debug --output-on-failure  # Windows
+```
+
 ---
 
 ## Running
 
-Run the program from any folder. The file `Sandbox.paths.json` next to it says where the shaders and the assets are. It has absolute paths, so the build folder does not work on another computer.
+The build makes three programs: `Sandbox` shows what the engine can do, `Editor` opens projects, and `Player` starts games.
 
-The log, the settings and the places of the windows are in the user folder: `%APPDATA%\VizPsyche\Sandbox` on Windows, `~/.local/share/VizPsyche/Sandbox` on Linux.
+You can run them from any folder. For the Sandbox, the file `Sandbox.paths.json` next to it says where the shaders and the assets are. It has absolute paths, so the build folder does not work on another computer.
+
+The log, the settings and the places of the windows are in the user folder: `%APPDATA%\VizPsyche\Sandbox` on Windows, `~/.local/share/VizPsyche/Sandbox` on Linux. The editor has a folder `Editor` next to it.
 
 ### Windows
 
@@ -193,7 +214,35 @@ You can also use assets of your own: change the paths in `Sandbox/assets/materia
 build/bin/Player build/bin/MyGame.paths.json
 ```
 
-`Editor` opens the same file and shows the scene of the game. Without an argument, it opens the Sandbox project.
+The editor opens the same file.
+
+---
+
+## The Editor
+
+![The editor with its preferences open, in front of a street scene](https://raw.githubusercontent.com/altpsyche/vis-psyche-docs/main/images/67d-dark.png)
+
+```bash
+build/bin/Editor                                # the Sandbox project
+build/bin/Editor build/bin/MyGame.paths.json    # a game
+```
+
+On Windows, the program is `build\bin\Debug\Editor.exe`. The scenes of the Sandbox need the files from [Assets of the Sandbox](#assets-of-the-sandbox).
+
+| Input | What it does |
+|-------|--------------|
+| Right mouse button, with W A S D Q E | Fly. Shift is faster, the wheel changes the speed |
+| Middle mouse button | Move the view sideways, up and down |
+| Wheel | Go forward and back |
+| Ctrl+N, Ctrl+O | New scene, open a scene |
+| Ctrl+S, Ctrl+Shift+S | Save, save under another name |
+| Ctrl+L | Show or hide the lines of lights and cameras |
+| Ctrl+, | Preferences |
+| Ctrl+Q | Quit |
+
+You can change the Ctrl keys in the preferences, on the page **Keys**. Preferences, themes and layouts are files in the user folder, in `VizPsyche/Editor`.
+
+Save often: there is no automatic saving yet. A crash or a new build of the game loses the changes that are not saved.
 
 ---
 
