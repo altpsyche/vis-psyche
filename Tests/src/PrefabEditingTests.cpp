@@ -1435,7 +1435,7 @@ TEST_CASE_FIXTURE(PrefabEditFixture, "Parts that are gone stay gone")
 	CHECK(Below(AddPrefab(TestScene, Lamp)) == "Bulb()Shade(Screw()Nut())");
 	const auto changes = GetPartChanges(TestScene);
 	REQUIRE(changes.contains(TestScene.GetID(Find("Copy"))));
-	CHECK(changes.at(TestScene.GetID(Find("Copy"))).Gone.size() == 3);
+	CHECK(changes.at(TestScene.GetID(Find("Copy"))).Gone.size() == 1);  // With everything below it (Chapter 70b)
 
 	RevertPrefab(TestScene, Find("Copy"));
 	CHECK(Below(Find("Copy")) == "Bulb()Shade(Screw()Nut())");
@@ -1785,4 +1785,276 @@ TEST_CASE_FIXTURE(MissingFixture, "A pasted entity waits for the same part")
 	Bring(Lamp);
 	CHECK(Target(pasted[0]) == Part(Find("Copy"), "b"));
 	CHECK(Target(Find("Watcher")) == Part(Find("Copy"), "b"));
+}
+
+// =============================================================================
+// One value (Chapter 70b)
+// =============================================================================
+
+struct ValueFixture : PrefabEditFixture
+{
+	std::vector<std::string> GetValues(entt::entity entity)
+	{
+		const auto changes = GetPartChanges(TestScene);
+		const auto change = changes.find(TestScene.GetID(entity));
+		return change != changes.end() ? change->second.Values : std::vector<std::string>();
+	}
+	std::string Check(entt::entity entity, entt::entity copy, const std::string& value) { return CheckApply(TestScene, entity, copy, value); }
+};
+using ValueNames = std::vector<std::string>;
+
+TEST_CASE_FIXTURE(ValueFixture, "The root of a copy has changes too")
+{
+	const entt::entity copy = AddCopy(Lamp, "Copy");
+	Height(copy) = 5.0f;
+	Registry.get<PrefabEditSpin>(copy).Angle = 1.0f;
+	TestScene.SetEnabled(copy, false);
+	CHECK(GetPartChanges(TestScene).empty());  // All of this is personal
+	Speed(copy) = 9.0f;
+	Registry.emplace<PointLight>(copy);
+	CHECK(GetValues(copy) == ValueNames{ "PrefabEditSpin.Speed", "PointLight" });
+
+	CHECK_FALSE(RevertValue(TestScene, copy, "Transform"));
+	CHECK(RevertValue(TestScene, copy, "PointLight"));
+	CHECK(RevertValue(TestScene, copy, "PrefabEditSpin"));
+	CHECK(Speed(copy) == 2.0f);
+	CHECK(Registry.get<PrefabEditSpin>(copy).Angle == 1.0f);
+	CHECK(Height(copy) == 5.0f);
+	CHECK(GetPartChanges(TestScene).empty());
+}
+
+TEST_CASE_FIXTURE(ValueFixture, "One value goes back to the file")
+{
+	WriteDesk();
+	const entt::entity desk = AddCopy(Desk, "Desk");
+	const entt::entity left = Part(desk, "b"), bulb = Part(desk, "b", "b"), drawer = Part(desk, "c");
+	Speed(left) = 9.0f;
+	Range(bulb) = 8.0f;
+	Height(bulb) = 7.0f;
+	Target(bulb) = desk;
+	Target(drawer) = Nobody;
+	CHECK(GetValues(bulb) == ValueNames{ "Transform.Position", "PointLight.Range", "PrefabEditPointer.Target" });
+
+	CHECK(RevertValue(TestScene, left, "PrefabEditSpin.Speed"));
+	CHECK(Speed(left) == 5.0f);  // From the desk, not from the lamp
+	CHECK(RevertValue(TestScene, bulb, "PointLight.Range"));
+	CHECK(Range(bulb) == 4.0f);
+	CHECK(Height(bulb) == 7.0f);
+	CHECK(RevertValue(TestScene, bulb, "PrefabEditPointer.Target"));
+	CHECK(Target(bulb) == Part(desk, "b", "c"));
+	CHECK(RevertValue(TestScene, drawer, "PrefabEditPointer.Target"));
+	CHECK(Target(drawer) == bulb);
+	CHECK(GetValues(bulb) == ValueNames{ "Transform.Position" });
+
+	// Components that are new or gone
+	Registry.remove<PointLight>(bulb);
+	Registry.emplace<PrefabEditSpin>(bulb);
+	TestScene.SetEnabled(bulb, false);
+	CHECK_FALSE(RevertValue(TestScene, bulb, "PrefabEditSpin.Speed"));  // The file has nothing for it
+	for (const char* value : { "PointLight", "PrefabEditSpin", "Disabled", "Transform.Position" })
+		CHECK(RevertValue(TestScene, bulb, value));
+	CHECK(Range(bulb) == 4.0f);
+	CHECK(GetPartChanges(TestScene).empty());
+
+	CHECK_FALSE(RevertValue(TestScene, Add("Cup", bulb), "Transform.Position"));
+}
+
+TEST_CASE_FIXTURE(ValueFixture, "A deleted part comes back alone")
+{
+	Write(Lamp, { LampRoot, LampBulb, LampShade, Entity("d", "c", "Screw", 1) });
+	const entt::entity copy = AddCopy(Lamp, "Copy");
+	const entt::entity bulb = Part(copy, "b");
+	Range(bulb) = 8.0f;
+	TestScene.Remove(Part(copy, "c"));
+	const auto gone = GetPartChanges(TestScene).at(TestScene.GetID(copy)).Gone;
+	REQUIRE(gone.size() == 1);
+	CHECK(gone[0].Name == "Shade");
+	CHECK(GetValues(bulb) == ValueNames{ "PointLight.Range", "PrefabEditPointer.Target" });
+	RevertValue(TestScene, bulb, "PrefabEditPointer.Target");
+	CHECK(Target(bulb) == Nobody);
+
+	RestorePart(TestScene, copy, gone[0].InFile);
+	CHECK(Below(copy) == "Bulb()Shade(Screw())");
+	CHECK(Part(copy, "b") == bulb);
+	CHECK(Target(bulb) == Part(copy, "c"));  // It was empty only because the shade was gone
+	CHECK(GetValues(bulb) == ValueNames{ "PointLight.Range" });
+}
+
+TEST_CASE_FIXTURE(ValueFixture, "One value goes into the file")
+{
+	const entt::entity first = AddCopy(Lamp, "First"), second = AddCopy(Lamp, "Second");
+	const entt::entity bulb = Part(first, "b");
+	Range(bulb) = 8.0f;
+	Height(bulb) = 7.0f;
+	Speed(first) = 9.0f;
+	Registry.emplace<PrefabEditSpin>(bulb, 3.0f);
+	CHECK(Check(bulb, first, "PrefabEditSpin.Speed") != "");  // First the component
+	CHECK(Check(first, first, "Transform.Position") != "");
+	CHECK(Check(first, first, "PrefabEditSpin.Angle") != "");
+	CHECK(Check(bulb, second, "PointLight.Range") != "");
+	CHECK(Check(bulb, first, "PrefabEditPointer.Target") != "");  // Nothing is different
+	CHECK(Check(bulb, first, "PointLight.Range") == "");
+
+	REQUIRE(ApplyValue(TestScene, bulb, first, "PointLight.Range"));
+	CHECK(Range(Part(second, "b")) == 8.0f);
+	CHECK(Height(Part(second, "b")) == 1.0f);
+	CHECK(Speed(second) == 2.0f);
+	CHECK(GetValues(bulb) == ValueNames{ "Transform.Position", "PrefabEditSpin" });
+	REQUIRE(ApplyValue(TestScene, bulb, first, "PrefabEditSpin"));
+	CHECK(Speed(Part(second, "b")) == 3.0f);
+	REQUIRE(ApplyValue(TestScene, first, first, "PrefabEditSpin.Speed"));
+	CHECK(Speed(second) == 9.0f);
+	CHECK_FALSE(Has(Lamp, "\"Angle\": 1"));
+
+	// A component that is gone
+	Registry.remove<PointLight>(bulb);
+	REQUIRE(ApplyValue(TestScene, bulb, first, "PointLight"));
+	CHECK_FALSE(Registry.all_of<PointLight>(Part(second, "b")));
+
+	// References are IDs of the file
+	Target(bulb) = Add("Cup");
+	CHECK(Check(bulb, first, "PrefabEditPointer.Target") != "");
+	CHECK_FALSE(ApplyValue(TestScene, bulb, first, "PrefabEditPointer.Target"));
+	Target(bulb) = first;
+	REQUIRE(ApplyValue(TestScene, bulb, first, "PrefabEditPointer.Target"));
+	CHECK(Target(Part(second, "b")) == second);
+	Target(bulb) = Nobody;
+	REQUIRE(ApplyValue(TestScene, bulb, first, "PrefabEditPointer.Target"));
+	CHECK(Target(Part(second, "b")) == Nobody);
+	CHECK(GetValues(bulb) == ValueNames{ "Transform.Position" });
+	SaveAndLoad();
+	CHECK(Height(Part(Find("First"), "b")) == 7.0f);
+	CHECK(Height(Part(Find("Second"), "b")) == 1.0f);
+}
+
+TEST_CASE_FIXTURE(ValueFixture, "One value of a lamp on a desk")
+{
+	WriteDesk();
+	const entt::entity desk = AddCopy(Desk, "Desk"), other = AddCopy(Desk, "Other"), lamp = AddCopy(Lamp, "Lamp");
+	const entt::entity left = Part(desk, "b"), bulb = Part(desk, "b", "b");
+	const std::string lampFile = Read(Lamp);
+	Range(bulb) = 8.0f;
+
+	// Into the desk. Only the left lamps change
+	REQUIRE(ApplyValue(TestScene, bulb, desk, "PointLight.Range"));
+	CHECK(Read(Lamp) == lampFile);
+	CHECK(Range(Part(other, "b", "b")) == 8.0f);
+	CHECK(Range(Part(other, "d", "b")) == 4.0f);
+	CHECK(Range(Part(lamp, "b")) == 4.0f);
+	CHECK(GetPartChanges(TestScene).empty());
+
+	// The value of the lamp again. Then the desk says nothing about it any more
+	Range(bulb) = 4.0f;
+	REQUIRE(ApplyValue(TestScene, bulb, desk, "PointLight.Range"));
+	CHECK_FALSE(Has(Desk, "\"Parts\""));
+	CHECK(Range(Part(other, "b", "b")) == 4.0f);
+
+	// Into the lamp. All lamps change
+	Range(bulb) = 6.0f;
+	CHECK(FindOtherValue(TestScene, bulb, left, "PointLight.Range") == "");
+	REQUIRE(ApplyValue(TestScene, bulb, left, "PointLight.Range"));
+	CHECK(Range(Part(other, "d", "b")) == 6.0f);
+	CHECK(Range(Part(lamp, "b")) == 6.0f);
+	CHECK(GetPartChanges(TestScene).empty());
+
+	// The desk has a speed for its left lamp, so that one does not follow
+	Speed(left) = 7.0f;
+	CHECK(FindOtherValue(TestScene, left, left, "PrefabEditSpin.Speed") == Assets::CleanID(Desk));
+	CHECK(FindOtherValue(TestScene, left, desk, "PrefabEditSpin.Speed") == "");
+	REQUIRE(ApplyValue(TestScene, left, left, "PrefabEditSpin.Speed"));
+	CHECK(Speed(lamp) == 7.0f);
+	CHECK(Speed(Part(other, "b")) == 5.0f);
+	CHECK(GetValues(left) == ValueNames{ "PrefabEditSpin.Speed" });
+
+	// A component that is gone from the lamp of the desk, and back
+	Registry.remove<PointLight>(bulb);
+	REQUIRE(ApplyValue(TestScene, bulb, desk, "PointLight"));
+	CHECK_FALSE(Registry.all_of<PointLight>(Part(other, "b", "b")));
+	CHECK(Registry.all_of<PointLight>(Part(other, "d", "b")));
+	Registry.emplace<PointLight>(bulb).Range = 3.0f;
+	REQUIRE(ApplyValue(TestScene, bulb, desk, "PointLight"));
+	CHECK(Range(Part(other, "b", "b")) == 3.0f);
+	CHECK(GetValues(bulb).empty());
+
+	// A component that only the desk has
+	Registry.emplace<PrefabEditSpin>(bulb, 3.0f);
+	REQUIRE(ApplyValue(TestScene, bulb, desk, "PrefabEditSpin"));
+	Speed(bulb) = 1.0f;
+	REQUIRE(ApplyValue(TestScene, bulb, desk, "PrefabEditSpin.Speed"));
+	CHECK(Speed(Part(other, "b", "b")) == 1.0f);
+	CHECK(GetValues(bulb).empty());
+}
+
+TEST_CASE_FIXTURE(ValueFixture, "A deleted part goes out of the file")
+{
+	WriteDesk();
+	const entt::entity desk = AddCopy(Desk, "Desk"), other = AddCopy(Desk, "Other");
+	const auto getGone = [&] { return GetPartChanges(TestScene).at(TestScene.GetID(desk)).Gone.at(0).InFile; };
+	TestScene.Remove(Part(desk, "b", "b"));  // The drawer points to it
+	REQUIRE(ApplyRemoval(TestScene, desk, getGone()));
+	CHECK(Part(other, "b", "b") == Nobody);
+	CHECK(Part(other, "d", "b") != Nobody);
+	CHECK(Target(Part(other, "c")) == Nobody);
+	CHECK(GetPartChanges(TestScene).empty());
+
+	TestScene.Remove(Part(desk, "c"));
+	REQUIRE(ApplyRemoval(TestScene, desk, getGone()));
+	CHECK(Below(other) == "Left(Shade())");
+	CHECK(GetPartChanges(TestScene).empty());
+	CHECK_FALSE(ApplyRemoval(TestScene, desk, ID("c")));
+}
+
+TEST_CASE_FIXTURE(ValueFixture, "A material goes into the file")
+{
+	const entt::entity branch = Add("Branch");
+	Registry.emplace<MeshRenderer>(Add("Child", branch));
+	REQUIRE(SaveAsPrefab(TestScene, branch, Table));
+	const entt::entity other = AddPrefab(TestScene, Table);
+	const entt::entity child = TestScene.GetChildren(branch).at(0), otherChild = TestScene.GetChildren(other).at(0);
+	auto& surface = Registry.get<MeshRenderer>(child).Surface;
+	const auto old = surface;
+	surface = std::make_shared<Material>();
+	surface->Name = "Red";
+	surface->Roughness = 0.2f;
+	const ValueTexts texts = GetValueTexts(TestScene, child, branch, "MeshRenderer.Material");
+	CHECK(texts.InFile == old->Name);
+	CHECK(texts.InCopy == "Red");
+	REQUIRE(ApplyValue(TestScene, child, branch, "MeshRenderer.Material"));
+	CHECK(Registry.get<MeshRenderer>(otherChild).Surface->Roughness == 0.2f);
+	CHECK(Registry.get<MeshRenderer>(otherChild).Surface == Registry.get<MeshRenderer>(child).Surface);
+	CHECK(GetPartChanges(TestScene).empty());
+
+	Registry.get<MeshRenderer>(child).Surface = std::make_shared<Material>();
+	CHECK(RevertValue(TestScene, child, "MeshRenderer.Material"));
+	CHECK(Registry.get<MeshRenderer>(child).Surface == Registry.get<MeshRenderer>(otherChild).Surface);
+}
+
+TEST_CASE_FIXTURE(ValueFixture, "Values as texts")
+{
+	const entt::entity copy = AddCopy(Lamp, "Copy");
+	const entt::entity bulb = Part(copy, "b");
+	Range(bulb) = 8.5f;
+	Height(bulb) = 3.0f;
+	Target(bulb) = copy;
+	const auto check = [&](const char* value, const char* inFile, const char* inCopy)
+	{
+		const ValueTexts texts = GetValueTexts(TestScene, bulb, copy, value);
+		CHECK(texts.InFile == inFile);
+		CHECK(texts.InCopy == inCopy);
+	};
+	check("PointLight.Range", "4.0", "8.5");
+	check("Transform.Position", "0.0, 1.0, 0.0", "0.0, 3.0, 0.0");
+	check("PrefabEditPointer.Target", "Shade", "Copy");
+	check("PointLight", "", "");
+	Target(bulb) = Nobody;
+	check("PrefabEditPointer.Target", "Shade", "None");
+}
+
+TEST_CASE_FIXTURE(ValueFixture, "Nothing is different directly after Save as Prefab")
+{
+	const entt::entity branch = Add("Branch");
+	for (int i = 0; i < 3000; i++)
+		Registry.get<Transform>(Add("Child", branch)).Rotation = glm::vec3(0.001f, 0.0017f, -0.0013f) * static_cast<float>(i);
+	REQUIRE(SaveAsPrefab(TestScene, branch, Table));
+	CHECK(GetPartChanges(TestScene).empty());
 }

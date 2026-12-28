@@ -2,13 +2,16 @@
 // Chapter 69b: Editing Entities — the menus Edit and Create, and the question before deleting.
 // Chapter 69c: Changes in Copies — the menu Prefab, and the question before a file is written.
 // Chapter 69d: Missing Prefabs — new parts, and another file for copies whose file is missing.
+// Chapter 70b: Values of Copies — the question before one value is written, and Save as Prefab.
 
 #pragma once
 
 #include "Commands.h"
+#include "Core/CopyChanges.h"
 #include "Core/SceneEditing.h"
 #include "Core/Selection.h"
 #include "Core/Theme.h"
+#include "Panels/FilePlace.h"
 #include "Panels/HierarchyPanel.h"
 #include "Panels/ViewportPanel.h"
 
@@ -38,6 +41,12 @@ namespace Editor
 		/** For a right click in the hierarchy. On a line, Create puts the new entity below it. */
 		void DrawMenu(const std::vector<Command>& commands, bool isOnLine);
 
+		/**
+		 * Write one change into a file, after the question if there is one (Chapter 70b).
+		 * @param copy Its file, see VizEngine::ApplyValue()
+		 */
+		void Apply(const ChangeLine& change, entt::entity copy);
+
 	private:
 		void Create(NewEntity kind);
 		void DrawPrefabs();
@@ -60,6 +69,12 @@ namespace Editor
 		void DrawOtherFileMenu();
 		void DrawOtherFileQuestion(const Theme& theme);
 
+		// Chapter 70b
+		void ApplyNow();
+		void DrawValueQuestion(const Theme& theme);
+		void SaveAsPrefab();
+		void DrawSaveAsPrefab();
+
 		Selection& m_Selection;
 		HierarchyPanel& m_Hierarchy;
 		const ViewportPanel& m_Viewport;
@@ -81,5 +96,16 @@ namespace Editor
 		std::string m_Other;               // Takes its place
 		VizEngine::OtherPrefab m_Result;   // What it would do
 		bool m_IsOtherNew = false;
+
+		// Chapter 70b. As IDs, because a question can wait while the scene changes
+		std::string m_Value;             // Empty: a part that is gone
+		std::string m_ValueName;         // Of the entity or of the part
+		VizEngine::UUID m_ValueEntity;
+		VizEngine::UUID m_ValueCopy;
+		VizEngine::UUID m_GonePart;
+		bool m_IsValueNew = false;
+		FilePlace m_Place;
+		VizEngine::UUID m_NewPrefab;     // The entity that becomes one
+		bool m_IsPlaceNew = false;
 	};
 }

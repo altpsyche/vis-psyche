@@ -59,6 +59,7 @@ git clone --recursive https://github.com/altpsyche/vis-psyche-docs.git
 - Change single parts of a prefab copy. The scene keeps what is different, and marks in the tree show it. Revert, apply to the prefab, or unpack
 - Save scenes while a prefab file is missing. The copies repair themselves when the file is back, or use another file
 - Change the components of one or many entities. Number fields calculate, each value has a way back to its default, and components can be copied
+- See which values of a prefab copy are different. Bring one back, or write it into the prefab, so that all copies follow
 - Panels that dock, layouts with names, themes, preferences, and keys that you can change
 
 **Not there yet**: physics, audio, text and user interface for games, animation, and export. The editor cannot change the components of entities yet. That, undo, gizmos and play mode are the next chapters.

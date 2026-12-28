@@ -38,7 +38,19 @@ namespace Editor
 		ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - width);
 	}
 
-	void InspectorPanel::Draw(bool& isOpen, Scene& scene, const Selection& selection, const Theme& theme, EditingOptions& editing)
+	// Something here is different from the prefab (Chapter 70b)
+	static void DrawMark(const Theme& theme)
+	{
+		const ImVec2 place = ImGui::GetCursorScreenPos();
+		const float width = std::max(2.0f, 0.15f * ImGui::GetFontSize());
+		const ImRect clip = ImGui::GetCurrentWindow()->InnerClipRect;
+		ImDrawList* list = ImGui::GetWindowDrawList();
+		list->PushClipRect(ImVec2(clip.Min.x - 3.0f * width, clip.Min.y), clip.Max);  // It is in the padding, where a table draws nothing
+		list->AddRectFilled(ImVec2(place.x - 2.5f * width, place.y), ImVec2(place.x - 1.5f * width, place.y + ImGui::GetFrameHeight()), ImGui::GetColorU32(ToColor(theme.Accent)));
+		list->PopClipRect();
+	}
+
+	void InspectorPanel::Draw(bool& isOpen, Scene& scene, const Selection& selection, const Theme& theme, const PartChangeMap& changes, EditingOptions& editing)
 	{
 		m_Widgets.Begin(scene, Options);  // Also if nobody sees the panel, because a change can wait for its end
 		if (!isOpen) return;
@@ -55,6 +67,7 @@ namespace Editor
 		m_Shown = shown.GetEntities(scene);
 		if (const auto main = std::find(m_Shown.begin(), m_Shown.end(), shown.GetMain()); main != m_Shown.end())
 			std::rotate(m_Shown.begin(), main, main + 1);
+		m_Changed = CollectChanges(scene, m_Shown, changes);  // Chapter 70b
 
 		DrawTop(selection);
 		if (m_Shown.empty())
@@ -64,6 +77,7 @@ namespace Editor
 			// Another entity has other widgets, so that no text field goes on with the text of the last one
 			ImGui::PushID(static_cast<int>(entt::to_integral(m_Shown.front())));
 			DrawHeader(scene, theme);
+			DrawChangeList(scene, changes);
 			if (ImGui::BeginChild("Components"))
 				DrawComponents(scene, theme);
 			ImGui::EndChild();
@@ -120,6 +134,8 @@ namespace Editor
 		const entt::entity main = m_Shown.front();
 		const auto count = std::count_if(m_Shown.begin(), m_Shown.end(), [&](entt::entity entity) { return scene.IsEnabled(entity); });
 		bool isOn = count > 0;
+		if (IsChanged("Disabled"))
+			DrawMark(theme);
 		ImGui::PushItemFlag(ImGuiItemFlags_MixedValue, count > 0 && count < static_cast<std::ptrdiff_t>(m_Shown.size()));
 		if (ImGui::Checkbox("##On", &isOn))
 		{
@@ -128,6 +144,13 @@ namespace Editor
 		}
 		ImGui::PopItemFlag();
 		ImGui::SetItemTooltip("On or off, with everything below");
+		if (IsChanged("Disabled"))
+			ImGui::OpenPopupOnItemClick("Switch", ImGuiPopupFlags_MouseButtonRight);
+		if (ImGui::BeginPopup("Switch"))
+		{
+			DrawChangeMenu(scene, "Disabled");
+			ImGui::EndPopup();
+		}
 
 		ImGui::SameLine();
 		ImGui::AlignTextToFramePadding();
@@ -142,11 +165,25 @@ namespace Editor
 		ImGui::SameLine();
 		if (!m_IsNaming)
 			m_NewName = GetName(scene, main);
-		ImGui::SetNextItemWidth(-FLT_MIN);
+		const bool isRenamed = IsChanged("Name.Value");  // Only the name of a part (Chapter 70b)
+		ImGui::SetNextItemWidth(isRenamed ? -(ImGui::GetFrameHeight() + ImGui::GetStyle().ItemInnerSpacing.x) : -FLT_MIN);
 		VizEngine::Engine::Get().GetUIManager().InputText("##Name", m_NewName);
 		m_IsNaming = ImGui::IsItemActive();
 		if (ImGui::IsItemDeactivatedAfterEdit())
 			RenameEntity(scene, main, m_NewName);
+		if (isRenamed)
+		{
+			GoRight(ImGui::GetFrameHeight());
+			if (ImGui::Button(Icons::Reset, ImVec2(ImGui::GetFrameHeight(), 0.0f)))
+				Revert(scene, "Name.Value");
+			ImGui::SetItemTooltip("Back to the name in the prefab. Right click: more");
+			ImGui::OpenPopupOnItemClick("Rename", ImGuiPopupFlags_MouseButtonRight);
+			if (ImGui::BeginPopup("Rename"))
+			{
+				DrawChangeMenu(scene, "Name.Value");
+				ImGui::EndPopup();
+			}
+		}
 
 		std::vector<entt::entity> copies = VizEngine::GetPrefabCopies(scene, main);
 		if (copies.empty()) return;
@@ -179,7 +216,7 @@ namespace Editor
 		for (const ComponentType* type : components.Common)
 		{
 			if (type->Name != "Name")  // The header has it
-				hasFound |= DrawSection(scene, *type, isSearch);
+				hasFound |= DrawSection(scene, *type, theme, isSearch);
 		}
 		if (isSearch)
 		{
@@ -197,6 +234,7 @@ namespace Editor
 			ImGui::TextWrapped("Only in some: %s", names.c_str());
 			ImGui::PopStyleColor();
 		}
+		DrawRemoved(scene, theme);
 		for (const std::string& name : components.Unknown)
 		{
 			ImGui::TextDisabled("%s (unknown)", name.c_str());
@@ -206,7 +244,7 @@ namespace Editor
 		DrawAddList(scene, components);
 	}
 
-	bool InspectorPanel::DrawSection(Scene& scene, const ComponentType& type, bool isSearch)
+	bool InspectorPanel::DrawSection(Scene& scene, const ComponentType& type, const Theme& theme, bool isSearch)
 	{
 		std::vector<const ComponentField*> fields;
 		const bool isWhole = !isSearch || PassesSearch(type, nullptr);
@@ -220,7 +258,11 @@ namespace Editor
 		const bool isClosed = place != std::string::npos && (place == 0 || Options.Closed[place - 1] == ',');
 		ImGui::PushID(type.Name.c_str());
 		ImGui::SetNextItemOpen(isSearch || !isClosed);
+		if (HasChange(type.Name))
+			DrawMark(theme);
 		const bool isOpen = ImGui::CollapsingHeader(ToWords(type.Name).c_str(), ImGuiTreeNodeFlags_AllowOverlap);
+		if (IsChanged(type.Name))
+			ImGui::SetItemTooltip("The prefab does not have this component");
 		if (ImGui::IsItemToggledOpen() && !isSearch)
 		{
 			if (isClosed)
@@ -244,7 +286,7 @@ namespace Editor
 			ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch, 0.64f);
 			ImGui::PushID(type.Name.c_str());
 			for (const ComponentField* field : fields)
-				DrawField(scene, { &type, field });
+				DrawField(scene, { &type, field }, theme);
 			ImGui::PopID();
 			ImGui::EndTable();
 		}
@@ -259,9 +301,10 @@ namespace Editor
 			ImGui::SetClipboardText(VizEngine::WriteComponent(scene, m_Shown.front(), type.Name).c_str());
 		if (ImGui::MenuItem("Paste Values", nullptr, false, VizEngine::FindComponent(GetClipboard()) == type.Name))
 			m_Next = [this, &scene] { VizEngine::ReadComponent(GetClipboard(), "The clipboard", scene, m_Shown); };
-		if (ImGui::MenuItem("Reset"))
+		if (ImGui::MenuItem("Reset to Defaults"))
 			ResetComponent(scene.GetRegistry(), m_Shown, type);
 		ImGui::SetItemTooltip("All values as in a new component. Meshes, materials, skies and entities stay");
+		DrawChangeMenu(scene, type.Name);
 		ImGui::Separator();
 		const std::string fault = CheckRemove(scene, m_Shown, type);
 		if (ImGui::MenuItem(("Remove " + words).c_str(), nullptr, false, fault.empty()))
@@ -274,17 +317,32 @@ namespace Editor
 		ImGui::EndPopup();
 	}
 
-	void InspectorPanel::DrawField(Scene& scene, const FieldPlace& place)
+	void InspectorPanel::DrawField(Scene& scene, const FieldPlace& place, const Theme& theme)
 	{
 		entt::registry& registry = scene.GetRegistry();
 		const ComponentField& field = *place.Field;
 		ImGui::PushID(field.Name.c_str());
 		ImGui::TableNextRow();
 		ImGui::TableNextColumn();
+		const std::string name = place.Type->Name + "." + field.Name;
+		const bool isChanged = IsChanged(name);  // Chapter 70b
+		if (isChanged)
+			DrawMark(theme);
 		ImGui::AlignTextToFramePadding();
+		ImGui::PushStyleColor(ImGuiCol_Text, isChanged ? ToColor(theme.Accent) : ImGui::GetStyleColorVec4(ImGuiCol_Text));
 		ImGui::TextUnformatted(ToWords(field.Name).c_str());
-		if (!field.Help.empty())
-			ImGui::SetItemTooltip("%s", field.Help.c_str());
+		ImGui::PopStyleColor();
+		if ((isChanged || !field.Help.empty()) && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) && ImGui::BeginTooltip())
+		{
+			if (!field.Help.empty())
+				ImGui::TextUnformatted(field.Help.c_str());
+			if (isChanged)
+			{
+				const entt::entity entity = m_Changed[name].front();
+				ImGui::Text("In the prefab: %s", VizEngine::GetValueTexts(scene, entity, VizEngine::GetPrefabCopies(scene, entity).back(), name).InFile.c_str());
+			}
+			ImGui::EndTooltip();
+		}
 		ImGui::OpenPopupOnItemClick("Field", ImGuiPopupFlags_MouseButtonRight);
 
 		// Without a button, its place stays empty, so that nothing moves
@@ -305,7 +363,15 @@ namespace Editor
 		ImGui::TableNextColumn();
 		ImGui::SetNextItemWidth(-(button + gap));
 		m_Widgets.Draw(m_Shown, place);
-		if (canReset)
+		const bool isFromFile = IsFromFile(scene, m_Shown.front(), place.Type->Name) && !IsChanged(place.Type->Name);
+		if (isChanged)
+		{
+			GoRight(button);
+			if (ImGui::Button(Icons::Reset, ImVec2(button, 0.0f)))
+				Revert(scene, name);
+			ImGui::SetItemTooltip("Back to the prefab");
+		}
+		else if (canReset && !isFromFile)
 		{
 			GoRight(button);
 			if (ImGui::Button(Icons::Reset, ImVec2(button, 0.0f)))
@@ -319,11 +385,164 @@ namespace Editor
 				ImGui::SetClipboardText(VizEngine::WriteComponent(scene, m_Shown.front(), place.Type->Name, field.Name).c_str());
 			if (ImGui::MenuItem("Paste Value", nullptr, false, VizEngine::FindComponent(GetClipboard(), field.Name) == place.Type->Name))
 				m_Next = [this, &scene, name = field.Name] { VizEngine::ReadComponent(GetClipboard(), "The clipboard", scene, m_Shown, name); };
-			if (ImGui::MenuItem("Reset", nullptr, false, canReset))
+			if (ImGui::MenuItem("Reset to Default", nullptr, false, canReset))
 				SetValue(registry, m_Shown, place, *standard);
+			DrawChangeMenu(scene, name);
 			ImGui::EndPopup();
 		}
 		ImGui::PopID();
+	}
+
+	// =========================================================================
+	// Copies of prefabs (Chapter 70b)
+	// =========================================================================
+
+	bool InspectorPanel::HasChange(const std::string& value) const
+	{
+		const auto change = m_Changed.lower_bound(value);  // The value itself, or the first one that begins with it
+		return change != m_Changed.end() && (change->first == value || change->first.starts_with(value + "."));
+	}
+
+	void InspectorPanel::Revert(Scene& scene, const std::string& value)
+	{
+		// At the end, because a component can go or come
+		m_Next = [this, &scene, value]
+		{
+			for (const auto& [name, entities] : m_Changed)
+			{
+				if (name != value && !name.starts_with(value + ".")) continue;
+				for (entt::entity entity : entities) VizEngine::RevertValue(scene, entity, name);
+			}
+		};
+	}
+
+	void InspectorPanel::DrawChangeMenu(Scene& scene, const std::string& value)
+	{
+		if (!HasChange(value)) return;
+		ImGui::Separator();
+		if (ImGui::MenuItem("Revert to Prefab"))
+			Revert(scene, value);
+		if (m_Shown.size() == 1)
+			DrawApplyMenu(scene, { m_Shown.front(), GetName(scene, m_Shown.front()), value, {} });
+		else
+		{
+			ImGui::BeginDisabled();
+			ImGui::MenuItem("Apply to");
+			ImGui::EndDisabled();
+			if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+				ImGui::SetTooltip("Only for one entity, because each can have another value");
+		}
+	}
+
+	// One file for each copy around the entity, from the inside to the outside
+	void InspectorPanel::DrawApplyMenu(Scene& scene, const ChangeLine& change)
+	{
+		if (!ImGui::BeginMenu("Apply to")) return;
+		for (entt::entity copy : VizEngine::GetPrefabCopies(scene, change.Entity))
+		{
+			const std::string fault = change.Value.empty() ? "" : VizEngine::CheckApply(scene, change.Entity, copy, change.Value);
+			if (ImGui::MenuItem(VizEngine::GetPrefabPath(scene, copy).c_str(), nullptr, false, fault.empty()))
+				m_Next = [this, change, copy] { m_Apply(change, copy); };
+			if (!fault.empty() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+				ImGui::SetTooltip("%s", fault.c_str());
+		}
+		ImGui::EndMenu();
+	}
+
+	// Components that the prefab has, and these entities do not
+	void InspectorPanel::DrawRemoved(Scene& scene, const Theme& theme)
+	{
+		for (const auto& [name, entities] : m_Changed)
+		{
+			const ComponentType* type = VizEngine::ComponentRegistry::Find(name);
+			if (!type || !type->InInspector || type->Has(scene.GetRegistry(), entities.front())) continue;
+			ImGui::PushID(name.c_str());
+			DrawMark(theme);
+			ImGui::AlignTextToFramePadding();
+			ImGui::TextDisabled("%s (removed)", ToWords(name).c_str());
+			ImGui::SetItemTooltip("The prefab has this component");
+			ImGui::OpenPopupOnItemClick("Removed", ImGuiPopupFlags_MouseButtonRight);
+			GoRight(ImGui::GetFrameHeight());
+			if (ImGui::Button(Icons::Reset, ImVec2(ImGui::GetFrameHeight(), 0.0f)))
+				Revert(scene, name);
+			ImGui::SetItemTooltip("Bring it back, as in the prefab");
+			if (ImGui::BeginPopup("Removed"))
+			{
+				DrawChangeMenu(scene, name);
+				ImGui::EndPopup();
+			}
+			ImGui::PopID();
+		}
+	}
+
+	// Everything that is different in the whole copy, also at other parts
+	void InspectorPanel::DrawChangeList(Scene& scene, const PartChangeMap& changes)
+	{
+		const std::vector<entt::entity> copies = m_Shown.size() == 1 ? VizEngine::GetPrefabCopies(scene, m_Shown.front()) : Entities();
+		if (copies.empty()) return;
+		const entt::entity root = copies.back();
+		const std::vector<ChangeLine> lines = ListChanges(scene, root, changes);
+
+		// Always there, so that the values below do not jump with the first change
+		const std::string text = lines.empty() ? "No changes in this copy" : lines.size() == 1 ? "1 change in this copy" : std::to_string(lines.size()) + " changes in this copy";
+		ImGui::BeginDisabled(lines.empty());
+		if (ImGui::SmallButton((text + "###Changes").c_str()))
+			ImGui::OpenPopup("Changes");
+		ImGui::EndDisabled();
+		if (!ImGui::BeginPopup("Changes")) return;
+
+		ImGui::Text("%s, a copy of %s", GetName(scene, root).c_str(), VizEngine::GetPrefabPath(scene, root).c_str());
+		const float button = ImGui::GetFrameHeight();
+		size_t rows = lines.size();  // And one for each entity
+		for (size_t i = 0; i < lines.size(); i++) rows += i == 0 || lines[i - 1].Entity != lines[i].Entity;
+		const ImVec2 size(26.0f * ImGui::GetFontSize(), static_cast<float>(std::min<size_t>(rows, 16)) * ImGui::GetFrameHeightWithSpacing());
+		if (ImGui::BeginChild("List", size))
+		{
+			for (size_t i = 0; i < lines.size(); i++)
+			{
+				const ChangeLine& change = lines[i];
+				ImGui::PushID(static_cast<int>(i));
+				const bool isGone = change.Value.empty();
+				if (i == 0 || lines[i - 1].Entity != change.Entity)
+				{
+					ImGui::AlignTextToFramePadding();
+					if (ImGui::Selectable((std::string(GetIcon(GetKind(scene, change.Entity))) + "  " + GetName(scene, change.Entity)).c_str()))
+						m_Next = [this, change] { m_Widgets.Show(change.Entity); };
+				}
+				ImGui::Indent();
+				ImGui::AlignTextToFramePadding();
+				ImGui::TextUnformatted((isGone ? change.Name + " is gone" : DescribeValue(change.Value)).c_str());
+				if (!isGone && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
+				{
+					const VizEngine::ValueTexts texts = VizEngine::GetValueTexts(scene, change.Entity, root, change.Value);
+					if (!texts.InFile.empty() || !texts.InCopy.empty())
+						ImGui::SetTooltip("In the prefab: %s\nHere: %s", texts.InFile.c_str(), texts.InCopy.c_str());
+				}
+				GoRight(2.0f * button + ImGui::GetStyle().ItemInnerSpacing.x);
+				if (ImGui::Button(Icons::Reset, ImVec2(button, 0.0f)))
+				{
+					if (isGone) m_Next = [&scene, change] { VizEngine::RestorePart(scene, change.Entity, change.Gone); };
+					else m_Next = [&scene, change] { VizEngine::RevertValue(scene, change.Entity, change.Value); };
+				}
+				ImGui::SetItemTooltip("%s", isGone ? "Bring it back, with everything below" : "Back to the prefab");
+				ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+				if (ImGui::Button(Icons::Menu, ImVec2(button, 0.0f)))
+					ImGui::OpenPopup("Change");
+				if (ImGui::BeginPopup("Change"))
+				{
+					DrawApplyMenu(scene, change);
+					ImGui::EndPopup();
+				}
+				ImGui::Unindent();
+				ImGui::PopID();
+			}
+		}
+		ImGui::EndChild();
+		if (ImGui::Button("Revert All"))
+			m_Next = [&scene, root] { VizEngine::RevertPrefab(scene, root); };
+		if (lines.empty())
+			ImGui::CloseCurrentPopup();
+		ImGui::EndPopup();
 	}
 
 	// =========================================================================

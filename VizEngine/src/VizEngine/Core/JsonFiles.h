@@ -7,6 +7,7 @@
 // Chapter 69c: Changes in Copies — what is different at each part of a copy.
 // Chapter 69d: Missing Prefabs — a scene keeps what it says about missing parts.
 // Chapter 70: Inspector — WriteFields.
+// Chapter 70b: Values of Copies — the parents of all parts.
 // Only for the .cpp files of the engine. Applications use ComponentFile.h, Assets.h and SceneFile.h
 
 #pragma once
@@ -69,6 +70,7 @@ namespace VizEngine
 		// Like Root, for each part of an untouched copy, also inside of nested prefabs (Chapter 69c). By the ID in this file
 		std::map<UUID, json> Parts;
 		std::vector<std::shared_ptr<Material>> AllMaterials;  // First ours, then those of the nested prefabs
+		std::map<UUID, UUID> Parents;  // Of each part, by the IDs in this file (Chapter 70b)
 	};
 
 	// False if the file is missing or makes no sense. The log says why

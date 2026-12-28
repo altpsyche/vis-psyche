@@ -1,9 +1,11 @@
 // Editor/src/Panels/InspectorPanel.h
 // Chapter 70: Inspector — the components of what is selected.
+// Chapter 70b: Values of Copies — marks at values that are different from the prefab, and a list of all changes.
 
 #pragma once
 
 #include "Core/ComponentEditing.h"
+#include "Core/CopyChanges.h"
 #include "Core/SceneEditing.h"
 #include "Core/Selection.h"
 #include "Core/Theme.h"
@@ -12,6 +14,7 @@
 #include <VizEngine/Core/FieldFile.h>
 
 #include <functional>
+#include <map>
 #include <string>
 
 namespace Editor
@@ -28,10 +31,14 @@ namespace Editor
 
 		static constexpr const char* Name = "Inspector";
 
-		/** @param show Selects an entity that a field points to */
-		explicit InspectorPanel(std::function<void(entt::entity)> show) { m_Widgets.Show = std::move(show); }
+		/**
+		 * @param show Selects an entity that a field points to
+		 * @param apply Writes a change into the file of a copy (Chapter 70b)
+		 */
+		InspectorPanel(std::function<void(entt::entity)> show, std::function<void(const ChangeLine&, entt::entity)> apply)
+			: m_Apply(std::move(apply)) { m_Widgets.Show = std::move(show); }
 
-		void Draw(bool& isOpen, VizEngine::Scene& scene, const Selection& selection, const Theme& theme, EditingOptions& editing);
+		void Draw(bool& isOpen, VizEngine::Scene& scene, const Selection& selection, const Theme& theme, const PartChangeMap& changes, EditingOptions& editing);
 		void DescribeOptions(VizEngine::FieldFile& file);
 
 		/** The entities are new. */
@@ -41,12 +48,23 @@ namespace Editor
 		void DrawTop(const Selection& selection);
 		void DrawHeader(VizEngine::Scene& scene, const Theme& theme);
 		void DrawComponents(VizEngine::Scene& scene, const Theme& theme);
-		bool DrawSection(VizEngine::Scene& scene, const VizEngine::ComponentType& type, bool isSearch);
+		bool DrawSection(VizEngine::Scene& scene, const VizEngine::ComponentType& type, const Theme& theme, bool isSearch);
 		void DrawSectionMenu(VizEngine::Scene& scene, const VizEngine::ComponentType& type);
-		void DrawField(VizEngine::Scene& scene, const FieldPlace& place);
+		void DrawField(VizEngine::Scene& scene, const FieldPlace& place, const Theme& theme);
 		void DrawAddList(VizEngine::Scene& scene, const ComponentList& components);
 		void DrawRemoveQuestion(VizEngine::Scene& scene, EditingOptions& editing);
 		bool PassesSearch(const VizEngine::ComponentType& type, const VizEngine::ComponentField* field) const;
+
+		// Chapter 70b
+		bool IsChanged(const std::string& value) const { return m_Changed.contains(value); }
+		bool HasChange(const std::string& value) const;  // Also "PointLight" for a change of any value in it
+		void Revert(VizEngine::Scene& scene, const std::string& value);
+		void DrawChangeMenu(VizEngine::Scene& scene, const std::string& value);
+		void DrawApplyMenu(VizEngine::Scene& scene, const ChangeLine& change);
+		void DrawRemoved(VizEngine::Scene& scene, const Theme& theme);
+		void DrawChangeList(VizEngine::Scene& scene, const PartChangeMap& changes);
+		std::function<void(const ChangeLine&, entt::entity)> m_Apply;
+		std::map<std::string, Entities> m_Changed;  // Of the shown entities, by the name of the value. New in each frame
 
 		FieldWidgets m_Widgets;
 		Entities m_Shown;             // New in each frame. The first one is the main one

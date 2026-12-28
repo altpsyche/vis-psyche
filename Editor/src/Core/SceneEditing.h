@@ -2,6 +2,7 @@
 // Chapter 69: Scene Hierarchy — changes of the tree, and why some are impossible.
 // Chapter 69b: Editing Entities — new, copied, renamed and deleted entities.
 // Chapter 69c: Changes in Copies — parts of a prefab can change, but not move to another parent.
+// Chapter 70b: Values of Copies — AskBeforeApply.
 
 #pragma once
 
@@ -30,6 +31,7 @@ namespace Editor
 	struct EditingOptions
 	{
 		bool AskBeforeDelete = true;
+		bool AskBeforeApply = true;  // Only one value (Chapter 70b). A whole copy always asks
 		bool NumberCopies = true;   // Duck, Duck 2, Duck 3
 		bool CreateInView = true;   // In front of the camera of the editor. Otherwise at the origin
 		float Distance = 5.0f;      // Meters from that camera

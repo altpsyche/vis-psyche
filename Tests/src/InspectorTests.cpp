@@ -1,18 +1,25 @@
 // Tests/src/InspectorTests.cpp
 // Chapter 70: Inspector — calculations, one value of several entities, and components as text.
+// Chapter 70b: Values of Copies — the list of changes.
 
 #include <doctest.h>
 
 #include <Core/Calculation.h>
 #include <Core/ComponentEditing.h>
+#include <Core/CopyChanges.h>
 #include <Core/FieldEditing.h>
 
 #include <VizEngine/Core/Assets.h>
 #include <VizEngine/Core/Behaviour.h>
 #include <VizEngine/Core/Components.h>
 #include <VizEngine/Core/Light.h>
+#include <VizEngine/Core/Paths.h>
+#include <VizEngine/Core/Prefab.h>
 #include <VizEngine/Core/SceneFile.h>
 
+#include <filesystem>
+
+namespace fs = std::filesystem;
 using namespace VizEngine;
 using namespace Editor;
 
@@ -313,4 +320,55 @@ TEST_CASE_FIXTURE(InspectorFixture, "A component as text")
 		CHECK(FindComponent(WriteBranches(TestScene, { A })) == "");
 		CHECK(ReadBranches(WriteComponent(TestScene, A, "InspectorValues"), "Test", TestScene).empty());
 	}
+}
+
+// Chapter 70b
+TEST_CASE("Changes of a copy as a list")
+{
+	const fs::path folder = fs::temp_directory_path() / "VizPsycheCopyChangeTests";
+	fs::remove_all(folder);
+	fs::create_directories(folder);
+	Scene scene;
+	entt::registry& registry = scene.GetRegistry();
+	const auto add = [&](const char* name, entt::entity parent = entt::null)
+	{
+		const entt::entity entity = scene.Create(name);
+		registry.emplace<Transform>(entity);
+		scene.SetParent(entity, parent, false);
+		return entity;
+	};
+	const entt::entity lamp = add("Lamp"), bulb = add("Bulb", lamp), shade = add("Shade", lamp);
+	registry.emplace<PointLight>(bulb);
+	CHECK(CheckNewPrefab(scene, lamp) == "");
+	REQUIRE(SaveAsPrefab(scene, lamp, Paths::ToUtf8(folder / "lamp.prefab")));
+	CHECK(CheckNewPrefab(scene, lamp).starts_with("This is a copy"));
+	CHECK(CheckNewPrefab(scene, bulb).starts_with("This is a part"));
+
+	registry.get<PointLight>(bulb).Range = 77.0f;
+	registry.emplace<PointLight>(lamp);
+	scene.Remove(shade);
+	const entt::entity cup = add("Cup", lamp);
+	const PartChangeMap changes = GetPartChanges(scene);
+	const std::vector<ChangeLine> lines = ListChanges(scene, lamp, changes);
+	REQUIRE(lines.size() == 3);
+	CHECK(lines[0].Entity == lamp);
+	CHECK(lines[0].Value == "PointLight");
+	CHECK(lines[1].Name == "Shade");
+	CHECK(lines[1].Value == "");
+	CHECK(lines[2].Entity == bulb);
+	CHECK(DescribeValue(lines[2].Value) == "Point Light: Range");
+	CHECK(DescribeValue("PointLight") == "Point Light");
+
+	const auto values = CollectChanges(scene, { cup, bulb, lamp }, changes);
+	REQUIRE(values.size() == 2);
+	CHECK(values.at("PointLight") == Entities{ lamp });
+	CHECK(values.at("PointLight.Range") == Entities{ bulb });
+	CHECK(IsFromFile(scene, bulb, "Transform"));
+	CHECK_FALSE(IsFromFile(scene, lamp, "Transform"));  // Where a copy is belongs to the copy
+	CHECK(IsFromFile(scene, lamp, "PointLight"));
+	CHECK_FALSE(IsFromFile(scene, cup, "PointLight"));
+
+	scene.Clear();
+	Assets::Clear();
+	fs::remove_all(folder);
 }

@@ -151,6 +151,25 @@ namespace VizEngine
 		return true;
 	}
 
+	// An angle that comes back from the degrees in a file can have another last digit (Chapter 58). It would count as a change
+	static void RoundAngles(entt::registry& registry, const std::vector<entt::entity>& entities)
+	{
+		for (entt::entity entity : entities)
+		{
+			for (const ComponentType& type : ComponentRegistry::GetAll())
+			{
+				void* component = type.Find(registry, entity);
+				if (!component) continue;
+				for (const ComponentField& field : type.Fields)
+				{
+					const FieldValue value = field.Get(component);
+					auto* const* angles = std::get_if<glm::vec3*>(&value);
+					if (angles && field.Degrees) **angles = glm::radians(glm::degrees(**angles));
+				}
+			}
+		}
+	}
+
 	bool SaveAsPrefab(Scene& scene, entt::entity entity, const std::string& path)
 	{
 		entt::registry& registry = scene.GetRegistry();
@@ -199,6 +218,7 @@ namespace VizEngine
 			ReplaceMaterials(registry, each, materials);
 		MakeParts(registry, saved, entity);
 		registry.emplace<PrefabCopy>(entity, prefab);
+		RoundAngles(registry, saved);  // Chapter 70b
 		VP_CORE_INFO("Saved {} entities to {}", saved.size(), prefab->Path);
 		return true;
 	}
@@ -377,6 +397,8 @@ namespace VizEngine
 			context.IDs[entity] = entity == root ? prefab.RootID : GetPartID(registry, registry.get<PrefabPart>(entity), root);
 		for (entt::entity entity : parts)
 			(entity == root ? prefab.Root : prefab.Parts[context.IDs[entity]]) = WriteComponents(registry, entity, context);
+		for (size_t i = 1; i < parts.size(); i++)
+			prefab.Parents[context.IDs[parts[i]]] = context.IDs[scene.GetParent(parts[i])];  // Chapter 70b
 	}
 
 	// =========================================================================
@@ -694,12 +716,49 @@ namespace VizEngine
 		return context;
 	}
 
-	// What gets the values of the file again: nothing, one part (Chapter 69c), or everything
+	// What gets the values of the file again: nothing, some parts (Chapter 69c), or everything
 	struct Reverted
 	{
 		bool IsAll = false;
-		std::string Part = "";  // Its ID in the file
+		std::set<UUID> Parts = {};  // Their IDs in the file. More than one if they come back together (Chapter 70b)
 	};
+
+	// Take the parts out of the result of WriteCopy()
+	static void ForgetParts(json& own, const Prefab& prefab, const std::set<UUID>& parts)
+	{
+		if (parts.empty() || !own.contains("Parts")) return;
+		std::set<std::string> back;
+		for (const UUID& part : parts)
+		{
+			const auto entry = own["Parts"].find(part.ToText());
+			if (entry == own["Parts"].end()) continue;
+			if (entry->is_null()) back.insert(part.ToText());
+			own["Parts"].erase(part.ToText());
+		}
+
+		// A reference is empty because its target was gone. It comes back with the target (Chapter 70b)
+		const auto forget = [&back](json& entry, const json& original)
+		{
+			if (!entry.is_object() || !entry.contains("Components")) return;
+			for (auto&& [name, object] : entry["Components"].items())
+			{
+				const json& before = FindObject(original, name.c_str());
+				std::vector<std::string> fields;
+				for (const auto& [field, value] : object.items())
+				{
+					const json target = before.value(field, json());
+					if (value.is_null() && target.is_string() && back.contains(target.get<std::string>())) fields.push_back(field);
+				}
+				for (const std::string& field : fields) object.erase(field);
+			}
+		};
+		forget(own, prefab.Root);
+		for (auto&& [key, entry] : own["Parts"].items())
+		{
+			const auto original = prefab.Parts.find(UUID::FromText(key).value_or(UUID()));
+			if (original != prefab.Parts.end()) forget(entry, original->second);
+		}
+	}
 
 	static void UpdateCopy(Scene& scene, entt::entity root, const std::shared_ptr<const Prefab>& prefab, FileContext& context, const Reverted& reverted)
 	{
@@ -738,8 +797,8 @@ namespace VizEngine
 			Filter(own, true);
 			own.erase("Parts");
 		}
-		else if (own.contains("Parts"))
-			own["Parts"].erase(reverted.Part);
+		else
+			ForgetParts(own, *old, reverted.Parts);
 		registry.remove<UnknownComponents, KeptReferences>(root);
 
 		const UUID rootID = scene.GetID(root);
@@ -968,7 +1027,7 @@ namespace VizEngine
 			return;
 		}
 		FileContext context = MakeSceneContext(registry);
-		UpdateCopy(scene, root, prefab, context, { .Part = GetPartID(registry, registry.get<PrefabPart>(part), root).ToText() });
+		UpdateCopy(scene, root, prefab, context, { .Parts = { GetPartID(registry, registry.get<PrefabPart>(part), root) } });
 	}
 
 	// "Spin.Speed" for a changed field, "Spin" for a component that is new or gone
@@ -995,19 +1054,28 @@ namespace VizEngine
 		{
 			json entry;
 			WriteCopy(entry, scene, root, context);
-			for (const auto& [key, own] : FindObject(entry, "Parts").items())
+			const UUID rootID = scene.GetID(root);
+			const json& parts = FindObject(entry, "Parts");
+			for (const auto& [key, own] : parts.items())
 			{
 				const UUID id = *UUID::FromText(key);
 				if (!copy.Source->Parts.contains(id)) continue;  // Its file is missing (Chapter 69d)
-				const UUID rootID = registry.get<Identity>(root).ID;
-				if (own.is_null())
+				if (!own.is_null())
 				{
-					const json& name = FindObject(copy.Source->Parts.at(id), "Name");
-					changes[rootID].Gone.push_back(name.value("Value", key));
-				}
-				else
 					changes[UUID::Combine(rootID, id)].Values = ListValues(own);
+					continue;
+				}
+				const auto parent = parts.find(copy.Source->Parents.at(id).ToText());
+				if (parent != parts.end() && parent->is_null()) continue;  // It went together with that one (Chapter 70b)
+				const json& name = FindObject(copy.Source->Parts.at(id), "Name");
+				changes[rootID].Gone.push_back({ id, name.value("Value", key) });
 			}
+
+			// Chapter 70b
+			if (copy.Source->IsMissing) continue;
+			Filter(entry, false);
+			if (std::vector<std::string> values = ListValues(entry); !values.empty())
+				changes[rootID].Values = std::move(values);
 		}
 		return changes;
 	}
@@ -1138,6 +1206,409 @@ namespace VizEngine
 		UpdatePrefabs(scene);
 		VP_CORE_INFO("Added {} entities to {}", added.size(), prefab->Path);
 		return true;
+	}
+
+	// =========================================================================
+	// One change (Chapter 70b)
+	// =========================================================================
+
+	// "PointLight.Range" is a field, "PointLight" a whole component
+	static std::pair<std::string, std::string> SplitValue(const std::string& value)
+	{
+		const size_t dot = value.find('.');
+		return { value.substr(0, dot), dot != std::string::npos ? value.substr(dot + 1) : "" };
+	}
+
+	// What the file of this copy gives to the entity
+	static const json& GetOriginal(const entt::registry& registry, entt::entity entity, entt::entity copy)
+	{
+		static const json s_Empty = json::object();
+		const Prefab& prefab = *registry.get<PrefabCopy>(copy).Source;
+		if (entity == copy) return prefab.Root;
+		const auto part = prefab.Parts.find(GetPartID(registry, registry.get<PrefabPart>(entity), copy));
+		return part != prefab.Parts.end() ? part->second : s_Empty;
+	}
+
+	bool RevertValue(Scene& scene, entt::entity entity, const std::string& value)
+	{
+		entt::registry& registry = scene.GetRegistry();
+		const std::vector<entt::entity> copies = GetPrefabCopies(scene, entity);
+		if (copies.empty()) return false;
+		const entt::entity root = copies.back();
+		const Prefab& prefab = *registry.get<PrefabCopy>(root).Source;
+		if (!IsReady(registry.get<PrefabCopy>(root)))
+		{
+			VP_CORE_ERROR("Cannot revert a value of {}. A file is missing or has just changed", prefab.Path);
+			return false;
+		}
+		const auto [component, field] = SplitValue(value);
+		const json& original = GetOriginal(registry, entity, root);
+		const bool isInFile = original.contains(component);
+		if ((entity == root && IsPersonal(component)) || (!isInFile && !field.empty())) return false;
+
+		// The IDs and the numbers of the materials are those of the file
+		FileContext context;
+		context.Materials = prefab.AllMaterials;
+		context.Entities = FindParts(scene, root, prefab);
+		context.Entities[prefab.RootID] = root;
+
+		json entry;
+		if (!isInFile)
+			entry["Removed"] = json::array({ component });
+		else if (const ComponentType* type = ComponentRegistry::Find(component))
+		{
+			json object = json::object();
+			for (const ComponentField& each : type->Fields)
+			{
+				if ((!field.empty() && each.Name != field) || (entity == root && each.Hidden)) continue;
+				object[each.Name] = original[component].value(each.Name, json());
+
+				// Its target can be a part that is gone
+				const auto target = object[each.Name].is_string() ? UUID::FromText(object[each.Name].get<std::string>()) : std::nullopt;
+				if (target && prefab.Parts.contains(*target) && !context.Entities.contains(*target)) object[each.Name] = nullptr;
+			}
+			entry[field.empty() ? "Added" : "Components"][component] = std::move(object);  // A component that is gone comes back only as a whole
+		}
+		else
+			entry["Added"][component] = original[component];
+		ReadDifferences(entry, registry, entity, context);
+		return true;
+	}
+
+	// The part and all others below it, by their IDs in the file
+	static std::set<UUID> CollectBelow(const Prefab& prefab, const UUID& part)
+	{
+		std::set<UUID> found;
+		for (const auto& [id, parent] : prefab.Parents)
+		{
+			for (UUID each = id; prefab.Parents.contains(each) && !found.contains(id); each = prefab.Parents.at(each))
+				if (each == part) found.insert(id);
+		}
+		return found;
+	}
+
+	void RestorePart(Scene& scene, entt::entity root, const UUID& part)
+	{
+		entt::registry& registry = scene.GetRegistry();
+		if (!registry.valid(root) || !registry.all_of<PrefabCopy>(root) || registry.all_of<PrefabPart>(root)) return;
+		const std::shared_ptr<const Prefab> prefab = registry.get<PrefabCopy>(root).Source;
+		if (!IsReady(registry.get<PrefabCopy>(root)))
+		{
+			VP_CORE_ERROR("Cannot bring back a part of {}. A file is missing or has just changed", prefab->Path);
+			return;
+		}
+		for (entt::entity entity : registry.view<entt::entity>(entt::exclude<Transient>))
+			scene.GetID(entity);
+		FileContext context = MakeSceneContext(registry);
+		UpdateCopy(scene, root, prefab, context, { .Parts = CollectBelow(*prefab, part) });
+	}
+
+	// ----- Into the file -----
+
+	// The IDs that the entities of a copy have in its file, and its materials with their numbers
+	static FileContext MakeFileContext(const Scene& scene, entt::entity copy)
+	{
+		const entt::registry& registry = scene.GetRegistry();
+		const Prefab& prefab = *registry.get<PrefabCopy>(copy).Source;
+		FileContext context;
+		context.HasMaterials = true;
+		context.Materials = prefab.Materials;
+		std::vector<entt::entity> parts, others;
+		CollectParts(scene, copy, parts, others);
+		for (entt::entity part : parts)
+			context.IDs[part] = part == copy ? prefab.RootID : GetPartID(registry, registry.get<PrefabPart>(part), copy);
+		return context;
+	}
+
+	// Does the result of WriteDifferences() say something about it?
+	static bool HasValue(const json& own, const std::string& component, const std::string& field)
+	{
+		const json& changed = FindObject(own, "Components");
+		const json& added = FindObject(own, "Added");
+		if (!field.empty()) return FindObject(changed, component.c_str()).contains(field) || FindObject(added, component.c_str()).contains(field);
+		const json removed = own.value("Removed", json::array());
+		return changed.contains(component) || added.contains(component) || std::find(removed.begin(), removed.end(), json(component)) != removed.end();
+	}
+
+	std::string CheckApply(Scene& scene, entt::entity entity, entt::entity copy, const std::string& value)
+	{
+		entt::registry& registry = scene.GetRegistry();
+		const std::vector<entt::entity> copies = GetPrefabCopies(scene, entity);
+		if (std::find(copies.begin(), copies.end(), copy) == copies.end()) return "This entity does not belong to the copy";
+		if (!std::all_of(copies.begin(), copies.end(), [&](entt::entity each) { return IsReady(registry.get<PrefabCopy>(each)); }))
+			return "A file is missing or has just changed";
+
+		const auto [component, field] = SplitValue(value);
+		const Prefab& prefab = *registry.get<PrefabCopy>(copy).Source;
+		const ComponentType* type = ComponentRegistry::Find(component);
+		if (!type) return "Nobody has registered this component";
+		if (entity == copy && IsPersonal(component)) return "Each copy has its own";
+		if (!field.empty() && (!type->Has(registry, entity) || !GetOriginal(registry, entity, copy).contains(component)))
+			return "The file does not have this component. Apply the whole component";
+
+		FileContext context = MakeFileContext(scene, copy);
+		context.IsQuiet = true;
+		if (void* found = type->Find(registry, entity))
+		{
+			const auto* kept = registry.try_get<KeptReferences>(entity);
+			for (const ComponentField& each : type->Fields)
+			{
+				if (!field.empty() && each.Name != field) continue;
+				if (entity == copy && each.Hidden)
+				{
+					if (!field.empty()) return "Each copy has its own";
+					continue;
+				}
+				const FieldValue now = each.Get(found);
+				auto* const* target = std::get_if<entt::entity*>(&now);
+				if (!target) continue;
+				const bool isOutside = registry.valid(**target) ? !context.IDs.contains(**target) : kept && kept->IDs.contains(component + "." + each.Name);
+				if (isOutside) return each.Name + " points to an entity that is not in this copy";
+			}
+		}
+		json own;
+		WriteDifferences(own, registry, entity, copy, prefab, context);
+		if (entity == copy) Filter(own, false);
+		return HasValue(own, component, field) ? "" : "The file has this value already";
+	}
+
+	// Of an entity below a copy: the entity that has an entry in the file. A copy inside stands for all its parts
+	static entt::entity FindEntryOf(const entt::registry& registry, entt::entity entity, entt::entity copy)
+	{
+		while (entity != copy && registry.get<PrefabPart>(entity).Copy != copy)
+			entity = registry.get<PrefabPart>(entity).Copy;
+		return entity;
+	}
+
+	static size_t FindEntry(const Prefab& prefab, const UUID& id)
+	{
+		const auto entry = std::find_if(prefab.Entities.begin(), prefab.Entities.end(), [&](const json& each) { return ReadID(each, "ID") == id; });
+		return static_cast<size_t>(entry - prefab.Entities.begin());
+	}
+
+	// The entry of a file says about a part inside of another copy only what is different there. Make it say the same about one value
+	static void CopyValue(const json& from, json& to, const std::string& component, const std::string& field)
+	{
+		if (!to.is_object()) to = json::object();  // The file had nothing to say about this part
+		if (field.empty())
+		{
+			json removed = json::array();
+			for (const json& name : to.value("Removed", json::array()))
+				if (name != component) removed.push_back(name);
+			for (const json& name : from.value("Removed", json::array()))
+				if (name == component) removed.push_back(name);
+			to["Removed"] = std::move(removed);
+		}
+		for (const char* group : { "Components", "Added" })
+		{
+			const json now = FindObject(from, group).value(component, json());
+			json& all = to[group];
+			if (!all.is_object()) all = json::object();
+			if (field.empty())
+			{
+				all.erase(component);
+				if (now.is_object()) all[component] = now;
+			}
+			else if (now.is_object() && now.contains(field))
+				all[component][field] = now[field];
+			else if (all.contains(component))
+			{
+				all[component].erase(field);
+				if (all[component].empty() && group == std::string("Components")) all.erase(component);
+			}
+		}
+		for (const char* group : { "Components", "Added", "Removed" })
+			if (to.contains(group) && to[group].empty()) to.erase(group);
+	}
+
+	// The file gets these entries. Then the copy has its materials, and all copies follow
+	static bool WriteEntries(Scene& scene, entt::entity copy, json entries, FileContext& context)
+	{
+		entt::registry& registry = scene.GetRegistry();
+		const std::string path = registry.get<PrefabCopy>(copy).Source->Path;
+		const size_t known = registry.get<PrefabCopy>(copy).Source->Materials.size();
+
+		// The rest of the file stays as somebody has written it. Only new materials come at the end of the list
+		json file, all;
+		if (!ReadRoot(Paths::Resolve(path), file)) return false;
+		WriteEntities(all, scene, {}, context);
+		file["Version"] = all["Version"];
+		if (known == 0) file["Materials"] = json::array();
+		for (size_t i = known; i < context.Materials.size(); i++)
+			file["Materials"].push_back(all["Materials"][i]);
+		file["Entities"] = std::move(entries);
+		if (!WriteJson(Paths::Resolve(path), file)) return false;
+		const auto prefab = Assets::LoadPrefab(path);
+		if (prefab->IsMissing) return false;
+
+		MaterialMap materials;
+		for (size_t i = 0; i < context.Materials.size(); i++)
+			materials[context.Materials[i]] = prefab->Materials[i];
+		for (const auto& [part, id] : context.IDs)
+			ReplaceMaterials(registry, part, materials);
+		UpdatePrefabs(scene);
+		return true;
+	}
+
+	bool ApplyValue(Scene& scene, entt::entity entity, entt::entity copy, const std::string& value)
+	{
+		entt::registry& registry = scene.GetRegistry();
+		if (const std::string fault = CheckApply(scene, entity, copy, value); !fault.empty())
+		{
+			VP_CORE_ERROR("Cannot write {}: {}", value, fault);
+			return false;
+		}
+		const auto [component, field] = SplitValue(value);
+		const ComponentType& type = *ComponentRegistry::Find(component);
+		const std::shared_ptr<const Prefab> old = registry.get<PrefabCopy>(copy).Source;
+		FileContext context = MakeFileContext(scene, copy);
+		json entries = old->Entities;
+		const entt::entity owner = FindEntryOf(registry, entity, copy);
+		json& entry = entries[FindEntry(*old, context.IDs[owner])];
+
+		if (owner != copy && registry.all_of<PrefabCopy>(owner))
+		{
+			json now;
+			WriteDifferences(now, registry, entity, owner, *registry.get<PrefabCopy>(owner).Source, context);
+			if (entity == owner)
+				CopyValue(now, entry, component, field);
+			else
+			{
+				const std::string id = GetPartID(registry, registry.get<PrefabPart>(entity), owner).ToText();
+				json& parts = entry["Parts"];
+				CopyValue(now, parts[id], component, field);
+				if (parts[id].empty()) parts.erase(id);
+				if (parts.empty()) entry.erase("Parts");
+			}
+		}
+		else if (!type.Has(registry, entity))
+			entry["Components"].erase(component);
+		else
+		{
+			const json now = WriteFields(type, registry, entity, context);
+			json& object = entry["Components"][component];
+			if (!object.is_object()) object = json::object();
+			for (const ComponentField& each : type.Fields)
+			{
+				if ((field.empty() || each.Name == field) && !(entity == copy && each.Hidden))
+					object[each.Name] = now.value(each.Name, json());
+			}
+		}
+		if (!WriteEntries(scene, copy, std::move(entries), context)) return false;
+		VP_CORE_INFO("Saved {} to {}", value, old->Path);
+		return true;
+	}
+
+	// Nothing points to these IDs any more
+	static void ClearReferences(json& value, const std::set<UUID>& ids)
+	{
+		for (json& each : value)
+		{
+			if (each.is_structured()) ClearReferences(each, ids);
+			else if (each.is_string())
+			{
+				const auto id = UUID::FromText(each.get<std::string>());
+				if (id && ids.contains(*id)) each = nullptr;
+			}
+		}
+	}
+
+	bool ApplyRemoval(Scene& scene, entt::entity root, const UUID& part)
+	{
+		entt::registry& registry = scene.GetRegistry();
+		if (!registry.valid(root) || !registry.all_of<PrefabCopy>(root) || registry.all_of<PrefabPart>(root)) return false;
+		const std::shared_ptr<const Prefab> old = registry.get<PrefabCopy>(root).Source;
+		if (!IsReady(registry.get<PrefabCopy>(root)) || !old->Parts.contains(part))
+		{
+			VP_CORE_ERROR("Cannot take a part out of {}. It is not there, or a file is missing or has just changed", old->Path);
+			return false;
+		}
+		const std::set<UUID> gone = CollectBelow(*old, part);
+		json entries = json::array();
+		for (json entry : old->Entities)
+		{
+			const UUID id = *ReadID(entry, "ID");
+			if (gone.contains(id)) continue;
+			if (const auto nested = GetNested(*old, entry))
+			{
+				for (const auto& [inside, original] : nested->Parts)
+					if (gone.contains(UUID::Combine(id, inside))) entry["Parts"][inside.ToText()] = nullptr;
+			}
+			ClearReferences(entry, gone);
+			entries.push_back(std::move(entry));
+		}
+		FileContext context = MakeFileContext(scene, root);
+		if (!WriteEntries(scene, root, std::move(entries), context)) return false;
+		VP_CORE_INFO("Took {} entities out of {}", gone.size(), old->Path);
+		return true;
+	}
+
+	std::string FindOtherValue(Scene& scene, entt::entity entity, entt::entity copy, const std::string& value)
+	{
+		const entt::registry& registry = scene.GetRegistry();
+		const auto [component, field] = SplitValue(value);
+		bool isOutside = false;
+		for (entt::entity outer : GetPrefabCopies(scene, entity))
+		{
+			if (outer == copy) isOutside = true;
+			else if (isOutside)
+			{
+				const Prefab& prefab = *registry.get<PrefabCopy>(outer).Source;
+				const entt::entity owner = FindEntryOf(registry, entity, outer);
+				const size_t index = FindEntry(prefab, registry.get<PrefabPart>(owner).InFile);
+				if (index >= prefab.Entities.size()) continue;
+				const json& entry = prefab.Entities[index];
+				const json& own = entity == owner ? entry
+					: FindObject(FindObject(entry, "Parts"), GetPartID(registry, registry.get<PrefabPart>(entity), owner).ToText().c_str());
+				if (HasValue(own, component, field)) return prefab.Path;
+			}
+		}
+		return "";
+	}
+
+	ValueTexts GetValueTexts(Scene& scene, entt::entity entity, entt::entity copy, const std::string& value)
+	{
+		entt::registry& registry = scene.GetRegistry();
+		const Prefab& prefab = *registry.get<PrefabCopy>(copy).Source;
+		const auto [component, field] = SplitValue(value);
+		const ComponentType* type = ComponentRegistry::Find(component);
+		if (!type || field.empty() || !type->Has(registry, entity)) return {};
+
+		FileContext context = MakeSceneContext(registry);
+		context.IsQuiet = true;
+		const json now = WriteFields(*type, registry, entity, context);
+		const auto describe = [&](const json& each, const auto& materials, const auto& getName) -> std::string
+		{
+			if (each.is_null()) return "None";
+			if (each.is_boolean()) return each.get<bool>() ? "On" : "Off";
+			if (each.is_array())
+			{
+				std::string text;
+				for (const json& number : each) text += (text.empty() ? "" : ", ") + number.dump();
+				return text;
+			}
+			if (each.is_string())
+			{
+				const auto id = UUID::FromText(each.get<std::string>());
+				return id ? getName(*id) : each.get<std::string>();
+			}
+			const auto known = std::find_if(type->Fields.begin(), type->Fields.end(), [&](const auto& other) { return other.Name == field; });
+			if (known != type->Fields.end() && known->IsMaterial && each.is_number_unsigned() && each.get<size_t>() < materials.size())
+				return materials[each.get<size_t>()]->Name;
+			return each.dump();
+		};
+		ValueTexts texts;
+		texts.InFile = describe(FindObject(GetOriginal(registry, entity, copy), component.c_str()).value(field, json()), prefab.AllMaterials, [&](const UUID& id)
+		{
+			const auto part = prefab.Parts.find(id);
+			return FindObject(part != prefab.Parts.end() ? part->second : prefab.Root, "Name").value("Value", id.ToText());
+		});
+		texts.InCopy = describe(now.value(field, json()), context.Materials, [&](const UUID& id)
+		{
+			const auto* name = registry.try_get<Name>(scene.Find(id));
+			return name ? name->Value : id.ToText();
+		});
+		return texts;
 	}
 
 	std::string GetPrefabPath(const Scene& scene, entt::entity entity)

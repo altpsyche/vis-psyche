@@ -1,6 +1,7 @@
 // Editor/src/SceneFiles.h
 // Chapter 67e: Scene Documents — New, Open, Save and Save As, with their popups.
 // Chapter 67f: Never Losing Work — asks after a crash, and when somebody else has changed the file.
+// Chapter 70b: Values of Copies — FilePlace, which Save as Prefab uses too.
 
 #pragma once
 
@@ -8,6 +9,7 @@
 #include "Core/Recovery.h"
 #include "Core/SceneDocument.h"
 #include "Core/Theme.h"
+#include "Panels/FilePlace.h"
 
 #include <functional>
 #include <string>
@@ -87,9 +89,8 @@ namespace Editor
 		Popup m_Popup = Popup::None;
 		bool m_IsNew = false;
 		std::string m_Message;
-		std::vector<std::string> m_Paths;  // Scenes or folders, read when the popup opens
+		std::vector<std::string> m_Paths;  // Scenes, read when the popup opens
 		ImGuiTextFilter m_Search;
-		std::string m_Folder;
-		std::string m_Name;
+		FilePlace m_Place;  // Chapter 70b
 	};
 }

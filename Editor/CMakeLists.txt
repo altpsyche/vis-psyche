@@ -6,6 +6,8 @@ add_library(EditorCore STATIC
     src/Core/Calculation.h
     src/Core/ComponentEditing.cpp
     src/Core/ComponentEditing.h
+    src/Core/CopyChanges.cpp
+    src/Core/CopyChanges.h
     src/Core/EditorCamera.cpp
     src/Core/EditorCamera.h
     src/Core/FieldEditing.cpp
@@ -55,6 +57,8 @@ add_executable(Editor
     src/Icons.h
     src/Panels/FieldWidgets.cpp
     src/Panels/FieldWidgets.h
+    src/Panels/FilePlace.cpp
+    src/Panels/FilePlace.h
     src/Panels/HierarchyPanel.cpp
     src/Panels/HierarchyPanel.h
     src/Panels/InspectorPanel.cpp

@@ -5,6 +5,7 @@
 // Chapter 66: Behaviours — those of a copy end before it changes.
 // Chapter 69c: Changes in Copies — each part keeps its own values.
 // Chapter 69d: Missing Prefabs — copies wait for their file or take another one, and new parts go into the file at once.
+// Chapter 70b: Values of Copies — one value goes back to the file or into it, and a single deleted part comes back.
 
 #pragma once
 
@@ -71,15 +72,56 @@ namespace VizEngine
 	/** Throw away the changes of a single part (Chapter 69c). Parts below it that are gone only come back with the whole copy. */
 	VizEngine_API void RevertPart(Scene& scene, entt::entity part);
 
+	/** A part that is gone, with everything below it (Chapter 70b). */
+	struct GonePart
+	{
+		UUID InFile;  // Its ID in the file of the outermost copy
+		std::string Name;
+	};
+
 	/** What is different at a part, or at the root of a copy (Chapter 69c). */
 	struct PartChanges
 	{
-		std::vector<std::string> Values;  // Of a part, such as "PointLight.Range"
-		std::vector<std::string> Gone;    // Of an outermost root: the names of the parts that are gone
+		std::vector<std::string> Values;  // Such as "PointLight.Range", or "PointLight" for a component that is new or gone
+		std::vector<GonePart> Gone;       // Of an outermost root
 	};
 
-	/** All changes of parts in the scene, by the ID of the entity (Chapter 69c). Not for each frame. */
+	/**
+	 * All changes in the copies of the scene, by the ID of the entity (Chapter 69c). Not for each frame.
+	 * Also the values of outermost roots, except for those that ApplyToPrefab() never writes (Chapter 70b).
+	 */
 	VizEngine_API std::map<UUID, PartChanges> GetPartChanges(Scene& scene);
+
+	// ----- One change (Chapter 70b). The value has a name as in PartChanges -----
+
+	/** The entity gets the value of the file again. No behaviour starts again. @return False if there is no such value */
+	VizEngine_API bool RevertValue(Scene& scene, entt::entity entity, const std::string& value);
+
+	/** Bring back a part with everything below it, as in the file. @param part From PartChanges::Gone */
+	VizEngine_API void RestorePart(Scene& scene, entt::entity root, const UUID& part);
+
+	/**
+	 * Why ApplyValue() cannot write it. Empty if it can.
+	 * @param copy One of GetPrefabCopies() of the entity. It says which file
+	 */
+	VizEngine_API std::string CheckApply(Scene& scene, entt::entity entity, entt::entity copy, const std::string& value);
+
+	/** Write this value into the file, and nothing else. All other copies follow. */
+	VizEngine_API bool ApplyValue(Scene& scene, entt::entity entity, entt::entity copy, const std::string& value);
+
+	/** Take a part that is gone out of the file too, with everything below it. */
+	VizEngine_API bool ApplyRemoval(Scene& scene, entt::entity root, const UUID& part);
+
+	/** A file further out that has its own value for this, so that ApplyValue() changes nothing at this entity. Empty if there is none. */
+	VizEngine_API std::string FindOtherValue(Scene& scene, entt::entity entity, entt::entity copy, const std::string& value);
+
+	/** For people. Only for a field, not for a whole component. */
+	struct ValueTexts
+	{
+		std::string InFile;
+		std::string InCopy;
+	};
+	VizEngine_API ValueTexts GetValueTexts(Scene& scene, entt::entity entity, entt::entity copy, const std::string& value);
 
 	/**
 	 * Write an entity of the scene that is directly below a copy into the file, with everything below, and make it a part (Chapter 60b).

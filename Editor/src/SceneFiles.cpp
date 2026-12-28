@@ -2,12 +2,9 @@
 
 #include "SceneFiles.h"
 
-#include "Core/NamedFiles.h"
-
 #include <VizEngine/Core/Paths.h>
 #include <VizEngine/Core/SceneFile.h>
 #include <VizEngine/Engine.h>
-#include <VizEngine/GUI/UIManager.h>
 
 #include <algorithm>
 #include <utility>
@@ -161,9 +158,7 @@ namespace Editor
 		if (popup == Popup::SaveAs)
 		{
 			const std::string path = GetRuntime().GetScenePath();
-			m_Paths = ListFolders();
-			m_Folder = path.empty() ? "assets/scenes" : path.substr(0, path.rfind('/'));
-			m_Name = path.empty() ? "" : m_Document.GetName();
+			m_Place.Open(path.empty() ? "assets/scenes" : path.substr(0, path.rfind('/')), path.empty() ? "" : m_Document.GetName(), ".scene");
 		}
 	}
 
@@ -261,38 +256,19 @@ namespace Editor
 
 	void SceneFiles::DrawSaveAs()
 	{
-		ImGui::SetNextItemWidth(24.0f * ImGui::GetFontSize());
-		if (ImGui::BeginCombo("Folder", m_Folder.c_str()))
-		{
-			for (const std::string& folder : m_Paths)
-			{
-				if (ImGui::Selectable(folder.c_str(), folder == m_Folder))
-					m_Folder = folder;
-			}
-			ImGui::EndCombo();
-		}
-		if (ImGui::IsWindowAppearing())
-			ImGui::SetKeyboardFocusHere();
-		ImGui::SetNextItemWidth(24.0f * ImGui::GetFontSize());
-		Engine::Get().GetUIManager().InputText("Name", m_Name);
-
-		const std::string path = m_Folder + "/" + m_Name + ".scene";
-		const std::string fault = NamedFiles::CheckName(m_Name);
-		std::error_code error;
-		const bool exists = fault.empty() && std::filesystem::exists(VizEngine::Paths::Resolve(path), error);
-		ImGui::TextDisabled("%s", exists ? "This scene is there already" : fault.c_str());
+		m_Place.Draw();  // Chapter 70b
 
 		// Enter does not replace a file. That needs the mouse
-		ImGui::BeginDisabled(!fault.empty());
-		const bool isDone = ImGui::Button(exists ? "Replace" : "Save")
-			|| (fault.empty() && !exists && ImGui::IsKeyPressed(ImGuiKey_Enter, false));
+		ImGui::BeginDisabled(!m_Place.IsValid());
+		const bool isDone = ImGui::Button(m_Place.Exists() ? "Replace" : "Save")
+			|| (m_Place.IsValid() && !m_Place.Exists() && ImGui::IsKeyPressed(ImGuiKey_Enter, false));
 		ImGui::EndDisabled();
 		ImGui::SameLine();
 		const bool isCancelled = ImGui::Button("Cancel");
 		if (isDone || isCancelled)
 			m_Popup = Popup::None;
 		if (isDone)
-			SaveTo(path);
+			SaveTo(m_Place.GetPath());
 		else if (isCancelled)
 			m_Next = {};
 	}

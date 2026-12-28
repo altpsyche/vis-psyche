@@ -416,8 +416,8 @@ namespace Editor
 			ImGui::Text("%d changed below", inside->second);
 		if (change != m_Changes->end())
 		{
-			for (const std::string& name : change->second.Gone)
-				ImGui::BulletText("%s is gone", name.c_str());
+			for (const VizEngine::GonePart& part : change->second.Gone)
+				ImGui::BulletText("%s is gone", part.Name.c_str());
 		}
 		ImGui::EndTooltip();
 	}

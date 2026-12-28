@@ -82,7 +82,8 @@ namespace Editor
 		Selection m_Selection;
 		HierarchyPanel m_Hierarchy;
 		EntityCommands m_Entities{ m_Selection, m_Hierarchy, m_Viewport, [this](const std::string& fault) { m_SceneFiles.ShowMessage(fault); } };  // Chapter 69b
-		InspectorPanel m_Inspector{ [this](entt::entity entity) { SelectEntity(entity); } };  // Chapter 70
+		InspectorPanel m_Inspector{ [this](entt::entity entity) { SelectEntity(entity); },  // Chapter 70
+			[this](const ChangeLine& change, entt::entity copy) { m_Entities.Apply(change, copy); } };  // Chapter 70b
 		void SelectEntity(entt::entity entity);
 
 		OpenPanels m_Open;
