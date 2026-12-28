@@ -4,6 +4,7 @@
 // Chapter 60: Prefabs — a Transform inside a copy cannot be removed.
 // Chapter 66b: Messages — a list for a field that chooses a message.
 // Chapter 67c: Preferences — fields of objects that are no components, and help under the mouse.
+// Chapter 69d: Missing Prefabs — a reference that waits for a file is not empty.
 
 #pragma once
 

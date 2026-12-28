@@ -12,6 +12,7 @@
 // Chapter 66b: Messages — the scene knows whether somebody can get one now.
 // Chapter 66d: The Game as a Library — Renew.
 // Chapter 69: Scene Hierarchy — Place, for the order of children and roots.
+// Chapter 69d: Missing Prefabs — the camera can be in a prefab whose file is missing.
 
 #pragma once
 
@@ -118,7 +119,11 @@ namespace VizEngine
 
         // The entity through which the scene is seen. entt::null if there is none, or if it is gone (Chapter 59)
         entt::entity GetActiveCamera() const { return m_Registry.valid(m_ActiveCamera) ? m_ActiveCamera : entt::null; }
-        void SetActiveCamera(entt::entity camera) { m_ActiveCamera = camera; }
+        void SetActiveCamera(entt::entity camera) { m_ActiveCamera = camera; m_MissingCamera = {}; }
+
+        // The camera in the scene file, if it is in a prefab whose file is missing (Chapter 69d). All zero if there is none
+        const UUID& GetMissingCamera() const { return m_MissingCamera; }
+        void SetMissingCamera(const UUID& id) { m_MissingCamera = id; }
 
         // entt::null if the entity has no parent
         entt::entity GetParent(entt::entity entity) const;
@@ -230,6 +235,7 @@ namespace VizEngine
 
         entt::registry m_Registry;
         entt::entity m_ActiveCamera = entt::null;
+        UUID m_MissingCamera;  // Chapter 69d
         uint64_t m_NextOrder = 0;
         std::deque<Removal> m_Waiting;
         int m_Holds = 0;

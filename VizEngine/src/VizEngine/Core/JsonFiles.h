@@ -5,6 +5,7 @@
 // Chapter 67c: Preferences — single fields, for objects that are no components.
 // Chapter 69b: Editing Entities — IsComplete and CollectIDs, for the copies in a text.
 // Chapter 69c: Changes in Copies — what is different at each part of a copy.
+// Chapter 69d: Missing Prefabs — a scene keeps what it says about missing parts.
 // Only for the .cpp files of the engine. Applications use ComponentFile.h, Assets.h and SceneFile.h
 
 #pragma once
@@ -38,6 +39,7 @@ namespace VizEngine
 		std::vector<std::shared_ptr<Material>> Materials;  // Those without a file of their own
 		bool HasMaterials = false;                         // Only a scene file has a place for them
 		bool IsQuiet = false;                              // No warnings, because nothing is saved (Chapter 60b)
+		bool KeepsMissing = false;                         // IDs of missing parts stay. Only in scenes, prefab files have other IDs (Chapter 69d)
 	};
 
 	FileContext MakeContext(entt::registry& registry);  // With all entities of a scene
@@ -73,6 +75,7 @@ namespace VizEngine
 
 	// Chapter 69b
 	bool IsComplete(const Prefab& prefab);  // No file is missing, also not inside
+	bool HasMissing(const entt::registry& registry);  // The same question for all copies of a scene (Chapter 69d)
 	std::vector<UUID> CollectIDs(const Prefab& prefab);  // Of everything in the file, also inside of nested prefabs. The root comes first
 
 	// The ID of a part in the scene, or in the file of a copy further out (Chapter 60b)

@@ -8,6 +8,7 @@
 #include <VizEngine/Core/ComponentFile.h>
 #include <VizEngine/Core/ComponentRegistry.h>
 #include <VizEngine/Core/Prefab.h>
+#include <VizEngine/Core/SceneFile.h>
 #include <VizEngine/Core/SceneRuntime.h>
 
 #include <filesystem>
@@ -491,6 +492,28 @@ TEST_CASE_FIXTURE(BehaviourPrefabFixture, "Two copies can remove each other whil
 	Assets::LoadPrefab(File);
 	UpdatePrefabs(TestScene);
 	CHECK(TestScene.GetRoots().empty());
+}
+
+TEST_CASE_FIXTURE(BehaviourPrefabFixture, "The behaviours of a missing prefab start when its file is back")
+{
+	const std::string scene = WriteSceneText(TestScene);
+	const fs::path away = Folder / "away";
+	TestScene.Clear();
+	Assets::Clear();
+	fs::rename(File, away);
+	REQUIRE(ReadSceneText(scene, "test", TestScene));
+	s_Calls.clear();
+	Switch();
+	Update();
+	CHECK(s_Calls == "");
+	CHECK(WriteSceneText(TestScene) == scene);
+
+	fs::rename(away, File);
+	Assets::LoadPrefab(File);
+	UpdatePrefabs(TestScene);
+	CHECK(Switch() == "SESE");
+	CHECK(Get(TestScene.GetRoots().at(0)).Value == 9);
+	CHECK(WriteSceneText(TestScene) == scene);
 }
 
 // ----- Exceptions -----

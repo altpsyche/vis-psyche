@@ -9,6 +9,7 @@
 // Chapter 60: Prefabs — copies of a prefab, and the entities inside.
 // Chapter 60b: Editing Prefabs — a part knows its copy.
 // Chapter 63b: Fixed Time Step — SmoothMotion.
+// Chapter 69d: Missing Prefabs — what is kept until a file comes back.
 // Transform, PointLight and DirectionalLight are components too. They stay in their own files.
 
 #pragma once
@@ -23,6 +24,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace VizEngine
 {
@@ -167,8 +169,32 @@ namespace VizEngine
 	{
 		UUID InFile;  // Its ID in the prefab file
 		entt::entity Copy = entt::null;  // The root of the copy. The parents do not tell which one it is (Chapter 60b)
-		bool IsNew = false;              // From AddToPrefab(), and not in the file yet (Chapter 60b)
 	};
+
+	// The next three keep what a scene file says about the parts of a prefab whose file is missing (Chapter 69d).
+	// They are written back as they were, and have no effect until then
+
+	// At the root of a copy: its entry in the scene file, or only its "Parts" if a prefab inside is missing
+	struct KeptEntry
+	{
+		std::string Text;
+		std::vector<std::shared_ptr<Material>> Materials;  // A number in the text is a place in this list
+	};
+
+	// Fields that point to a missing part, such as "Door.Lock". The field itself is entt::null
+	struct KeptReferences
+	{
+		std::map<std::string, UUID> IDs;
+	};
+
+	// The entity belongs below a missing part. Scene::SetParent() removes it
+	struct KeptParent
+	{
+		UUID ID;
+	};
+
+	// The pink cube at a copy whose file is missing (Chapter 69d)
+	struct MissingCube {};
 
 	// Connects an entity with its parent and its children (Chapter 53).
 	// Only Scene::SetParent() writes it, because each link has a counterpart in another entity

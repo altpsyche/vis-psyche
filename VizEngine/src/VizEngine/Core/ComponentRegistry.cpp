@@ -93,6 +93,10 @@ namespace VizEngine
 		// Chapter 59
 		ComponentRegistry::Register<Transient>("Transient").NotSaved();
 		ComponentRegistry::Register<UnknownComponents>("UnknownComponents").NotInInspector().NotSaved();
+		ComponentRegistry::Register<KeptEntry>("KeptEntry").NotInInspector().NotSaved();  // Chapter 69d
+		ComponentRegistry::Register<KeptReferences>("KeptReferences").NotInInspector().NotSaved();
+		ComponentRegistry::Register<KeptParent>("KeptParent").NotInInspector().NotSaved();
+		ComponentRegistry::Register<MissingCube>("MissingCube").NotInInspector().NotSaved();
 		ComponentRegistry::Ignore<Identity>();  // A copy gets its own, and a file has it next to the components
 
 		// Scene::Duplicate() and the scene file treat them in their own way (Chapter 60)

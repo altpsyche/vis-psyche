@@ -7,6 +7,7 @@
 // Chapter 66b: Messages — which messages a class receives, and a field that chooses one.
 // Chapter 66d: The Game as a Library — forgets the types of a game.
 // Chapter 67c: Preferences — help for a field. FieldFile uses the descriptions for objects that are no components.
+// Chapter 69d: Missing Prefabs — a field knows whether it is a material.
 
 #pragma once
 
@@ -53,6 +54,7 @@ namespace VizEngine
 		bool Color = false;   // From 0 to 1, with a color picker (Chapter 58b)
 		std::vector<std::string> Choices = {};  // Names for the values 0, 1, 2... of an int (Chapter 58b)
 		std::string Help = {};  // Appears under the mouse (Chapter 67c)
+		bool IsMaterial = false;  // In a file, it can be the number of a material (Chapter 69d)
 	};
 
 	// A function of a behaviour that gets a message (Chapter 66b)
@@ -109,6 +111,7 @@ namespace VizEngine
 			// The compiler knows the type here. Later there is only a void*
 			auto get = [member](void* component) { return FieldValue(&(static_cast<Component*>(component)->*member)); };
 			m_Type.Fields.push_back({ name, get, range });
+			m_Type.Fields.back().IsMaterial = std::is_same_v<Value, std::shared_ptr<Material>>;
 			return *this;
 		}
 

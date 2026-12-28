@@ -162,13 +162,13 @@ TEST_CASE_FIXTURE(DocumentFixture, "Saving gives the scene its path")
 	CHECK(Document.IsChanged());
 }
 
-TEST_CASE_FIXTURE(DocumentFixture, "A scene with a missing prefab says why it cannot be saved")
+TEST_CASE_FIXTURE(DocumentFixture, "A scene with a missing prefab can be saved")
 {
 	const entt::entity lamp = TestScene.Create("Lamp");
 	TestScene.GetRegistry().emplace<Transform>(lamp);
 	REQUIRE(SaveAsPrefab(TestScene, lamp, "assets/lamp.prefab"));
 	REQUIRE(Document.Save("assets/a.scene"));
-	CHECK(Document.GetFault().empty());
+	CHECK(Document.GetMissingPrefabs().empty());
 	const std::string text = Read("assets/a.scene");
 
 	fs::remove(Paths::Resolve("assets/lamp.prefab"));
@@ -176,8 +176,8 @@ TEST_CASE_FIXTURE(DocumentFixture, "A scene with a missing prefab says why it ca
 	Runtime.SwitchScene("assets/a.scene");
 	REQUIRE(Runtime.LoadWantedScene());
 	Document.MarkSaved();
-	CHECK(Document.GetFault().starts_with("assets/lamp.prefab is missing"));
-	CHECK_FALSE(Document.Save("assets/a.scene"));
+	CHECK(Document.GetMissingPrefabs() == std::set<std::string>{ "assets/lamp.prefab" });
+	CHECK(Document.Save("assets/a.scene"));  // Chapter 69d
 	CHECK(Read("assets/a.scene") == text);
 
 	// Nobody has changed anything, so closing the scene needs no question
@@ -363,7 +363,7 @@ TEST_CASE_FIXTURE(DocumentFixture, "The copy for a crash is careful")
 		fs::last_write_time(Paths::Resolve("assets/a.scene"), fs::last_write_time(file) + std::chrono::seconds(5));
 		CHECK(recovery.IsSceneNewer());
 	}
-	SUBCASE("A scene that cannot be saved keeps the last good copy")
+	SUBCASE("A scene with a missing prefab is complete too")
 	{
 		Document.MarkUnsaved();
 		recovery.Write(Document);
@@ -376,11 +376,12 @@ TEST_CASE_FIXTURE(DocumentFixture, "The copy for a crash is careful")
 		Assets::Clear();
 		REQUIRE(ReadSceneText(text, "test", TestScene));
 		Document.Compare();
-		REQUIRE(Document.GetFault() != "");
+		REQUIRE_FALSE(Document.GetMissingPrefabs().empty());
 		recovery.Write(Document);
 		Editor::Recovery next(file);
 		REQUIRE(next.Find());
-		CHECK(next.GetText() == good);
+		CHECK(next.GetText() != good);  // Chapter 69d
+		CHECK(next.GetText() == text);
 	}
 	SUBCASE("Without a folder for the user, nothing happens")
 	{

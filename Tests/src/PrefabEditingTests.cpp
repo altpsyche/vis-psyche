@@ -6,6 +6,7 @@
 
 #include <VizEngine/Core/Assets.h>
 #include <VizEngine/Core/ComponentRegistry.h>
+#include <VizEngine/Core/Components.h>
 #include <VizEngine/Core/Light.h>
 #include <VizEngine/Core/Prefab.h>
 #include <VizEngine/Core/Scene.h>
@@ -14,6 +15,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -658,11 +660,10 @@ TEST_CASE_FIXTURE(PrefabEditFixture, "Add to Prefab takes an entity into the fil
 	Registry.emplace<PrefabEditPointer>(spoon, cup);
 	Registry.emplace<PrefabEditPointer>(Add("Watcher"), spoon);
 
-	REQUIRE(AddToPrefab(TestScene, cup));
+	REQUIRE(AddToPrefab(TestScene, cup));  // Writes the file (Chapter 69d)
 	CHECK(TestScene.GetPrefabRoot(cup) == copy);
 	CHECK(TestScene.GetPrefabRoot(spoon) == copy);
 	CHECK(Height(cup) == 3.0f);
-	REQUIRE(ApplyToPrefab(TestScene, copy));
 	UpdatePrefabs(TestScene);
 	CHECK(Registry.valid(cup));
 	CHECK(Target(Find("Watcher")) == spoon);
@@ -703,29 +704,49 @@ TEST_CASE_FIXTURE(PrefabEditFixture, "What Add to Prefab refuses")
 	CHECK(AddToPrefab(TestScene, cup));
 }
 
-TEST_CASE_FIXTURE(PrefabEditFixture, "New parts cannot get lost when the scene is saved before Apply")
+TEST_CASE_FIXTURE(PrefabEditFixture, "Add to Prefab writes only the new part")
 {
 	const entt::entity copy = AddCopy(Lamp, "Copy");
-	const entt::entity cup = Add("Cup", copy);
-	REQUIRE(AddToPrefab(TestScene, cup));
-	CHECK_FALSE(SaveScene(SceneFile, TestScene));
-
-	// The copy of a new part is new too
-	const entt::entity second = TestScene.Duplicate(copy);
-	for (entt::entity each : { copy, second })
-	{
-		CHECK_FALSE(SaveScene(SceneFile, TestScene));
-		RevertPrefab(TestScene, each);
-	}
-	CHECK(Count("Cup") == 2);
-	CHECK(TestScene.GetPrefabRoot(cup) == Nobody);
-	SaveAndLoad();  // Entities of the scene again, with different IDs
-	CHECK(Count("Cup") == 2);
+	Registry.get<Name>(Part(copy, "c")).Value = "My Shade";
+	Registry.get<PrefabEditSpin>(copy).Speed = 9.0f;
+	Add("Cup", Part(copy, "b"));
+	SaveAndLoad();  // An entity of the scene until then
+	CHECK(Has(SceneFile, "Cup"));
 
 	REQUIRE(AddToPrefab(TestScene, Find("Cup")));
-	CHECK_FALSE(SaveScene(SceneFile, TestScene));
-	REQUIRE(ApplyToPrefab(TestScene, GetPrefabCopies(TestScene, Find("Cup")).at(0)));
-	CHECK(SaveScene(SceneFile, TestScene));
+	CHECK(Has(Lamp, "Cup"));
+	CHECK_FALSE(Has(Lamp, "My Shade"));
+	SaveAndLoad();
+	CHECK_FALSE(Has(SceneFile, "Cup"));
+	CHECK(Below(Find("Copy")) == "Bulb(Cup())My Shade()");
+	CHECK(Speed(Find("Copy")) == 9.0f);
+}
+
+TEST_CASE_FIXTURE(PrefabEditFixture, "Add to Prefab writes the file that you choose")
+{
+	WriteDesk();
+	const entt::entity desk = AddCopy(Desk, "Desk");
+	AddCopy(Lamp, "Lamp");
+	const entt::entity cup = Add("Cup", Part(desk, "b", "b"));  // At the bulb of the left lamp
+	CHECK_FALSE(AddToPrefab(TestScene, cup, Find("Lamp")));     // Not around it
+	const std::string lamp = Read(Lamp);
+	SUBCASE("The lamp")
+	{
+		REQUIRE(AddToPrefab(TestScene, cup, Part(desk, "b")));
+		CHECK(Count("Cup") == 3);  // Left, right and alone
+		CHECK_FALSE(Has(Desk, "Cup"));
+	}
+	SUBCASE("The desk")
+	{
+		REQUIRE(AddToPrefab(TestScene, cup, desk));
+		CHECK(Count("Cup") == 1);
+		CHECK(Read(Lamp) == lamp);
+		CHECK(Has(Desk, "Cup"));
+	}
+	CHECK(TestScene.GetParent(cup) == Part(desk, "b", "b"));
+	SaveAndLoad();
+	CHECK_FALSE(Has(SceneFile, "Cup"));
+	CHECK(Below(Part(Find("Desk"), "b")) == "Bulb(Cup())Shade()");
 }
 
 TEST_CASE_FIXTURE(PrefabEditFixture, "Revert brings back the file, but not the place")
@@ -999,8 +1020,6 @@ TEST_CASE_FIXTURE(PrefabEditFixture, "Add a copy to a prefab")
 
 	REQUIRE(AddToPrefab(TestScene, lamp));
 	CHECK(GetPrefabCopies(TestScene, bulb) == Entities{ lamp, table });
-	REQUIRE(ApplyToPrefab(TestScene, table));
-	UpdatePrefabs(TestScene);
 	CHECK_FALSE(Has(Table, "Bulb"));
 	CHECK(Below(other) == "Top(Lamp(Bulb()Shade()))");
 	CHECK(Target(Find("Watcher")) == bulb);
@@ -1021,8 +1040,6 @@ TEST_CASE_FIXTURE(PrefabEditFixture, "Add an entity to a nested copy")
 	Registry.emplace<PrefabEditPointer>(Add("Watcher"), cup);
 	REQUIRE(AddToPrefab(TestScene, cup));
 	CHECK(GetPrefabCopies(TestScene, cup) == Entities{ left, desk });
-	REQUIRE(ApplyToPrefab(TestScene, left));
-	UpdatePrefabs(TestScene);
 	CHECK(Registry.valid(cup));
 	CHECK(Below(lamp) == "Bulb(Cup())Shade()");
 	CHECK(Count("Cup") == 3);  // The lamp and the two of the desk
@@ -1143,22 +1160,21 @@ TEST_CASE_FIXTURE(PrefabEditFixture, "Nothing can be added to a prefab that cont
 	CHECK(TestScene.GetParent(desk) == Part(lamp, "b"));
 }
 
-TEST_CASE_FIXTURE(PrefabEditFixture, "Apply refuses a circle")
+TEST_CASE_FIXTURE(PrefabEditFixture, "Add to Prefab refuses a circle")
 {
 	Write(Table, { Entity("a", "", "Table", 0) });
 	const entt::entity lamp = AddCopy(Lamp, "Lamp"), table = AddCopy(Table, "Table");
 	REQUIRE(TestScene.SetParent(table, lamp));
-	REQUIRE(AddToPrefab(TestScene, table));
 
-	// Before it is applied, somebody puts a lamp into the file of the table
+	// Somebody puts a lamp into the file of the table
 	Write(Table, { Entity("a", "", "Table", 0), Link("b", "a", Lamp) });
 	Assets::LoadPrefab(Table);
 	REQUIRE(Assets::GetBrokenFiles().empty());
 	const std::string before = Read(Lamp);
-	CHECK_FALSE(ApplyToPrefab(TestScene, lamp));
-	CHECK(Read(Lamp) == before);
-
+	CHECK_FALSE(AddToPrefab(TestScene, table));  // It has just changed
 	UpdatePrefabs(TestScene);
+	CHECK_FALSE(AddToPrefab(TestScene, table));  // The lamp would contain itself
+	CHECK(Read(Lamp) == before);
 	UpdatePrefabs(TestScene);
 	CHECK(Registry.view<Identity>().size() < 50);
 	CHECK(Below(AddCopy(Lamp, "New")) == "Bulb()Shade()");
@@ -1166,14 +1182,13 @@ TEST_CASE_FIXTURE(PrefabEditFixture, "Apply refuses a circle")
 
 TEST_CASE_FIXTURE(PrefabEditFixture, "Files that contain themselves")
 {
-	// Either there is no copy at all, or it has a hole and cannot be saved
 	auto isRefused = [&](const std::string& path)
 	{
 		TestScene.Clear();
 		const entt::entity copy = AddPrefab(TestScene, path);
 		UpdatePrefabs(TestScene);
 		CHECK(Registry.view<Identity>().size() < 50);
-		return copy == Nobody || !SaveScene(SceneFile, TestScene);
+		return copy == Nobody;
 	};
 
 	Write(Table, { Entity("a", "", "Table", 0), Link("b", "a", Table) });
@@ -1267,7 +1282,7 @@ TEST_CASE_FIXTURE(PrefabEditFixture, "A nested prefab is missing")
 	CHECK(Registry.all_of<Transform>(left));
 	CHECK_FALSE(Assets::GetBrokenFiles().empty());
 	UpdatePrefabs(TestScene);
-	CHECK_FALSE(SaveScene(SceneFile, TestScene));
+	CHECK(SaveScene(SceneFile, TestScene));  // Nothing gets lost (Chapter 69d)
 	CHECK_FALSE(ApplyToPrefab(TestScene, left));
 	CHECK(Read(SceneFile) == scene);
 
@@ -1526,4 +1541,248 @@ TEST_CASE_FIXTURE(PrefabEditFixture, "Changes of parts that nobody knows are lef
 		REQUIRE(LoadScene(SceneFile, TestScene));
 		CHECK(Below(TestScene.Find(ID("f"))) == "Shade()");
 	}
+}
+
+// =========================================================================
+// Missing prefabs (Chapter 69d)
+// =========================================================================
+
+struct MissingFixture : PrefabEditFixture
+{
+	std::string Text;
+
+	void Lose(const std::string& path)
+	{
+		Text = Read(path);
+		SaveAndLoad();  // Once with all files, so that the text is ours
+		TestScene.Clear();
+		Assets::Clear();
+		fs::remove(path);
+		REQUIRE(LoadScene(SceneFile, TestScene));
+	}
+	void Bring(const std::string& path)
+	{
+		std::ofstream(path) << Text;
+		Assets::LoadPrefab(path);
+		UpdatePrefabs(TestScene);
+	}
+	// Saved without the file, loaded again, saved again
+	std::string SaveTwice()
+	{
+		SaveAndLoad();
+		REQUIRE(SaveScene(SceneFile, TestScene));
+		return Read(SceneFile);
+	}
+};
+
+TEST_CASE_FIXTURE(MissingFixture, "A scene keeps what it says about a missing prefab")
+{
+	WriteDesk();
+	bool isInside = false, isLive = false;
+	SUBCASE("In the scene") {}
+	SUBCASE("In the scene, while the program runs") { isLive = true; }
+	SUBCASE("Inside of another prefab") { isInside = true; }
+	SUBCASE("Inside of another prefab, while the program runs") { isInside = isLive = true; }
+	const entt::entity copy = AddCopy(isInside ? Desk : Lamp, "Copy");
+	const entt::entity lamp = isInside ? Part(copy, "b") : copy;
+	const auto part = [&](const std::string& id)
+	{
+		return isInside ? Part(Find("Copy"), "b", id) : Part(Find("Copy"), id);
+	};
+
+	const auto lampNow = [&] { return isInside ? Part(Find("Copy"), "b") : Find("Copy"); };
+
+	Registry.get<Transform>(copy).Position = glm::vec3(1.0f, 2.0f, 3.0f);
+	Registry.get<PrefabEditSpin>(lamp) = { 9.0f, 0.5f };
+	Registry.emplace<PrefabEditHover>(lamp, 4.0f, 0.0f);
+	Range(part("b")) = 77.0f;
+	Registry.emplace<MeshRenderer>(part("b")).Surface->Roughness = 0.25f;  // A material of the scene
+	Registry.emplace<MeshRenderer>(Add("First")).Surface->Roughness = 0.75f;
+	Registry.emplace<PrefabEditPointer>(Add("Watcher"), part("b"));
+	Add("Cup", part("b"));
+	Add("Spoon", part("b"));
+	Registry.emplace<CameraLens>(part("b"));
+	TestScene.SetActiveCamera(part("b"));
+	Registry.destroy(part("c"));
+
+	REQUIRE(SaveScene(SceneFile, TestScene));
+	REQUIRE(LoadScene(SceneFile, TestScene));
+	REQUIRE(SaveScene(SceneFile, TestScene));
+	const std::string before = Read(SceneFile);
+
+	Lose(Lamp);
+	CHECK(GetMissingPrefabs(TestScene) == std::set<std::string>{ Lamp });
+	CHECK(GetPartChanges(TestScene).size() < 10);  // Only that it does not throw
+	CHECK_FALSE(IsPrefabComplete(TestScene, Find("Copy")));
+	CHECK(Target(Find("Watcher")) == Nobody);
+	CHECK(TestScene.GetActiveCamera() == Nobody);
+	CHECK(TestScene.GetParent(Find("Cup")) == Nobody);
+	CHECK(Registry.get<Transform>(Find("Copy")).Position == glm::vec3(1.0f, 2.0f, 3.0f));
+	const std::string without = SaveTwice();
+	CHECK(SaveTwice() == without);
+	Registry.emplace<MissingCube>(Add("Missing", lampNow()));  // As ShowMissingPrefabs(), which needs OpenGL
+	Registry.emplace<Transient>(Find("Missing"));
+
+	if (isLive)
+	{
+		const entt::entity watcher = Find("Watcher"), root = Find("Copy");
+		Bring(Lamp);
+		CHECK(Find("Copy") == root);
+		CHECK(Target(watcher) == part("b"));
+	}
+	else
+	{
+		std::ofstream(Lamp) << Text;
+		Assets::Clear();
+		REQUIRE(LoadScene(SceneFile, TestScene));
+	}
+	REQUIRE(part("b") != Nobody);
+	CHECK(GetMissingPrefabs(TestScene).empty());
+	CHECK(Registry.view<MissingCube>().empty());
+	CHECK(Registry.view<KeptEntry>().empty());
+	CHECK(Registry.view<KeptReferences>().empty());
+	CHECK(Registry.view<KeptParent>().empty());
+	CHECK(Range(part("b")) == 77.0f);
+	CHECK(Registry.get<MeshRenderer>(part("b")).Surface->Roughness == 0.25f);
+	CHECK(Registry.get<MeshRenderer>(Find("First")).Surface->Roughness == 0.75f);
+	CHECK(part("c") == Nobody);
+	CHECK(Target(Find("Watcher")) == part("b"));
+	CHECK(TestScene.GetParent(Find("Cup")) == part("b"));
+	CHECK(TestScene.GetActiveCamera() == part("b"));
+	REQUIRE(SaveScene(SceneFile, TestScene));
+	CHECK(Read(SceneFile) == before);
+}
+
+TEST_CASE_FIXTURE(MissingFixture, "A placeholder can change")
+{
+	const entt::entity copy = AddCopy(Lamp, "Copy");
+	Registry.get<Transform>(copy).Position = glm::vec3(1.0f, 2.0f, 3.0f);
+	Registry.get<PrefabEditSpin>(copy).Speed = 9.0f;
+	AddCopy(Lamp, "Other");
+	Lose(Lamp);
+	const entt::entity lamp = Find("Copy");
+
+	Registry.get<Transform>(lamp).Position = glm::vec3(0.0f);  // The same as in a new placeholder
+	Registry.get<Name>(lamp).Value = "Mine";
+	TestScene.SetEnabled(lamp, false);
+	Registry.emplace<PointLight>(lamp).Range = 33.0f;
+	SaveAndLoad();
+	CHECK(Registry.get<Transform>(Find("Mine")).Position == glm::vec3(0.0f));
+	CHECK_FALSE(TestScene.IsEnabled(Find("Mine")));
+	SUBCASE("It stays off")
+	{
+		Bring(Lamp);
+		CHECK_FALSE(TestScene.IsEnabled(Find("Mine")));
+	}
+	SUBCASE("On again")
+	{
+		TestScene.SetEnabled(Find("Mine"), true);
+		SaveAndLoad();
+		Bring(Lamp);
+		CHECK(TestScene.IsEnabled(Find("Mine")));
+	}
+	CHECK(Registry.get<Transform>(Find("Mine")).Position == glm::vec3(0.0f));
+	CHECK(Speed(Find("Mine")) == 9.0f);
+	CHECK(Range(Find("Mine")) == 33.0f);
+	CHECK(Speed(Find("Other")) == 2.0f);
+	CHECK(TestScene.GetChildren(Find("Mine")).size() == 2);
+}
+
+TEST_CASE_FIXTURE(MissingFixture, "What somebody changes while a prefab is missing counts")
+{
+	const entt::entity copy = AddCopy(Lamp, "Copy");
+	Registry.emplace<PrefabEditPointer>(Add("One"), Part(copy, "b"));
+	Registry.emplace<PrefabEditPointer>(Add("Two"), Part(copy, "b"));
+	Add("Cup", Part(copy, "b"));
+	Add("Table");
+	Lose(Lamp);
+	Registry.get<PrefabEditPointer>(Find("One")).Target = Find("Table");
+	REQUIRE(TestScene.SetParent(Find("Cup"), Find("Table")));
+	TestScene.SetActiveCamera(Find("Table"));
+	SaveAndLoad();
+	Bring(Lamp);
+	CHECK(Target(Find("One")) == Find("Table"));
+	CHECK(Target(Find("Two")) == Part(Find("Copy"), "b"));
+	CHECK(TestScene.GetParent(Find("Cup")) == Find("Table"));
+	CHECK(TestScene.GetActiveCamera() == Find("Table"));
+}
+
+TEST_CASE_FIXTURE(MissingFixture, "What needs the file is refused while it is missing")
+{
+	WriteDesk();
+	const entt::entity desk = AddCopy(Desk, "Desk");
+	Add("Cup", desk);
+	Lose(Lamp);
+	const entt::entity copy = Find("Desk");
+	UnpackPrefab(TestScene, copy);
+	CHECK(Registry.all_of<PrefabCopy>(copy));
+	RevertPrefab(TestScene, copy);
+	CHECK_FALSE(ApplyToPrefab(TestScene, copy));
+	CHECK_FALSE(AddToPrefab(TestScene, Find("Cup")));
+	CHECK_FALSE(UseOtherPrefab(TestScene, Lamp, Table));
+}
+
+TEST_CASE_FIXTURE(MissingFixture, "An ID that nobody has is only kept while a file is missing")
+{
+	const entt::entity copy = AddCopy(Lamp, "Copy");
+	Registry.emplace<PrefabEditPointer>(Add("Watcher"), Part(copy, "b"));
+	Lose(Lamp);
+	Write(Lamp, { LampRoot, LampShade });  // It comes back without the bulb
+	Text = Read(Lamp);
+	Bring(Lamp);
+	CHECK(Target(Find("Watcher")) == Nobody);
+	CHECK(Registry.view<KeptReferences>().empty());
+	REQUIRE(SaveScene(SceneFile, TestScene));
+	CHECK_FALSE(Has(SceneFile, UUID::Combine(TestScene.GetID(Find("Copy")), ID("b")).ToText()));
+}
+
+TEST_CASE_FIXTURE(MissingFixture, "Another file takes the place of a missing one")
+{
+	const std::string other = (Folder / "other.prefab").generic_string();
+	const entt::entity copy = AddCopy(Lamp, "Copy");
+	AddCopy(Lamp, "Second");
+	Range(Part(copy, "b")) = 77.0f;
+	Registry.get<Name>(Part(copy, "c")).Value = "My Shade";
+	Registry.emplace<PrefabEditPointer>(Add("Watcher"), Part(copy, "b"));
+	Registry.emplace<PrefabEditPointer>(Add("Second Watcher"), Part(copy, "c"));
+	Lose(Lamp);
+	SUBCASE("It has another name now")
+	{
+		std::ofstream(other) << Text;
+		const OtherPrefab result = CheckOtherPrefab(TestScene, Lamp, other);
+		CHECK(result.Copies == 2);
+		CHECK(result.LostParts == 0);
+		CHECK(result.References == 2);
+		CHECK(result.FoundReferences == 2);
+		REQUIRE(UseOtherPrefab(TestScene, Lamp, other));
+		CHECK(Registry.get<Name>(Part(Find("Copy"), "c")).Value == "My Shade");
+		CHECK(Target(Find("Second Watcher")) == Part(Find("Copy"), "c"));
+	}
+	SUBCASE("It does not have all parts")
+	{
+		Write(other, { LampRoot, LampBulb });
+		const OtherPrefab result = CheckOtherPrefab(TestScene, Lamp, other);
+		CHECK(result.LostParts == 1);
+		CHECK(result.FoundReferences == 1);
+		REQUIRE(UseOtherPrefab(TestScene, Lamp, other));
+		CHECK(Target(Find("Second Watcher")) == Nobody);
+	}
+	CHECK(GetPrefabPath(TestScene, Find("Copy")) == other);
+	CHECK(GetPrefabPath(TestScene, Find("Second")) == other);
+	CHECK(Range(Part(Find("Copy"), "b")) == 77.0f);
+	CHECK(Target(Find("Watcher")) == Part(Find("Copy"), "b"));
+	CHECK(GetMissingPrefabs(TestScene).empty());
+}
+
+TEST_CASE_FIXTURE(MissingFixture, "A pasted entity waits for the same part")
+{
+	const entt::entity copy = AddCopy(Lamp, "Copy");
+	Registry.emplace<PrefabEditPointer>(Add("Watcher"), Part(copy, "b"));
+	Lose(Lamp);
+	const std::vector<entt::entity> pasted = ReadBranches(WriteBranches(TestScene, { Find("Watcher") }), "test", TestScene);
+	REQUIRE(pasted.size() == 1);
+	CHECK(ReadBranches(WriteBranches(TestScene, { Find("Copy") }), "test", TestScene).empty());
+	Bring(Lamp);
+	CHECK(Target(pasted[0]) == Part(Find("Copy"), "b"));
+	CHECK(Target(Find("Watcher")) == Part(Find("Copy"), "b"));
 }

@@ -4,6 +4,7 @@
 // Chapter 65: Scene Runtime — ShowMissingPrefabs added.
 // Chapter 66: Behaviours — those of a copy end before it changes.
 // Chapter 69c: Changes in Copies — each part keeps its own values.
+// Chapter 69d: Missing Prefabs — copies wait for their file or take another one, and new parts go into the file at once.
 
 #pragma once
 
@@ -12,6 +13,7 @@
 #include <entt/entity/entity.hpp>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -37,6 +39,7 @@ namespace VizEngine
 	/**
 	 * Cut the link: from now on the scene file contains the whole branch. The entities keep their IDs.
 	 * Copies inside stay linked, and the parts of those get new IDs, because an ID starts at the outermost copy (Chapter 60b).
+	 * Not possible while a file is missing (Chapter 69d).
 	 * @param root The root of a copy that is not inside another one (Chapter 60b)
 	 */
 	VizEngine_API void UnpackPrefab(Scene& scene, entt::entity root);
@@ -46,6 +49,7 @@ namespace VizEngine
 	 * before Scene::UpdateWorldTransforms(). Entities that are still in the file keep their handle,
 	 * and all of them keep their own values (Chapter 69c).
 	 * All behaviours of the copy end before, and start again (Chapter 66).
+	 * If a missing file is there again, its copies get their parts, and everything that pointed to these parts does so again (Chapter 69d).
 	 */
 	VizEngine_API void UpdatePrefabs(Scene& scene);
 
@@ -60,7 +64,6 @@ namespace VizEngine
 
 	/**
 	 * Throw away all changes of a copy and its parts, except for the Name, Transform, Disabled and hidden fields of its root (Chapter 60b).
-	 * What AddToPrefab() has added and ApplyToPrefab() has not written goes back to the scene.
 	 * @param root The root of a copy that is not inside another one
 	 */
 	VizEngine_API void RevertPrefab(Scene& scene, entt::entity root);
@@ -79,11 +82,12 @@ namespace VizEngine
 	VizEngine_API std::map<UUID, PartChanges> GetPartChanges(Scene& scene);
 
 	/**
-	 * Make an entity of the scene that is directly below a copy a part of it, with everything below (Chapter 60b).
-	 * ApplyToPrefab() then writes it into the file. Until then, the scene cannot be saved.
+	 * Write an entity of the scene that is directly below a copy into the file, with everything below, and make it a part (Chapter 60b).
+	 * Nothing else of the copy is written (Chapter 69d).
+	 * @param copy One of GetPrefabCopies() of its parent. entt::null: the first one
 	 * @return False if that is not possible, for example for the active camera
 	 */
-	VizEngine_API bool AddToPrefab(Scene& scene, entt::entity entity);
+	VizEngine_API bool AddToPrefab(Scene& scene, entt::entity entity, entt::entity copy = entt::null);
 
 	/** The roots of all copies that the entity belongs to, from the inside to the outside (Chapter 60b). Can start with the entity itself. */
 	VizEngine_API std::vector<entt::entity> GetPrefabCopies(const Scene& scene, entt::entity entity);
@@ -94,8 +98,31 @@ namespace VizEngine
 	/** The file that the entity comes from. Empty for an entity of the scene. */
 	VizEngine_API std::string GetPrefabPath(const Scene& scene, entt::entity entity);
 
-	/** True for the root of a copy whose file is missing. There is nothing below it, and the scene cannot be saved. */
+	/** True for the root of a copy whose file is missing. There is nothing below it. */
 	VizEngine_API bool IsPrefabMissing(const Scene& scene, entt::entity entity);
+
+	/** False if the file of the copy is missing, or a file inside of it (Chapter 69d). */
+	VizEngine_API bool IsPrefabComplete(const Scene& scene, entt::entity root);
+
+	/** The missing files, also of copies inside other copies (Chapter 69d). */
+	VizEngine_API std::set<std::string> GetMissingPrefabs(const Scene& scene);
+
+	/** What UseOtherPrefab() would do (Chapter 69d). */
+	struct OtherPrefab
+	{
+		int Copies = 0;           // That are not inside another one. The others belong to a prefab file
+		int LostParts = 0;        // Changed parts that the other file does not have
+		int References = 0;       // All that point to a missing part, whatever its file is
+		int FoundReferences = 0;  // Those that the other file has
+	};
+	VizEngine_API OtherPrefab CheckOtherPrefab(Scene& scene, const std::string& missing, const std::string& path);
+
+	/**
+	 * All copies of a missing file become copies of another one, for example because somebody has renamed it (Chapter 69d).
+	 * What they have of their own stays, if the other file has a part with the same ID.
+	 * @return False if the other file is missing or broken
+	 */
+	VizEngine_API bool UseOtherPrefab(Scene& scene, const std::string& missing, const std::string& path);
 
 	/** Put a pink cube at each copy whose file is missing. The engine calls it after loading (Chapter 65). */
 	VizEngine_API void ShowMissingPrefabs(Scene& scene);

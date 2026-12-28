@@ -1,6 +1,7 @@
 // Editor/src/EntityCommands.h
 // Chapter 69b: Editing Entities — the menus Edit and Create, and the question before deleting.
 // Chapter 69c: Changes in Copies — the menu Prefab, and the question before a file is written.
+// Chapter 69d: Missing Prefabs — new parts, and another file for copies whose file is missing.
 
 #pragma once
 
@@ -12,6 +13,7 @@
 #include "Panels/ViewportPanel.h"
 
 #include <VizEngine/Core/FieldFile.h>
+#include <VizEngine/Core/Prefab.h>
 
 #include <functional>
 #include <string>
@@ -54,6 +56,9 @@ namespace Editor
 		void RevertParts();
 		void DrawApplyMenu();
 		void DrawApplyQuestion(const Theme& theme);
+		void DrawAddMenu();        // Chapter 69d
+		void DrawOtherFileMenu();
+		void DrawOtherFileQuestion(const Theme& theme);
 
 		Selection& m_Selection;
 		HierarchyPanel& m_Hierarchy;
@@ -69,5 +74,12 @@ namespace Editor
 		VizEngine::UUID m_Applied;  // The root of the copy whose file is written
 		bool m_IsApplyNew = false;
 		bool m_WithRootValues = false;
+
+		// Chapter 69d
+		VizEngine::UUID m_Added;           // The entity that goes into the file, or all zero
+		std::string m_Missing;
+		std::string m_Other;               // Takes its place
+		VizEngine::OtherPrefab m_Result;   // What it would do
+		bool m_IsOtherNew = false;
 	};
 }

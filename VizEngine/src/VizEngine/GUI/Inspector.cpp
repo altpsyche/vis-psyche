@@ -11,6 +11,8 @@ namespace VizEngine
 		UIManager& UI;
 		entt::registry& Registry;
 		const ComponentField& Field;
+		std::map<std::string, UUID>* Kept = nullptr;  // IDs of missing entities (Chapter 69d)
+		std::string Name = "";                       // Of this field in the list
 
 		void operator()(float* value) const
 		{
@@ -82,14 +84,24 @@ namespace VizEngine
 			std::vector<entt::entity> targets = { entt::null };
 			std::vector<const char*> names = { "None" };
 			int current = 0;
-			for (auto [target, name] : Registry.view<Name>().each())
+			const bool isMissing = Kept && Kept->contains(Name) && !Registry.valid(*value);
+			if (isMissing)
+			{
+				current = 1;
+				targets.push_back(entt::null);
+				names.push_back("Missing");
+			}
+			for (auto [target, name] : Registry.view<VizEngine::Name>().each())
 			{
 				if (target == *value) current = static_cast<int>(targets.size());
 				targets.push_back(target);
 				names.push_back(name.Value.c_str());
 			}
-			if (UI.Combo(Field.Name.c_str(), &current, names.data(), static_cast<int>(names.size())))
+			if (UI.Combo(Field.Name.c_str(), &current, names.data(), static_cast<int>(names.size())) && !(isMissing && current == 1))
+			{
 				*value = targets[current];
+				if (Kept) Kept->erase(Name);
+			}
 		}
 
 		// All messages that have a name (Chapter 66b)
@@ -147,8 +159,11 @@ namespace VizEngine
 			void* component = type.Find(registry, entity);
 			for (const ComponentField& field : type.Fields)
 			{
-				if (!field.Hidden)
-					DrawField(uiManager, registry, field, field.Get(component));
+				if (field.Hidden) continue;
+				auto* kept = registry.try_get<KeptReferences>(entity);
+				std::visit(FieldDrawer{ uiManager, registry, field, kept ? &kept->IDs : nullptr, type.Name + "." + field.Name }, field.Get(component));
+				if (!field.Help.empty())
+					uiManager.Tooltip(field.Help);
 			}
 
 			// After the fields, because component points to nothing from here on

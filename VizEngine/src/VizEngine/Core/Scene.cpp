@@ -291,6 +291,7 @@ namespace VizEngine
             if (!m_Registry.valid(parent) || !m_Registry.all_of<Transform>(parent)) return false;
             if (parent == child || IsBelow(parent, child)) return false;  // This would be a circle
         }
+        if (parent != entt::null) m_Registry.remove<KeptParent>(child);  // It has another one now (Chapter 69d)
         if (parent == GetParent(child)) return true;
 
         // The next loading would bring the part back, and then it would exist twice (Chapter 60).
@@ -572,7 +573,7 @@ namespace VizEngine
 
         // Not m_Registry = {}: a new registry would count from the start, and old handles would seem valid again
         m_Registry.clear();
-        m_ActiveCamera = entt::null;
+        SetActiveCamera(entt::null);
     }
 
     void Scene::Renew()

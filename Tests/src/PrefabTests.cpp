@@ -301,7 +301,7 @@ TEST_CASE_FIXTURE(PrefabFixture, "A missing or broken file")
 		const entt::entity copy = TestScene.GetRoots().at(0);
 		CHECK(IsPrefabMissing(TestScene, copy));
 		CHECK(Registry.all_of<Name, Transform>(copy));
-		CHECK_FALSE(SaveScene(SceneFile, TestScene));
+		CHECK(SaveScene(SceneFile, TestScene));  // Nothing gets lost (Chapter 69d)
 		CHECK(Read(SceneFile) == scene);
 	}
 

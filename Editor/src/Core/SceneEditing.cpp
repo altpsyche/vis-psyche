@@ -214,6 +214,15 @@ namespace Editor
 	// Copies (Chapter 69b)
 	// =========================================================================
 
+	// Also below it, because no text can bring such a copy back (Chapter 69d)
+	static entt::entity FindMissingCopy(const Scene& scene, entt::entity entity)
+	{
+		if (VizEngine::IsPrefabMissing(scene, entity)) return entity;
+		for (entt::entity child : scene.GetChildren(entity))
+			if (const entt::entity missing = FindMissingCopy(scene, child); missing != entt::null) return missing;
+		return entt::null;
+	}
+
 	std::string CheckCopy(const Scene& scene, const std::vector<entt::entity>& entities)
 	{
 		for (entt::entity entity : entities)
@@ -223,8 +232,8 @@ namespace Editor
 				if (scene.GetRegistry().all_of<VizEngine::Transient>(above))
 					return "\"" + GetName(scene, entity) + "\" is made by code, so it is in no file and in no text.";
 			}
-			if (VizEngine::IsPrefabMissing(scene, entity))
-				return "The prefab of \"" + GetName(scene, entity) + "\" is missing.";
+			if (const entt::entity missing = FindMissingCopy(scene, entity); missing != entt::null)
+				return "The prefab of \"" + GetName(scene, missing) + "\" is missing.";
 		}
 		return "";
 	}

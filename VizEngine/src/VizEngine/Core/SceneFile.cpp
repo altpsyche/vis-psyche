@@ -54,6 +54,8 @@ namespace VizEngine
 			entry["ID"] = context.IDs[entity].ToText();
 			if (const auto parent = context.IDs.find(scene.GetParent(entity)); parent != context.IDs.end())
 				entry["Parent"] = parent->second.ToText();
+			else if (const auto* kept = registry.try_get<KeptParent>(entity); kept && context.KeepsMissing)
+				entry["Parent"] = kept->ID.ToText();  // Chapter 69d
 
 			if (const auto* link = registry.try_get<PrefabCopy>(entity))
 			{
@@ -88,29 +90,6 @@ namespace VizEngine
 		return saved;
 	}
 
-	std::string CheckScene(const Scene& scene)
-	{
-		const entt::registry& registry = scene.GetRegistry();
-		const std::vector<entt::entity> saved = CollectScene(scene);
-
-		// Its parts are not there, so references to them would get lost (Chapter 60)
-		for (entt::entity entity : saved)
-		{
-			const auto* copy = registry.try_get<PrefabCopy>(entity);
-			if (copy && copy->Source->IsMissing)
-				return copy->Source->Path + " is missing. Repair it and load the scene again, or delete the copy";
-		}
-
-		// They would be in neither of the two files (Chapter 60b)
-		for (entt::entity entity : saved)
-		{
-			const auto* part = registry.try_get<PrefabPart>(entity);
-			if (part && part->IsNew)
-				return registry.get<PrefabCopy>(part->Copy).Source->Path + " has new parts. Apply them to the prefab, or revert the copy";
-		}
-		return "";
-	}
-
 	static json WriteScene(Scene& scene)
 	{
 		for (entt::entity entity : scene.GetRegistry().view<entt::entity>(entt::exclude<Transient>))
@@ -120,18 +99,16 @@ namespace VizEngine
 		root["Version"] = s_Version;
 		if (const entt::entity camera = scene.GetActiveCamera(); camera != entt::null)
 			root["Camera"] = scene.GetID(camera).ToText();
+		else if (scene.GetMissingCamera() != UUID())
+			root["Camera"] = scene.GetMissingCamera().ToText();  // Chapter 69d
 		FileContext context;
+		context.KeepsMissing = true;
 		WriteEntities(root, scene, CollectScene(scene), context);
 		return root;
 	}
 
 	bool SaveScene(const fs::path& file, Scene& scene)
 	{
-		if (const std::string fault = CheckScene(scene); !fault.empty())
-		{
-			VP_CORE_ERROR("The scene is not saved, because {}", fault);
-			return false;
-		}
 		const json root = WriteScene(scene);
 		if (!WriteJson(file, root)) return false;
 
@@ -227,6 +204,9 @@ namespace VizEngine
 				context.Entities[scene.GetID(part)] = part;
 		}
 
+		// An ID that nobody has can belong to a missing part. If nothing is missing, it is an error (Chapter 69d)
+		context.KeepsMissing = HasMissing(registry);
+
 		for (size_t i = 0; i < created.size(); i++)
 		{
 			const json& entry = root["Entities"][i];
@@ -244,7 +224,9 @@ namespace VizEngine
 
 			const auto id = ReadID(entry, "Parent");
 			const auto parent = id ? context.Entities.find(*id) : context.Entities.end();
-			if (parent == context.Entities.end() || !scene.SetParent(created[i], parent->second, false))
+			if (id && parent == context.Entities.end() && context.KeepsMissing)
+				registry.emplace_or_replace<KeptParent>(created[i], *id);
+			else if (parent == context.Entities.end() || !scene.SetParent(created[i], parent->second, false))
 				VP_CORE_WARN("{}: {} cannot be the parent of an entity. That one gets no parent", name, entry["Parent"].dump());
 		}
 		return created;
@@ -260,6 +242,8 @@ namespace VizEngine
 		const auto id = ReadID(root, "Camera");
 		if (const auto camera = id ? context.Entities.find(*id) : context.Entities.end(); camera != context.Entities.end())
 			scene.SetActiveCamera(camera->second);
+		else if (id && context.KeepsMissing)
+			scene.SetMissingCamera(*id);
 		else
 			VP_CORE_WARN("{}: the scene has no camera", name);
 
@@ -296,6 +280,7 @@ namespace VizEngine
 		// A parent or a reference outside of the text keeps its ID. Perhaps the scene has it when the text comes back
 		entt::registry& registry = scene.GetRegistry();
 		FileContext context = MakeContext(registry);
+		context.KeepsMissing = true;
 		for (entt::entity entity : saved)
 			context.IDs[entity] = scene.GetID(entity);
 

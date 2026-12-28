@@ -3,6 +3,7 @@
 // Chapter 67f: Never Losing Work — a scene that is not saved from the beginning, and a file that others change.
 // Chapter 69b: Editing Entities — AddSun, AddSky and ListPrefabs.
 // Chapter 69c: Changes in Copies — the changed parts, for the marks in the hierarchy.
+// Chapter 69d: Missing Prefabs — each scene can be saved, and the name of the scene says which files are missing.
 
 #pragma once
 
@@ -11,6 +12,7 @@
 #include <VizEngine/Core/SceneRuntime.h>
 
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -38,9 +40,9 @@ namespace Editor
 
 		// The results of the last Compare()
 		bool IsChanged() const { return m_IsChanged; }
-		const std::string& GetFault() const { return m_Fault; }  // Why the scene cannot be saved, or empty
 		const std::string& GetText() const { return m_Text; }    // Chapter 67f
 		const PartChangeMap& GetPartChanges() const { return m_PartChanges; }  // Chapter 69c
+		const std::set<std::string>& GetMissingPrefabs() const { return m_MissingPrefabs; }  // Chapter 69d
 
 		/**
 		 * @param path Such as "assets/scenes/street.scene". It becomes the path of the scene
@@ -65,9 +67,9 @@ namespace Editor
 		VizEngine::SceneRuntime& m_Runtime;
 		std::string m_Saved;
 		std::string m_Text;
-		std::string m_Fault;
 		bool m_IsChanged = false;
 		PartChangeMap m_PartChanges;  // Chapter 69c
+		std::set<std::string> m_MissingPrefabs;  // Chapter 69d
 
 		// Chapter 67f
 		VizEngine::FileWatch m_Watch;

@@ -43,7 +43,7 @@ namespace Editor
 
 	void Recovery::Write(const SceneDocument& document)
 	{
-		if (!Options.Enabled || !document.IsChanged() || !document.GetFault().empty()) return;
+		if (!Options.Enabled || !document.IsChanged()) return;
 		if (m_IsOurs && document.GetText() == m_Text) return;
 
 		m_Path = document.GetPath();

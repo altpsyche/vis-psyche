@@ -82,9 +82,7 @@ namespace Editor
 			RunNext();
 			return;
 		}
-		m_Document.Compare();
-		ShowMessage(m_Document.GetFault().empty() ? path + " cannot be written. The console says why."
-			: "The scene cannot be saved: " + m_Document.GetFault() + ".");
+		ShowMessage(path + " cannot be written. The console says why.");
 	}
 
 	void SceneFiles::WhenSaved(std::function<void()> next)
@@ -126,13 +124,9 @@ namespace Editor
 		m_Document.Compare();
 		const std::string& path = m_Document.GetPath();
 		const bool isChanged = m_Document.IsChanged();
-		if (!path.empty() && !(isChanged && m_Document.GetFault().empty()))
+		if (!path.empty() && !isChanged)
 		{
-			// The text of a scene with a missing prefab is not complete, and saving it later would make that final
-			if (isChanged)
-				ShowMessage("There is a new build of the game. The changes of " + path + " are lost, because it cannot be saved: " + m_Document.GetFault() + ".");
-			else
-				m_Opening = path;
+			m_Opening = path;
 			return "";
 		}
 
@@ -305,20 +299,15 @@ namespace Editor
 
 	void SceneFiles::DrawQuestion()
 	{
-		const std::string& fault = m_Document.GetFault();
 		ImGui::Text("\"%s\" has changes that are not saved.", m_Document.GetName().c_str());
-		if (!fault.empty())
-			ImGui::Text("It cannot be saved: %s.", fault.c_str());
 		ImGui::Spacing();
 
 		// Each answer closes the popup. What follows can open another one
-		ImGui::BeginDisabled(!fault.empty());
 		if (ImGui::Button("Save"))
 		{
 			m_Popup = Popup::None;
 			Save();
 		}
-		ImGui::EndDisabled();
 		ImGui::SameLine();
 		if (ImGui::Button("Don't Save"))
 		{
@@ -402,14 +391,20 @@ namespace Editor
 
 		// Also in the menu bar, because a window without a frame has no title
 		if (!ImGui::BeginMainMenuBar()) return;
-		const std::string& fault = m_Document.GetFault();
-		const std::string text = fault.empty() ? name : name + " (cannot be saved)";
+		const std::set<std::string>& missing = m_Document.GetMissingPrefabs();  // Chapter 69d
+		const std::string text = missing.empty() ? name
+			: name + " (" + std::to_string(missing.size()) + (missing.size() == 1 ? " prefab" : " prefabs") + " missing)";
 		const float place = ImGui::GetWindowWidth() - ImGui::CalcTextSize(text.c_str()).x - ImGui::GetFontSize();
 		ImGui::SetCursorPosX(std::max(place, ImGui::GetCursorPosX()));  // Not over the menus of a narrow window
-		const glm::vec3& color = fault.empty() ? theme.DimText : theme.Warning;
+		const glm::vec3& color = missing.empty() ? theme.DimText : theme.Warning;
 		ImGui::TextColored(ImVec4(color.x, color.y, color.z, 1.0f), "%s", text.c_str());
-		if (!fault.empty())
-			ImGui::SetItemTooltip("%s", fault.c_str());
+		if (!missing.empty() && ImGui::BeginItemTooltip())
+		{
+			for (const std::string& path : missing)
+				ImGui::BulletText("%s", path.c_str());
+			ImGui::TextUnformatted("The scene keeps everything until these files are back.");
+			ImGui::EndTooltip();
+		}
 		ImGui::EndMainMenuBar();
 	}
 }

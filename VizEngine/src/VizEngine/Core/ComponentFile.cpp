@@ -175,6 +175,38 @@ namespace VizEngine
 		}
 	};
 
+	// The ID that a scene file has for this field, if it points to a part whose prefab is missing (Chapter 69d)
+	static bool WriteKept(json& object, const entt::registry& registry, entt::entity entity, const std::string& type,
+		const ComponentField& field, const FieldValue& value, const FileContext& context)
+	{
+		auto* const* target = std::get_if<entt::entity*>(&value);
+		const auto* kept = registry.try_get<KeptReferences>(entity);
+		if (!target || registry.valid(**target) || !kept) return false;
+		const auto id = kept->IDs.find(type + "." + field.Name);
+		if (id == kept->IDs.end()) return false;
+
+		if (context.KeepsMissing)
+			object[field.Name] = id->second.ToText();
+		else if (!context.IsQuiet)
+			VP_CORE_WARN("\"{}\" points to a part of a missing prefab, so it is empty in this file", field.Name);
+		return context.KeepsMissing;
+	}
+
+	static bool ReadKept(const json& entry, entt::registry& registry, entt::entity entity, const std::string& type,
+		const ComponentField& field, const FieldValue& value, const FileContext& context)
+	{
+		auto* const* target = std::get_if<entt::entity*>(&value);
+		if (!target) return false;
+
+		const std::string name = type + "." + field.Name;
+		if (auto* kept = registry.try_get<KeptReferences>(entity)) kept->IDs.erase(name);
+		const auto id = entry.is_string() ? UUID::FromText(entry.get<std::string>()) : std::nullopt;
+		if (!context.KeepsMissing || !id || context.Entities.contains(*id)) return false;
+		registry.get_or_emplace<KeptReferences>(entity).IDs[name] = *id;
+		**target = entt::null;
+		return true;
+	}
+
 	json WriteComponents(entt::registry& registry, entt::entity entity, FileContext& context)
 	{
 		ComponentRegistry::WarnAboutUnknown(registry, entity);
@@ -187,7 +219,11 @@ namespace VizEngine
 			json object = json::object();  // Stays empty for a type without data
 			void* component = type.Find(registry, entity);
 			for (const ComponentField& field : type.Fields)
-				std::visit(FieldWriter{ field, object, registry, context }, field.Get(component));
+			{
+				const FieldValue value = field.Get(component);
+				if (!WriteKept(object, registry, entity, type.Name, field, value, context))
+					std::visit(FieldWriter{ field, object, registry, context }, value);
+			}
 			root[type.Name] = object;
 		}
 
@@ -234,8 +270,10 @@ namespace VizEngine
 			for (const ComponentField& field : type->Fields)
 			{
 				const auto entry = object.find(field.Name);
-				if (entry != object.end())
-					std::visit(FieldReader{ field, *entry, context }, field.Get(component));
+				if (entry == object.end()) continue;
+				const FieldValue value = field.Get(component);
+				if (!ReadKept(*entry, registry, entity, name, field, value, context))
+					std::visit(FieldReader{ field, *entry, context }, value);
 			}
 		}
 	}
@@ -287,6 +325,7 @@ namespace VizEngine
 			for (const ComponentField& field : type.Fields)
 			{
 				const FieldValue value = field.Get(component);
+				if (WriteKept(object, registry, entity, type.Name, field, value, context)) continue;  // Chapter 69d
 				if (inFile != original.end() && !(field.Hidden && isRoot))  // Hidden fields of the root always belong to the copy
 				{
 					json mine = json::object();

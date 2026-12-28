@@ -42,7 +42,7 @@ namespace Editor
 			m_PartChanges = VizEngine::GetPartChanges(m_Runtime.GetScene());
 		m_Text = std::move(text);
 		m_IsChanged = m_Text != m_Saved;
-		m_Fault = VizEngine::CheckScene(m_Runtime.GetScene());
+		m_MissingPrefabs = VizEngine::GetMissingPrefabs(m_Runtime.GetScene());
 	}
 
 	bool SceneDocument::Save(const std::string& path)
