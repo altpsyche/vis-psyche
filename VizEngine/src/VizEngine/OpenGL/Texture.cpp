@@ -19,13 +19,13 @@ namespace VizEngine
         const std::string file = Paths::ToUtf8(Paths::Resolve(path));  // Chapter 55
 
         // Flip texture vertically (OpenGL expects bottom-left origin)
-        stbi_set_flip_vertically_on_load(1);
+        stbi_set_flip_vertically_on_load_thread(1);
         
         // Load image (force 4 channels - RGBA)
         unsigned char* pixels = stbi_load(file.c_str(), &m_Width, &m_Height, &m_BPP, 4);
 
-        // The flip flag is global in stb_image: reset it, or later glTF images would be flipped too
-        stbi_set_flip_vertically_on_load(0);
+        // Reset it, or later glTF images would be flipped too. Only for this thread: others read images now (Chapter 72c)
+        stbi_set_flip_vertically_on_load_thread(0);
 
         if (!pixels)
         {
@@ -186,9 +186,9 @@ namespace VizEngine
         const std::string file = Paths::ToUtf8(Paths::Resolve(filepath));  // Chapter 55
 
         // stb_image loads the top row first, OpenGL expects the bottom row first
-        stbi_set_flip_vertically_on_load(1);
+        stbi_set_flip_vertically_on_load_thread(1);
         float* data = stbi_loadf(file.c_str(), &width, &height, &channels, 3);  // Floating-point data, always RGB
-        stbi_set_flip_vertically_on_load(0);
+        stbi_set_flip_vertically_on_load_thread(0);
 
         if (!data)
         {

@@ -1,13 +1,17 @@
 // Editor/src/Core/AssetList.h
 // Chapter 72: Asset Browser — all files of the project, what they are, and a list of those that somebody wants to see.
+// Chapter 72c: Thumbnails — GetModelTexture.
 
 #pragma once
 
 #include <future>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
+
+namespace VizEngine { class Texture; }
 
 namespace Editor
 {
@@ -71,6 +75,9 @@ namespace Editor
 
 	/** The meshes, materials and textures of a model. */
 	std::vector<AssetItem> ListParts(const std::string& model);
+
+	/** The texture of an ID such as "assets/a.glb#texture/2", also for looking at it only (Chapter 72c). Null if there is none. */
+	std::shared_ptr<VizEngine::Texture> GetModelTexture(const std::string& id);
 
 	/** For the tree: the folders in each folder. */
 	std::map<std::string, std::vector<std::string>> GetSubfolders(const ProjectFiles& files);

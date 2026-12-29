@@ -155,6 +155,21 @@ namespace Editor
 		return parts;
 	}
 
+	std::shared_ptr<VizEngine::Texture> GetModelTexture(const std::string& id)
+	{
+		const std::string file = GetFile(id);
+		const auto model = Assets::GetModel(file);
+		if (!model) return nullptr;
+		// As it is in the memory. Assets::GetTexture() would show a pink one if there is none for this use
+		for (const VizEngine::TextureUse use : { VizEngine::TextureUse::Color, VizEngine::TextureUse::Data })
+		{
+			const auto& textures = model->GetTextures(use);
+			for (size_t i = 0; i < textures.size(); i++)
+				if (textures[i] && id == file + "#texture/" + std::to_string(i)) return textures[i];
+		}
+		return nullptr;
+	}
+
 	std::vector<AssetItem> ListItems(const ProjectFiles& files, const AssetQuery& query)
 	{
 		std::vector<AssetItem> items;

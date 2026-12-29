@@ -13,6 +13,7 @@
 #include "VizEngine/Core/CPUTimer.h"
 #include "VizEngine/Core/GameClock.h"
 #include "VizEngine/Core/Paths.h"
+#include "VizEngine/Core/Image.h"
 #include "VizEngine/Core/Settings.h"
 
 // Subsystems accessible to applications

@@ -2,6 +2,8 @@ project(Editor)
 
 # What the editor knows, without any UI (Chapter 67b). The tests use it too, and they have no window
 add_library(EditorCore STATIC
+    src/Core/AssetFiles.cpp
+    src/Core/AssetFiles.h
     src/Core/AssetList.cpp
     src/Core/AssetList.h
     src/Core/AssetPlacing.cpp
@@ -39,6 +41,8 @@ add_library(EditorCore STATIC
     src/Core/MaterialEditing.h
     src/Core/Picking.cpp
     src/Core/Picking.h
+    src/Core/PictureFolder.cpp
+    src/Core/PictureFolder.h
     src/Core/PlayMode.cpp
     src/Core/PlayMode.h
     src/Core/Previews.cpp

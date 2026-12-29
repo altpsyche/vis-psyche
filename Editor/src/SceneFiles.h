@@ -5,6 +5,7 @@
 // Chapter 70e: Undo System — looks for changes after each action, and goes back and forward.
 // Chapter 71f: Play Mode — stands still while the game plays.
 // Chapter 72: Asset Browser — opens a scene that somebody has chosen in another panel.
+// Chapter 72c: Thumbnails — tells when a scene was saved.
 
 #pragma once
 
@@ -26,6 +27,8 @@ namespace Editor
 	{
 	public:
 		explicit SceneFiles(Selection& selection);
+
+		std::function<void(const std::string& path)> OnSaved;  // Chapter 72c
 
 		void AddCommands(std::vector<Command>& commands);
 		void OnSceneLoaded();
@@ -109,6 +112,7 @@ namespace Editor
 		bool m_IsSame = false;     // The game was built again, and the scene comes back as it was
 
 		std::function<void()> m_Next;  // What the user wanted to do, before the question came
+		bool m_IsNextDue = false;      // Chapter 72c
 		std::string m_Opening;         // Empty as soon as the scene is there
 		std::string m_Wanted;          // From another panel. Draw() asks and opens it (Chapter 72)
 		bool m_CanQuit = false;

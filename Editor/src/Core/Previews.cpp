@@ -1,20 +1,28 @@
 // Editor/src/Core/Previews.cpp
 
 #include "Previews.h"
+#include "PictureFolder.h"
 
 #include <VizEngine/Core/Assets.h>
 #include <VizEngine/Core/Paths.h>
+#include <VizEngine/Engine.h>
+#include <VizEngine/Renderer/RenderView.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <utility>
+
+namespace fs = std::filesystem;
 
 namespace Editor
 {
 	using VizEngine::Assets;
+	using VizEngine::Image;
 
 	static constexpr double s_Pause = 0.3;       // Seconds without mouse and keys
-	static constexpr size_t s_MaxPictures = 300; // 0.35 MB each
+	static constexpr size_t s_MaxPictures = 100; // 1.4 MB each
+	static constexpr size_t s_MaxThreads = 4;    // For reading (Chapter 72c)
 
 	// =========================================================================
 	// The List
@@ -36,7 +44,8 @@ namespace Editor
 		for (const std::string& id : m_Wanted)
 		{
 			const auto found = m_Entries.find(id);
-			if (found == m_Entries.end() || found->second.Stamp != getStamp(id))
+			const std::string stamp = getStamp(id);
+			if (!stamp.empty() && (found == m_Entries.end() || found->second.Stamp != stamp))
 				m_Waiting.push_back(id);
 		}
 	}
@@ -47,11 +56,15 @@ namespace Editor
 		m_Entries[id] = std::move(entry);
 	}
 
-	void PreviewList::Shrink(size_t count)
+	void PreviewList::Shrink(size_t count, double time)
 	{
 		while (m_Entries.size() > count)
-			m_Entries.erase(std::min_element(m_Entries.begin(), m_Entries.end(),
-				[](const auto& a, const auto& b) { return a.second.LastSeen < b.second.LastSeen; }));
+		{
+			const auto oldest = std::min_element(m_Entries.begin(), m_Entries.end(),
+				[](const auto& a, const auto& b) { return a.second.LastSeen < b.second.LastSeen; });
+			if (oldest->second.LastSeen >= time) return;
+			m_Entries.erase(oldest);
+		}
 	}
 
 	// =========================================================================
@@ -121,15 +134,20 @@ namespace Editor
 
 	bool Previews::CanShow(AssetKind kind)
 	{
+		return CanTurn(kind) || kind == AssetKind::Texture || kind == AssetKind::Sky || kind == AssetKind::Scene;
+	}
+
+	bool Previews::CanTurn(AssetKind kind)
+	{
 		return kind == AssetKind::Model || kind == AssetKind::Prefab || kind == AssetKind::Mesh || kind == AssetKind::Material;
 	}
 
 	const VizEngine::Texture* Previews::Get(const std::string& id, double time)
 	{
 		if (!Options.Show) return nullptr;
+		const PreviewList::Entry* entry = m_List.Want(id, time);
 		if (id == m_Turned && m_Studio.IsFilled() && m_Drawn == id)
 			return m_Studio.GetPicture().get();
-		const PreviewList::Entry* entry = m_List.Want(id, time);
 		return entry ? entry->Picture.get() : nullptr;
 	}
 
@@ -141,15 +159,19 @@ namespace Editor
 
 	std::string Previews::GetStamp(const std::string& id) const
 	{
-		std::error_code error;
-		const std::string file = GetFile(id);
-		const auto time = std::filesystem::last_write_time(VizEngine::Paths::Resolve(file), error);
+		const AssetKind kind = GetAssetKind(id);
+		if (kind == AssetKind::Scene) return "As it was saved";  // Until somebody saves it again
+		const FilesBehind* files = GetFiles(id);
+		if (!files) return "";  // A thread finds it out
+		std::string stamp = files->Stamp;
+		if (!CanTurn(kind)) return stamp;
+
 		const StudioAngle angle = id == m_Turned ? m_TurnedAngle : Angles.Get(id);
-		std::string stamp = std::to_string(error ? 0 : time.time_since_epoch().count());
 		for (const float value : { angle.Yaw, angle.Pitch, Options.Background.x, Options.Background.y, Options.Background.z })
-			stamp += " " + std::to_string(value);
-		const auto values = m_Materials.find(file);
-		return values != m_Materials.end() ? stamp + values->second : stamp;
+			stamp += std::to_string(value) + " ";
+		for (const auto& [file, values] : m_Materials)
+			if (std::find(files->Files.begin(), files->Files.end(), file) != files->Files.end()) stamp += values;
+		return stamp;
 	}
 
 	// The picture of the view belongs to the next asset soon, so this one gets a texture of its own
@@ -157,22 +179,42 @@ namespace Editor
 	{
 		const auto& picture = m_Studio.GetPicture();
 		if (!m_Studio.IsFilled() || !picture) return;
-		const std::vector<unsigned char> pixels = picture->ReadPixels();
-		m_List.Set(id, { std::make_shared<VizEngine::Texture>(pixels.data(), picture->GetWidth(), picture->GetHeight()), GetStamp(id), false, time });
-		m_List.Shrink(s_MaxPictures);
+		Image image{ picture->GetWidth(), picture->GetHeight(), picture->ReadPixels() };
+		image.Flip();
+		const std::string stamp = GetStamp(id);
+
+		// Models are not loaded again when their file changes (Chapter 57). So only what is older than this program is
+		// surely what we see. Nobody has saved the values in m_Materials
+		const FilesBehind* files = GetFiles(id);
+		const bool isUnsaved = files && std::any_of(files->Files.begin(), files->Files.end(), [this](const std::string& file) { return m_Materials.contains(file); });
+		if (files && files->Newest < m_Start && !isUnsaved)
+			Keep(id, stamp, image);
+		Show(id, stamp, std::move(image), time);
 	}
 
 	void Previews::Update(double time, bool hasInput, bool canLoad)
 	{
 		if (hasInput)
 		{
-			// Somebody may see something else after this, or change a material
+			// Somebody may change a material
 			m_LastInput = time;
-			m_NextCheck = 0.0;
-			m_List.ClearWaiting();
+			m_NextMaterials = 0.0;
 		}
 		m_IsQuiet = canLoad && time - m_LastInput >= s_Pause;
 		m_Studio.Background = Options.Background;
+		if (!std::exchange(m_HasCleaned, true) && Options.Keep)
+			m_Writing.push_back(std::async(std::launch::async, ShrinkFolder, m_Folder, 1000000ull * Options.Limit));
+
+		// First what is done, with the stamps of the last frame
+		if (m_Turned.empty() && !m_Drawn.empty())
+			Take(std::exchange(m_Drawn, {}), time);
+		FinishScene(time);
+		FinishReading(time);
+
+		ReadMaterials(time);
+		CheckFiles(time);
+		m_List.Check([this](const std::string& id) { return GetStamp(id); });
+		StartReading(time);
 
 		if (!m_Turned.empty())
 		{
@@ -183,41 +225,180 @@ namespace Editor
 		}
 		else
 		{
-			if (!m_Drawn.empty())
-				Take(std::exchange(m_Drawn, {}), time);
-			if (m_IsQuiet)
+			if (m_IsQuiet && !m_Next.empty())
 				MakeNext(time);
 			if (m_Drawn.empty())
 				m_Studio.Clear();
 
 			// Only the pictures needed them. Many models would fill the memory. But a material that no object
 			// uses would also lose its unsaved values
-			if (m_IsQuiet && m_List.GetWaiting().empty() && m_Drawn.empty() && m_Materials.empty() && std::exchange(m_HasLoaded, false))
+			if (m_IsQuiet && m_Next.empty() && m_Drawn.empty() && m_Materials.empty() && std::exchange(m_HasLoaded, false))
 				Assets::RemoveUnused();
 		}
 		m_List.EndFrame();
 	}
 
+	void Previews::ReadMaterials(double time)
+	{
+		if (!m_IsQuiet || time < m_NextMaterials) return;
+		m_NextMaterials = time + 1.0;
+		m_Materials.clear();
+		for (const std::string& path : Assets::GetChangedMaterials())
+			m_Materials[path] = Assets::GetMaterialTexts()[path];
+	}
+
 	void Previews::MakeNext(double time)
 	{
-		if (m_List.GetWaiting().empty())
+		const std::string id = m_Next;
+		if (GetAssetKind(id) == AssetKind::Texture)
 		{
-			// Files change too
-			if (time < m_NextCheck) return;
-			m_NextCheck = time + 1.0;
-			m_Materials.clear();
-			for (const std::string& path : Assets::GetChangedMaterials())
-				m_Materials[path] = Assets::GetMaterialTexts()[path];
-			m_List.Check([this](const std::string& id) { return GetStamp(id); });
-			if (m_List.GetWaiting().empty()) return;
+			// Inside a model, which is loaded already (Chapter 72c). Only OpenGL has the pixels
+			const auto texture = GetModelTexture(id);
+			Image image;
+			if (texture)
+				image = { texture->GetWidth(), texture->GetHeight(), texture->ReadPixels() };
+			m_Reading[id] = { GetStamp(id), std::async(std::launch::async, [image = std::move(image)]() mutable { image.Shrink(PictureSize); return image; }), true };
+			return;
 		}
-
-		const std::string id = m_List.GetWaiting().front();
 		m_HasLoaded = true;
 		if (m_Studio.Fill(id).empty() && m_Studio.Look(Angles.Get(id)))
 			m_Drawn = id;
 		else
-			m_List.Set(id, { nullptr, GetStamp(id), true, time });  // Again only after a change of the file
+			Show(id, GetStamp(id), {}, time);  // Again only after a change of the file
+	}
+
+	// =========================================================================
+	// Threads and Files (Chapter 72c)
+	// =========================================================================
+
+	template <typename T>
+	static bool IsReady(const std::future<T>& result)
+	{
+		return result.valid() && result.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+	}
+
+	const FilesBehind* Previews::GetFiles(const std::string& id) const
+	{
+		const auto found = m_Files.find(id);
+		return found != m_Files.end() ? &found->second : nullptr;
+	}
+
+	void Previews::Show(const std::string& id, const std::string& stamp, Image picture, double time)
+	{
+		std::shared_ptr<VizEngine::Texture> texture;
+		if (!picture.IsEmpty())
+		{
+			picture.Flip();
+			texture = std::make_shared<VizEngine::Texture>(picture.Pixels.data(), picture.Width, picture.Height);
+		}
+		m_List.Set(id, { texture, stamp, !texture, time });
+		m_List.Shrink(s_MaxPictures, time);
+	}
+
+	void Previews::Keep(const std::string& id, const std::string& stamp, const Image& picture)
+	{
+		if (!Options.Keep || m_Folder.empty() || picture.IsEmpty()) return;
+		std::erase_if(m_Writing, [](const std::future<void>& writing) { return IsReady(writing); });
+		m_Writing.push_back(std::async(std::launch::async, WritePicture, GetPictureFile(m_Folder, id, stamp), picture));
+	}
+
+	// Finds out which files are behind the assets that somebody sees, and whether they have changed
+	void Previews::CheckFiles(double time)
+	{
+		if (m_Checking.valid())
+		{
+			if (!IsReady(m_Checking)) return;
+			m_Files = m_Checking.get();
+			m_NextCheck = time + 1.0;
+		}
+		const std::vector<std::string>& ids = m_List.GetWanted();
+		const bool hasNew = std::any_of(ids.begin(), ids.end(), [this](const std::string& id) { return !m_Files.contains(id); });
+		if (!hasNew && (ids.empty() || time < m_NextCheck)) return;
+		m_Checking = std::async(std::launch::async, [this, ids]
+		{
+			std::map<std::string, FilesBehind> files;
+			for (const std::string& id : ids) files[id] = m_AssetFiles.Look(id);
+			return files;
+		});
+	}
+
+	// Gives the waiting assets to threads. The first one that needs OpenGL is left for MakeNext()
+	void Previews::StartReading(double time)
+	{
+		m_Next.clear();
+		const std::vector<std::string> waiting = m_List.GetWaiting();  // Set() changes the list
+		for (const std::string& id : waiting)
+		{
+			if (id == m_Turned || m_Reading.contains(id)) continue;
+			const AssetKind kind = GetAssetKind(id);
+			const std::string stamp = GetStamp(id), file = GetFile(id);
+			const fs::path kept = Options.Keep && !m_Folder.empty() ? GetPictureFile(m_Folder, id, stamp) : fs::path();
+			std::error_code error;
+			const bool isKept = !kept.empty() && fs::exists(kept, error);
+			if (isKept || (id == file && (kind == AssetKind::Texture || kind == AssetKind::Sky)))
+			{
+				if (m_Reading.size() < s_MaxThreads)
+					m_Reading[id] = { stamp, isKept ? std::async(std::launch::async, ReadPicture, kept)
+						: std::async(std::launch::async, VizEngine::Image::Read, VizEngine::Paths::Resolve(file), PictureSize), !isKept };
+			}
+			else if (kind == AssetKind::Scene)
+				m_List.Set(id, { nullptr, stamp, false, time });
+			else if (m_Next.empty())
+			{
+				// The engine reads a new file up to half a second after us (Chapter 57)
+				const auto age = fs::file_time_type::clock::now() - GetFiles(id)->Newest;
+				if (age < std::chrono::seconds(0) || age > std::chrono::seconds(1))
+					m_Next = id;
+			}
+		}
+	}
+
+	void Previews::FinishReading(double time)
+	{
+		for (auto i = m_Reading.begin(); i != m_Reading.end();)
+		{
+			auto& [id, reading] = *i;
+			if (!IsReady(reading.Picture))
+			{
+				++i;
+				continue;
+			}
+			Image picture = reading.Picture.get();
+			if (reading.IsNew)
+				Keep(id, reading.Stamp, picture);
+			if (reading.IsNew || !picture.IsEmpty())  // A broken one from the folder is gone now, so we make it again
+				Show(id, reading.Stamp, std::move(picture), time);
+			i = m_Reading.erase(i);
+		}
+	}
+
+	void Previews::DeleteAll()
+	{
+		ShrinkFolder(m_Folder, 0);
+		m_List.Clear();
+	}
+
+	void Previews::TakeScene(const std::string& path, const VizEngine::Camera& camera)
+	{
+		if (!Options.Show) return;
+		if (!m_SceneView)
+			m_SceneView = &VizEngine::Engine::Get().AddView("Saved Scene", PictureSize, PictureSize);
+		m_SceneView->ActiveCamera = camera;
+		m_SavedScene = path;
+	}
+
+	void Previews::FinishScene(double time)
+	{
+		if (!m_SceneView || m_SceneView->ActiveCamera) return;  // The engine takes the camera when it draws
+		if (const auto& picture = m_SceneView->Picture)
+		{
+			Image image{ picture->GetWidth(), picture->GetHeight(), picture->ReadPixels() };
+			image.Flip();
+			Keep(m_SavedScene, GetStamp(m_SavedScene), image);
+			Show(m_SavedScene, GetStamp(m_SavedScene), std::move(image), time);
+		}
+		VizEngine::Engine::Get().RemoveView(*std::exchange(m_SceneView, nullptr));
+		m_SavedScene.clear();
 	}
 
 	// =========================================================================

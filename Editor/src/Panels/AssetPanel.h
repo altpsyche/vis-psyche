@@ -1,6 +1,7 @@
 // Editor/src/Panels/AssetPanel.h
 // Chapter 72: Asset Browser — the files of the project, to find them and to drag them to where they are needed.
 // Chapter 72b: Previews — pictures instead of icons, and a mode to turn what is on them.
+// Chapter 72c: Thumbnails — also of textures, skies and scenes, and a large one at the mouse.
 
 #pragma once
 
@@ -16,6 +17,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 struct ImGuiMultiSelectIO;
@@ -36,7 +38,7 @@ namespace Editor
 	{
 	public:
 		AssetOptions Options;
-		Previews Pictures{ VizEngine::Paths::GetUserFile(".angles.json") };  // Chapter 72b
+		Previews Pictures{ VizEngine::Paths::GetUserFile(".angles.json"), VizEngine::Paths::GetUserFile(".pictures") };  // Chapter 72b
 
 		static constexpr const char* Name = "Assets";
 
@@ -69,6 +71,7 @@ namespace Editor
 		void DrawArrow(const AssetItem& item, float x, float y);
 		void DrawPicture(const AssetItem& item, const Theme& theme, const ImVec2& corner, const ImVec2& size);
 		void TurnPicture(const AssetItem& item, const ImVec2& corner, const ImVec2& size);
+		void DrawTooltip(const AssetItem& item);  // Chapter 72c
 		void DrawMenu();
 		void ApplyRequests(const ImGuiMultiSelectIO& io);
 		std::vector<std::string> GetSelected(const std::string& first) const;
@@ -92,6 +95,7 @@ namespace Editor
 		std::string m_ScrollTo;
 		bool m_ShowsFolder = true;   // Open the tree down to the folder
 		bool m_CanAdd = true;
+		std::pair<std::string, std::string> m_Facts;  // About the asset in the tooltip, because reading its file takes time (Chapter 72c)
 		std::function<void()> m_Next;  // After the list, because it can change it
 	};
 }

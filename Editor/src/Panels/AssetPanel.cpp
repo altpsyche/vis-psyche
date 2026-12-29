@@ -10,9 +10,11 @@
 #include <VizEngine/Engine.h>
 #include <VizEngine/GUI/Inspector.h>
 #include <VizEngine/GUI/UIManager.h>
+#include <VizEngine/OpenGL/Texture.h>
 
 #include <imgui.h>
 #include <imgui_internal.h>  // Rectangles
+#include <spdlog/fmt/fmt.h>
 
 #include <algorithm>
 #include <utility>
@@ -172,6 +174,10 @@ namespace Editor
 					VizEngine::DrawField(VizEngine::Engine::Get().GetUIManager(), field, field.Get(group.Object));
 				}
 			}
+			// Chapter 72c
+			if (ImGui::Button("Delete All Pictures"))
+				Pictures.DeleteAll();
+			ImGui::SetItemTooltip("Of all projects. The editor makes them again when you look at the files, and those of scenes when you save");
 			ImGui::EndPopup();
 		}
 	}
@@ -419,10 +425,12 @@ namespace Editor
 		const bool canShow = Previews::CanShow(item.Kind);
 		if (const VizEngine::Texture* picture = canShow ? Pictures.Get(item.ID, ImGui::GetTime()) : nullptr)
 		{
-			const float side = std::min(size.x, size.y);
-			const ImVec2 place = corner + 0.5f * (size - ImVec2(side, side));
+			// As large as possible. A texture can be wide or high (Chapter 72c)
+			const ImVec2 pixels(static_cast<float>(picture->GetWidth()), static_cast<float>(picture->GetHeight()));
+			const ImVec2 area = pixels * std::min(size.x / pixels.x, size.y / pixels.y);
+			const ImVec2 place = corner + 0.5f * (size - area);
 			// OpenGL has the lowest row first
-			list->AddImageRounded(static_cast<ImTextureID>(picture->GetID()), place, place + ImVec2(side, side), ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f),
+			list->AddImageRounded(static_cast<ImTextureID>(picture->GetID()), place, place + area, ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f),
 				IM_COL32_WHITE, ImGui::GetStyle().FrameRounding);
 			return;
 		}
@@ -431,6 +439,50 @@ namespace Editor
 		const ImVec2 text = ImGui::GetFont()->CalcTextSizeA(iconSize, FLT_MAX, 0.0f, icon);
 		const bool isFaulty = canShow && Pictures.IsFaulty(item.ID, ImGui::GetTime());
 		list->AddText(ImGui::GetFont(), iconSize, corner + 0.5f * (size - text), isFaulty ? ImGui::GetColorU32(ImGuiCol_TextDisabled) : GetColor(item.Kind, theme), icon);
+	}
+
+	// Chapter 72c
+	static std::string DescribeFile(const AssetItem& item)
+	{
+		std::string text;
+		const std::filesystem::path file = VizEngine::Paths::Resolve(GetFile(item.ID));
+		glm::ivec2 size(0);
+		if (item.Kind == AssetKind::Texture && item.IsPart)
+		{
+			if (const auto texture = GetModelTexture(item.ID))
+				size = { texture->GetWidth(), texture->GetHeight() };
+		}
+		else if (item.Kind == AssetKind::Texture || item.Kind == AssetKind::Sky)
+			size = VizEngine::Image::ReadSize(file);
+		if (size.x > 0)
+			text = fmt::format("{} x {} pixels", size.x, size.y);
+
+		std::error_code error;
+		if (const std::uintmax_t bytes = std::filesystem::file_size(file, error); !error && !item.IsPart && item.Kind != AssetKind::Folder)
+			text += (text.empty() ? "" : ", ") + (bytes < 1000000 ? fmt::format("{:.1f} KB", bytes / 1e3) : fmt::format("{:.1f} MB", bytes / 1e6));
+		return text;
+	}
+
+	void AssetPanel::DrawTooltip(const AssetItem& item)
+	{
+		if (!ImGui::BeginItemTooltip()) return;
+		if (Pictures.Options.ShowLarge && Previews::CanShow(item.Kind))
+		{
+			if (const VizEngine::Texture* picture = Pictures.Get(item.ID, ImGui::GetTime()))
+			{
+				const ImVec2 pixels(static_cast<float>(picture->GetWidth()), static_cast<float>(picture->GetHeight()));
+				const float side = Pictures.Options.LargeSize * ImGui::GetFontSize();
+				ImGui::Image(static_cast<ImTextureID>(picture->GetID()), pixels * (side / std::max(pixels.x, pixels.y)), ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f));
+			}
+		}
+		ImGui::TextUnformatted(item.ID.c_str());
+		if (m_Facts.first != item.ID || ImGui::IsWindowAppearing())
+			m_Facts = { item.ID, DescribeFile(item) };
+		if (!m_Facts.second.empty())
+			ImGui::TextDisabled("%s", m_Facts.second.c_str());
+		if (const FilesBehind* files = Pictures.GetFiles(item.ID); files && files->Files.size() > 1)
+			ImGui::TextDisabled("Uses %zu other files", files->Files.size() - 1);
+		ImGui::EndTooltip();
 	}
 
 	// Lies on the tile, so a drag here does not take the file along
@@ -476,7 +528,7 @@ namespace Editor
 				ImGui::SetNextItemAllowOverlap();
 				ImGui::Selectable("##Item", m_Selected.contains(item.ID), ImGuiSelectableFlags_SpanAllColumns);
 				UseItem(item);
-				ImGui::SetItemTooltip("%s", item.ID.c_str());
+				DrawTooltip(item);
 				ImGui::SameLine(0.0f, 0.0f);
 				DrawArrow(item, corner.x, corner.y);
 				const float left = corner.x + (item.IsPart ? 2.4f : 1.2f) * letter;
@@ -528,7 +580,7 @@ namespace Editor
 				ImGui::SetNextItemAllowOverlap();
 				ImGui::Selectable("##Item", m_Selected.contains(item.ID), ImGuiSelectableFlags_None, size);
 				UseItem(item);
-				ImGui::SetItemTooltip("%s", item.ID.c_str());
+				DrawTooltip(item);
 
 				DrawPicture(item, theme, corner, ImVec2(width, picture));
 				TurnPicture(item, corner, ImVec2(width, picture));
@@ -573,7 +625,7 @@ namespace Editor
 		if (item->Kind == AssetKind::Folder && ImGui::MenuItem(m_Places.IsFavorite(item->ID) ? "Remove from the Favorites" : "Add to the Favorites"))
 			m_Places.SwitchFavorite(item->ID);
 		// Chapter 72b
-		if (Options.Tiles && Pictures.Options.Show && Previews::CanShow(item->Kind))
+		if (Options.Tiles && Pictures.Options.Show && Previews::CanTurn(item->Kind))
 		{
 			if (ImGui::MenuItem("Turn the Picture"))
 				m_Next = [this, id = item->ID, time = ImGui::GetTime()] { Pictures.StartTurning(id, time); };
@@ -597,7 +649,12 @@ namespace Editor
 			.Field("Other Files", &AssetOptions::ShowOthers).Help("Also files that the engine does not know");
 		// Chapter 72b
 		file.AddGroup("Previews", Pictures.Options)
-			.Field("Pictures", &PreviewOptions::Show).Help("Pictures of models, prefabs and materials. Making them loads the files")
-			.Color("Background of the Pictures", &PreviewOptions::Background);
+			.Field("Pictures", &PreviewOptions::Show).Help("Pictures instead of icons. For models, prefabs and materials, the editor has to load the files once")
+			.Color("Background of the Pictures", &PreviewOptions::Background)
+			// Chapter 72c
+			.Field("Large Picture", &PreviewOptions::ShowLarge).Help("Where the mouse rests")
+			.Field("Size of the Large Picture", &PreviewOptions::LargeSize, { 8.0f, 40.0f }).Help("In letters")
+			.Field("Keep Pictures", &PreviewOptions::Keep).Help("On the disk, so that they are there at once after the next start")
+			.Field("Limit for Kept Pictures", &PreviewOptions::Limit, { 10.0f, 5000.0f }).Help("Megabytes. At the start, the editor deletes what nobody has looked at for the longest time");
 	}
 }

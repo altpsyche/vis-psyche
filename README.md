@@ -69,7 +69,7 @@ git clone --recursive https://github.com/altpsyche/vis-psyche-docs.git
 - Move, turn and scale with handles, in steps or by typing a number. Objects stand on what is below the mouse, drop to the ground with a key, and leave copies with Shift
 - Play the game in the editor: hold it, go on step by step, and stop. Then the scene is as before, except for the changes that you keep
 - A panel with the picture that the players see, in the shape of their screen. The game gets keys and mouse there until you take them back
-- Find the files of the project in a browser with pictures of models, prefabs and materials, and drag them into the scene, onto objects and into fields. A model stands on what is below the mouse while you drag it
+- Find the files of the project in a browser with pictures of models, prefabs, materials, textures, skies and scenes, and drag them into the scene, onto objects and into fields. A model stands on what is below the mouse while you drag it
 - Panels that dock, layouts with names, themes, preferences, and keys that you can change
 
 **Not there yet**: physics, audio, text and user interface for games, animation, and export. In the editor, the asset browser cannot rename or import files yet.

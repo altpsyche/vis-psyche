@@ -23,7 +23,6 @@ namespace Editor
 	using VizEngine::Engine;
 	using VizEngine::Scene;
 
-	static constexpr int s_Size = 256;        // Pixels
 	static constexpr float s_Radius = 10.0f;  // The shadow map reaches 15 m to each side (Chapter 62)
 	static constexpr float s_ViewAngle = 30.0f;
 
@@ -134,7 +133,7 @@ namespace Editor
 		if (!m_Scene)
 		{
 			m_Scene = &Engine::Get().AddScene("Studio");
-			m_View = &Engine::Get().AddView("Studio", s_Size, s_Size, m_Scene);
+			m_View = &Engine::Get().AddView("Studio", PictureSize, PictureSize, m_Scene);
 			m_Sky = CreateSky();
 		}
 		Clear();

@@ -162,7 +162,9 @@ namespace Editor
 		}
 		if (m_Document.Save(path))
 		{
-			RunNext();
+			if (OnSaved)
+				OnSaved(path);
+			m_IsNextDue = true;  // Not at once. The next frame still needs this scene for its picture (Chapter 72c)
 			return;
 		}
 		ShowMessage("Not everything could be written. The console says why.");
@@ -262,6 +264,8 @@ namespace Editor
 		if (!m_Opening.empty())
 			ShowMessage(std::exchange(m_Opening, "") + " cannot be loaded. The console says why.");
 		m_IsUnsaved = m_IsSame = false;
+		if (std::exchange(m_IsNextDue, false))
+			RunNext();
 		if (const std::string wanted = std::exchange(m_Wanted, ""); !wanted.empty())  // Chapter 72
 			WhenSaved([this, wanted] { Open(wanted); });
 

@@ -22,6 +22,7 @@ set(VIZENGINE_SOURCES
     src/VizEngine/Core/Input.cpp
     src/VizEngine/Core/InputActions.cpp
     src/VizEngine/Core/Paths.cpp
+    src/VizEngine/Core/Image.cpp
     src/VizEngine/Core/Settings.cpp
     src/VizEngine/Core/Assets.cpp
     src/VizEngine/Core/MaterialFile.cpp
@@ -111,6 +112,7 @@ set(VIZENGINE_HEADERS
     src/VizEngine/Core/Input.h
     src/VizEngine/Core/InputActions.h
     src/VizEngine/Core/Paths.h
+    src/VizEngine/Core/Image.h
     src/VizEngine/Core/Settings.h
     src/VizEngine/Core/Assets.h
     src/VizEngine/Core/MaterialFile.h
@@ -294,6 +296,8 @@ else()
     target_compile_options(VizEngine PRIVATE
         -Wall -Wextra -Wpedantic
     )
+    # Not our code, and stb_image_write.h has many warnings (Chapter 72c)
+    set_source_files_properties(vendor/stb_image/stb_image.cpp PROPERTIES COMPILE_OPTIONS -w)
 endif()
 
 # =============================================================================

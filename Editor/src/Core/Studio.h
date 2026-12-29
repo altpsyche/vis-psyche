@@ -1,5 +1,6 @@
 // Editor/src/Core/Studio.h
 // Chapter 72b: Previews — a small scene with light and a camera, for the picture of a single asset.
+// Chapter 72c: Thumbnails — larger pictures.
 
 #pragma once
 
@@ -20,6 +21,8 @@ namespace VizEngine
 
 namespace Editor
 {
+	inline constexpr int PictureSize = 512;  // Pixels of the longer side, for all pictures of assets (Chapter 72c)
+
 	/** Where we look from, in degrees. 0 and 0: at the front. */
 	struct StudioAngle
 	{

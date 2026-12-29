@@ -1,5 +1,6 @@
 // Tests/src/PreviewTests.cpp
 // Chapter 72b: Previews — the camera of the studio, what comes into it, and which picture is next.
+// Chapter 72c: Thumbnails — a stamp that nobody knows yet, and pictures that are visible.
 
 #include <doctest.h>
 
@@ -131,6 +132,10 @@ TEST_CASE("Only what somebody sees is waiting, and only if it is missing or old"
 	list.Set("b", { nullptr, "2", true, 0.0 });
 	CHECK(check({ "b" }).empty());
 	CHECK(list.Want("b", 0.0)->IsFaulty);
+
+	// Without a stamp, nobody knows yet whether the picture is old (Chapter 72c)
+	stamp = "";
+	CHECK(check({ "b", "c" }).empty());
 }
 
 TEST_CASE("The pictures that nobody has seen for the longest time go first")
@@ -140,8 +145,13 @@ TEST_CASE("The pictures that nobody has seen for the longest time go first")
 		list.Set(id, { nullptr, "", false, 1.0 });
 	list.Want("a", 2.0);
 	list.Want("c", 3.0);
-	list.Shrink(2);
+	list.Shrink(2, 9.0);
 	CHECK(list.GetCount() == 2);
 	CHECK(list.Want("b", 4.0) == nullptr);
 	CHECK(list.Want("a", 4.0) != nullptr);
+
+	// Both are visible now, so none of them goes (Chapter 72c)
+	list.Want("c", 4.0);
+	list.Shrink(1, 4.0);
+	CHECK(list.GetCount() == 2);
 }

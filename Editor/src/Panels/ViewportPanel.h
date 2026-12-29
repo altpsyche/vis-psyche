@@ -11,6 +11,7 @@
 // Chapter 71f: Play Mode — a frame around the picture while the game plays.
 // Chapter 71g: Game View — a small picture of the selected camera, and it can fill the window.
 // Chapter 72: Asset Browser — takes models, prefabs, materials and skies that somebody drops.
+// Chapter 72c: Thumbnails — gives its camera to the picture of a saved scene.
 
 #pragma once
 
@@ -134,6 +135,7 @@ namespace Editor
 
 		// Chapter 67e
 		const CameraPlace& GetCameraPlace() const { return m_Camera.Place; }
+		VizEngine::Camera GetCamera(float ratio) const { return m_Camera.GetCamera(ratio); }  // Chapter 72c
 		void SetScenePath(const std::string& path) { m_ScenePath = path; }  // After saving. The camera stays
 
 	private:
