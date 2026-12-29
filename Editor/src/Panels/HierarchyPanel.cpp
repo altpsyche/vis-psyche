@@ -26,8 +26,11 @@ namespace Editor
 		return ImVec4(color.x, color.y, color.z, alpha);
 	}
 
-	const char* GetIcon(EntityKind kind)
+	const char* GetIcon(const Scene& scene, entt::entity entity)
 	{
+		// What the game says about an entity is more special than what we know. But a copy should look like one
+		const EntityKind kind = GetKind(scene, entity);
+		if (const char* icon = FindGameIcon(scene, entity); icon && kind != EntityKind::Prefab) return icon;
 		switch (kind)
 		{
 			case EntityKind::Prefab: return Icons::Cubes;
@@ -336,7 +339,7 @@ namespace Editor
 		if (Options.ShowIcons)
 		{
 			// The icons are not equally wide, but the names begin at the same place
-			const char* icon = GetIcon(GetKind(scene, line.Entity));
+			const char* icon = GetIcon(scene, line.Entity);
 			const float width = 1.5f * ImGui::GetFontSize();
 			ImGui::SameLine(0.0f, 0.0f);
 			const ImVec2 place = ImGui::GetCursorScreenPos();

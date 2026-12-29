@@ -1,6 +1,7 @@
 // VizEngine/src/VizEngine/Renderer/SelectionPass.cpp
 
 #include "SelectionPass.h"
+#include "IconPass.h"
 #include "RenderView.h"
 #include "VizEngine/Core/Camera.h"
 #include "VizEngine/Core/Mesh.h"
@@ -114,7 +115,7 @@ namespace VizEngine
 			DrawBranch(scene, child, number, renderer);
 	}
 
-	void SelectionPass::Pick(RenderView& view, const Scene& scene, const Camera& camera, Renderer& renderer)
+	void SelectionPass::Pick(RenderView& view, const Scene& scene, const Camera& camera, Renderer& renderer, IconPass& icons)
 	{
 		if (!view.Question) return;
 		PickArea area = *view.Question;
@@ -152,6 +153,8 @@ namespace VizEngine
 			Draw(scene, entity, entt::to_integral(entity), renderer);
 		for (entt::entity entity : scene.GetRegistry().view<const MeshRenderer, const Instances>(entt::exclude<Inactive>))
 			Draw(scene, entity, entt::to_integral(entity), renderer);
+		for (size_t i = 0; i < view.Icons.size(); i++)  // Chapter 71b
+			icons.DrawNumber(view, i, entt::to_integral(view.Icons[i].Entity), area.All, camera, renderer);
 
 		renderer.DisableFaceCulling();
 		renderer.EnableDepthTest();
@@ -198,7 +201,7 @@ namespace VizEngine
 		return color << 24 | index;
 	}
 
-	bool SelectionPass::Mark(RenderView& view, const Scene& scene, const Camera& camera, Renderer& renderer)
+	bool SelectionPass::Mark(RenderView& view, const Scene& scene, const Camera& camera, Renderer& renderer, IconPass& icons)
 	{
 		// They can be gone since they were selected (Chapter 51)
 		const auto isThere = [&](entt::entity entity) { return scene.GetRegistry().valid(entity); };
@@ -212,11 +215,20 @@ namespace VizEngine
 		renderer.SetDepthFunc(GL_LEQUAL);  // An entity below another selected one is drawn twice. The later mark counts
 
 		Begin(camera, false);
-		if (isThere(view.Pointed))
-			DrawBranch(scene, view.Pointed, MakeMark(1, 0), renderer);
+		const auto mark = [&](entt::entity entity, uint32_t number)
+		{
+			if (!isThere(entity)) return;
+			DrawBranch(scene, entity, number, renderer);
+			for (size_t i = 0; i < view.Icons.size(); i++)  // Chapter 71b
+			{
+				const entt::entity owner = view.Icons[i].Entity;
+				if (isThere(owner) && (owner == entity || scene.IsBelow(owner, entity)))
+					icons.DrawNumber(view, i, number, false, camera, renderer);
+			}
+		};
+		mark(view.Pointed, MakeMark(1, 0));
 		for (uint32_t i = 0; i < view.Selected.size(); i++)
-			if (isThere(view.Selected[i]))
-				DrawBranch(scene, view.Selected[i], MakeMark(i + 1 == view.Selected.size() ? 3 : 2, i), renderer);
+			mark(view.Selected[i], MakeMark(i + 1 == view.Selected.size() ? 3 : 2, i));
 
 		renderer.SetDepthFunc(GL_LESS);
 		renderer.DisableFaceCulling();

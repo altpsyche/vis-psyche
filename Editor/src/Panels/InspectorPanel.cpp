@@ -164,7 +164,7 @@ namespace Editor
 		}
 
 		// The name counts at the end, because an entity needs one while somebody types too
-		ImGui::TextUnformatted(GetIcon(GetKind(scene, main)));
+		ImGui::TextUnformatted(GetIcon(scene, main));
 		ImGui::SameLine();
 		if (!m_IsNaming)
 			m_NewName = GetName(scene, main);
@@ -735,7 +735,7 @@ namespace Editor
 				if (i == 0 || lines[i - 1].Entity != change.Entity)
 				{
 					ImGui::AlignTextToFramePadding();
-					if (ImGui::Selectable((std::string(GetIcon(GetKind(scene, change.Entity))) + "  " + GetName(scene, change.Entity)).c_str()))
+					if (ImGui::Selectable((std::string(GetIcon(scene, change.Entity)) + "  " + GetName(scene, change.Entity)).c_str()))
 						m_Next = [this, change] { m_Widgets.Show(change.Entity); };
 				}
 				ImGui::Indent();

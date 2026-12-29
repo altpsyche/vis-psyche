@@ -3,7 +3,7 @@
 
 // Chapter 61: turns each line of DebugDraw into two triangles that are some pixels wide
 
-// Must match DebugLine in DebugDraw.h
+// Must match DebugLine in LineList.h
 struct Line
 {
     vec4 From;
@@ -16,6 +16,7 @@ layout(std430, binding = 2) readonly buffer LineBuffer
     Line lines[];
 };
 
+uniform int u_First;    // Where the list begins in the buffer (Chapter 71b)
 uniform mat4 u_View;
 uniform mat4 u_Projection;
 uniform vec2 u_ScreenSize;
@@ -35,7 +36,7 @@ vec4 ToClipSpace(vec4 world)
 
 void main()
 {
-    Line line = lines[gl_InstanceID];
+    Line line = lines[u_First + gl_InstanceID];
     vec4 from = ToClipSpace(line.From);
     vec4 to = ToClipSpace(line.To);
 

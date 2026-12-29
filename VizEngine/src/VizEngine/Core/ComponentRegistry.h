@@ -10,6 +10,7 @@
 // Chapter 69d: Missing Prefabs — a field knows whether it is a material.
 // Chapter 70c: Values of Materials — fields for a color with alpha, a texture and the alpha mode.
 // Chapter 70d: Lists and Prefab References — a field can be a list, a prefab or a scene.
+// Chapter 71b: Viewport Helpers — a component can have a shape and an icon.
 
 #pragma once
 
@@ -33,6 +34,7 @@ namespace VizEngine
 {
 	class Mesh;
 	class Sky;
+	struct ShapeInput;
 
 	// For each type, a pointer to one value and a pointer to a list of them (Chapter 70d).
 	// Not for bool: std::vector<bool> stores bits, and there is no pointer to a bit
@@ -125,6 +127,10 @@ namespace VizEngine
 		// The registries can be the same one, or those of two scenes
 		void (*Copy)(const entt::registry& from, entt::entity source, entt::registry& to, entt::entity target) = nullptr;
 		void (*ConnectHook)(entt::registry& registry) = nullptr;  // Only with OnRemoved() (Chapter 65)
+
+		// How an editor shows it in the viewport (Chapter 71b)
+		void (*DrawShape)(const entt::registry& registry, entt::entity entity, const ShapeInput& input) = nullptr;
+		std::string Icon;  // A letter of "Font Awesome 6 Free"
 
 		// Only for a class that inherits from Behaviour (Chapter 66)
 		Behaviour* (*FindBehaviour)(entt::registry& registry, entt::entity entity) = nullptr;  // nullptr if there is none, or if the entity is gone
@@ -223,6 +229,27 @@ namespace VizEngine
 			{
 				registry.on_destroy<Component>().template connect<Function>();
 			};
+			return *this;
+		}
+
+		// A function that adds lines for this component to the viewport of an editor (Chapter 71b):
+		// void DrawShape(const ShapeInput& input) const, or void DrawLane(const Lane& lane, const ShapeInput& input).
+		// No game runs then, so a behaviour has not started, and only its fields have values
+		template <auto Function>
+		ComponentBuilder& Shape()
+		{
+			static_assert(!std::is_empty_v<Component>, "A type without data has nothing to draw");
+			m_Type.DrawShape = [](const entt::registry& registry, entt::entity entity, const ShapeInput& input)
+			{
+				std::invoke(Function, registry.get<Component>(entity), input);
+			};
+			return *this;
+		}
+
+		// A letter of "Font Awesome 6 Free" in UTF-8, for the viewport and the tree of an editor (Chapter 71b)
+		ComponentBuilder& Icon(const std::string& letter)
+		{
+			m_Type.Icon = letter;
 			return *this;
 		}
 

@@ -1,5 +1,6 @@
 // Editor/src/Core/HierarchyLines.h
 // Chapter 69: Scene Hierarchy — the tree of the scene as a list of lines.
+// Chapter 71b: Viewport Helpers — the icon of a component.
 
 #pragma once
 
@@ -18,6 +19,9 @@ namespace Editor
 
 	/** The same as a word. For Other, it is the name of a component, such as "Door". */
 	std::string GetKindName(const VizEngine::Scene& scene, entt::entity entity);
+
+	/** The icon that a component of the game brings (Chapter 71b). nullptr if none does. */
+	const char* FindGameIcon(const VizEngine::Scene& scene, entt::entity entity);
 
 	/** "(no name)" if it has none, because a file can leave it out (Chapter 59). */
 	std::string GetName(const VizEngine::Scene& scene, entt::entity entity);

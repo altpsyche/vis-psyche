@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Renderer/SelectionPass.h
 // Chapter 71: Selecting in the Viewport — finds the entities below the mouse, and draws a line around the selected ones.
+// Chapter 71b: Viewport Helpers — icons have numbers too.
 
 #pragma once
 
@@ -15,6 +16,7 @@ namespace VizEngine
 	class Camera;
 	class Framebuffer;
 	class FullscreenQuad;
+	class IconPass;
 	class Renderer;
 	class Scene;
 	class Shader;
@@ -73,10 +75,10 @@ namespace VizEngine
 		SelectionPass();
 
 		/** Answer RenderView::Question. RenderView::TakeAnswer() has the answer in the next frame. */
-		void Pick(RenderView& view, const Scene& scene, const Camera& camera, Renderer& renderer);
+		void Pick(RenderView& view, const Scene& scene, const Camera& camera, Renderer& renderer, IconPass& icons);
 
 		/** Mark the pixels of the selected entities. False if there are none. */
-		bool Mark(RenderView& view, const Scene& scene, const Camera& camera, Renderer& renderer);
+		bool Mark(RenderView& view, const Scene& scene, const Camera& camera, Renderer& renderer, IconPass& icons);
 
 		/** After Mark(): draw the line into the framebuffer that is bound. */
 		void DrawOutline(const RenderView& view, Renderer& renderer, FullscreenQuad& quad);

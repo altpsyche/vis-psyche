@@ -15,9 +15,10 @@ using VizEngine::DebugDraw;
 static const glm::vec4 White(1.0f);
 
 // True if a line starts or ends there
-static bool HasPoint(const glm::vec3& point, float tolerance = 0.01f)
+static bool HasPoint(const glm::vec3& point, const std::vector<VizEngine::DebugLine>& lines = DebugDraw::GetLines())
 {
-	for (const auto& line : DebugDraw::GetLines())
+	const float tolerance = 0.01f;
+	for (const auto& line : lines)
 	{
 		if (glm::distance(glm::vec3(line.From), point) < tolerance || glm::distance(glm::vec3(line.To), point) < tolerance)
 			return true;
@@ -116,6 +117,7 @@ TEST_CASE("An arrow can point in every direction, but not nowhere")
 
 TEST_CASE("Which entities have a shape")
 {
+	DebugDraw::Clear();
 	VizEngine::Scene scene;
 	auto& registry = scene.GetRegistry();
 
@@ -133,17 +135,18 @@ TEST_CASE("Which entities have a shape")
 	}
 	scene.SetActiveCamera(eye);
 
+	VizEngine::LineList lines;
 	auto count = [&](entt::entity selected, bool all)
 	{
-		DebugDraw::Clear();
+		lines.Clear();
 		scene.UpdateWorldTransforms();
-		VizEngine::DrawEntityShapes(scene, selected, all, 1.5f, nullptr);
-		return DebugDraw::GetLines().size();
+		VizEngine::DrawEntityShapes(lines, scene, { selected }, all, 1.5f, nullptr);
+		return lines.GetLines().size();
 	};
 
 	CHECK(count(entt::null, false) == 0);
 	CHECK(count(lamp, false) == 96);        // It has a mesh, so no axes
-	CHECK(HasPoint(glm::vec3(0.0f, 11.0f, 0.0f)));
+	CHECK(HasPoint(glm::vec3(0.0f, 11.0f, 0.0f), lines.GetLines()));
 	CHECK(count(camera, false) == 12 + 3);
 	CHECK(count(eye, false) == 0);          // We look through it
 	CHECK(count(entt::null, true) == 96 + 12);
@@ -157,5 +160,14 @@ TEST_CASE("Which entities have a shape")
 
 	scene.Remove(camera);
 	CHECK(count(camera, false) == 0);
-	DebugDraw::Clear();
+
+	// Chapter 71b
+	scene.SetEnabled(lamp, true);
+	const entt::entity copy = scene.Create("Copy");
+	registry.emplace<VizEngine::Transform>(copy);
+	REQUIRE(scene.SetParent(lamp, copy));
+	CHECK(count(copy, false) == 96);        // The light is a part of it
+	VizEngine::DrawEntityShapes(lines, scene, { copy, lamp }, false, 1.5f, nullptr);
+	CHECK(lines.GetLines().size() == 2 * 96);  // Once for both, after the ones from before
+	CHECK(DebugDraw::GetLines().empty());
 }

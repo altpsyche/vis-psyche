@@ -31,12 +31,10 @@ namespace Editor
 		auto& runtime = Engine::Get().GetSceneRuntime();
 		runtime.SetRunning(false);
 
-		// Lights and cameras have no mesh (Chapter 61). The long name, because the game may have a system "Shapes"
-		runtime.AddSystem("Editor: Shapes", VizEngine::Phase::LateUpdate, [this](VizEngine::Scene& scene, float)
+		// Lights and cameras have no mesh (Chapter 61). The long name, because the game may have a system "Helpers"
+		runtime.AddSystem("Editor: Helpers", VizEngine::Phase::LateUpdate, [this](VizEngine::Scene& scene, float)
 		{
-			// The selected one always, the others only if somebody wants to see them (Chapter 69)
-			VizEngine::DrawEntityShapes(scene, m_Selection.GetMain(), m_Viewport.Options.ShowShapes, 16.0f / 9.0f,
-				&Engine::Get().GetSceneRenderer(), true);
+			m_Viewport.AddHelpers(scene, m_Appearance.GetTheme());  // Chapter 71b
 		}, VizEngine::RunWhenStopped);
 
 		m_Viewport.Create();
@@ -70,7 +68,9 @@ namespace Editor
 		m_Commands.push_back({ "File", "Quit", "Ctrl+Q", [] { Engine::Get().Quit(); } });
 		m_Entities.AddCommands(m_Commands);
 		m_Hierarchy.DrawMenu = [this](bool isOnLine) { m_Entities.DrawMenu(m_Commands, isOnLine); };
-		addSwitch("View", "Lights and Cameras", "Ctrl+L", m_Viewport.Options.ShowShapes);
+		addSwitch("View", "Grid", "G", m_Viewport.Grid.Show);  // Chapter 71b
+		addSwitch("View", "Icons", "", m_Viewport.Icons.Show);
+		addSwitch("View", "All Shapes", "Ctrl+L", m_Viewport.Options.ShowShapes);
 		addSwitch("View", "Overlay", "", m_Viewport.Options.ShowOverlay);
 		m_Commands.push_back({ "View", "Focus the Selection", "F", [this]
 		{

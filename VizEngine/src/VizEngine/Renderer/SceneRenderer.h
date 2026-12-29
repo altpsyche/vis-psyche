@@ -20,6 +20,7 @@
 // Chapter 66e: Can be moved, so that the engine can exchange its contents.
 // Chapter 67: Draws a list of views. What belongs to one picture is in the view, and the comparison is gone.
 // Chapter 71: SelectionPass replaces the outline from the stencil buffer, and answers what is at a pixel.
+// Chapter 71b: Draws the grid and the icons of a view.
 
 #pragma once
 
@@ -35,6 +36,8 @@ namespace VizEngine
 	class RenderPath;
 	class ShadowPass;
 	class DebugLinePass;
+	class GridPass;
+	class IconPass;
 	class DepthNormalPrepass;
 	class SSAOEffect;
 	class SSREffect;
@@ -70,8 +73,8 @@ namespace VizEngine
 	 *   4. Skybox, then store the color for the SSR of the next frame
 	 *   5. Transparent objects
 	 *   6. Post-processing (Bloom -> Tone Mapping -> Color Grading)
-	 *   7. The outline of the selected entities (Chapter 71)
-	 *   8. Debug lines (Chapter 61)
+	 *   7. The grid (Chapter 71b), and the outline of the selected entities (Chapter 71)
+	 *   8. Debug lines (Chapter 61) and icons (Chapter 71b)
 	 *
 	 * The engine has one and calls Render() in each frame, see Engine::GetSceneRenderer()
 	 * (Chapter 65b). It works without any setup.
@@ -159,6 +162,9 @@ namespace VizEngine
 		// Debug lines (Chapter 61). What they show comes from DebugDraw
 		DebugLinePass* GetDebugLines() { return m_DebugLines.get(); }
 
+		// Icons (Chapter 71b). Which ones is in RenderView::Icons, their image and size in IconPass::Look
+		IconPass* GetIcons() { return m_Icons.get(); }
+
 		// Frustum culling (Chapter 62)
 		void SetEnableCulling(bool enable) { m_EnableCulling = enable; }
 		bool GetEnableCulling() const { return m_EnableCulling; }
@@ -233,6 +239,8 @@ namespace VizEngine
 		bool m_EnableSSR = true;
 		std::unique_ptr<PostProcessPipeline> m_PostProcess;
 		std::unique_ptr<DebugLinePass> m_DebugLines;         // Chapter 61
+		std::unique_ptr<GridPass> m_Grid;                    // Chapter 71b
+		std::unique_ptr<IconPass> m_Icons;
 
 		// Culling (Chapter 62). The list is made again in each frame
 		std::vector<entt::entity> m_ShadowCasters;   // In the box of the sun

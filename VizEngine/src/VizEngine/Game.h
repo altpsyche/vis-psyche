@@ -32,3 +32,4 @@
 // Text and lines on the screen
 #include "VizEngine/GUI/UIManager.h"
 #include "VizEngine/Renderer/DebugDraw.h"
+#include "VizEngine/Renderer/EntityShapes.h"

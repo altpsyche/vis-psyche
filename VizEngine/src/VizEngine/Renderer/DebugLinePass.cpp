@@ -2,6 +2,7 @@
 
 #include "DebugLinePass.h"
 #include "DebugDraw.h"
+#include "RenderView.h"
 #include "VizEngine/OpenGL/Commons.h"
 #include "VizEngine/OpenGL/Renderer.h"
 #include "VizEngine/OpenGL/Shader.h"
@@ -30,18 +31,28 @@ namespace VizEngine
 		}
 	}
 
-	void DebugLinePass::Upload()
+	void DebugLinePass::Upload(const std::vector<RenderView*>& views)
 	{
-		const auto& lines = DebugDraw::GetLines();
-		m_LineCount = static_cast<int>(lines.size());
-		if (!lines.empty())
-			m_Lines.SetData(lines.data(), lines.size() * sizeof(DebugLine));
+		// One buffer for all of them. It must not change between two pictures, because the GPU
+		// may not have drawn the first one yet
+		m_AllLines = DebugDraw::GetLines();
+		m_SharedCount = static_cast<int>(m_AllLines.size());
+		for (RenderView* view : views)
+		{
+			const auto& own = view->Lines.GetLines();
+			view->FirstLine = static_cast<int>(m_AllLines.size());
+			m_AllLines.insert(m_AllLines.end(), own.begin(), own.end());
+		}
+		if (!m_AllLines.empty())
+			m_Lines.SetData(m_AllLines.data(), m_AllLines.size() * sizeof(DebugLine));
 	}
 
-	void DebugLinePass::Render(const Camera& camera, Renderer& renderer, const Texture& depth)
+	void DebugLinePass::Render(const RenderView& view, const Camera& camera, Renderer& renderer)
 	{
-		if (!m_Shader || m_LineCount == 0) return;
+		const int ownCount = static_cast<int>(view.Lines.GetLines().size());
+		if (!m_Shader || m_SharedCount + ownCount == 0) return;
 
+		const Texture& depth = *view.HDRDepth;
 		m_Lines.Bind(2);  // 0 and 1 are the lights and the tiles
 		depth.Bind(TextureSlots::Custom0);
 
@@ -59,7 +70,8 @@ namespace VizEngine
 		renderer.EnableBlending();
 		renderer.SetBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-		renderer.DrawInstanced(m_VertexArray, m_Indices, *m_Shader, m_LineCount);
+		Draw(0, m_SharedCount, renderer);
+		Draw(view.FirstLine, ownCount, renderer);
 
 		renderer.DisableBlending();
 		renderer.DisableDepthClamp();
@@ -68,5 +80,12 @@ namespace VizEngine
 		// The depth is an attachment of other passes
 		glActiveTexture(GL_TEXTURE0 + TextureSlots::Custom0);
 		glBindTexture(GL_TEXTURE_2D, 0);
+	}
+
+	void DebugLinePass::Draw(int first, int count, Renderer& renderer)
+	{
+		if (count == 0) return;
+		m_Shader->SetInt("u_First", first);
+		renderer.DrawInstanced(m_VertexArray, m_Indices, *m_Shader, count);
 	}
 }

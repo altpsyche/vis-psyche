@@ -270,7 +270,7 @@ namespace Editor
 		if (m_IsMixed)
 			preview = s_Mixed;
 		else if (isValid)
-			preview = std::string(GetIcon(GetKind(*m_Scene, *value))) + "  " + GetName(*m_Scene, *value);
+			preview = std::string(GetIcon(*m_Scene, *value)) + "  " + GetName(*m_Scene, *value);
 		else if (const auto* kept = registry.try_get<VizEngine::KeptReferences>(m_Entities->front()); kept && kept->IDs.contains(VizEngine::KeptReferences::GetKey(m_Place.Type->Name, m_Place.Field->Name, m_Place.Element)))
 			preview = "Missing";  // Chapter 69d
 
@@ -282,7 +282,7 @@ namespace Editor
 		{
 			std::vector<PickerItem> items = { { "None" } };
 			for (auto [entity, name] : m_Scene->GetRegistry().view<VizEngine::Name>().each())
-				items.push_back({ name.Value, "", GetIcon(GetKind(*m_Scene, entity)), entity });
+				items.push_back({ name.Value, "", GetIcon(*m_Scene, entity), entity });
 			std::stable_sort(items.begin() + 1, items.end(), [](const PickerItem& a, const PickerItem& b) { return a.Name < b.Name; });
 			return items;
 		});

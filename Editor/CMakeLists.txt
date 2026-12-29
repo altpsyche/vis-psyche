@@ -16,6 +16,8 @@ add_library(EditorCore STATIC
     src/Core/HierarchyLines.h
     src/Core/History.cpp
     src/Core/History.h
+    src/Core/IconImage.cpp
+    src/Core/IconImage.h
     src/Core/IdleTimer.h
     src/Core/Layout.cpp
     src/Core/Layout.h
@@ -41,6 +43,8 @@ add_library(EditorCore STATIC
     src/Core/Style.h
     src/Core/Theme.cpp
     src/Core/Theme.h
+    src/Core/ViewportIcons.cpp
+    src/Core/ViewportIcons.h
 )
 target_link_libraries(EditorCore PUBLIC VizEngineImGui)  # Only Style.cpp needs it, and draws nothing (Chapter 67d)
 target_include_directories(EditorCore PUBLIC src)

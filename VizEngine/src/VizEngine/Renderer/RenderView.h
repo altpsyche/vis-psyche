@@ -1,6 +1,7 @@
 // VizEngine/src/VizEngine/Renderer/RenderView.h
 // Chapter 67: Views — everything that belongs to one picture: its camera, its size, its textures, its last frame.
 // Chapter 71: Selecting in the Viewport — a list of selected entities, and questions about pixels.
+// Chapter 71b: Viewport Helpers — lines, icons and a grid that only this picture shows.
 
 #pragma once
 
@@ -11,6 +12,9 @@
 #include "DeferredRenderPath.h"
 #include "DepthNormalPrepass.h"
 #include "ForwardPlusRenderPath.h"
+#include "GridPass.h"
+#include "IconPass.h"
+#include "LineList.h"
 #include "RenderPassData.h"
 #include "SSAOEffect.h"
 #include "SSREffect.h"
@@ -76,6 +80,11 @@ namespace VizEngine
 		 */
 		void ForgetLastFrame() { LastFrame.IsValid = false; }
 
+		// Helpers that no other picture shows (Chapter 71b)
+		LineList Lines;                 // Engine::Run() empties it after each frame, like DebugDraw
+		std::vector<ViewIcon> Icons;    // Stay until somebody changes them
+		std::optional<GridLook> Grid;   // None: no grid
+
 		// =====================================================================
 		// What the renderer keeps here
 		// =====================================================================
@@ -97,6 +106,10 @@ namespace VizEngine
 		GBuffer Geometry;
 		BloomTargets Glow;
 		PickTargets Picking;  // Chapter 71
+
+		// Where the lists of this view begin in the buffers of their passes (Chapter 71b)
+		int FirstLine = 0;
+		int FirstIcon = 0;
 
 		// Must survive until the next frame
 		SSRHistory LastFrame;

@@ -1,23 +1,17 @@
 // VizEngine/src/VizEngine/Renderer/DebugDraw.h
 // Chapter 61: Debug Drawing — lines and shapes that are in the picture for one frame.
 // Chapter 63b: Fixed Time Step — lines from a fixed step stay until the next one.
+// Chapter 71b: Viewport Helpers — the shapes are in LineList. This is the list that all pictures show.
 
 #pragma once
 
 #include "VizEngine/Core.h"
+#include "LineList.h"
 #include "glm.hpp"
 #include <vector>
 
 namespace VizEngine
 {
-	// Must match Line in debug_line.shader. Only vec4, so C++ and std430 agree about the padding
-	struct DebugLine
-	{
-		glm::vec4 From;  // World space, w = 1
-		glm::vec4 To;
-		glm::vec4 Color;
-	};
-
 	/**
 	 * Collects lines from anywhere in the program. SceneRenderer draws them on top of the finished picture.
 	 *

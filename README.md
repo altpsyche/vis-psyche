@@ -64,9 +64,10 @@ git clone --recursive https://github.com/altpsyche/vis-psyche-docs.git
 - Give a component a list of values, or a field that points to a prefab or a scene, and drag the elements into another order
 - Undo and redo every action, also those that write prefab files. A panel lists all steps, and a click goes to one of them
 - Select in the viewport with a click, a rectangle or a list of everything below the mouse. An outline shows the selection, also behind walls, and the camera goes to it with F
+- Lights, cameras and components of a game have icons in the viewport, and can draw their own shapes. A grid lies on the ground
 - Panels that dock, layouts with names, themes, preferences, and keys that you can change
 
-**Not there yet**: physics, audio, text and user interface for games, animation, and export. In the editor, a grid and icons, gizmos and play mode are the next chapters.
+**Not there yet**: physics, audio, text and user interface for games, animation, and export. In the editor, hiding and locking, gizmos and play mode are the next chapters.
 
 **Tested on**: Linux. A Windows build made with Clang passes all tests in Wine. The current version has not been tried with Visual Studio or on a real Windows.
 

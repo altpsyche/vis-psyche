@@ -4,16 +4,20 @@
 // Chapter 67e: Scene Documents — a new scene has no path.
 // Chapter 69: Scene Hierarchy — the selected entity has an outline.
 // Chapter 71: Selecting in the Viewport — clicks, a rectangle, a list, focus, and turning around the selection.
+// Chapter 71b: Viewport Helpers — shapes, icons and a grid.
 
 #pragma once
 
 #include "Core/EditorCamera.h"
 #include "Core/Picking.h"
 #include "Core/Theme.h"
+#include "Core/ViewportIcons.h"
 
 #include <VizEngine/Core/Scene.h>
 #include <VizEngine/Renderer/RenderView.h>
 
+#include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -25,7 +29,7 @@ namespace Editor
 	struct ViewportOptions
 	{
 		int Resolution = 100;  // Percent
-		bool ShowShapes = true;
+		bool ShowShapes = false;  // Of everything. The selected ones always have them (Chapter 71b)
 		bool ShowOverlay = false;
 		bool ShowFrameTime = true;  // The lines of the overlay
 		bool ShowGPUTime = true;
@@ -43,11 +47,24 @@ namespace Editor
 		int Reach = 3;                // Pixels around the mouse
 	};
 
+	// Chapter 71b
+	struct GridOptions
+	{
+		bool Show = true;
+		float Step = 1.0f;
+		int LinesPerStep = 10;
+		float Height = 0.0f;
+		float Opacity = 0.6f;
+		float Distance = 100.0f;
+	};
+
 	class ViewportPanel
 	{
 	public:
 		ViewportOptions Options;
 		SelectingOptions Selecting;  // Chapter 71
+		IconOptions Icons;           // Chapter 71b
+		GridOptions Grid;
 
 		static constexpr const char* Name = "Viewport";
 
@@ -59,6 +76,9 @@ namespace Editor
 		 * @return True if a click has changed the selection (Chapter 71)
 		 */
 		bool Update(VizEngine::Scene& scene, Selection& selection, const Theme& theme);
+
+		/** After Scene::UpdateWorldTransforms(): shapes, icons and the grid for the next picture (Chapter 71b). */
+		void AddHelpers(const VizEngine::Scene& scene, const Theme& theme);
 
 		/** The panel itself. It also notes how large the next picture has to be. */
 		void Draw(bool& isOpen, VizEngine::Scene& scene, Selection& selection);
@@ -80,6 +100,7 @@ namespace Editor
 	private:
 		CameraInput ReadInput(const VizEngine::Scene& scene, const Selection& selection);
 		void DrawOverlay() const;
+		void UpdateIcons(const VizEngine::Scene& scene, const Theme& theme);  // Chapter 71b
 
 		VizEngine::RenderView* m_View = nullptr;  // Belongs to the engine
 		EditorCamera m_Camera;
@@ -106,5 +127,9 @@ namespace Editor
 		bool m_OpenList = false;
 		bool m_WasListUsed = false;
 		entt::entity m_Pointed = entt::null;
+
+		// Chapter 71b
+		std::set<std::string> m_Letters;  // In the image of the icons
+		std::map<std::string, glm::vec4> m_IconAreas;
 	};
 }

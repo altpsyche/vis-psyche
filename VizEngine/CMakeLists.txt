@@ -81,6 +81,9 @@ src/VizEngine/Engine.cpp
     src/VizEngine/Renderer/DebugLinePass.cpp
     src/VizEngine/Renderer/SelectionPass.cpp
     src/VizEngine/Renderer/EntityShapes.cpp
+    src/VizEngine/Renderer/LineList.cpp
+    src/VizEngine/Renderer/IconPass.cpp
+    src/VizEngine/Renderer/GridPass.cpp
 )
 
 set(VIZENGINE_HEADERS
@@ -179,6 +182,9 @@ src/VizEngine/Engine.h
     src/VizEngine/Renderer/DebugLinePass.h
     src/VizEngine/Renderer/SelectionPass.h
     src/VizEngine/Renderer/EntityShapes.h
+    src/VizEngine/Renderer/LineList.h
+    src/VizEngine/Renderer/IconPass.h
+    src/VizEngine/Renderer/GridPass.h
 )
 
 # Vendor sources
@@ -359,6 +365,8 @@ set(GAME_HEADERS
     VizEngine/OpenGL/VertexBuffer.h
     VizEngine/OpenGL/VertexBufferLayout.h
     VizEngine/Renderer/DebugDraw.h
+    VizEngine/Renderer/EntityShapes.h
+    VizEngine/Renderer/LineList.h
     VizEngine/Renderer/RenderPassData.h
     VizEngine/Renderer/Sky.h
 )

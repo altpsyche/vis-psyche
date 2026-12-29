@@ -1,6 +1,7 @@
 #include "ComponentRegistry.h"
 #include "Components.h"
 #include "Light.h"
+#include "VizEngine/Renderer/EntityShapes.h"
 #include "VizEngine/Log.h"
 
 #include <algorithm>
@@ -30,14 +31,17 @@ namespace VizEngine
 			.Field("Constant", &PointLight::Constant, { 0.0f, 2.0f })
 			.Field("Linear", &PointLight::Linear, { 0.0f, 1.0f })
 			.Field("Quadratic", &PointLight::Quadratic, { 0.0f, 1.0f })
-			.Field("Range", &PointLight::Range, { 0.0f, 50.0f });
+			.Field("Range", &PointLight::Range, { 0.0f, 50.0f })
+			.Shape<&DrawPointLight>();  // Chapter 71b
 		ComponentRegistry::Register<DirectionalLight>("DirectionalLight")
 			.Field("Direction", &DirectionalLight::Direction, { -1.0f, 1.0f, 0.01f })
-			.Field("Diffuse", &DirectionalLight::Diffuse, { 0.0f, 100.0f, 0.05f });
+			.Field("Diffuse", &DirectionalLight::Diffuse, { 0.0f, 100.0f, 0.05f })
+			.Shape<&DrawSun>();
 		ComponentRegistry::Register<CameraLens>("CameraLens")
 			.Field("FOV", &CameraLens::FOV, { 10.0f, 90.0f })
 			.Field("NearPlane", &CameraLens::NearPlane, { 0.01f, 5.0f })
-			.Field("FarPlane", &CameraLens::FarPlane, { 10.0f, 1000.0f });
+			.Field("FarPlane", &CameraLens::FarPlane, { 10.0f, 1000.0f })
+			.Shape<&DrawCamera>();
 
 		ComponentRegistry::Register<SmoothMotion>("SmoothMotion");  // Its values are only for the next picture (Chapter 63b)
 

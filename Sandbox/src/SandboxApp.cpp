@@ -372,7 +372,7 @@ public:
 
 		// The names that the engine gives to its passes, in the order of a frame
 		for (const char* name : { "Prepass", "G-buffer", "Light culling", "SSAO", "SSR", "Lighting",
-			"Sky", "Transparent", "Outline", "Bloom", "Tone mapping", "Debug lines" })
+			"Sky", "Transparent", "Outline", "Bloom", "Tone mapping", "Grid", "Debug lines" })
 		{
 			row(name, window.Timer.GetMilliseconds(name), m_SecondView ? m_SecondView->Timer.GetMilliseconds(name) : 0.0f);
 		}
@@ -1023,6 +1023,12 @@ public:
 			lines->SetWidth(width);
 		if (uiManager.SliderFloat("Hidden Parts", &hidden, 0.0f, 1.0f))
 			lines->SetHiddenOpacity(hidden);
+
+		// Chapter 71b
+		auto& grid = VizEngine::Engine::Get().GetWindowView().Grid;
+		bool showGrid = grid.has_value();
+		if (uiManager.Checkbox("Grid on the Ground", &showGrid))
+			grid = showGrid ? std::optional(VizEngine::GridLook{}) : std::nullopt;
 	}
 
 	// What the renderer leaves out (Chapter 62)
@@ -1289,8 +1295,10 @@ private:
 		// Tools that need the world transforms, or the result of the hotkeys
 		runtime.AddSystem("Shapes", Phase::LateUpdate, [this](Scene& scene, float)
 			{
-				VizEngine::DrawEntityShapes(scene, m_ShowShapes ? m_SelectedObject : entt::null, m_ShowAllShapes,
-					GetAspectRatio(), m_SceneRenderer);  // Chapter 61
+				// Chapter 61. Only in the window, not in the second view (Chapter 71b)
+				VizEngine::RenderView& window = VizEngine::Engine::Get().GetWindowView();
+				const std::vector<entt::entity> selected = m_ShowShapes ? std::vector{ m_SelectedObject } : std::vector<entt::entity>{};
+				VizEngine::DrawEntityShapes(window.Lines, scene, selected, m_ShowAllShapes, GetAspectRatio(), m_SceneRenderer);
 			}, RunWhenStopped);
 		runtime.AddSystem("Picture", Phase::LateUpdate, [this](Scene&, float) { UpdatePicture(); }, RunWhenStopped);
 		runtime.AddSystem("Second View", Phase::LateUpdate, [this](Scene&, float) { UpdateSecondView(); }, RunWhenStopped);  // Chapter 67

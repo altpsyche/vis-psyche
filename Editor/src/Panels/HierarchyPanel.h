@@ -3,6 +3,7 @@
 // Chapter 69b: Editing Entities — renaming in the line, and a menu on a right click.
 // Chapter 69c: Changes in Copies — a mark at changed parts of a prefab copy.
 // Chapter 70: Inspector — an entity can be dragged to a field, and dragging does not select it.
+// Chapter 71b: Viewport Helpers — components of the game can have their own icon.
 
 #pragma once
 
@@ -25,7 +26,7 @@ struct ImGuiMultiSelectIO;
 namespace Editor
 {
 	// Chapter 70
-	const char* GetIcon(EntityKind kind);
+	const char* GetIcon(const VizEngine::Scene& scene, entt::entity entity);
 	inline constexpr const char* EntityPayload = "Entities";  // While they are dragged: a list of entt::entity
 
 	struct HierarchyOptions : LineOptions

@@ -10,6 +10,8 @@
 #include "DebugDraw.h"
 #include "DebugLinePass.h"
 #include "DepthNormalPrepass.h"
+#include "GridPass.h"
+#include "IconPass.h"
 #include "SSAOEffect.h"
 #include "SSREffect.h"
 #include "SelectionPass.h"
@@ -78,6 +80,10 @@ namespace VizEngine
 
 		// Create the pass for debug lines (Chapter 61)
 		m_DebugLines = std::make_unique<DebugLinePass>();
+
+		// Create the helpers of a viewport (Chapter 71b)
+		m_Grid = std::make_unique<GridPass>();
+		m_Icons = std::make_unique<IconPass>();
 
 		// Create the outline of the selected entities (Chapter 71)
 		m_Selection = std::make_unique<SelectionPass>();
@@ -201,7 +207,8 @@ namespace VizEngine
 		// =====================================================================
 		// The rest of the frame, once per view (Chapter 67)
 		// =====================================================================
-		m_DebugLines->Upload();
+		m_DebugLines->Upload(pictures);
+		m_Icons->Upload(pictures);
 		for (RenderView* view : pictures)
 		{
 			// Around all passes of the view, so that a tool shows which picture they belong to
@@ -423,14 +430,23 @@ namespace VizEngine
 		// Re-enable depth test (post-processing disables it)
 		renderer.EnableDepthTest();
 
+		// Below the outline, the lines and the icons (Chapter 71b)
+		if (view.Grid)
+		{
+			GPUTimer::Scope scope(&view.Timer, "Grid");
+			if (view.PictureTarget)
+				view.PictureTarget->Bind();
+			m_Grid->Render(view, camera, renderer, *m_FullscreenQuad);
+		}
+
 		// =====================================================================
 		// 7. What is at a pixel, and the outline of the selected entities (Chapter 71).
 		//    After the tone mapping, so its color arrives as it is
 		// =====================================================================
 		{
 			GPUTimer::Scope scope(&view.Timer, "Outline");
-			m_Selection->Pick(view, scene, camera, renderer);
-			if (m_EnableOutlines && m_Selection->Mark(view, scene, camera, renderer))
+			m_Selection->Pick(view, scene, camera, renderer, *m_Icons);
+			if (m_EnableOutlines && m_Selection->Mark(view, scene, camera, renderer, *m_Icons))
 			{
 				if (view.PictureTarget)
 					view.PictureTarget->Bind();
@@ -445,7 +461,12 @@ namespace VizEngine
 		// =====================================================================
 		{
 			GPUTimer::Scope scope(&view.Timer, "Debug lines");
-			m_DebugLines->Render(camera, renderer, *view.HDRDepth);
+			m_DebugLines->Render(view, camera, renderer);
+		}
+		if (!view.Icons.empty())  // Chapter 71b
+		{
+			GPUTimer::Scope scope(&view.Timer, "Icons");
+			m_Icons->Render(view, camera, renderer);
 		}
 		if (view.PictureTarget)
 			view.PictureTarget->Unbind();

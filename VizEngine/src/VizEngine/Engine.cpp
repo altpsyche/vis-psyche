@@ -369,6 +369,9 @@ namespace VizEngine
 			sceneRenderer.SetTime(m_Clock.GetTime());
 			sceneRenderer.Render(scene, views, *m_Renderer);
 		}
+		// Also those of a view that had no picture, or they would become more and more (Chapter 71b)
+		for (RenderView* view : views)
+			view->Lines.Clear();
 		return hasCamera;
 	}
 

@@ -59,6 +59,15 @@ namespace Editor
 		return "Empty";
 	}
 
+	const char* FindGameIcon(const Scene& scene, entt::entity entity)
+	{
+		for (const ComponentType& type : ComponentRegistry::GetAll())
+		{
+			if (!type.Icon.empty() && type.Has(scene.GetRegistry(), entity)) return type.Icon.c_str();
+		}
+		return nullptr;
+	}
+
 	std::string GetName(const Scene& scene, entt::entity entity)
 	{
 		const auto* name = scene.GetRegistry().try_get<VizEngine::Name>(entity);

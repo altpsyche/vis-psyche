@@ -1,7 +1,9 @@
 // Editor/src/Panels/ViewportPanel.cpp
 
 #include "ViewportPanel.h"
+#include "Core/IconImage.h"
 #include "HierarchyPanel.h"
+#include "Icons.h"
 
 #include <VizEngine/Core/Components.h>
 #include <VizEngine/Core/Input.h>
@@ -9,6 +11,7 @@
 #include <VizEngine/Engine.h>
 #include <VizEngine/GUI/UIManager.h>
 #include <VizEngine/OpenGL/Texture.h>
+#include <VizEngine/Renderer/EntityShapes.h>
 #include <VizEngine/Renderer/SceneRenderer.h>
 
 #define IMGUI_DEFINE_MATH_OPERATORS  // For + with ImVec2
@@ -142,6 +145,49 @@ namespace Editor
 		return input;
 	}
 
+	// ----- Helpers (Chapter 71b) -----
+
+	void ViewportPanel::AddHelpers(const VizEngine::Scene& scene, const Theme& theme)
+	{
+		VizEngine::DrawEntityShapes(m_View->Lines, scene, m_View->Selected, Options.ShowShapes, 16.0f / 9.0f,
+			&Engine::Get().GetSceneRenderer(), true);
+		UpdateIcons(scene, theme);
+		m_View->Grid.reset();
+		if (Grid.Show)
+			m_View->Grid = VizEngine::GridLook{ theme.Grid, Grid.Opacity, Grid.Step, Grid.LinesPerStep, Grid.Height, Grid.Distance };
+	}
+
+	void ViewportPanel::UpdateIcons(const VizEngine::Scene& scene, const Theme& theme)
+	{
+		VizEngine::IconLook& look = Engine::Get().GetSceneRenderer().GetIcons()->Look;
+		look.Size = Icons.Size * ImGui::GetIO().DisplayFramebufferScale.y * Options.Resolution / 100.0f;
+		look.HiddenOpacity = Icons.HiddenOpacity;
+
+		// A new build of the game can bring new icons
+		if (std::set<std::string> letters = ListIconLetters(); letters != m_Letters)
+		{
+			const IconImage image = MakeIconImage(VizEngine::Paths::Resolve("resources/editor/fonts/FontAwesome6-Solid.ttf"), letters);
+			m_Letters = std::move(letters);
+			m_IconAreas = image.Areas;
+			look.Image.reset();
+			if (!image.Areas.empty())
+			{
+				look.Image = std::make_shared<VizEngine::Texture>(image.Pixels.data(), image.Width, image.Height, 1);
+				look.Image->SetName("Icons");
+			}
+		}
+
+		m_View->Icons.clear();
+		for (const EntityIcon& icon : ListIcons(scene, Icons, theme.Text))
+		{
+			auto area = m_IconAreas.find(icon.Letter);
+			if (area == m_IconAreas.end())
+				area = m_IconAreas.find(Editor::Icons::Component);  // The font does not have this letter
+			if (area != m_IconAreas.end())
+				m_View->Icons.push_back({ icon.Position, icon.Entity, glm::vec4(icon.Color, 1.0f), area->second });
+		}
+	}
+
 	// ----- Selecting (Chapter 71) -----
 
 	void ViewportPanel::Focus(const VizEngine::Scene& scene, const std::vector<entt::entity>& entities)
@@ -267,7 +313,7 @@ namespace Editor
 			if (!scene.GetRegistry().valid(entity)) continue;
 			const entt::entity copy = FindClickTarget(scene, entity, {});
 			ImGui::PushID(static_cast<int>(entt::to_integral(entity)));
-			std::string name = fmt::format("{}  {}", GetIcon(GetKind(scene, entity)), GetName(scene, entity));
+			std::string name = fmt::format("{}  {}", GetIcon(scene, entity), GetName(scene, entity));
 			if (ImGui::MenuItem(name.c_str(), copy != entity ? GetName(scene, copy).c_str() : nullptr, selection.Contains(scene.GetID(entity))))
 			{
 				if (!ImGui::GetIO().KeyShift)
@@ -347,7 +393,7 @@ namespace Editor
 		m_Camera.DescribeOptions(file);
 		file.AddGroup("Viewport", Options)
 			.Field("Resolution", &ViewportOptions::Resolution, { 50.0f, 100.0f }).Help("Percent. Fewer pixels are faster, but less sharp")
-			.Field("Lights and Cameras", &ViewportOptions::ShowShapes).Help("Draw lines for objects without a mesh")
+			.Field("All Shapes", &ViewportOptions::ShowShapes).Help("Lines for all lights, cameras and components that can draw themselves. Otherwise only for what is selected")
 			.Field("Overlay", &ViewportOptions::ShowOverlay).Help("Numbers in the corner of the viewport")
 			.Field("Overlay: Frame Time", &ViewportOptions::ShowFrameTime)
 			.Field("Overlay: GPU Time", &ViewportOptions::ShowGPUTime).Help("Of the picture of the scene, without the panels")
@@ -359,5 +405,20 @@ namespace Editor
 			.Field("Outline Width", &SelectingOptions::OutlineWidth, { 1.0f, 8.0f }).Help("Pixels")
 			.Field("Outline behind Objects", &SelectingOptions::HiddenOpacity, { 0.0f, 1.0f }).Help("How strong the outline is where something hides the object. 0: not visible")
 			.Field("Reach", &SelectingOptions::Reach, { 0.0f, 20.0f }).Help("Pixels. A click finds thin objects at this distance too");
+		file.AddGroup("Icons", Icons)
+			.Field("Show", &IconOptions::Show).Help("Icons for what has no mesh. A click selects it")
+			.Field("Lights", &IconOptions::Lights)
+			.Field("Cameras", &IconOptions::Cameras)
+			.Field("Sun and Sky", &IconOptions::Sky).Help("If they have a Transform. Otherwise they have no place")
+			.Field("Components of the Game", &IconOptions::Game).Help("Those that bring an icon")
+			.Field("Size", &IconOptions::Size, { 12.0f, 96.0f }).Help("Pixels")
+			.Field("Behind Objects", &IconOptions::HiddenOpacity, { 0.0f, 1.0f }).Help("How strong an icon is where something hides it. 0: not visible");
+		file.AddGroup("Grid", Grid)
+			.Field("Show", &GridOptions::Show)
+			.Field("Step", &GridOptions::Step, { 0.1f, 10.0f }).Help("Meters between two lines. From far away, only the stronger ones stay")
+			.Field("Lines per Step", &GridOptions::LinesPerStep, { 2.0f, 16.0f }).Help("After so many lines, there is a stronger one")
+			.Field("Height", &GridOptions::Height, { -10.0f, 10.0f })
+			.Field("Opacity", &GridOptions::Opacity, { 0.05f, 1.0f })
+			.Field("Distance", &GridOptions::Distance, { 10.0f, 1000.0f }).Help("Meters from the camera to the end of the grid");
 	}
 }
