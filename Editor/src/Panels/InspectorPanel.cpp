@@ -4,7 +4,9 @@
 #include "HierarchyPanel.h"
 #include "Icons.h"
 
+#include <VizEngine/Core/Assets.h>
 #include <VizEngine/Core/Components.h>
+#include <VizEngine/Core/MaterialFile.h>
 #include <VizEngine/Core/Prefab.h>
 #include <VizEngine/Core/SceneFile.h>
 #include <VizEngine/Engine.h>
@@ -50,7 +52,7 @@ namespace Editor
 		list->PopClipRect();
 	}
 
-	void InspectorPanel::Draw(bool& isOpen, Scene& scene, const Selection& selection, const Theme& theme, const PartChangeMap& changes, EditingOptions& editing)
+	void InspectorPanel::Draw(bool& isOpen, Scene& scene, const Selection& selection, const Theme& theme, const PartChangeMap& changes, const std::vector<std::string>& changedMaterials, EditingOptions& editing)
 	{
 		m_Widgets.Begin(scene, Options);  // Also if nobody sees the panel, because a change can wait for its end
 		if (!isOpen) return;
@@ -68,6 +70,7 @@ namespace Editor
 		if (const auto main = std::find(m_Shown.begin(), m_Shown.end(), shown.GetMain()); main != m_Shown.end())
 			std::rotate(m_Shown.begin(), main, main + 1);
 		m_Changed = CollectChanges(scene, m_Shown, changes);  // Chapter 70b
+		m_ChangedMaterials = changedMaterials;
 
 		DrawTop(selection);
 		if (m_Shown.empty())
@@ -217,6 +220,8 @@ namespace Editor
 		{
 			if (type->Name != "Name")  // The header has it
 				hasFound |= DrawSection(scene, *type, theme, isSearch);
+			for (const ComponentField& field : type->Fields)
+				if (field.IsMaterial && !field.Hidden) hasFound |= DrawMaterial(scene, *type, field, theme, isSearch);  // Chapter 70c
 		}
 		if (isSearch)
 		{
@@ -244,24 +249,16 @@ namespace Editor
 		DrawAddList(scene, components);
 	}
 
-	bool InspectorPanel::DrawSection(Scene& scene, const ComponentType& type, const Theme& theme, bool isSearch)
+	// The line with the title and the button for the menu "Component"
+	bool InspectorPanel::DrawSectionHeader(const std::string& name, const std::string& title, bool isSearch)
 	{
-		std::vector<const ComponentField*> fields;
-		const bool isWhole = !isSearch || PassesSearch(type, nullptr);
-		for (const ComponentField& field : type.Fields)
-			if (!field.Hidden && (isWhole || PassesSearch(type, &field))) fields.push_back(&field);
-		if (!isWhole && fields.empty()) return false;
-
 		// The state is the same for all entities. It is in the preferences, so it lasts
-		const std::string entry = type.Name + ",";
+		const std::string entry = name + ",";
 		const size_t place = Options.Closed.find(entry);
 		const bool isClosed = place != std::string::npos && (place == 0 || Options.Closed[place - 1] == ',');
-		ImGui::PushID(type.Name.c_str());
 		ImGui::SetNextItemOpen(isSearch || !isClosed);
-		if (HasChange(type.Name))
-			DrawMark(theme);
-		const bool isOpen = ImGui::CollapsingHeader(ToWords(type.Name).c_str(), ImGuiTreeNodeFlags_AllowOverlap);
-		if (IsChanged(type.Name))
+		const bool isOpen = ImGui::CollapsingHeader((title + "###Header").c_str(), ImGuiTreeNodeFlags_AllowOverlap);
+		if (IsChanged(name))
 			ImGui::SetItemTooltip("The prefab does not have this component");
 		if (ImGui::IsItemToggledOpen() && !isSearch)
 		{
@@ -276,6 +273,21 @@ namespace Editor
 		if (ImGui::Button(Icons::Menu, ImVec2(ImGui::GetFrameHeight(), 0.0f)))
 			ImGui::OpenPopup("Component");
 		ImGui::PopStyleColor();
+		return isOpen;
+	}
+
+	bool InspectorPanel::DrawSection(Scene& scene, const ComponentType& type, const Theme& theme, bool isSearch)
+	{
+		std::vector<const ComponentField*> fields;
+		const bool isWhole = !isSearch || PassesSearch(type, nullptr);
+		for (const ComponentField& field : type.Fields)
+			if (!field.Hidden && (isWhole || PassesSearch(type, &field))) fields.push_back(&field);
+		if (!isWhole && fields.empty()) return false;
+
+		ImGui::PushID(type.Name.c_str());
+		if (HasChange(type.Name))
+			DrawMark(theme);
+		const bool isOpen = DrawSectionHeader(type.Name, ToWords(type.Name), isSearch);
 		DrawSectionMenu(scene, type);
 		ImGui::PopID();
 
@@ -325,7 +337,7 @@ namespace Editor
 		ImGui::TableNextRow();
 		ImGui::TableNextColumn();
 		const std::string name = place.Type->Name + "." + field.Name;
-		const bool isChanged = IsChanged(name);  // Chapter 70b
+		const bool isChanged = !place.Link && IsChanged(name);  // Chapter 70b
 		if (isChanged)
 			DrawMark(theme);
 		ImGui::AlignTextToFramePadding();
@@ -363,7 +375,7 @@ namespace Editor
 		ImGui::TableNextColumn();
 		ImGui::SetNextItemWidth(-(button + gap));
 		m_Widgets.Draw(m_Shown, place);
-		const bool isFromFile = IsFromFile(scene, m_Shown.front(), place.Type->Name) && !IsChanged(place.Type->Name);
+		const bool isFromFile = !place.Link && IsFromFile(scene, m_Shown.front(), place.Type->Name) && !IsChanged(place.Type->Name);
 		if (isChanged)
 		{
 			GoRight(button);
@@ -381,16 +393,106 @@ namespace Editor
 
 		if (ImGui::BeginPopup("Field"))
 		{
-			if (ImGui::MenuItem("Copy Value", nullptr, false, place.Type->Saved))
+			if (!place.Link && ImGui::MenuItem("Copy Value", nullptr, false, place.Type->Saved))
 				ImGui::SetClipboardText(VizEngine::WriteComponent(scene, m_Shown.front(), place.Type->Name, field.Name).c_str());
-			if (ImGui::MenuItem("Paste Value", nullptr, false, VizEngine::FindComponent(GetClipboard(), field.Name) == place.Type->Name))
+			if (!place.Link && ImGui::MenuItem("Paste Value", nullptr, false, VizEngine::FindComponent(GetClipboard(), field.Name) == place.Type->Name))
 				m_Next = [this, &scene, name = field.Name] { VizEngine::ReadComponent(GetClipboard(), "The clipboard", scene, m_Shown, name); };
 			if (ImGui::MenuItem("Reset to Default", nullptr, false, canReset))
 				SetValue(registry, m_Shown, place, *standard);
-			DrawChangeMenu(scene, name);
+			if (!place.Link)
+				DrawChangeMenu(scene, name);
 			ImGui::EndPopup();
 		}
 		ImGui::PopID();
+	}
+
+	// =========================================================================
+	// Materials (Chapter 70c)
+	// =========================================================================
+
+	// Its values look like those of a component, but they belong to a file that others use too
+	bool InspectorPanel::DrawMaterial(Scene& scene, const ComponentType& owner, const ComponentField& link, const Theme& theme, bool isSearch)
+	{
+		const ComponentType& type = VizEngine::GetMaterialType();
+		std::vector<const ComponentField*> fields;
+		const bool isWhole = !isSearch || PassesSearch(type, nullptr);
+		for (const ComponentField& field : type.Fields)
+			if (isWhole || PassesSearch(type, &field)) fields.push_back(&field);
+		if (fields.empty()) return false;
+
+		const MaterialInfo info = DescribeMaterials(scene, m_Shown, owner, link);
+		ImGui::PushID((owner.Name + "." + link.Name).c_str());
+		const bool isChanged = std::any_of(info.Files.begin(), info.Files.end(), [this](const std::string& file)
+			{ return std::find(m_ChangedMaterials.begin(), m_ChangedMaterials.end(), file) != m_ChangedMaterials.end(); });
+		const std::string title = info.Count == 0 ? "Material" : info.Count == 1 ? "Material: " + info.Name : std::to_string(info.Count) + " Materials";
+		const bool isOpen = DrawSectionHeader(type.Name, title, isSearch);
+		if (ImGui::BeginPopup("Component"))
+		{
+			if (ImGui::MenuItem("Make Unique", nullptr, false, info.Count > 0))
+				m_Next = [this, &scene, &owner, &link] { MakeUnique(scene.GetRegistry(), m_Shown, owner, link); };
+			if (ImGui::MenuItem("Back to the File", nullptr, false, isChanged))
+				m_Next = [files = info.Files] { for (const std::string& file : files) VizEngine::Assets::RevertMaterials(file); };
+			ImGui::SetItemTooltip("Throw away the values that are not saved");
+			ImGui::EndPopup();
+		}
+		if (isOpen)
+			DrawMaterialPlace(scene, info, isChanged, owner, link, theme);
+		ImGui::PopID();
+
+		if (isOpen && info.Count > 0 && ImGui::BeginTable("Fields", 2, ImGuiTableFlags_Resizable | ImGuiTableFlags_NoBordersInBody))
+		{
+			ImGui::TableSetupColumn("Label", ImGuiTableColumnFlags_WidthStretch, 0.36f);
+			ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch, 0.64f);
+			ImGui::PushID((owner.Name + "." + link.Name).c_str());
+			ImGui::BeginDisabled(!info.Fault.empty());
+			for (const ComponentField* field : fields)
+				DrawField(scene, { &type, field, &owner, &link }, theme);
+			ImGui::EndDisabled();
+			ImGui::PopID();
+			ImGui::EndTable();
+		}
+		return true;
+	}
+
+	// Where the values are saved, and who else gets them
+	void InspectorPanel::DrawMaterialPlace(Scene& scene, const MaterialInfo& info, bool isChanged, const ComponentType& owner, const ComponentField& link, const Theme& theme)
+	{
+		if (info.Count == 0)
+		{
+			ImGui::TextDisabled("%s", info.Fault.c_str());
+			return;
+		}
+		const std::string place = info.Files.empty() ? "In the scene" : info.Files.size() == 1 ? info.Files[0] : std::to_string(info.Files.size()) + " files";
+		ImGui::PushStyleColor(ImGuiCol_Text, ToColor(theme.DimText));
+		ImGui::TextWrapped("%s%s", place.c_str(), isChanged ? " (not saved)" : "");
+		if (info.Files.size() > 1 && ImGui::BeginItemTooltip())
+		{
+			for (const std::string& file : info.Files) ImGui::TextUnformatted(file.c_str());
+			ImGui::EndTooltip();
+		}
+		if (!info.Fault.empty())
+			ImGui::TextWrapped("%s", info.Fault.c_str());
+		ImGui::AlignTextToFramePadding();
+		if (info.Users.size() > 1)
+			ImGui::Text("Used by %zu entities", info.Users.size());
+		else
+			ImGui::TextUnformatted("Used only here");
+		ImGui::PopStyleColor();
+		if (info.Users.size() > 1 && ImGui::BeginItemTooltip())
+		{
+			for (size_t i = 0; i < info.Users.size() && i < 20; i++)
+				ImGui::TextUnformatted(GetName(scene, info.Users[i]).c_str());
+			if (info.Users.size() > 20)
+				ImGui::Text("and %zu more", info.Users.size() - 20);
+			ImGui::EndTooltip();
+		}
+
+		// If all users are selected, there is nobody to be different from. But a file can have users in other scenes
+		if (info.Files.empty() && info.Users.size() <= m_Shown.size()) return;
+		ImGui::SameLine();
+		if (ImGui::Button("Make Unique"))
+			m_Next = [this, &scene, &owner, &link] { MakeUnique(scene.GetRegistry(), m_Shown, owner, link); };
+		ImGui::SetItemTooltip("A material of its own, in the scene. The others keep the old one");
 	}
 
 	// =========================================================================

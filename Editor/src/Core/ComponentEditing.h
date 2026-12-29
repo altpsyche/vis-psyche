@@ -35,8 +35,8 @@ namespace Editor
 	void ResetComponent(entt::registry& registry, const Entities& entities, const VizEngine::ComponentType& type);
 
 	/**
-	 * The IDs that a field for a mesh, a material or a sky can have: what is loaded, the shapes of the engine,
-	 * and the files of the project. Other parts of a glTF file appear when the file is loaded.
+	 * The IDs that a field for a mesh, a material, a sky or a texture can have: what is loaded, the shapes of the engine,
+	 * and the files of the project. The use is only for textures (Chapter 70c). Other parts of a glTF file appear when the file is loaded.
 	 */
-	std::vector<std::string> ListAssets(const VizEngine::FieldValue& value);
+	std::vector<std::string> ListAssets(const VizEngine::FieldValue& value, VizEngine::TextureUse use = VizEngine::TextureUse::Data);
 }

@@ -30,7 +30,8 @@ namespace Editor
 	{
 		file.AddGroup("Recovery", *this)
 			.Field("Scene", &Recovery::m_Path)
-			.Field("Text", &Recovery::m_Text);
+			.Field("Text", &Recovery::m_Text)
+			.Field("Materials", &Recovery::m_Materials);
 	}
 
 	bool Recovery::Find()
@@ -44,10 +45,11 @@ namespace Editor
 	void Recovery::Write(const SceneDocument& document)
 	{
 		if (!Options.Enabled || !document.IsChanged()) return;
-		if (m_IsOurs && document.GetText() == m_Text) return;
+		if (m_IsOurs && document.GetText() == m_Text && document.GetMaterialText() == m_Materials) return;
 
 		m_Path = document.GetPath();
 		m_Text = document.GetText();
+		m_Materials = document.GetMaterialText();
 		m_IsOurs = true;
 		VizEngine::FieldFile file(m_File);
 		Describe(file);

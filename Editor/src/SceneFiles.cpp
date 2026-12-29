@@ -2,6 +2,7 @@
 
 #include "SceneFiles.h"
 
+#include <VizEngine/Core/Assets.h>
 #include <VizEngine/Core/Paths.h>
 #include <VizEngine/Core/SceneFile.h>
 #include <VizEngine/Engine.h>
@@ -79,7 +80,7 @@ namespace Editor
 			RunNext();
 			return;
 		}
-		ShowMessage(path + " cannot be written. The console says why.");
+		ShowMessage("Not everything could be written. The console says why.");
 	}
 
 	void SceneFiles::WhenSaved(std::function<void()> next)
@@ -120,15 +121,15 @@ namespace Editor
 	{
 		m_Document.Compare();
 		const std::string& path = m_Document.GetPath();
-		const bool isChanged = m_Document.IsChanged();
+		const bool isChanged = m_Document.IsSceneChanged();
+		if (!m_HasRecovery)
+			m_Recovery.Write(m_Document);  // The new code runs for the first time now
 		if (!path.empty() && !isChanged)
 		{
 			m_Opening = path;
 			return "";
 		}
 
-		if (!m_HasRecovery)
-			m_Recovery.Write(m_Document);  // The new code runs for the first time now
 		m_IsUnsaved = isChanged;
 		return m_Document.GetText();
 	}
@@ -140,7 +141,7 @@ namespace Editor
 		if (!m_Document.HasFileChanged()) return;
 
 		m_Document.Compare();
-		if (m_Document.IsChanged())
+		if (m_Document.IsSceneChanged())
 			m_ChangedPath = m_Document.GetPath();
 		else
 			Open(m_Document.GetPath());
@@ -276,6 +277,11 @@ namespace Editor
 	void SceneFiles::DrawQuestion()
 	{
 		ImGui::Text("\"%s\" has changes that are not saved.", m_Document.GetName().c_str());
+		if (const auto& materials = m_Document.GetChangedMaterials(); !materials.empty())
+		{
+			ImGui::TextUnformatted("These files have materials with new values:");  // Chapter 70c
+			for (const std::string& path : materials) ImGui::BulletText("%s", path.c_str());
+		}
 		ImGui::Spacing();
 
 		// Each answer closes the popup. What follows can open another one
@@ -288,6 +294,7 @@ namespace Editor
 		if (ImGui::Button("Don't Save"))
 		{
 			m_Popup = Popup::None;
+			m_Document.RevertMaterials();  // They stay in memory when another scene opens
 			RunNext();
 		}
 		ImGui::SameLine();
@@ -330,6 +337,7 @@ namespace Editor
 		{
 			m_IsUnsaved = true;
 			m_Opening = name;
+			VizEngine::Assets::ReadChangedMaterials(m_Recovery.GetMaterialText());  // Chapter 70c
 			GetRuntime().RestoreScene(m_Recovery.GetText(), path);
 		}
 		else

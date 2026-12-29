@@ -89,7 +89,7 @@ namespace Editor
 		}
 	}
 
-	std::vector<std::string> ListAssets(const VizEngine::FieldValue& value)
+	std::vector<std::string> ListAssets(const VizEngine::FieldValue& value, VizEngine::TextureUse use)
 	{
 		std::set<std::string> ids;
 		// The parts of all glTF files that are loaded
@@ -126,6 +126,16 @@ namespace Editor
 		}
 		else if (std::holds_alternative<std::shared_ptr<VizEngine::Sky>*>(value))
 			addFiles(".hdr");
+		else if (std::holds_alternative<std::shared_ptr<VizEngine::Texture>*>(value))  // Chapter 70c
+		{
+			addParts([&](const std::string& file, const VizEngine::Model& model)
+			{
+				const auto& textures = model.GetTextures(use);
+				for (size_t i = 0; i < textures.size(); i++)
+					if (textures[i]) ids.insert(file + "texture/" + std::to_string(i));  // The model has loaded it for this use
+			});
+			for (const char* ending : { ".png", ".jpg", ".jpeg" }) addFiles(ending);
+		}
 		return { ids.begin(), ids.end() };
 	}
 }

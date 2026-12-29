@@ -6,6 +6,10 @@
 #include "VizEngine/Core/Paths.h"
 #include "stb_image.h"
 
+#include <algorithm>
+#include <bit>
+#include <utility>
+
 namespace VizEngine
 {
     Texture::Texture(const std::string& path)
@@ -98,10 +102,27 @@ namespace VizEngine
         // OpenGL expects every row to start at a multiple of 4 bytes, but our rows have no padding.
         // With 1 to 3 channels that skews the image, so read tightly packed rows, then restore the default
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-        glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, m_Width, m_Height, 0, dataFormat, GL_UNSIGNED_BYTE, data);
+        // The number of levels is fixed from the beginning. Only such a texture can have a second view (Chapter 70c)
+        const int levels = static_cast<int>(std::bit_width(static_cast<unsigned int>(std::max(m_Width, m_Height))));
+        glTexStorage2D(GL_TEXTURE_2D, levels, internalFormat, m_Width, m_Height);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, m_Width, m_Height, dataFormat, GL_UNSIGNED_BYTE, data);
         glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
         glGenerateMipmap(GL_TEXTURE_2D);
         glBindTexture(GL_TEXTURE_2D, 0);
+        m_PictureFormat = internalFormat == GL_SRGB8_ALPHA8 ? GL_RGBA8 : internalFormat == GL_SRGB8 ? GL_RGB8 : 0;
+    }
+
+    unsigned int Texture::GetPictureID() const
+    {
+        if (m_PictureFormat == 0) return m_texture;
+        if (m_Picture == 0)
+        {
+            const int levels = static_cast<int>(std::bit_width(static_cast<unsigned int>(std::max(m_Width, m_Height))));
+            glGenTextures(1, &m_Picture);
+            glTextureView(m_Picture, GL_TEXTURE_2D, m_texture, m_PictureFormat, 0, levels, 0, 1);
+            glTextureParameteri(m_Picture, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        }
+        return m_Picture;
     }
 
     Texture::Texture(int width, int height, unsigned int internalFormat, unsigned int format, unsigned int dataType)
@@ -232,10 +253,14 @@ namespace VizEngine
         {
             glDeleteTextures(1, &m_texture);
         }
+        if (m_Picture != 0)
+            glDeleteTextures(1, &m_Picture);
     }
 
     Texture::Texture(Texture&& other) noexcept
         : m_texture(other.m_texture)
+        , m_Picture(std::exchange(other.m_Picture, 0))
+        , m_PictureFormat(other.m_PictureFormat)
         , m_FilePath(std::move(other.m_FilePath))
         , m_Width(other.m_Width)
         , m_Height(other.m_Height)
@@ -254,7 +279,11 @@ namespace VizEngine
         {
             if (m_texture != 0)
                 glDeleteTextures(1, &m_texture);
+            if (m_Picture != 0)
+                glDeleteTextures(1, &m_Picture);
 
+            m_Picture = std::exchange(other.m_Picture, 0);
+            m_PictureFormat = other.m_PictureFormat;
             m_texture = other.m_texture;
             m_FilePath = std::move(other.m_FilePath);
             m_Width = other.m_Width;

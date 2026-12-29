@@ -78,6 +78,26 @@ namespace VizEngine
 				*value = Assets::GetSky(id);  // No sky for an empty text (Chapter 58b)
 		}
 
+		// Chapter 70c
+		void operator()(glm::vec4* value) const { UI.ColorEdit4(Field.Name.c_str(), &value->x); }
+
+		void operator()(std::shared_ptr<Texture>* value) const
+		{
+			std::string id = Assets::FindID(*value);
+			if (UI.InputID(Field.Name.c_str(), id))
+				*value = id.empty() ? nullptr : Assets::GetTexture(id, Field.Use);
+		}
+
+		void operator()(Material::AlphaMode* value) const
+		{
+			std::vector<const char*> names;
+			for (const std::string& choice : Field.Choices)
+				names.push_back(choice.c_str());
+			int current = static_cast<int>(*value);
+			if (UI.Combo(Field.Name.c_str(), &current, names.data(), static_cast<int>(names.size())))
+				*value = static_cast<Material::AlphaMode>(current);
+		}
+
 		// All entities that have a name (Chapter 59)
 		void operator()(entt::entity* value) const
 		{

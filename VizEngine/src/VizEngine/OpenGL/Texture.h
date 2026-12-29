@@ -7,6 +7,7 @@
 // Chapter 54: Debug and Release Builds — SetName added.
 // Chapter 55: Projects and Paths — paths begin with resources/ or assets/.
 // Chapter 56b: Shared Materials — TextureUse and LoadFile added.
+// Chapter 70c: Values of Materials — GetPictureID added.
 
 #pragma once
 
@@ -106,11 +107,19 @@ namespace VizEngine
         inline int GetWidth() const { return m_Width; }
         inline int GetHeight() const { return m_Height; }
         inline unsigned int GetID() const { return m_texture; }
+        /**
+         * For ImGui, which writes colors straight to the window (Chapter 70c). It is the same image,
+         * but the GPU does not turn sRGB into linear values. Made at the first call.
+         */
+        unsigned int GetPictureID() const;
+
         inline bool IsCubemap() const { return m_IsCubemap; }
         inline bool IsHDR() const { return m_IsHDR; }
 
     private:
         unsigned int m_texture;
+        mutable unsigned int m_Picture = 0;
+        unsigned int m_PictureFormat = 0;  // Without sRGB. 0: the texture itself is good enough
         std::string m_FilePath;
         int m_Width, m_Height, m_BPP;
         bool m_IsCubemap = false;

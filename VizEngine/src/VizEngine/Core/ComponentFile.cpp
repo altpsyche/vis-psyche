@@ -39,6 +39,10 @@ namespace VizEngine
 			Object[Field.Name] = { numbers.x, numbers.y, numbers.z };
 		}
 
+		// Chapter 70c
+		void operator()(const glm::vec4* value) const { Object[Field.Name] = { value->r, value->g, value->b, value->a }; }
+		void operator()(const Material::AlphaMode* value) const { Object[Field.Name] = Field.Choices[static_cast<int>(*value)]; }
+
 		// The ID of the other entity (Chapter 59). No entry if there is none, or if it was deleted
 		void operator()(const entt::entity* value) const
 		{
@@ -51,7 +55,7 @@ namespace VizEngine
 				VP_CORE_WARN("\"{}\" points to an entity that is not saved", Field.Name);
 		}
 
-		template <typename Asset>  // Mesh, Material or Sky
+		template <typename Asset>  // Mesh, Material, Sky or Texture
 		void operator()(const std::shared_ptr<Asset>* value) const
 		{
 			if (!*value) return;
@@ -163,6 +167,33 @@ namespace VizEngine
 			if (Entry.is_string()) *value = Assets::GetSky(Entry.get<std::string>());
 			else if (Entry.is_null()) *value = nullptr;
 			else Warn("the ID of a sky");
+		}
+
+		// Chapter 70c
+		void operator()(std::shared_ptr<Texture>* value) const
+		{
+			if (Entry.is_string()) *value = Assets::GetTexture(Entry.get<std::string>(), Field.Use);
+			else if (Entry.is_null()) *value = nullptr;
+			else Warn("the ID of a texture");
+		}
+
+		void operator()(glm::vec4* value) const
+		{
+			if (!Entry.is_array() || Entry.size() != 4 ||
+				!std::all_of(Entry.begin(), Entry.end(), [](const json& number) { return number.is_number(); }))
+			{
+				Warn("a list of 4 numbers");
+				return;
+			}
+			*value = glm::vec4(Entry[0].get<float>(), Entry[1].get<float>(), Entry[2].get<float>(), Entry[3].get<float>());
+		}
+
+		void operator()(Material::AlphaMode* value) const
+		{
+			const auto& choices = Field.Choices;
+			const auto choice = Entry.is_string() ? std::find(choices.begin(), choices.end(), Entry.get<std::string>()) : choices.end();
+			if (choice != choices.end()) *value = static_cast<Material::AlphaMode>(choice - choices.begin());
+			else Warn("one of the names in the list");
 		}
 
 		void operator()(entt::entity* value) const

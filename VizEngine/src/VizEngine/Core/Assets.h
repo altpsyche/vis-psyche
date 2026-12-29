@@ -6,6 +6,7 @@
 // Chapter 59: Scene Files — a missing mesh is a pink cube.
 // Chapter 60: Prefabs — GetPrefab and LoadPrefab.
 // Chapter 60b: Editing Prefabs — a change reaches the prefabs that contain the changed one.
+// Chapter 70c: Values of Materials — which files have materials with other values, saving and reverting them.
 
 #pragma once
 
@@ -61,6 +62,21 @@ namespace VizEngine
 		 */
 		static bool SaveMaterial(const std::shared_ptr<Material>& material, const std::string& path);
 
+		// ----- Changed materials (Chapter 70c). A file is a material file, or a prefab with materials inside -----
+
+		/** Files whose materials have other values in memory. Compares all of them, so not for each frame. RemoveUnused() forgets those that nobody uses. */
+		static std::vector<std::string> GetChangedMaterials();
+
+		/** Write the changed values into this file. In a prefab, everything else stays as it is. */
+		static bool SaveMaterials(const std::string& path);
+
+		/** The materials get the values of the file again. */
+		static void RevertMaterials(const std::string& path);
+
+		/** All changed materials as one text, for a second copy of what is not saved. Empty if there are none. */
+		static std::string WriteChangedMaterials();
+		static void ReadChangedMaterials(const std::string& text);
+
 		/**
 		 * Never nullptr: a pink texture shows where a file is missing.
 		 * @param use If two materials use one image in different ways, it is loaded twice (Chapter 56b)
@@ -102,7 +118,7 @@ namespace VizEngine
 
 		/**
 		 * Load every texture, material and prefab again whose file was written. The objects stay the same and
-		 * get new contents, except for prefabs (Chapter 60). If the new file has an error, the old contents stay (Chapter 57).
+		 * get new contents, except for prefabs (Chapter 60). A material with unsaved values keeps them (Chapter 70c). If the new file has an error, the old contents stay (Chapter 57).
 		 * Models and skies are not reloaded.
 		 */
 		static void ReloadChanged();

@@ -195,6 +195,27 @@ namespace Editor
 		ImGui::EndGroup();
 	}
 
+	// Chapter 70c
+	void FieldWidgets::DrawValue(glm::vec4* value)
+	{
+		glm::vec4 color = *value;
+		if (ImGui::ColorEdit4("##Color", &color.x, ImGuiColorEditFlags_AlphaPreviewHalf)) SetAll(color);
+		if (m_IsMixed)
+			ImGui::SetItemTooltip("The entities have different colors. This is the one of the main entity");
+	}
+
+	void FieldWidgets::DrawValue(VizEngine::Material::AlphaMode* value)
+	{
+		const std::vector<std::string>& choices = m_Place.Field->Choices;
+		if (!ImGui::BeginCombo("##Mode", m_IsMixed ? s_Mixed : choices[static_cast<int>(*value)].c_str())) return;
+		for (int i = 0; i < static_cast<int>(choices.size()); i++)
+		{
+			const auto mode = static_cast<VizEngine::Material::AlphaMode>(i);
+			if (ImGui::Selectable(choices[i].c_str(), !m_IsMixed && mode == *value)) SetAll(mode);
+		}
+		ImGui::EndCombo();
+	}
+
 	// =========================================================================
 	// Switches and texts
 	// =========================================================================
@@ -291,21 +312,61 @@ namespace Editor
 		return { id.substr(name), id.substr(0, name) };
 	}
 
+	// Files of one set often differ only at the end, such as brick_diff.jpg and brick_rough.jpg (Chapter 70c)
+	static std::string FitEnd(const std::string& text, float width)
+	{
+		if (ImGui::CalcTextSize(text.c_str()).x <= width) return text;
+		size_t start = 0;
+		do
+		{
+			start++;
+			while (start < text.size() && (static_cast<unsigned char>(text[start]) & 0xC0) == 0x80) start++;  // Not inside of a letter
+		} while (start < text.size() && ImGui::CalcTextSize(("..." + text.substr(start)).c_str()).x > width);
+		return "..." + text.substr(start);
+	}
+
 	template <typename Asset>
 	void FieldWidgets::DrawValue(std::shared_ptr<Asset>* value)
 	{
 		constexpr bool isMesh = std::is_same_v<Asset, VizEngine::Mesh>;
 		constexpr bool isMaterial = std::is_same_v<Asset, VizEngine::Material>;
+		constexpr bool isTexture = std::is_same_v<Asset, VizEngine::Texture>;
 		const std::string id = *value ? VizEngine::Assets::FindID(*value) : "";
 		std::string preview = id.empty() ? (*value ? "In the scene" : "None") : ToItem(id).Name;
+		if constexpr (isMaterial)
+			if (*value && id.empty() && !(*value)->Name.empty()) preview = (*value)->Name;  // It can be in a prefab too (Chapter 70c)
 		if (m_IsMixed)
 			preview = s_Mixed;
 
-		const bool isChosen = m_Picker.Draw("##Asset", preview, [value]
+		if constexpr (isTexture)  // Chapter 70c
+		{
+			const float size = ImGui::GetFrameHeight(), gap = ImGui::GetStyle().ItemInnerSpacing.x;
+			const float width = ImGui::CalcItemWidth() - size - gap;
+			if (*value && !m_IsMixed)
+			{
+				const auto picture = static_cast<ImTextureID>((*value)->GetPictureID());
+				ImGui::Image(picture, ImVec2(size, size));
+				if (ImGui::BeginItemTooltip())
+				{
+					const float side = 16.0f * ImGui::GetFontSize();
+					const float scale = side / static_cast<float>(std::max({ (*value)->GetWidth(), (*value)->GetHeight(), 1 }));
+					ImGui::Image(picture, ImVec2(scale * static_cast<float>((*value)->GetWidth()), scale * static_cast<float>((*value)->GetHeight())));
+					ImGui::Text("%d x %d", (*value)->GetWidth(), (*value)->GetHeight());
+					ImGui::EndTooltip();
+				}
+			}
+			else
+				ImGui::Dummy(ImVec2(size, size));
+			ImGui::SameLine(0.0f, gap);
+			ImGui::SetNextItemWidth(width);
+		}
+
+		preview = FitEnd(preview, ImGui::CalcItemWidth() - ImGui::GetFrameHeight() - 2.0f * ImGui::GetStyle().FramePadding.x);
+		const bool isChosen = m_Picker.Draw("##Asset", preview, [this, value]
 		{
 			std::vector<PickerItem> items;
 			if (!isMaterial) items.push_back({ "None" });  // Each surface needs a material
-			for (const std::string& asset : ListAssets(value)) items.push_back(ToItem(asset));
+			for (const std::string& asset : ListAssets(value, m_Place.Field->Use)) items.push_back(ToItem(asset));
 			return items;
 		}, true);
 		if (!id.empty() && !m_IsMixed)
@@ -322,6 +383,8 @@ namespace Editor
 		}
 		else if constexpr (isMaterial)
 			SetAll(VizEngine::Assets::GetMaterial(name));
+		else if constexpr (isTexture)
+			SetAll(VizEngine::Assets::GetTexture(name, m_Place.Field->Use));
 		else
 			SetAll(VizEngine::Assets::GetSky(name));
 	}

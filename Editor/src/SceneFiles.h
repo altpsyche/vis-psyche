@@ -43,6 +43,7 @@ namespace Editor
 
 		/** What is different at the parts of prefab copies. Up to half a second old (Chapter 69c). */
 		const PartChangeMap& GetPartChanges() const { return m_Document.GetPartChanges(); }
+		const std::vector<std::string>& GetChangedMaterials() const { return m_Document.GetChangedMaterials(); }  // Chapter 70c
 
 	private:
 		enum class Popup { None, Open, SaveAs, Question, Message, Recovery, FileChange };

@@ -5,6 +5,7 @@
 // Chapter 69c: Changes in Copies — the changed parts, for the marks in the hierarchy.
 // Chapter 69d: Missing Prefabs — each scene can be saved, and the name of the scene says which files are missing.
 // Chapter 70: Inspector — ListFiles.
+// Chapter 70c: Values of Materials — materials with unsaved values belong to what is saved.
 
 #pragma once
 
@@ -13,6 +14,7 @@
 #include <VizEngine/Core/SceneRuntime.h>
 
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -36,18 +38,25 @@ namespace Editor
 		/** After loading a text that is in no scene file. The scene counts as changed until it is saved (Chapter 67f). */
 		void MarkUnsaved();
 
-		/** Looks at the whole scene: about 1 ms for the street with 468 entities (Chapter 69c). Not in each frame. */
+		/** Looks at the whole scene and at all materials: about 1 ms for the street with 468 entities (Chapter 69c). Not in each frame. */
 		void Compare();
 
 		// The results of the last Compare()
-		bool IsChanged() const { return m_IsChanged; }
+		bool IsChanged() const { return IsSceneChanged() || !m_ChangedMaterials.empty(); }
+		bool IsSceneChanged() const { return m_IsChanged; }  // Without materials (Chapter 70c)
+		const std::vector<std::string>& GetChangedMaterials() const { return m_ChangedMaterials; }  // Material files and prefabs
+		const std::string& GetMaterialText() const { return m_MaterialText; }
 		const std::string& GetText() const { return m_Text; }    // Chapter 67f
 		const PartChangeMap& GetPartChanges() const { return m_PartChanges; }  // Chapter 69c
 		const std::set<std::string>& GetMissingPrefabs() const { return m_MissingPrefabs; }  // Chapter 69d
 
+		/** All materials get the values of their files again (Chapter 70c). */
+		void RevertMaterials();
+
 		/**
+		 * Also writes the changed materials.
 		 * @param path Such as "assets/scenes/street.scene". It becomes the path of the scene
-		 * @return False if nothing was written. The log says why
+		 * @return False if something was not written. The log says why
 		 */
 		bool Save(const std::string& path);
 
@@ -71,6 +80,11 @@ namespace Editor
 		bool m_IsChanged = false;
 		PartChangeMap m_PartChanges;  // Chapter 69c
 		std::set<std::string> m_MissingPrefabs;  // Chapter 69d
+
+		// Chapter 70c
+		std::vector<std::string> m_ChangedMaterials;
+		std::string m_MaterialText;
+		std::vector<std::shared_ptr<const void>> m_Kept;  // Nobody else may use a changed material any more. It has to stay until it is saved
 
 		// Chapter 67f
 		VizEngine::FileWatch m_Watch;

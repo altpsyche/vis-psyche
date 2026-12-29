@@ -1,5 +1,6 @@
 #include "MaterialFile.h"
 #include "Assets.h"
+#include "ComponentRegistry.h"
 #include "JsonFiles.h"
 #include "Material.h"
 #include "Paths.h"
@@ -16,6 +17,31 @@ namespace VizEngine
 {
 	// The words in the file, in the order of the enum
 	static const char* const s_AlphaNames[] = { "Opaque", "Mask", "Blend" };
+
+	const ComponentType& GetMaterialType()
+	{
+		static const ComponentType s_Type = []
+		{
+			ComponentType type;
+			type.Name = "Material";
+			ComponentBuilder<Material>(type)
+				.Field("BaseColor", &Material::BaseColor).Help("Multiplied with the texture. An alpha below 1 makes the surface transparent, except for Mask")
+				.Field("Metallic", &Material::Metallic, { 0.0f, 1.0f })
+				.Field("Roughness", &Material::Roughness, { 0.0f, 1.0f })
+				.Field("AO", &Material::AO, { 0.0f, 1.0f }).Help("How much ambient light arrives")
+				.Field("Emissive", &Material::EmissiveFactor, { 0.0f, 100.0f, 0.05f }).Help("Light that the surface sends out. It does not light other objects")
+				.Choice("AlphaMode", &Material::Alpha, { std::begin(s_AlphaNames), std::end(s_AlphaNames) }).Help("Mask cuts holes, Blend lets the background through")
+				.Field("AlphaCutoff", &Material::AlphaCutoff, { 0.0f, 1.0f }).Help("Only for Mask: below this alpha, there is a hole")
+				.Field("DoubleSided", &Material::DoubleSided)
+				.Texture("BaseColorTexture", &Material::BaseColorTexture, TextureUse::Color)
+				.Texture("MetallicRoughnessTexture", &Material::MetallicRoughnessTexture, TextureUse::Data).Help("Green: roughness. Blue: metallic. Multiplied with the two values")
+				.Texture("NormalTexture", &Material::NormalTexture, TextureUse::Data)
+				.Texture("OcclusionTexture", &Material::OcclusionTexture, TextureUse::Data).Help("Red: how much ambient light arrives")
+				.Texture("EmissiveTexture", &Material::EmissiveTexture, TextureUse::Color).Help("Multiplied with Emissive, so it needs a value above 0");
+			return type;
+		}();
+		return s_Type;
+	}
 
 	// Reads the entries of one file. As in Settings.cpp, each function changes the value only if the entry makes sense
 	struct MaterialReader

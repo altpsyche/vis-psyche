@@ -12,6 +12,12 @@ namespace Editor
 {
 	using VizEngine::FieldValue;
 
+	FieldValue FieldPlace::Get(entt::registry& registry, entt::entity entity) const
+	{
+		if (!Link) return Field->Get(Type->Find(registry, entity));
+		return Field->Get(std::get<std::shared_ptr<VizEngine::Material>*>(Link->Get(Owner->Find(registry, entity)))->get());
+	}
+
 	StoredValue ReadValue(const FieldValue& value)
 	{
 		return std::visit([](const auto* pointer) -> StoredValue { return *pointer; }, value);
@@ -54,6 +60,7 @@ namespace Editor
 		for (entt::entity entity : entities)
 		{
 			WriteValue(place.Get(registry, entity), value);
+			if (place.Link) continue;
 			// It does not wait for a missing part any more (Chapter 69d)
 			if (auto* kept = registry.try_get<VizEngine::KeptReferences>(entity)) kept->IDs.erase(place.Type->Name + "." + place.Field->Name);
 		}
@@ -67,13 +74,15 @@ namespace Editor
 	{
 		// A registry of its own, so that no behaviour starts and nobody sees the component
 		entt::registry registry;
+		VizEngine::Material material;  // Chapter 70c
 		const entt::entity entity = registry.create();
-		place.Type->Add(registry, entity);
-		const FieldValue value = place.Get(registry, entity);
+		if (!place.Link) place.Type->Add(registry, entity);
+		const FieldValue value = place.Field->Get(place.Link ? &material : place.Type->Find(registry, entity));
 		return std::visit([&](const auto* pointer) -> std::optional<StoredValue>
 		{
 			using Type = std::remove_cvref_t<decltype(*pointer)>;
-			if constexpr (std::is_arithmetic_v<Type> || std::is_same_v<Type, std::string> || std::is_same_v<Type, glm::vec3> || std::is_same_v<Type, VizEngine::MessageName>)
+			if constexpr (std::is_arithmetic_v<Type> || std::is_same_v<Type, std::string> || std::is_same_v<Type, glm::vec3> || std::is_same_v<Type, glm::vec4>
+				|| std::is_same_v<Type, VizEngine::MessageName> || std::is_same_v<Type, VizEngine::Material::AlphaMode>)
 				return *pointer;
 			else
 				return std::nullopt;
@@ -138,7 +147,7 @@ namespace Editor
 
 	bool NumberChange::Exists(const entt::registry& registry, size_t entity) const
 	{
-		return registry.valid(m_Entities[entity]) && m_Place.Type->Has(registry, m_Entities[entity]);
+		return m_Place.Exists(registry, m_Entities[entity]);
 	}
 
 	void NumberChange::Set(entt::registry& registry, size_t entity, double number, bool keepProportions)

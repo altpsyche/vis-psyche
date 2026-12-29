@@ -1443,7 +1443,10 @@ namespace VizEngine
 
 		MaterialMap materials;
 		for (size_t i = 0; i < context.Materials.size(); i++)
+		{
 			materials[context.Materials[i]] = prefab->Materials[i];
+			if (i < known) *prefab->Materials[i] = *context.Materials[i];  // Unsaved values stay unsaved (Chapter 70c)
+		}
 		for (const auto& [part, id] : context.IDs)
 			ReplaceMaterials(registry, part, materials);
 		UpdatePrefabs(scene);
@@ -1643,12 +1646,17 @@ namespace VizEngine
 
 	bool IsPrefabMaterial(const Scene& scene, entt::entity entity, const std::shared_ptr<Material>& material)
 	{
-		if (!Assets::FindID(material).empty()) return false;
+		return Assets::FindID(material).empty() && !FindMaterialFile(scene, entity, material).empty();
+	}
+
+	std::string FindMaterialFile(const Scene& scene, entt::entity entity, const std::shared_ptr<Material>& material)
+	{
+		if (const std::string id = Assets::FindID(material); !id.empty()) return id;
 		for (entt::entity root : GetPrefabCopies(scene, entity))
 		{
-			const auto& materials = scene.GetRegistry().get<PrefabCopy>(root).Source->Materials;
-			if (std::find(materials.begin(), materials.end(), material) != materials.end()) return true;
+			const Prefab& prefab = *scene.GetRegistry().get<PrefabCopy>(root).Source;
+			if (std::find(prefab.Materials.begin(), prefab.Materials.end(), material) != prefab.Materials.end()) return prefab.Path;
 		}
-		return false;
+		return "";
 	}
 }

@@ -8,6 +8,7 @@
 
 #include <charconv>
 #include <cmath>
+#include <fstream>
 #include <map>
 #include <optional>
 #include <set>
@@ -23,6 +24,10 @@ namespace VizEngine
 	static std::set<std::string> s_MissingSkies;                        // Those that are pink
 
 	static std::map<std::string, std::shared_ptr<const Prefab>> s_Prefabs;  // Also missing ones (Chapter 60)
+
+	// What the materials of a file were when we read or wrote it for the last time (Chapter 70c)
+	static std::map<std::string, json> s_SavedMaterials;
+	static void RememberMaterials(const std::string& path);
 
 	// The files behind s_Materials, s_Textures and s_Prefabs (Chapter 57)
 	struct WatchedFile
@@ -192,7 +197,11 @@ namespace VizEngine
 		{
 			WatchedFile& watched = Watch(file);
 			if (LoadMaterial(Paths::Resolve(file), *material))
-				return s_Materials[key] = material;
+			{
+				s_Materials[key] = material;
+				RememberMaterials(key);
+				return material;
+			}
 			watched.IsBroken = true;
 		}
 		else if (const auto model = GetModel(file))
@@ -225,6 +234,7 @@ namespace VizEngine
 		// We know what is in it, so start again with the time it has now (Chapter 57)
 		s_Files.erase(clean);
 		Watch(clean);
+		RememberMaterials(clean);
 		return true;
 	}
 
@@ -326,7 +336,120 @@ namespace VizEngine
 		watched.IsBroken = !ReadPrefab(Paths::Resolve(key), *prefab);
 		if (watched.IsBroken) *prefab = missing;
 		SetPrefab(prefab);
+		RememberMaterials(key);
 		return prefab;
+	}
+
+	// =========================================================================
+	// Changed materials (Chapter 70c)
+	// =========================================================================
+
+	// One for a material file, all that are inside for a prefab
+	static std::vector<std::shared_ptr<Material>> FindMaterials(const std::string& path)
+	{
+		if (const auto prefab = s_Prefabs.find(path); prefab != s_Prefabs.end()) return prefab->second->Materials;
+		if (const auto material = s_Materials.find(path); material != s_Materials.end()) return { material->second };
+		return {};
+	}
+
+	static json WriteMaterials(const std::string& path)
+	{
+		json list = json::array();
+		for (const auto& material : FindMaterials(path)) list.push_back(WriteMaterial(*material));
+		return list;
+	}
+
+	static void ReadMaterials(const std::string& path, const json& list)
+	{
+		const auto materials = FindMaterials(path);
+		for (size_t i = 0; i < materials.size() && i < list.size(); i++)
+		{
+			Material material;  // A new one, because a texture that is not in the text is no texture
+			material.Name = materials[i]->Name;
+			ReadMaterial(list[i], path, material);
+			*materials[i] = std::move(material);
+		}
+	}
+
+	static void RememberMaterials(const std::string& path)
+	{
+		s_SavedMaterials[path] = WriteMaterials(path);
+	}
+
+	static bool HasChangedMaterials(const std::string& path)
+	{
+		const auto saved = s_SavedMaterials.find(path);
+		return saved != s_SavedMaterials.end() && saved->second != WriteMaterials(path);
+	}
+
+	std::vector<std::string> Assets::GetChangedMaterials()
+	{
+		std::vector<std::string> paths;
+		for (const auto& [path, saved] : s_SavedMaterials)
+			if (HasChangedMaterials(path)) paths.push_back(path);
+		return paths;
+	}
+
+	bool Assets::SaveMaterials(const std::string& path)
+	{
+		if (!HasChangedMaterials(path)) return true;
+		const bool isPrefab = s_Prefabs.contains(path);
+		json root;
+		std::ifstream stream(Paths::Resolve(path));
+		if (isPrefab ? !ReadRoot(Paths::Resolve(path), root) : (root = json::parse(stream, nullptr, false)).is_discarded())
+		{
+			VP_CORE_ERROR("{} cannot be read, so its materials are not saved", path);
+			return false;
+		}
+		stream.close();
+
+		// Only the values that have changed. Somebody can have written the rest by hand
+		const json& saved = s_SavedMaterials[path];
+		const json now = WriteMaterials(path);
+		for (size_t i = 0; i < now.size(); i++)
+		{
+			if (now[i] == saved[i]) continue;
+			json* entry = !isPrefab ? &root : root["Materials"].is_array() && i < root["Materials"].size() ? &root["Materials"][i] : nullptr;
+			if (!entry || !entry->is_object())
+			{
+				VP_CORE_ERROR("{} does not have the materials any more that it had when it was loaded", path);
+				return false;
+			}
+			for (const auto& [key, value] : now[i].items())
+				if (value != saved[i].value(key, json())) (*entry)[key] = value;
+			for (const auto& [key, value] : saved[i].items())
+				if (!now[i].contains(key)) entry->erase(key);  // A texture that is gone
+		}
+		if (!WriteJson(Paths::Resolve(path), root)) return false;
+		s_Files.erase(path);  // We know what is in it (Chapter 56b)
+		Watch(path);
+		RememberMaterials(path);
+		return true;
+	}
+
+	void Assets::RevertMaterials(const std::string& path)
+	{
+		if (HasChangedMaterials(path)) ReadMaterials(path, s_SavedMaterials[path]);
+	}
+
+	std::string Assets::WriteChangedMaterials()
+	{
+		json root = json::object();
+		for (const std::string& path : GetChangedMaterials()) root[path] = WriteMaterials(path);
+		return root.empty() ? "" : root.dump();
+	}
+
+	void Assets::ReadChangedMaterials(const std::string& text)
+	{
+		const json root = json::parse(text, nullptr, false);
+		if (!root.is_object()) return;
+		for (const auto& [path, list] : root.items())
+		{
+			// They have to be loaded first
+			if (path.ends_with(".prefab")) GetPrefab(path);
+			else GetMaterial(path);
+			if (list.is_array()) ReadMaterials(path, list);
+		}
 	}
 
 	// =========================================================================
@@ -355,19 +478,34 @@ namespace VizEngine
 			if (material != s_Materials.end())
 			{
 				Material loaded;
-				if (LoadMaterial(Paths::Resolve(path), loaded))
-					*material->second = std::move(loaded);
-				else
+				if (!LoadMaterial(Paths::Resolve(path), loaded))
 					file.IsBroken = true;
+				else if (HasChangedMaterials(path))
+				{
+					// Chapter 70c
+					s_SavedMaterials[path] = json::array({ WriteMaterial(loaded) });
+					VP_CORE_WARN("Another program has written {}. Your unsaved values stay", path);
+					continue;
+				}
+				else
+				{
+					*material->second = std::move(loaded);
+					RememberMaterials(path);
+				}
 			}
 
 			// A new object: what a copy has of its own is what differs from the old contents (Chapter 60)
 			if (s_Prefabs.contains(path))
 			{
+				if (HasChangedMaterials(path))
+					VP_CORE_WARN("Another program has written {}. The unsaved values of its materials are lost", path);
 				auto loaded = std::make_shared<Prefab>();
 				loaded->Path = path;
 				if (ReadPrefab(Paths::Resolve(path), *loaded))
+				{
 					SetPrefab(loaded);
+					RememberMaterials(path);
+				}
 				else
 					file.IsBroken = true;
 			}
@@ -497,6 +635,7 @@ namespace VizEngine
 		// Until nothing is left to do, because a prefab can use another one (Chapter 60b)
 		while (std::erase_if(s_Prefabs, [](const auto& entry) { return entry.second.use_count() == 1; }) > 0) {}
 		std::erase_if(s_Materials, [](const auto& entry) { return entry.second.use_count() == 1; });
+		std::erase_if(s_SavedMaterials, [](const auto& entry) { return FindMaterials(entry.first).empty(); });
 		std::erase_if(s_Models, [](const auto& entry) { return !entry.second || CountUsers(entry.second) == 0; });
 		std::erase_if(s_Meshes, [](const auto& entry) { return entry.second.use_count() == 1; });
 		std::erase_if(s_Textures, [](const auto& entry) { return entry.second.use_count() == 1; });
@@ -516,6 +655,7 @@ namespace VizEngine
 	void Assets::Clear()
 	{
 		s_Prefabs.clear();
+		s_SavedMaterials.clear();
 		s_Models.clear();
 		s_Meshes.clear();
 		s_Materials.clear();

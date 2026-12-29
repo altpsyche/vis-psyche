@@ -1,5 +1,6 @@
 // Editor/src/Core/Recovery.h
 // Chapter 67f: Never Losing Work — a second copy of what is not saved, for the case that the editor crashes.
+// Chapter 70c: Values of Materials — also of materials.
 
 #pragma once
 
@@ -39,6 +40,7 @@ namespace Editor
 		// What Find() has found
 		const std::string& GetPath() const { return m_Path; }  // Of the scene. Empty if it had no file
 		const std::string& GetText() const { return m_Text; }
+		const std::string& GetMaterialText() const { return m_Materials; }  // For Assets::ReadChangedMaterials() (Chapter 70c)
 		std::string GetAge() const;       // Such as "3 minutes ago"
 		bool IsSceneNewer() const;        // Somebody has written the scene file after the recovery
 
@@ -62,6 +64,7 @@ namespace Editor
 		std::filesystem::path m_File;
 		std::string m_Path;
 		std::string m_Text;     // Of the last writing, or what Find() has found
+		std::string m_Materials;
 		bool m_IsOurs = false;  // A second editor does not delete the file of the first one
 		double m_Next = 0.0;
 	};

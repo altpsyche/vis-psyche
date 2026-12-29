@@ -1,11 +1,13 @@
 // Editor/src/Panels/InspectorPanel.h
 // Chapter 70: Inspector — the components of what is selected.
 // Chapter 70b: Values of Copies — marks at values that are different from the prefab, and a list of all changes.
+// Chapter 70c: Values of Materials — a section for the material of a component.
 
 #pragma once
 
 #include "Core/ComponentEditing.h"
 #include "Core/CopyChanges.h"
+#include "Core/MaterialEditing.h"
 #include "Core/SceneEditing.h"
 #include "Core/Selection.h"
 #include "Core/Theme.h"
@@ -38,7 +40,7 @@ namespace Editor
 		InspectorPanel(std::function<void(entt::entity)> show, std::function<void(const ChangeLine&, entt::entity)> apply)
 			: m_Apply(std::move(apply)) { m_Widgets.Show = std::move(show); }
 
-		void Draw(bool& isOpen, VizEngine::Scene& scene, const Selection& selection, const Theme& theme, const PartChangeMap& changes, EditingOptions& editing);
+		void Draw(bool& isOpen, VizEngine::Scene& scene, const Selection& selection, const Theme& theme, const PartChangeMap& changes, const std::vector<std::string>& changedMaterials, EditingOptions& editing);
 		void DescribeOptions(VizEngine::FieldFile& file);
 
 		/** The entities are new. */
@@ -65,6 +67,12 @@ namespace Editor
 		void DrawChangeList(VizEngine::Scene& scene, const PartChangeMap& changes);
 		std::function<void(const ChangeLine&, entt::entity)> m_Apply;
 		std::map<std::string, Entities> m_Changed;  // Of the shown entities, by the name of the value. New in each frame
+
+		// Chapter 70c
+		std::vector<std::string> m_ChangedMaterials;  // Files with materials that are not saved
+		bool DrawMaterial(VizEngine::Scene& scene, const VizEngine::ComponentType& owner, const VizEngine::ComponentField& link, const Theme& theme, bool isSearch);
+		void DrawMaterialPlace(VizEngine::Scene& scene, const MaterialInfo& info, bool isChanged, const VizEngine::ComponentType& owner, const VizEngine::ComponentField& link, const Theme& theme);
+		bool DrawSectionHeader(const std::string& name, const std::string& title, bool isSearch);
 
 		FieldWidgets m_Widgets;
 		Entities m_Shown;             // New in each frame. The first one is the main one

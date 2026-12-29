@@ -1,5 +1,6 @@
 // Editor/src/Panels/FieldWidgets.h
 // Chapter 70: Inspector — a widget for each type of field, for one or several entities.
+// Chapter 70c: Values of Materials — colors with alpha, alpha modes and textures.
 
 #pragma once
 
@@ -48,6 +49,8 @@ namespace Editor
 		void DrawValue(glm::vec3* value);
 		void DrawValue(entt::entity* value);
 		void DrawValue(VizEngine::MessageName* value);
+		void DrawValue(glm::vec4* value);
+		void DrawValue(VizEngine::Material::AlphaMode* value);
 		template <typename Asset> void DrawValue(std::shared_ptr<Asset>* value);
 
 		void DrawNumber(int index, float width);

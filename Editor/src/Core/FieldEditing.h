@@ -1,5 +1,6 @@
 // Editor/src/Core/FieldEditing.h
 // Chapter 70: Inspector — one value of several entities.
+// Chapter 70c: Values of Materials — a value that belongs to the material of an entity.
 
 #pragma once
 
@@ -29,7 +30,12 @@ namespace Editor
 		const VizEngine::ComponentType* Type = nullptr;
 		const VizEngine::ComponentField* Field = nullptr;
 
-		VizEngine::FieldValue Get(entt::registry& registry, entt::entity entity) const { return Field->Get(Type->Find(registry, entity)); }
+		// For a value of a material: the field of the component that points to the material (Chapter 70c)
+		const VizEngine::ComponentType* Owner = nullptr;
+		const VizEngine::ComponentField* Link = nullptr;
+
+		VizEngine::FieldValue Get(entt::registry& registry, entt::entity entity) const;
+		bool Exists(const entt::registry& registry, entt::entity entity) const { return registry.valid(entity) && (Link ? Owner : Type)->Has(registry, entity); }
 	};
 
 	/** False if one of them has another value than the main one. */
@@ -43,7 +49,7 @@ namespace Editor
 
 	/**
 	 * What a new component has there. Makes one each time, because a new build of the game can have other defaults.
-	 * Nothing for entities, meshes, materials and skies: an empty field is no useful default.
+	 * Nothing for entities, meshes, materials, skies and textures: an empty field is no useful default.
 	 */
 	std::optional<StoredValue> GetDefault(const FieldPlace& place);
 

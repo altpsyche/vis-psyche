@@ -8,11 +8,13 @@
 // Chapter 66d: The Game as a Library — forgets the types of a game.
 // Chapter 67c: Preferences — help for a field. FieldFile uses the descriptions for objects that are no components.
 // Chapter 69d: Missing Prefabs — a field knows whether it is a material.
+// Chapter 70c: Values of Materials — fields for a color with alpha, a texture and the alpha mode.
 
 #pragma once
 
 #include "VizEngine/Core.h"
 #include "VizEngine/Core/Behaviour.h"
+#include "VizEngine/Core/Material.h"
 #include "VizEngine/Core/Messages.h"
 #include "glm.hpp"
 #include <entt/core/type_info.hpp>
@@ -29,12 +31,12 @@
 namespace VizEngine
 {
 	class Mesh;
-	struct Material;
 	class Sky;
 
 	// Points to one field of one component. These are the types that a field can have
 	using FieldValue = std::variant<float*, int*, bool*, std::string*, glm::vec3*,
-		std::shared_ptr<Mesh>*, std::shared_ptr<Material>*, std::shared_ptr<Sky>*, entt::entity*, MessageName*>;
+		std::shared_ptr<Mesh>*, std::shared_ptr<Material>*, std::shared_ptr<Sky>*, entt::entity*, MessageName*,
+		glm::vec4*, std::shared_ptr<Texture>*, Material::AlphaMode*>;  // Chapter 70c: a vec4 is a color with alpha
 
 	// Limits for the mouse in the inspector. Code and files can set other values
 	struct FieldRange
@@ -55,6 +57,7 @@ namespace VizEngine
 		std::vector<std::string> Choices = {};  // Names for the values 0, 1, 2... of an int (Chapter 58b)
 		std::string Help = {};  // Appears under the mouse (Chapter 67c)
 		bool IsMaterial = false;  // In a file, it can be the number of a material (Chapter 69d)
+		TextureUse Use = TextureUse::Data;  // Of a texture (Chapter 70c)
 	};
 
 	// A function of a behaviour that gets a message (Chapter 66b)
@@ -131,9 +134,19 @@ namespace VizEngine
 			return *this;
 		}
 
-		// A number that stands for one of these names. Files contain the name (Chapter 58b)
-		ComponentBuilder& Choice(const std::string& name, int Component::* member, const std::vector<std::string>& choices)
+		// The same image can be a color or data. Loading has to know which (Chapter 56b)
+		ComponentBuilder& Texture(const std::string& name, std::shared_ptr<VizEngine::Texture> Component::* member, TextureUse use)
 		{
+			Field(name, member);
+			m_Type.Fields.back().Use = use;
+			return *this;
+		}
+
+		// A number that stands for one of these names. Files contain the name (Chapter 58b)
+		template <typename Value, typename Owner>
+		ComponentBuilder& Choice(const std::string& name, Value Owner::* member, const std::vector<std::string>& choices)
+		{
+			static_assert(std::is_same_v<Value, int> || std::is_same_v<Value, Material::AlphaMode>, "Only a number or the mode of a material can have names");
 			Field(name, member);
 			m_Type.Fields.back().Choices = choices;
 			return *this;

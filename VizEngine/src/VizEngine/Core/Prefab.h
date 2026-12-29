@@ -6,6 +6,7 @@
 // Chapter 69c: Changes in Copies — each part keeps its own values.
 // Chapter 69d: Missing Prefabs — copies wait for their file or take another one, and new parts go into the file at once.
 // Chapter 70b: Values of Copies — one value goes back to the file or into it, and a single deleted part comes back.
+// Chapter 70c: Values of Materials — FindMaterialFile.
 
 #pragma once
 
@@ -171,4 +172,10 @@ namespace VizEngine
 
 	/** True if the material has no file of its own and all copies of this prefab share it. */
 	VizEngine_API bool IsPrefabMaterial(const Scene& scene, entt::entity entity, const std::shared_ptr<Material>& material);
+
+	/**
+	 * Where the values of a material are saved (Chapter 70c): the ID of the asset, or the path of the prefab around the entity.
+	 * Empty if they are in the scene file.
+	 */
+	VizEngine_API std::string FindMaterialFile(const Scene& scene, entt::entity entity, const std::shared_ptr<Material>& material);
 }

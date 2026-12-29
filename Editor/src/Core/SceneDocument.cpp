@@ -2,6 +2,7 @@
 
 #include "SceneDocument.h"
 
+#include <VizEngine/Core/Assets.h>
 #include <VizEngine/Core/Components.h>
 #include <VizEngine/Core/Light.h>
 #include <VizEngine/Core/Paths.h>
@@ -17,6 +18,7 @@ namespace fs = std::filesystem;
 
 namespace Editor
 {
+	using VizEngine::Assets;
 	using VizEngine::Paths;
 
 	void SceneDocument::MarkSaved()
@@ -43,6 +45,22 @@ namespace Editor
 		m_Text = std::move(text);
 		m_IsChanged = m_Text != m_Saved;
 		m_MissingPrefabs = VizEngine::GetMissingPrefabs(m_Runtime.GetScene());
+
+		// Chapter 70c
+		m_ChangedMaterials = Assets::GetChangedMaterials();
+		m_MaterialText = Assets::WriteChangedMaterials();
+		m_Kept.clear();
+		for (const std::string& path : m_ChangedMaterials)
+		{
+			if (path.ends_with(".prefab")) m_Kept.push_back(Assets::GetPrefab(path));
+			else m_Kept.push_back(Assets::GetMaterial(path));
+		}
+	}
+
+	void SceneDocument::RevertMaterials()
+	{
+		for (const std::string& path : Assets::GetChangedMaterials()) Assets::RevertMaterials(path);
+		Compare();
 	}
 
 	bool SceneDocument::Save(const std::string& path)
@@ -50,8 +68,10 @@ namespace Editor
 		if (!VizEngine::SaveScene(Paths::Resolve(path), m_Runtime.GetScene())) return false;
 		m_Runtime.SetScenePath(path);
 		m_WatchedPath.clear();  // This change is our own
+		bool isDone = true;
+		for (const std::string& material : Assets::GetChangedMaterials()) isDone &= Assets::SaveMaterials(material);
 		MarkSaved();
-		return true;
+		return isDone;
 	}
 
 	// Not the scene in it: git also writes files again that are the same as before
