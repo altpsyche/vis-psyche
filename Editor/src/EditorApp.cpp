@@ -74,7 +74,20 @@ namespace Editor
 		m_FileCommands.Import = [this](const std::string& folder) { m_Import.OpenDialog(folder); };
 		m_FileCommands.ImportAgain = [this](const std::vector<std::string>& paths) { m_Import.ImportAgain(paths); };
 		m_FileCommands.GetSource = [this](const std::string& path) { return m_Import.Sources.Get(path); };
-		m_FileCommands.OnRenamed = [this](const NewNames& names) { m_Import.Sources.Rename(names); };
+		m_FileCommands.OnRenamed = [this](const NewNames& names)
+		{
+			m_Import.Sources.Rename(names);
+			m_Inspector.Rename(names);  // Chapter 72g
+		};
+		// Chapter 72g
+		m_Assets.ShowMaterials = [this](const std::vector<std::string>& ids) { m_Inspector.ShowMaterials(ids); };
+		m_Inspector.SetPictures([this](const std::string& id) -> const VizEngine::Texture*
+		{
+			return Previews::CanShow(GetAssetKind(id)) ? m_Assets.Pictures.Get(id, ImGui::GetTime()) : nullptr;
+		});
+		// Chapter 72h
+		m_Assets.CheckPrefabs = [this](const std::vector<entt::entity>& entities) { return m_Entities.CheckPrefabs(entities); };
+		m_Assets.MakePrefabs = [this](const std::vector<entt::entity>& entities, const std::string& folder) { m_Entities.MakePrefabs(entities, folder); };
 		m_Entities.ShowAsset = m_Inspector.ShowAsset = [this](const std::string& id) { ShowAsset(id); };
 	}
 
@@ -448,7 +461,7 @@ namespace Editor
 		if (wasStarting && !m_Play.IsPlaying())
 			m_SceneFiles.ShowMessage("The first scene cannot be loaded. The console says why.");
 		ReturnFromGame();  // Chapter 71g
-		m_Entities.CanWriteFiles = m_Hierarchy.CanAddAssets = m_Viewport.CanAddAssets = !m_Play.IsActive();
+		m_Entities.CanWriteFiles = m_Inspector.CanWriteFiles = m_Hierarchy.CanAddAssets = m_Viewport.CanAddAssets = !m_Play.IsActive();
 		m_Viewport.FrameColor = m_Play.IsActive() && m_Play.Options.ShowFrame ? std::optional(GetPlayColor()) : std::nullopt;
 		m_Game.FrameColor = m_Viewport.FrameColor;  // Chapter 71g
 

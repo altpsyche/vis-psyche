@@ -40,7 +40,7 @@ namespace Editor
 		ImGui::Text("%s  %s", GetIcon(GetAssetKind(ids.front())), ids.front().substr(ids.front().rfind('/', ids.front().find('#')) + 1).c_str());
 		if (ids.size() > 1)
 			ImGui::TextDisabled("and %zu more", ids.size() - 1);
-		if (const std::string fault = std::exchange(s_Fault, ""); !fault.empty())
+		if (const std::string fault = TakeDropFault(); !fault.empty())
 		{
 			ImGui::PushTextWrapPos(20.0f * ImGui::GetFontSize());
 			ImGui::TextUnformatted(fault.c_str());
@@ -59,6 +59,8 @@ namespace Editor
 			ids.push_back(id);
 		return ids;
 	}
+
+	std::string TakeDropFault() { return std::exchange(s_Fault, ""); }
 
 	void ShowDropFault(const std::string& fault)
 	{

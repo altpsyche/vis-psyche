@@ -72,6 +72,7 @@ git clone --recursive https://github.com/altpsyche/vis-psyche-docs.git
 - Find the files of the project in a browser with pictures of models, prefabs, materials, textures, skies and scenes, and drag them into the scene, onto objects and into fields. A model stands on what is below the mouse while you drag it
 - Rename, move, duplicate and delete files. The scenes, prefabs, materials and models that use them are repaired. See who uses a file, and which files are unused or missing
 - Import files with a drop on the window or with a file dialog. The editor finds what belongs to a model, asks if a file has the same name, and can import the newest version again
+- Click a material file to change it with a preview, or several at once. Make new materials, scenes and prefabs in the browser, and a material from a set of textures with one click
 - Panels that dock, layouts with names, themes, preferences, and keys that you can change
 
 **Not there yet**: physics, audio, text and user interface for games, animation, and export.

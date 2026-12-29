@@ -1,6 +1,7 @@
 // Editor/src/EntityCommands.cpp
 
 #include "EntityCommands.h"
+#include "Core/FileChanges.h"
 
 #include "Core/HierarchyLines.h"
 #include "Core/SceneDocument.h"
@@ -476,6 +477,33 @@ namespace Editor
 		if (isDone || isCancelled || entity == entt::null)
 			ImGui::CloseCurrentPopup();
 		ImGui::EndPopup();
+	}
+
+	// ----- Prefabs from entities that were dropped on a folder (Chapter 72h) -----
+
+	std::string EntityCommands::CheckPrefabs(const std::vector<entt::entity>& entities) const
+	{
+		for (entt::entity entity : entities)
+		{
+			if (!GetScene().GetRegistry().valid(entity)) return "The entity is gone.";
+			if (const std::string fault = CheckNewPrefab(GetScene(), entity); !fault.empty())
+				return entities.size() == 1 ? fault : GetName(GetScene(), entity) + ": " + fault;
+		}
+		return "";
+	}
+
+	void EntityCommands::MakePrefabs(const std::vector<entt::entity>& entities, const std::string& folder)
+	{
+		std::string last;
+		for (entt::entity entity : entities)
+		{
+			const std::string name = GetName(GetScene(), entity);  // It can be anything
+			const std::string path = FindFreeName(folder + "/" + (CheckFileName(name).empty() ? name : "new prefab") + ".prefab");
+			m_History.WillWrite(path);  // Undo takes the file back
+			if (VizEngine::SaveAsPrefab(GetScene(), entity, path)) last = path;
+			else m_ShowFault("The prefab was not written. The console says why.");
+		}
+		if (!last.empty()) ShowAsset(last);
 	}
 
 	// ----- Menus -----

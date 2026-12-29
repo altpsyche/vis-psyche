@@ -75,6 +75,8 @@ add_library(EditorCore STATIC
     src/Core/Style.h
     src/Core/Surfaces.cpp
     src/Core/Surfaces.h
+    src/Core/TextureSets.cpp
+    src/Core/TextureSets.h
     src/Core/Theme.cpp
     src/Core/Theme.h
     src/Core/Trash.cpp
@@ -111,6 +113,8 @@ add_executable(Editor
     src/Panels/AssetDrag.h
     src/Panels/AssetPanel.cpp
     src/Panels/AssetPanel.h
+    src/Panels/AssetPicture.cpp
+    src/Panels/AssetPicture.h
     src/Panels/FieldWidgets.cpp
     src/Panels/FieldWidgets.h
     src/Panels/FileDialog.cpp

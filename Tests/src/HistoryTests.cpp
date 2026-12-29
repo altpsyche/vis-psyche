@@ -159,6 +159,7 @@ TEST_CASE_FIXTURE(HistoryFixture, "Every kind of action has a name, and goes bac
 		{ "Created Group", [&] { GroupEntities(TestScene, { Get("Lamp"), Get("Box") }, options); } },
 		{ "Deleted Lamp 2", [&] { DeleteEntities(TestScene, { Get("Lamp 2") }); } },
 		{ "Roughness of brick", [&] { GetMaterial("Box").Roughness = 0.1f; } },
+		{ "AO of 2 materials", [&] { GetMaterial("Box").AO = GetMaterial("Sign").AO = 0.5f; } },
 		{ "Metallic of Mine", [&] { GetMaterial("Own").Metallic = 1.0f; } },
 		{ "Base Color of Tin", [&] { GetMaterial("Sign").BaseColor.r = 0.2f; } },
 		{ "Deleted Sign", [&] { DeleteEntities(TestScene, { TestScene.GetChildren(Get("Post")).front() }); } },

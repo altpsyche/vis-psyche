@@ -42,7 +42,12 @@ namespace Editor
 
 		std::string GetWho() const
 		{
-			if (Entities.size() != 1) return std::to_string(Entities.size()) + " entities";
+			if (Entities.size() != 1)
+			{
+				// Sorted by IDs. Materials have none (Chapter 72g)
+				const bool areMaterials = !Entities.empty() && Entities.rbegin()->first == VizEngine::UUID();
+				return std::to_string(Entities.size()) + (areMaterials ? " materials" : " entities");
+			}
 			const std::string& name = Entities.begin()->second;
 			return name.empty() ? "an entity" : name;
 		}

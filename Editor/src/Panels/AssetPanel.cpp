@@ -3,8 +3,10 @@
 #define IMGUI_DEFINE_MATH_OPERATORS  // For + with ImVec2
 #include "AssetPanel.h"
 #include "AssetDrag.h"
+#include "AssetPicture.h"
 #include "Core/SceneEditing.h"
 #include "FieldWidgets.h"
+#include "HierarchyPanel.h"
 #include "Icons.h"
 
 #include <VizEngine/Engine.h>
@@ -89,6 +91,7 @@ namespace Editor
 			DrawItems(theme);
 		const bool wantsMenu = ImGui::IsWindowHovered() && ImGui::IsMouseReleased(ImGuiMouseButton_Right);
 		ImGui::EndChild();
+		TakeEntities(m_Places.GetFolder());  // Chapter 72h. A folder below the mouse goes first, because it is smaller
 		// Not inside the files, or a click in the menu would begin a new selection there, which closes it
 		if (wantsMenu)
 			ImGui::OpenPopup("Menu");
@@ -357,6 +360,7 @@ namespace Editor
 		else
 			DrawList(theme, *io);
 		ApplyRequests(*ImGui::EndMultiSelect());
+		ShowMaterialsLater();  // Chapter 72g
 		if (!ImGui::IsDragDropActive())
 			m_Dragged.clear();
 		m_ScrollTo.clear();
@@ -386,6 +390,7 @@ namespace Editor
 	{
 		for (const ImGuiSelectionRequest& request : io.Requests)
 		{
+			m_HasChosen |= request.Selected;  // Also if it was selected before (Chapter 72g)
 			if (request.Type == ImGuiSelectionRequestType_SetAll)
 			{
 				m_Selected.clear();
@@ -404,6 +409,16 @@ namespace Editor
 			if (request.Selected && last >= 0)
 				m_Main = m_Items[request.RangeDirection < 0 ? static_cast<int>(request.RangeFirstItem) : last].ID;
 		}
+	}
+
+	// Chapter 72g
+	void AssetPanel::ShowMaterialsLater()
+	{
+		if (!std::exchange(m_HasChosen, false) || GetAssetKind(m_Main) != AssetKind::Material || !m_Selected.contains(m_Main)) return;
+		std::vector<std::string> materials = GetSelected(m_Main);
+		std::erase_if(materials, [](const std::string& id) { return GetAssetKind(id) != AssetKind::Material; });
+		if (!materials.empty())
+			m_Next = [this, materials] { ShowMaterials(materials); };
 	}
 
 	// Whoever gets them takes what fits. Only a folder takes everything (Chapter 72d)
@@ -473,13 +488,7 @@ namespace Editor
 		const bool canShow = Previews::CanShow(item.Kind) && !item.IsMissing;
 		if (const VizEngine::Texture* picture = canShow ? Pictures.Get(item.ID, ImGui::GetTime()) : nullptr)
 		{
-			// As large as possible. A texture can be wide or high (Chapter 72c)
-			const ImVec2 pixels(static_cast<float>(picture->GetWidth()), static_cast<float>(picture->GetHeight()));
-			const ImVec2 area = pixels * std::min(size.x / pixels.x, size.y / pixels.y);
-			const ImVec2 place = corner + 0.5f * (size - area);
-			// OpenGL has the lowest row first
-			list->AddImageRounded(static_cast<ImTextureID>(picture->GetID()), place, place + area, ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f),
-				IM_COL32_WHITE, ImGui::GetStyle().FrameRounding);
+			Editor::DrawPicture(*picture, corner, size);  // Chapter 72g
 			return;
 		}
 		const float iconSize = 0.45f * size.x;
@@ -517,11 +526,7 @@ namespace Editor
 		if (Pictures.Options.ShowLarge && Previews::CanShow(item.Kind) && !item.IsMissing)
 		{
 			if (const VizEngine::Texture* picture = Pictures.Get(item.ID, ImGui::GetTime()))
-			{
-				const ImVec2 pixels(static_cast<float>(picture->GetWidth()), static_cast<float>(picture->GetHeight()));
-				const float side = Pictures.Options.LargeSize * ImGui::GetFontSize();
-				ImGui::Image(static_cast<ImTextureID>(picture->GetID()), pixels * (side / std::max(pixels.x, pixels.y)), ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f));
-			}
+				DrawLargePicture(*picture, Pictures.Options.LargeSize * ImGui::GetFontSize());
 		}
 		ImGui::TextUnformatted(item.ID.c_str());
 		if (m_Facts.first != item.ID || ImGui::IsWindowAppearing())
@@ -773,6 +778,7 @@ namespace Editor
 	void AssetPanel::TakeFiles(const std::string& folder)
 	{
 		if (ImGui::IsItemHovered()) m_Pointed = folder;  // Chapter 72e
+		TakeEntities(folder);  // Chapter 72h
 		std::vector<std::string> paths = GetDraggedAssets();
 		std::erase_if(paths, [&](const std::string& path) { return GetFile(path) != path || path == folder || GetFolder(path) == folder || !path.starts_with("assets/"); });
 		if (paths.empty() || !ImGui::BeginDragDropTarget()) return;
@@ -793,6 +799,27 @@ namespace Editor
 		for (const std::string& id : std::exchange(m_Selected, {})) m_Selected.insert(GetNewName(id, names));
 		for (const std::string& id : std::exchange(m_Query.Open, {})) m_Query.Open.insert(GetNewName(id, names));
 		m_Main = m_ScrollTo = GetNewName(m_Main, names);
+	}
+
+	// Lines of the hierarchy become prefabs
+	void AssetPanel::TakeEntities(const std::string& folder)
+	{
+		const ImGuiPayload* dragged = ImGui::GetDragDropPayload();
+		if (!dragged || !dragged->IsDataType(EntityPayload) || !ImGui::BeginDragDropTarget()) return;
+		if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EntityPayload, ImGuiDragDropFlags_AcceptBeforeDelivery))
+		{
+			const auto* first = static_cast<const entt::entity*>(payload->Data);
+			const std::vector<entt::entity> entities(first, first + payload->DataSize / sizeof(entt::entity));
+			if (const std::string fault = m_CanAdd ? CheckPrefabs(entities) : NoAssetsInGame; !fault.empty())
+				ShowDropFault(fault);
+			else if (payload->IsDelivery())
+				m_Next = [this, entities, folder]
+				{
+					MakePrefabs(entities, folder);
+					Refresh();  // The new files are selected. Nothing that is not in the list stays selected
+				};
+		}
+		ImGui::EndDragDropTarget();
 	}
 
 	void AssetPanel::Refresh()

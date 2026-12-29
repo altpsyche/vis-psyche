@@ -24,8 +24,9 @@ namespace Editor
 	{
 		// All projects share the folder, so the whole path counts. FNV-1a, because std::hash can be different in each program
 		const std::string file = GetFile(id);
+		const std::string whole = id.starts_with("builtin/") ? id : Paths::ToUtf8(Paths::Resolve(file)) + id.substr(file.size());  // Chapter 72g
 		uint64_t hash = 14695981039346656037ull;
-		for (const char letter : Paths::ToUtf8(Paths::Resolve(file)) + id.substr(file.size()) + "\n" + s_Version + "\n" + stamp)
+		for (const char letter : whole + "\n" + s_Version + "\n" + stamp)
 			hash = (hash ^ static_cast<unsigned char>(letter)) * 1099511628211ull;
 		char name[32];
 		std::snprintf(name, sizeof(name), "%016llx.png", static_cast<unsigned long long>(hash));

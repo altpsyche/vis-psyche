@@ -3,6 +3,7 @@
 // Chapter 70c: Values of Materials — colors with alpha, alpha modes and textures.
 // Chapter 70d: Lists and Prefab References — lists, prefabs and scenes.
 // Chapter 72: Asset Browser — fields and lists take assets that somebody drags.
+// Chapter 72g: Materials — pictures of assets.
 
 #pragma once
 
@@ -22,6 +23,7 @@ namespace Editor
 		bool KeepProportions = false;
 		bool ColorAxes = true;
 		int Digits = 3;
+		bool Pictures = true;  // Of assets, in the fields and in their lists (Chapter 72g)
 	};
 
 	/** The end of a text that is too long, after three dots. Not wider than this. */
@@ -32,6 +34,8 @@ namespace Editor
 	public:
 		/** Selects the entity that a field points to. */
 		std::function<void(entt::entity)> Show;
+
+		PictureSource GetPicture;  // Chapter 72g
 
 		/** Before the first field of a frame. Ends a change whose widget has lost the mouse or the keyboard, or is gone. */
 		void Begin(VizEngine::Scene& scene, const FieldOptions& options);
@@ -60,6 +64,7 @@ namespace Editor
 		template <typename Asset> void DrawValue(std::shared_ptr<Asset>* value);
 		template <typename Element> void DrawValue(std::vector<Element>* list);  // Only the line with the count (Chapter 70d)
 
+		void DrawPicture(const std::string& id, AssetKind kind);  // Chapter 72g
 		void DrawNumber(int index, float width);
 		void StartChange(unsigned int id, int index, bool isTyping);
 		void EndChange();

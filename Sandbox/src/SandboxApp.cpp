@@ -16,7 +16,6 @@
 #include <VizEngine/Renderer/RenderPath.h>
 
 #include <algorithm>
-#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -221,8 +220,6 @@ public:
 	void OnActivate(const Activate&, entt::entity) { IsOn = !IsOn; }
 };
 
-static const char* const DuckFile = "assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb";
-
 class Sandbox : public VizEngine::Application
 {
 public:
@@ -307,7 +304,7 @@ public:
 		section("Time", &Sandbox::DrawTime);
 		section("Input", &Sandbox::DrawInput);
 		section("Second View", &Sandbox::DrawSecondView);
-		section("Scene Objects", &Sandbox::DrawSceneObjects);
+		section("Selection", &Sandbox::DrawSelection);
 		section("Assets", &Sandbox::DrawAssets);
 		section("Lighting", &Sandbox::DrawLighting);
 		section("Scene Controls", &Sandbox::DrawSceneControls);
@@ -433,7 +430,8 @@ public:
 		m_SceneRenderer->OnImGuiDebug(window);
 	}
 
-	void DrawSceneObjects(VizEngine::UIManager& uiManager)
+	// Which entity gets the outline and shows its shape. The editor is there to change it (Chapter 72h)
+	void DrawSelection(VizEngine::UIManager& uiManager)
 	{
 		auto& registry = m_Scene.GetRegistry();
 
@@ -444,84 +442,6 @@ public:
 		// In the order in which they were created (Chapter 59). Children follow their parent (Chapter 53)
 		for (entt::entity root : m_Scene.GetRoots())
 			DrawBranch(uiManager, root, 0);
-
-		uiManager.Separator();
-
-		// Edit selected object. In a file, an entity can be without a name (Chapter 59)
-		if (registry.valid(m_SelectedObject) && registry.all_of<VizEngine::Name>(m_SelectedObject))
-		{
-			DrawSelectedObject(uiManager, m_SelectedObject);
-		}
-
-		uiManager.Separator();
-
-		// Add new objects
-		if (uiManager.Button("Add Pyramid"))
-		{
-			const entt::entity newEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/pyramid"), "Pyramid " + std::to_string(m_NextObjectID++));
-			registry.emplace<Spin>(newEntity);
-			registry.get<VizEngine::Transform>(newEntity).Scale = glm::vec3(2.0f, 4.0f, 2.0f);
-			registry.get<VizEngine::MeshRenderer>(newEntity).Surface = GetMaterial("sandstone");
-		}
-		uiManager.SameLine();
-		if (uiManager.Button("Add Cube"))
-		{
-			const entt::entity newEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/cube"), "Cube " + std::to_string(m_NextObjectID++));
-			registry.emplace<Spin>(newEntity);
-			registry.get<VizEngine::Transform>(newEntity).Scale = glm::vec3(2.0f);
-			registry.get<VizEngine::MeshRenderer>(newEntity).Surface = GetMaterial("brick");
-		}
-		uiManager.SameLine();
-		if (uiManager.Button("Add Duck"))
-		{
-			// Reads the file only if nobody has loaded the duck before (Chapter 56)
-			if (auto duck = VizEngine::Assets::GetModel(DuckFile); duck && duck->IsValid())
-			{
-				const entt::entity newEntity = m_Scene.Add(duck->GetMeshes()[0], "Duck " + std::to_string(m_NextObjectID++));
-				registry.emplace<Spin>(newEntity);
-				registry.get<VizEngine::Transform>(newEntity).Scale = glm::vec3(0.02f);
-				registry.get<VizEngine::MeshRenderer>(newEntity).Surface = duck->GetMaterialForMesh(0);
-			}
-		}
-		uiManager.SameLine();
-		if (uiManager.Button("Add Sphere"))
-		{
-			const entt::entity newEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/sphere"), "Sphere " + std::to_string(m_NextObjectID++));
-			registry.emplace<Spin>(newEntity);
-			auto& surface = *registry.get<VizEngine::MeshRenderer>(newEntity).Surface;  // One of its own
-			surface.BaseColor = glm::vec4(0.8f, 0.2f, 0.2f, 1.0f);
-			surface.Metallic = 0.5f;
-			surface.Roughness = 0.3f;
-		}
-
-		// A second camera, where the active one is (Chapter 61). The inspector can take components away
-		const entt::entity activeCamera = m_Scene.GetActiveCamera();
-		if (registry.valid(activeCamera) && registry.all_of<VizEngine::Transform, VizEngine::CameraLens>(activeCamera)
-			&& uiManager.Button("Add Camera"))
-		{
-			// Copies first: emplace() can move the originals
-			const VizEngine::Transform transform = registry.get<VizEngine::Transform>(activeCamera);
-			const VizEngine::CameraLens lens = registry.get<VizEngine::CameraLens>(activeCamera);
-
-			m_SelectedObject = m_Scene.Create("Camera " + std::to_string(m_NextObjectID++));
-			registry.emplace<VizEngine::Transform>(m_SelectedObject, transform);
-			registry.emplace<VizEngine::CameraLens>(m_SelectedObject, lens);
-			m_Scene.SetParent(m_SelectedObject, m_Scene.GetParent(activeCamera), false);
-		}
-		uiManager.Separator();
-
-		// Copies of a prefab (Chapter 60). The button above, at the selected object, uses the same path
-		uiManager.InputText("Prefab", m_PrefabPath);
-		if (uiManager.Button("Add Prefab"))
-		{
-			const entt::entity copy = VizEngine::AddPrefab(m_Scene, m_PrefabPath);
-			if (copy != entt::null)
-			{
-				m_SelectedObject = copy;
-				if (auto* transform = registry.try_get<VizEngine::Transform>(copy))
-					transform->Position = glm::vec3(0.0f, 0.0f, -7.0f);
-			}
-		}
 		uiManager.Separator();
 
 		uiManager.Text("Outline of the selected object (F5)");
@@ -535,10 +455,7 @@ public:
 	void DrawScene(VizEngine::UIManager& uiManager)
 	{
 		const std::string current = GetRuntime().GetScenePath();
-		if (!current.empty() && uiManager.Button("Save Scene"))
-			VizEngine::SaveScene(VizEngine::Paths::Resolve(current), m_Scene);
-
-		uiManager.Text("Click to load. Unsaved changes are lost");
+		uiManager.Text("Click to load");
 		std::error_code ignored;  // Without the folder, the list is empty
 		for (const auto& file : std::filesystem::directory_iterator(VizEngine::Paths::Resolve("assets/scenes"), ignored))
 		{
@@ -670,159 +587,6 @@ public:
 
 		for (entt::entity child : m_Scene.GetChildren(entity))
 			DrawBranch(uiManager, child, depth + 1);
-	}
-
-	// Choose the parent of an entity (Chapter 53)
-	void DrawParent(VizEngine::UIManager& uiManager, entt::entity entity)
-	{
-		std::vector<entt::entity> parents = { entt::null };
-		std::vector<const char*> names = { "None" };
-		int current = 0;
-
-		// Everything with a place in the world, but not the entity itself and nothing below it
-		auto candidates = m_Scene.GetRegistry().view<VizEngine::Name, VizEngine::Transform>();
-		for (auto [candidate, name, transform] : candidates.each())
-		{
-			if (candidate == entity || m_Scene.IsBelow(candidate, entity)) continue;
-			if (candidate == m_Scene.GetParent(entity))
-				current = static_cast<int>(parents.size());
-			parents.push_back(candidate);
-			names.push_back(name.Value.c_str());
-		}
-
-		if (uiManager.Combo("Parent", &current, names.data(), static_cast<int>(names.size())))
-			m_Scene.SetParent(entity, parents[current]);
-	}
-
-	// Where the entity comes from, if not from the scene file (Chapter 60), and the way back into that file (Chapter 60b)
-	void DrawPrefab(VizEngine::UIManager& uiManager, entt::entity entity)
-	{
-		auto& registry = m_Scene.GetRegistry();
-		const bool isCopy = registry.all_of<VizEngine::PrefabCopy>(entity);
-		const bool isPart = registry.all_of<VizEngine::PrefabPart>(entity);  // The root of a copy inside another one is both
-		const std::vector<entt::entity> copies = VizEngine::GetPrefabCopies(m_Scene, entity);
-
-		if (copies.empty() && uiManager.Button("Save as Prefab"))
-			VizEngine::SaveAsPrefab(m_Scene, entity, m_PrefabPath);
-
-		// An entity of the scene that is directly below a copy
-		const std::string parentPath = VizEngine::GetPrefabPath(m_Scene, m_Scene.GetParent(entity));
-		if (!isPart && !parentPath.empty() && uiManager.Button("Add to Prefab"))
-			VizEngine::AddToPrefab(m_Scene, entity);
-
-		// One line for each file, from the inside to the outside
-		for (entt::entity root : copies)
-		{
-			const std::string label = "Apply to Prefab##" + std::to_string(entt::to_integral(root));
-			if (uiManager.Button(label.c_str()))
-				VizEngine::ApplyToPrefab(m_Scene, root);
-			uiManager.SameLine();
-			uiManager.Text("%s", Shorten(VizEngine::GetPrefabPath(m_Scene, root)).c_str());
-		}
-
-		if (isPart && uiManager.Button("Revert Part"))  // Chapter 69c
-			VizEngine::RevertPart(m_Scene, entity);
-		if (!isCopy) return;
-
-		// What this copy has for itself. Other copies get it only on request
-		const std::vector<std::string> ownValues = VizEngine::GetOwnValues(m_Scene, entity);
-		for (const std::string& value : ownValues)
-			uiManager.Text("Own value: %s", value.c_str());
-		if (!ownValues.empty() && uiManager.Button("Apply Root Values"))
-			VizEngine::ApplyToPrefab(m_Scene, entity, true);
-
-		// Only for the outermost copy. This entity stays, but parts below it can go
-		if (isPart) return;
-		if (uiManager.Button("Revert"))
-			VizEngine::RevertPrefab(m_Scene, entity);
-		uiManager.SameLine();
-		if (uiManager.Button("Unpack"))
-			VizEngine::UnpackPrefab(m_Scene, entity);
-	}
-
-	// The inspector of the engine shows the components. What only the Sandbox knows is around it (Chapter 58)
-	void DrawSelectedObject(VizEngine::UIManager& uiManager, entt::entity entity)
-	{
-		auto& registry = m_Scene.GetRegistry();
-		const bool isCamera = entity == m_Scene.GetActiveCamera();
-
-		uiManager.Text("Selected: %s", registry.get<VizEngine::Name>(entity).Value.c_str());
-		DrawPrefab(uiManager, entity);
-
-		if (registry.all_of<VizEngine::CameraLens>(entity) && !isCamera && uiManager.Button("Look Through This Camera"))
-			m_Scene.SetActiveCamera(entity);
-
-		// We always need a camera, so it cannot be switched off or deleted
-		bool active = m_Scene.IsEnabled(entity);
-		if (!isCamera && uiManager.Checkbox("Active", &active))
-			m_Scene.SetEnabled(entity, active);
-
-		if (registry.all_of<VizEngine::Transform>(entity))
-			DrawParent(uiManager, entity);
-
-		// A field that does nothing needs an explanation (Chapter 58d)
-		if (registry.all_of<VizEngine::DirectionalLight>(entity))
-		{
-			for (auto [sky, atmosphere] : registry.view<VizEngine::Atmosphere>(entt::exclude<VizEngine::Inactive>).each())
-				if (atmosphere.UseTime)
-					uiManager.Text("UseTime is on: Hour replaces Direction");
-		}
-
-		// Everything that is registered (Chapter 58)
-		VizEngine::DrawInspector(uiManager, registry, entity);
-
-		// The values of the material belong to an asset, not to a component
-		if (auto* object = registry.try_get<VizEngine::MeshRenderer>(entity))
-		{
-			uiManager.Separator();
-			uiManager.Text("Values of the material");
-			DrawMaterialOwner(uiManager, entity, object->Surface);
-			DrawPresets(uiManager, object->Surface);
-			uiManager.ColorEdit4("Color", &object->Surface->BaseColor.x);
-			uiManager.SliderFloat("Roughness", &object->Surface->Roughness, 0.05f, 1.0f);
-			uiManager.SliderFloat("Metallic", &object->Surface->Metallic, 0.0f, 1.0f);
-			uiManager.SliderFloat("AO", &object->Surface->AO, 0.0f, 1.0f);
-			uiManager.DragFloat3("Emissive", &object->Surface->EmissiveFactor.x, 0.05f, 0.0f, 100.0f);
-
-			// How the alpha is used, and the back of the surface (Chapter 42c)
-			using AlphaMode = VizEngine::Material::AlphaMode;
-			const char* const alphaModes[] = { "Opaque", "Mask", "Blend" };
-			int alphaMode = static_cast<int>(object->Surface->Alpha);
-			if (uiManager.Combo("Alpha Mode", &alphaMode, alphaModes, 3))
-				object->Surface->Alpha = static_cast<AlphaMode>(alphaMode);
-			if (object->Surface->Alpha == AlphaMode::Mask)
-				uiManager.SliderFloat("Alpha Cutoff", &object->Surface->AlphaCutoff, 0.0f, 1.0f);
-			uiManager.Checkbox("Double-Sided", &object->Surface->DoubleSided);
-		}
-
-		if (isCamera) return;
-
-		uiManager.Separator();
-		if (uiManager.Button("Duplicate"))
-			DuplicateSelected();
-		uiManager.SameLine();
-		if (uiManager.Button("Delete Object"))
-		{
-			// Everything below the entity goes too, but we always need the camera (Chapter 53)
-			if (m_Scene.IsBelow(m_Scene.GetActiveCamera(), entity))
-				m_Scene.SetParent(m_Scene.GetActiveCamera(), entt::null);
-			m_Scene.Remove(entity);
-			m_SelectedObject = entt::null;
-		}
-	}
-
-	// Copy the selected object, put the copy next to it and select it (Chapter 58)
-	void DuplicateSelected()
-	{
-		auto& registry = m_Scene.GetRegistry();
-		m_SelectedObject = m_Scene.Duplicate(m_SelectedObject);
-
-		// "Cube 2" becomes "Cube 5", not "Cube 2 5"
-		std::string& name = registry.get<VizEngine::Name>(m_SelectedObject).Value;
-		name = name.substr(0, name.find_last_not_of("0123456789 ") + 1) + " " + std::to_string(m_NextObjectID++);
-
-		if (auto* transform = registry.try_get<VizEngine::Transform>(m_SelectedObject))
-			transform->Position.x += 2.5f;
 	}
 
 	void DrawLighting(VizEngine::UIManager& uiManager)
@@ -1137,61 +901,6 @@ public:
 			width, width * m_SecondView->Height / m_SecondView->Width);
 		uiManager.Text("%s, %d x %d", m_SceneRenderer->GetRenderPathName(*m_SecondView), m_SecondView->Width, m_SecondView->Height);
 		uiManager.EndWindow();
-	}
-
-	// Where a material comes from, and who shares it (Chapter 56b)
-	void DrawMaterialOwner(VizEngine::UIManager& uiManager, entt::entity entity, std::shared_ptr<VizEngine::Material>& surface)
-	{
-		int users = 0;
-		for (auto [other, object] : m_Scene.GetRegistry().view<VizEngine::MeshRenderer>().each())
-			users += object.Surface == surface;
-
-		std::string id = VizEngine::Assets::FindID(surface);
-		uiManager.Text("Objects with this material: %d", users);
-		if (VizEngine::IsPrefabMaterial(m_Scene, entity, surface))  // Chapter 60
-			uiManager.Text("It belongs to the prefab. Changes are lost without Apply");
-
-		if (uiManager.Button("Make Unique"))
-			surface = std::make_shared<VizEngine::Material>(*surface);
-
-		// We do not write into glTF files
-		if (id.find('#') != std::string::npos) return;
-		uiManager.SameLine();
-		if (uiManager.Button("Save"))
-			VizEngine::Assets::SaveMaterial(surface, id.empty() ? FindFreeName(entity) : id);
-	}
-
-	// "assets/materials/Cube_1.material" for "Cube 1", with another number if the file exists (Chapter 56b)
-	std::string FindFreeName(entt::entity entity)
-	{
-		std::string name = m_Scene.GetRegistry().get<VizEngine::Name>(entity).Value;
-		for (char& c : name)
-		{
-			if (!std::isalnum(static_cast<unsigned char>(c))) c = '_';  // Not every character can be in a file name
-		}
-
-		std::string path = "assets/materials/" + name + ".material";
-		for (int i = 2; std::filesystem::exists(VizEngine::Paths::Resolve(path)); i++)
-			path = "assets/materials/" + name + "_" + std::to_string(i) + ".material";
-		return path;
-	}
-
-	// Gives an object a new material with the values of a preset (Chapter 42)
-	void DrawPresets(VizEngine::UIManager& uiManager, std::shared_ptr<VizEngine::Material>& surface)
-	{
-		const char* const presets[] = { "Choose...", "Gold", "Chrome", "Copper", "Plastic" };
-		int choice = 0;
-		if (!uiManager.Combo("Preset", &choice, presets, 5) || choice == 0) return;
-
-		std::shared_ptr<VizEngine::PBRMaterial> preset;
-		if (choice == 1) preset = VizEngine::MaterialFactory::CreateGold();
-		if (choice == 2) preset = VizEngine::MaterialFactory::CreateChrome();
-		if (choice == 3) preset = VizEngine::MaterialFactory::CreateCopper();
-		if (choice == 4) preset = VizEngine::MaterialFactory::CreatePlastic();
-		if (!preset) return;
-
-		// A new material: the old one has maps, and other objects may use it (Chapter 56b)
-		surface = std::make_shared<VizEngine::Material>(glm::vec4(preset->GetAlbedo(), 1.0f), preset->GetMetallic(), preset->GetRoughness());
 	}
 
 	void OnEvent(VizEngine::Event& e) override
@@ -1742,8 +1451,6 @@ private:
 
 	entt::entity m_SelectedObject = entt::null;
 	VizEngine::UUID m_SelectedID;  // Before another scene is loaded (Chapter 65)
-	std::string m_PrefabPath = "assets/prefabs/lamp.prefab";  // Chapter 60
-	int m_NextObjectID = 1;  // Numbers new objects, so every name in the list stays unique
 
 	// Engine stats
 	bool m_ShowEngineStats = true;

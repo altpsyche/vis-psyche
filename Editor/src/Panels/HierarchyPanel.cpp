@@ -176,6 +176,8 @@ namespace Editor
 			include(FindLine(m_Lines, ToUserData(m_Renamed)));
 
 		m_DropFault = std::exchange(m_NextDropFault, "");
+		if (const ImGuiPayload* dragged = ImGui::GetDragDropPayload(); m_DropFault.empty() && dragged && dragged->IsDataType(EntityPayload))
+			m_DropFault = TakeDropFault();  // From the asset browser (Chapter 72h)
 		while (clipper.Step())
 		{
 			for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)

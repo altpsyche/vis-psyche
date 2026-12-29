@@ -422,12 +422,6 @@ namespace Editor
 		m_TurnedAngle = Angles.Get(id);
 	}
 
-	void Previews::Turn(float yaw, float pitch)
-	{
-		m_TurnedAngle.Yaw = std::remainder(m_TurnedAngle.Yaw + yaw, 360.0f);
-		m_TurnedAngle.Pitch = std::clamp(m_TurnedAngle.Pitch + pitch, -85.0f, 85.0f);
-	}
-
 	void Previews::StopTurning(double time)
 	{
 		if (m_Turned.empty()) return;

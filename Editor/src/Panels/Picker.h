@@ -1,7 +1,10 @@
 // Editor/src/Panels/Picker.h
 // Chapter 70: Inspector — a list with a search, for long lists.
+// Chapter 72g: Materials — pictures of assets in the list.
 
 #pragma once
+
+#include "AssetPicture.h"
 
 #include <entt/entity/entity.hpp>
 
@@ -17,12 +20,15 @@ namespace Editor
 		std::string Folder = {};  // Dim, after the name
 		const char* Icon = nullptr;
 		entt::entity Entity = entt::null;  // If it stands for one
+		std::string Asset = {};            // Or its ID, for a picture (Chapter 72g)
 	};
 
 	/** Only one can be open at a time, so one object serves all fields of a panel. */
 	class Picker
 	{
 	public:
+		PictureSource GetPicture;  // Without it, there are only names (Chapter 72g)
+
 		/**
 		 * Looks like a field with an arrow, and opens the list.
 		 * @param list Runs only when the list opens, because it can look at all entities or files
@@ -34,6 +40,8 @@ namespace Editor
 		const PickerItem& GetChosen() const { return m_Chosen; }
 
 	private:
+		void DrawTooltip(const PickerItem& item) const;
+
 		std::vector<PickerItem> m_Items;
 		PickerItem m_Chosen;
 		char m_Search[256] = "";

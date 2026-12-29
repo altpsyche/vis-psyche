@@ -7,6 +7,7 @@
 // Chapter 71c: Hiding and Locking — the menu Visibility.
 // Chapter 71f: Play Mode — writes no files while the game plays.
 // Chapter 72: Asset Browser — entities from assets, at any place in the tree.
+// Chapter 72h: New Assets — prefabs from entities that are dropped on a folder.
 
 #pragma once
 
@@ -63,6 +64,12 @@ namespace Editor
 		 * @param before As in CheckMove()
 		 */
 		void Add(const std::vector<std::string>& assets, entt::entity parent = entt::null, entt::entity before = entt::null);
+
+		// Chapter 72h
+		/** None of them is below another one. @return Why they cannot become prefabs, or an empty text */
+		std::string CheckPrefabs(const std::vector<entt::entity>& entities) const;
+		/** One file for each entity, with its name. */
+		void MakePrefabs(const std::vector<entt::entity>& entities, const std::string& folder);
 
 		/** Select what a command has made, or tell why it has made nothing. */
 		void Show(const EditResult& result);

@@ -122,7 +122,7 @@ namespace Editor
 
 		// One asset can be turned, and its picture follows in each frame
 		void StartTurning(const std::string& id, double time);
-		void Turn(float yaw, float pitch);
+		void Turn(float yaw, float pitch) { m_TurnedAngle.Turn(yaw, pitch); }
 		void StopTurning(double time);
 		const std::string& GetTurned() const { return m_Turned; }
 

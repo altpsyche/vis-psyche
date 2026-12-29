@@ -1,6 +1,7 @@
 // Editor/src/FileCommands.h
 // Chapter 72d: Changing Files — what the user can do with files, the questions before it, and the window with the users of a file.
 // Chapter 72f: File Dialog — Import and Import Again in the menu.
+// Chapter 72h: New Assets — New Material and New Scene in the menu.
 
 #pragma once
 
@@ -49,6 +50,8 @@ namespace Editor
 
 	private:
 		void NewFolder(const std::string& folder);
+		void NewMaterial(const std::string& folder, const std::vector<std::string>& pictures);  // Chapter 72h
+		void NewScene(const std::string& folder);
 		void Duplicate(const std::vector<std::string>& paths);
 		void Rename(const std::string& path, const std::string& name);
 		void Move(const std::vector<std::string>& paths, const std::string& folder);

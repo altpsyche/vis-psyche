@@ -55,14 +55,22 @@ namespace Editor
 		return camera;
 	}
 
-	std::string FillStudio(Scene& scene, const std::string& id, std::vector<glm::vec3>& points)
+	void StudioAngle::Turn(float yaw, float pitch)
+	{
+		Yaw = std::remainder(Yaw + yaw, 360.0f);
+		Pitch = std::clamp(Pitch + pitch, -85.0f, 85.0f);
+	}
+
+	std::string FillStudio(Scene& scene, const std::string& id, std::vector<glm::vec3>& points, const std::string& shape)
 	{
 		entt::registry& registry = scene.GetRegistry();
 		entt::entity object = entt::null;
 		if (GetAssetKind(id) == AssetKind::Material)
 		{
-			object = scene.Add(Assets::GetMesh("builtin/sphere/1/64"), "Material");
+			object = scene.Add(Assets::GetMesh(shape), "Material");
 			registry.get<VizEngine::MeshRenderer>(object).Surface = Assets::GetMaterial(id);
+			if (shape.starts_with("builtin/plane"))  // It lies on the ground. Nobody would see much of it
+				registry.get<VizEngine::Transform>(object).SetRotationDegrees(glm::vec3(90.0f, 0.0f, 0.0f));
 			if (Assets::GetBrokenFiles().contains(id)) return id + " cannot be loaded. The console says why.";
 		}
 		else
@@ -128,7 +136,7 @@ namespace Editor
 		return cubemap ? std::make_shared<VizEngine::Sky>(cubemap) : nullptr;
 	}
 
-	std::string Studio::Fill(const std::string& id)
+	std::string Studio::Fill(const std::string& id, const std::string& shape)
 	{
 		if (!m_Scene)
 		{
@@ -138,7 +146,7 @@ namespace Editor
 		}
 		Clear();
 		Scene& scene = m_Scene->Contents;
-		if (const std::string fault = FillStudio(scene, id, m_Points); !fault.empty())
+		if (const std::string fault = FillStudio(scene, id, m_Points, shape); !fault.empty())
 		{
 			Clear();
 			return fault;

@@ -32,23 +32,40 @@ namespace Editor
 		const PickerItem* chosen = isEnter && !found.empty() && (!canType || found.size() == 1) ? found.front() : nullptr;
 		PickerItem typed;
 		typed.Name = m_Search;
+		// Chapter 72g
+		const bool hasPictures = GetPicture && std::any_of(m_Items.begin(), m_Items.end(), [](const PickerItem& item) { return !item.Asset.empty(); });
+		const float height = hasPictures ? 2.4f * ImGui::GetFontSize() : ImGui::GetTextLineHeight();
 		// As high as the whole list, so that it does not jump during a search
-		const size_t lines = std::clamp(m_Items.size() + (canType ? 1 : 0), size_t(1), size_t(14));
-		if (ImGui::BeginChild("Items", ImVec2(0.0f, static_cast<float>(lines) * ImGui::GetTextLineHeightWithSpacing())))
+		const size_t lines = std::clamp(m_Items.size() + (canType ? 1 : 0), size_t(1), size_t(hasPictures ? 9 : 14));
+		if (ImGui::BeginChild("Items", ImVec2(0.0f, static_cast<float>(lines) * (height + ImGui::GetStyle().ItemSpacing.y))))
 		{
 			if (canType && m_Search[0] != '\0' && (ImGui::Selectable(("Use \"" + typed.Name + "\"").c_str()) || (isEnter && !chosen)))
 				chosen = &typed;
 
 			ImGuiListClipper clipper;
-			clipper.Begin(static_cast<int>(found.size()));
+			clipper.Begin(static_cast<int>(found.size()), height + ImGui::GetStyle().ItemSpacing.y);
 			while (clipper.Step())
 			{
 				for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
 				{
 					ImGui::PushID(i);
-					if (ImGui::Selectable("##Item"))
+					if (ImGui::Selectable("##Item", false, ImGuiSelectableFlags_None, ImVec2(0.0f, height)))
 						chosen = found[i];
+					if (hasPictures)
+						DrawTooltip(*found[i]);
 					ImGui::SameLine(0.0f, 0.0f);
+					if (hasPictures)
+					{
+						const std::string& asset = found[i]->Asset;
+						if (asset.empty()) ImGui::Dummy(ImVec2(height, height));  // "None"
+						else DrawAsset(GetPicture(asset), GetAssetKind(asset), height);
+						ImGui::SameLine();
+						// The folder is below the name
+						const float text = (found[i]->Folder.empty() ? 1.0f : 2.0f) * ImGui::GetTextLineHeight();
+						ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 0.5f * (height - text));
+						ImGui::PushStyleVarY(ImGuiStyleVar_ItemSpacing, 0.0f);
+						ImGui::BeginGroup();
+					}
 					if (found[i]->Icon)
 					{
 						// The icons are not equally wide, but the names begin at the same place
@@ -59,9 +76,17 @@ namespace Editor
 					ImGui::TextUnformatted(found[i]->Name.c_str());
 					if (!found[i]->Folder.empty())
 					{
-						ImGui::SetItemTooltip("%s%s", found[i]->Folder.c_str(), found[i]->Name.c_str());
-						ImGui::SameLine();
+						if (!hasPictures)
+						{
+							ImGui::SetItemTooltip("%s%s", found[i]->Folder.c_str(), found[i]->Name.c_str());
+							ImGui::SameLine();
+						}
 						ImGui::TextDisabled("%s", found[i]->Folder.c_str());
+					}
+					if (hasPictures)
+					{
+						ImGui::PopStyleVar();  // Not for the space below the line
+						ImGui::EndGroup();
 					}
 					ImGui::PopID();
 				}
@@ -77,5 +102,15 @@ namespace Editor
 		}
 		ImGui::EndCombo();
 		return chosen != nullptr;
+	}
+
+	// Chapter 72g
+	void Picker::DrawTooltip(const PickerItem& item) const
+	{
+		if (item.Asset.empty() || !ImGui::BeginItemTooltip()) return;
+		if (const VizEngine::Texture* picture = GetPicture(item.Asset))
+			DrawLargePicture(*picture, 16.0f * ImGui::GetFontSize());
+		ImGui::TextUnformatted(item.Asset.c_str());
+		ImGui::EndTooltip();
 	}
 }

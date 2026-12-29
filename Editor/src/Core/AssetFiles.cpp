@@ -120,6 +120,8 @@ namespace Editor
 
 	FilesBehind AssetFiles::Look(const std::string& id)
 	{
+		if (id.starts_with("builtin/")) return { {}, "The engine makes it", fs::file_time_type::min() };  // Chapter 72g
+
 		// The list grows while we go through it. Nothing gets into it twice, so a circle ends
 		FilesBehind result{ { GetFile(id) }, "", fs::file_time_type::min() };
 		for (size_t i = 0; i < result.Files.size(); i++)

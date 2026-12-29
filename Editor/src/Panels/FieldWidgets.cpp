@@ -32,6 +32,7 @@ namespace Editor
 	{
 		m_Scene = &scene;
 		m_Options = &options;
+		m_Picker.GetPicture = options.Pictures ? GetPicture : PictureSource();  // Chapter 72g
 		// Here, because ImGui itself takes the number away from the mouse when somebody presses Escape
 		if (m_ActiveID != 0 && !m_IsTyping && ImGui::IsKeyPressed(ImGuiKey_Escape, false))
 		{
@@ -313,7 +314,9 @@ namespace Editor
 	{
 		const size_t slash = id.rfind('/', id.find('#'));
 		const size_t name = id.starts_with("builtin/") || slash == std::string::npos ? 0 : slash + 1;
-		return { id.substr(name), id.substr(0, name) };
+		PickerItem item{ id.substr(name), id.substr(0, name) };
+		item.Asset = id;  // Chapter 72g
+		return item;
 	}
 
 	// Files of one set often differ only at the end, such as brick_diff.jpg and brick_rough.jpg (Chapter 70c)
@@ -386,6 +389,22 @@ namespace Editor
 			return Assets::GetSky(id);
 	}
 
+	// In front of the field, which gets the rest of the width (Chapter 72g)
+	void FieldWidgets::DrawPicture(const std::string& id, AssetKind kind)
+	{
+		const float size = ImGui::GetFrameHeight(), gap = ImGui::GetStyle().ItemInnerSpacing.x;
+		const float width = ImGui::CalcItemWidth() - size - gap;
+		const VizEngine::Texture* picture = id.empty() || !GetPicture ? nullptr : GetPicture(id);
+		DrawAsset(picture, kind, size);
+		if (picture && ImGui::BeginItemTooltip())
+		{
+			DrawLargePicture(*picture, 16.0f * ImGui::GetFontSize());
+			ImGui::EndTooltip();
+		}
+		ImGui::SameLine(0.0f, gap);
+		ImGui::SetNextItemWidth(width);
+	}
+
 	template <typename Asset>
 	void FieldWidgets::DrawValue(std::shared_ptr<Asset>* value)
 	{
@@ -401,6 +420,8 @@ namespace Editor
 		if (m_IsMixed)
 			preview = s_Mixed;
 
+		if (!isTexture && m_Options->Pictures)
+			DrawPicture(m_IsMixed ? "" : id, KindOf<std::shared_ptr<Asset>>);  // Chapter 72g
 		if constexpr (isTexture)  // Chapter 70c
 		{
 			const float size = ImGui::GetFrameHeight(), gap = ImGui::GetStyle().ItemInnerSpacing.x;
@@ -457,6 +478,8 @@ namespace Editor
 		std::string preview = value->Path.empty() ? "None" : ToItem(value->Path).Name;
 		if (!value->Path.empty() && !std::filesystem::exists(VizEngine::Paths::Resolve(value->Path))) preview += " (missing)";
 		if (m_IsMixed) preview = s_Mixed;
+		if (m_Options->Pictures)
+			DrawPicture(m_IsMixed ? "" : value->Path, AssetKind::Scene);  // Chapter 72g
 		preview = FitEnd(preview, ImGui::CalcItemWidth() - ImGui::GetFrameHeight() - 2.0f * ImGui::GetStyle().FramePadding.x);
 		const bool isChosen = m_Picker.Draw("##Scene", preview, [value]
 		{

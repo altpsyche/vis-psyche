@@ -1,5 +1,6 @@
 // Tests/src/HierarchyTests.cpp
 // Chapter 69: Scene Hierarchy — the order of entities, the lines of the tree, and the selection.
+// Chapter 72g: Materials — the same entity clicked again.
 
 #include <doctest.h>
 
@@ -217,6 +218,17 @@ TEST_CASE_FIXTURE(HierarchyFixture, "The last one is the main one")
 	Selected.Update(TestScene);
 	CHECK(Selected.GetMain() == Tree);
 	CHECK(Selected.GetCount() == 1);
+}
+
+TEST_CASE_FIXTURE(HierarchyFixture, "A click on the same entity again is a new selection")
+{
+	Select(Lamp);
+	const Selection before = Selected;
+	CHECK(Selected.IsSame(before));
+	Select(Lamp);
+	CHECK_FALSE(Selected.IsSame(before));
+	Selected = before;  // As undo does it
+	CHECK(Selected.IsSame(before));
 }
 
 TEST_CASE_FIXTURE(HierarchyFixture, "The selection survives a scene that is loaded again")

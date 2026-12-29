@@ -1,6 +1,7 @@
 // Tests/src/PreviewTests.cpp
 // Chapter 72b: Previews — the camera of the studio, what comes into it, and which picture is next.
 // Chapter 72c: Thumbnails — a stamp that nobody knows yet, and pictures that are visible.
+// Chapter 72g: Materials — turning the studio.
 
 #include <doctest.h>
 
@@ -154,4 +155,12 @@ TEST_CASE("The pictures that nobody has seen for the longest time go first")
 	list.Want("c", 4.0);
 	list.Shrink(1, 4.0);
 	CHECK(list.GetCount() == 2);
+}
+
+// Chapter 72g
+TEST_CASE("The studio can be turned all around, but not over the top")
+{
+	StudioAngle angle{ 170.0f, 80.0f };
+	angle.Turn(20.0f, 30.0f);
+	CHECK(angle == StudioAngle{ -170.0f, 85.0f });
 }

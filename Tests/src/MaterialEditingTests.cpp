@@ -1,5 +1,6 @@
 // Tests/src/MaterialEditingTests.cpp
 // Chapter 70c: Values of Materials — where values live, who shares them, and how they reach the file.
+// Chapter 72g: Materials — materials without an entity, and new material files.
 // Textures need OpenGL, so the materials here have none.
 
 #include <doctest.h>
@@ -323,4 +324,72 @@ TEST_CASE_FIXTURE(MaterialFixture, "The copy for a crash contains changed materi
 	CHECK(Get(FindByName("Lamp")).Roughness == 0.2f);
 	Assets::ReadChangedMaterials("");  // From a copy without materials
 	Assets::ReadChangedMaterials("[ 1 ]");
+}
+
+// =============================================================================
+// Chapter 72g: Materials without an entity
+// =============================================================================
+
+TEST_CASE_FIXTURE(MaterialFixture, "A chosen material needs no entity in the scene")
+{
+	std::ofstream(Folder / "assets/wood.material") << R"({ "roughness": 0.25 })";
+	const std::string wood = "assets/wood.material";
+	CHECK(FindMaterialUsers(TestScene, { wood }).empty());
+	const std::vector<std::string> both{ wood, Brick };
+	CHECK(FindMaterialUsers(TestScene, both).size() == 2);  // A and B
+
+	ChosenMaterials chosen;
+	CHECK(chosen.IsEmpty());
+	chosen.Set({ wood, Brick });
+	REQUIRE(chosen.GetEntities().size() == 2);
+	SetValue(chosen.GetScene().GetRegistry(), chosen.GetEntities(), Place("Roughness"), 0.5f);
+	CHECK(Assets::GetMaterial(wood)->Roughness == 0.5f);
+	CHECK(Get(A).Roughness == 0.5f);
+	CHECK(FindMaterialUsers(TestScene, both).size() == 2);  // Not those that nobody sees
+
+	Document.Compare();
+	CHECK(Document.IsChanged());
+	REQUIRE(Document.Save("assets/a.scene"));
+	CHECK(Read(wood).find("0.5") != std::string::npos);
+}
+
+TEST_CASE_FIXTURE(MaterialFixture, "Chosen materials follow their files")
+{
+	ChosenMaterials chosen;
+	chosen.Set({ Brick });
+	const NewNames names{ { Brick, "assets/stone.material" } };
+	fs::rename(Folder / Brick, Folder / "assets/stone.material");
+	Assets::Rename([&](const std::string& id) { return GetNewName(id, names); });
+	chosen.Rename(names);
+	chosen.Update();
+	REQUIRE(chosen.GetIDs() == Names{ "assets/stone.material" });
+	const auto shown = chosen.GetScene().GetRegistry().get<MeshRenderer>(chosen.GetEntities().front()).Surface;
+	CHECK(shown == Assets::GetMaterial("assets/stone.material"));
+	CHECK(shown->Roughness == 0.75f);
+
+	fs::remove(Folder / "assets/stone.material");
+	chosen.Update();
+	CHECK(chosen.IsEmpty());
+}
+
+TEST_CASE_FIXTURE(MaterialFixture, "A material of the scene becomes a file for all its users")
+{
+	const entt::entity other = Add("Other", Registry.get<MeshRenderer>(Own).Surface);
+	REQUIRE(SaveMaterialAs(TestScene, { Own }, Owner(), Link(), "assets/mine.material"));
+	CHECK(&Get(Own) == &Get(other));
+	CHECK(Get(Own).Name == "mine");
+	CHECK(DescribeMaterials(TestScene, { other }, Owner(), Link()).Files == Names{ "assets/mine.material" });
+	CHECK(Assets::GetMaterial("assets/mine.material").get() == &Get(Own));
+}
+
+TEST_CASE_FIXTURE(MaterialFixture, "A material of another file stays there, and its copy becomes a file")
+{
+	const auto old = Registry.get<MeshRenderer>(A).Surface;
+	REQUIRE(SaveMaterialAs(TestScene, { A, Own }, Owner(), Link(), "assets/new.material"));
+	CHECK(&Get(A) != old.get());
+	CHECK(&Get(B) == old.get());
+	CHECK(old->Name == "brick");
+	CHECK(Get(Own).Name == "Mine");  // It had another one
+	CHECK(Get(A).Roughness == 0.75f);
+	CHECK(DescribeMaterials(TestScene, { A }, Owner(), Link()).Files == Names{ "assets/new.material" });
 }

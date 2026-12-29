@@ -185,6 +185,8 @@ TEST_CASE_FIXTURE(ThumbnailFixture, "A picture has another name when anything is
 	CHECK(file != GetPictureFile(Folder, "assets/a.glb#mesh/2", "1"));
 	CHECK(file != GetPictureFile(Folder, "assets/a.glb#mesh/1", "2"));
 
+	CHECK(GetPictureFile(Folder, "builtin/cube", "1") != GetPictureFile(Folder, "builtin/plane/2/1", "1"));  // Chapter 72g
+
 	// Another project has other files with the same IDs
 	fs::create_directories(Folder / "second");
 	Write("Second.vizproject", R"({ "name": "Second", "assets": "second" })");

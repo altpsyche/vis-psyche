@@ -1,5 +1,6 @@
 // Editor/src/Core/Selection.h
 // Chapter 69: Scene Hierarchy — which entities are selected.
+// Chapter 72g: Materials — IsSame.
 
 #pragma once
 
@@ -23,6 +24,9 @@ namespace Editor
 		/** The entity that comes last is the main one, also if it was selected before. */
 		void Add(const VizEngine::UUID& id) { m_IDs[id] = m_Next++; }
 		void Remove(const VizEngine::UUID& id) { m_IDs.erase(id); }
+
+		/** False if somebody has clicked in between, also on the same entity (Chapter 72g). */
+		bool IsSame(const Selection& other) const { return m_IDs == other.m_IDs; }
 
 		bool Contains(const VizEngine::UUID& id) const { return m_IDs.contains(id); }
 		size_t GetCount() const { return m_IDs.size(); }

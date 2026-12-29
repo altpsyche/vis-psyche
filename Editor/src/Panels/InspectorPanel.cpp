@@ -54,7 +54,13 @@ namespace Editor
 
 	void InspectorPanel::Draw(bool& isOpen, Scene& scene, const Selection& selection, const Theme& theme, const PartChangeMap& changes, const std::vector<std::string>& changedMaterials, EditingOptions& editing)
 	{
-		m_Widgets.Begin(scene, Options);  // Also if nobody sees the panel, because a change can wait for its end
+		// Also if nobody sees the panel, because a change can wait for its end. It ends in the scene where it has begun (Chapter 72g)
+		m_Widgets.Begin(m_Materials.IsEmpty() ? scene : m_Materials.GetScene(), Options);
+		ChooseTarget(selection);
+		if (!m_Materials.IsEmpty())
+			m_Widgets.Begin(m_Materials.GetScene(), Options);
+		else
+			m_Widgets.Begin(scene, Options);
 		if (!isOpen) return;
 		if (!ImGui::Begin(Name, &isOpen))
 		{
@@ -64,33 +70,40 @@ namespace Editor
 
 		if (m_IsLocked)
 			m_Locked.Update(scene);
-		m_IsLocked &= m_Locked.GetCount() > 0;  // All of them can be gone
+		m_IsLocked &= m_Locked.GetCount() > 0 || !m_LockedMaterials.empty();  // All of them can be gone
 		const Selection& shown = m_IsLocked ? m_Locked : selection;
 		m_Shown = shown.GetEntities(scene);
 		if (const auto main = std::find(m_Shown.begin(), m_Shown.end(), shown.GetMain()); main != m_Shown.end())
 			std::rotate(m_Shown.begin(), main, main + 1);
+		if (!m_Materials.IsEmpty()) m_Shown = m_Materials.GetEntities();  // Chapter 72g
 		m_Changed = CollectChanges(scene, m_Shown, changes);  // Chapter 70b
 		m_ChangedMaterials = changedMaterials;
 
 		DrawTop(selection);
-		if (m_Shown.empty())
+		if (!m_Materials.IsEmpty())
+			DrawMaterialFiles(scene, theme);  // Chapter 72g
+		else if (m_Shown.empty())
 			ImGui::TextDisabled("Nothing is selected");
 		else
-		{
-			// Another entity has other widgets, so that no text field goes on with the text of the last one
-			ImGui::PushID(static_cast<int>(entt::to_integral(m_Shown.front())));
-			DrawHeader(scene, theme);
-			DrawChangeList(scene, changes);
-			if (ImGui::BeginChild("Components"))
-				DrawComponents(scene, theme);
-			ImGui::EndChild();
-			DrawRemoveQuestion(scene, editing);
-			ImGui::PopID();
-		}
+			DrawEntities(scene, theme, changes, editing);
+		DrawSaveAs(m_Materials.IsEmpty() ? scene : m_Materials.GetScene());
 		ImGui::End();
 
 		if (m_Next)
 			VizEngine::Engine::Get().RunGame(std::exchange(m_Next, nullptr));  // It can end behaviours (Chapter 71f)
+	}
+
+	void InspectorPanel::DrawEntities(Scene& scene, const Theme& theme, const PartChangeMap& changes, EditingOptions& editing)
+	{
+		// Another entity has other widgets, so that no text field goes on with the text of the last one
+		ImGui::PushID(static_cast<int>(entt::to_integral(m_Shown.front())));
+		DrawHeader(scene, theme);
+		DrawChangeList(scene, changes);
+		if (ImGui::BeginChild("Components"))
+			DrawComponents(scene, theme);
+		ImGui::EndChild();
+		DrawRemoveQuestion(scene, editing);
+		ImGui::PopID();
 	}
 
 	// =========================================================================
@@ -111,10 +124,11 @@ namespace Editor
 		{
 			m_IsLocked = !m_IsLocked;
 			m_Locked = selection;
+			m_LockedMaterials = m_Clicked;  // Chapter 72g
 		}
 		ImGui::PopStyleColor();
 		ImGui::EndDisabled();
-		ImGui::SetItemTooltip("%s", m_IsLocked ? "Show what is selected" : "Stay with these entities, whatever is selected");
+		ImGui::SetItemTooltip("%s", m_IsLocked ? "Show what is selected" : m_Materials.IsEmpty() ? "Stay with these entities, whatever is selected" : "Stay with this material, whatever is selected");
 
 		ImGui::SameLine();
 		if (ImGui::Button(Icons::Options, ImVec2(button, 0.0f)))
@@ -570,6 +584,8 @@ namespace Editor
 			if (ImGui::MenuItem("Back to the File", nullptr, false, isChanged))
 				m_Next = [files = info.Files] { for (const std::string& file : files) VizEngine::Assets::RevertMaterials(file); };
 			ImGui::SetItemTooltip("Throw away the values that are not saved");
+			if (ImGui::MenuItem("Save as Material File...", nullptr, false, info.Count == 1 && CanWriteFiles))
+				SaveAsLater(owner, link, info.Name);  // Chapter 72g
 			ImGui::EndPopup();
 		}
 		if (isOpen)
@@ -624,12 +640,196 @@ namespace Editor
 			ImGui::EndTooltip();
 		}
 
+		// Chapter 72g
+		const bool canWrite = info.Files.empty() || !info.Fault.empty();  // A material file is one already
+		if (canWrite && info.Count == 1 && CanWriteFiles)
+		{
+			ImGui::SameLine();
+			if (ImGui::Button("Save as File..."))
+				SaveAsLater(owner, link, info.Name);
+			ImGui::SetItemTooltip("A material file that all scenes can use");
+		}
+
 		// If all users are selected, there is nobody to be different from. But a file can have users in other scenes
 		if (info.Files.empty() && info.Users.size() <= m_Shown.size()) return;
 		ImGui::SameLine();
 		if (ImGui::Button("Make Unique"))
 			m_Next = [this, &scene, &owner, &link] { MakeUnique(scene.GetRegistry(), m_Shown, owner, link); };
 		ImGui::SetItemTooltip("A material of its own, in the scene. The others keep the old one");
+	}
+
+	// =========================================================================
+	// Material files (Chapter 72g)
+	// =========================================================================
+
+	// What was clicked last. Undo brings back the selection too, but nobody has clicked
+	void InspectorPanel::ChooseTarget(const Selection& selection)
+	{
+		if (!m_LastSelection.IsSame(selection))
+			m_Clicked.clear();
+		m_LastSelection = selection;
+		m_Materials.Set(m_IsLocked ? m_LockedMaterials : m_Clicked);
+		m_Materials.Update();
+		if (m_Materials.IsEmpty())
+		{
+			m_DrawnMaterial = nullptr;  // It counts as a user
+			m_Drawn.clear();
+			m_Studio.Clear();
+		}
+	}
+
+	void InspectorPanel::Rename(const NewNames& names)
+	{
+		for (auto* ids : { &m_Clicked, &m_LockedMaterials })
+			for (std::string& id : *ids) id = GetNewName(id, names);
+		m_Materials.Rename(names);
+	}
+
+	void InspectorPanel::DrawMaterialFiles(Scene& scene, const Theme& theme)
+	{
+		const std::vector<std::string>& ids = m_Materials.GetIDs();
+		const ComponentType& owner = ChosenMaterials::GetOwner();
+		const ComponentField& link = ChosenMaterials::GetLink();
+		const MaterialInfo info = DescribeMaterials(m_Materials.GetScene(), m_Shown, owner, link);
+		std::vector<std::string> changed;
+		for (const std::string& file : info.Files)
+			if (std::find(m_ChangedMaterials.begin(), m_ChangedMaterials.end(), file) != m_ChangedMaterials.end()) changed.push_back(file);
+
+		ImGui::PushID(ids.front().c_str());
+		ImGui::AlignTextToFramePadding();
+		ImGui::TextUnformatted(Icons::Palette);
+		ImGui::SameLine();
+		ImGui::TextUnformatted(ids.size() == 1 ? info.Name.c_str() : (std::to_string(ids.size()) + " materials").c_str());
+		ImGui::PushStyleColor(ImGuiCol_Text, ToColor(theme.DimText));
+		if (ids.size() == 1)
+			ImGui::TextWrapped("%s%s", ids.front().c_str(), changed.empty() ? "" : " (not saved)");
+		const size_t users = FindMaterialUsers(scene, ids).size();
+		if (users == 0)
+			ImGui::TextWrapped("Nobody in this scene uses %s", ids.size() == 1 ? "it" : "them");
+		else
+			ImGui::TextWrapped("Used by %zu %s in this scene", users, users == 1 ? "entity" : "entities");
+		if (!info.Fault.empty())
+			ImGui::TextWrapped("%s", info.Fault.c_str());
+		ImGui::PopStyleColor();
+
+		if (info.Fault.empty())
+		{
+			ImGui::BeginDisabled(changed.empty());
+			ImGui::BeginDisabled(!CanWriteFiles);
+			if (ImGui::Button("Save"))
+				for (const std::string& file : changed) VizEngine::Assets::SaveMaterials(file);
+			ImGui::EndDisabled();
+			ImGui::SetItemTooltip("Only this. Save Scene saves everything");
+			ImGui::SameLine();
+			if (ImGui::Button("Back to the File"))
+				for (const std::string& file : changed) VizEngine::Assets::RevertMaterials(file);
+			ImGui::SetItemTooltip("Throw away the values that are not saved");
+			ImGui::EndDisabled();
+			ImGui::SameLine();
+		}
+		if (ids.size() == 1 && CanWriteFiles)
+		{
+			if (ImGui::Button("Save as File..."))
+				SaveAsLater(owner, link, info.Name);
+			ImGui::SetItemTooltip("A new material file with these values");
+		}
+		else
+			ImGui::NewLine();
+
+		if (ImGui::BeginChild("Components"))
+		{
+			DrawPreview(ids.front());
+			const ComponentType& type = VizEngine::GetMaterialType();
+			ImGui::BeginDisabled(!info.Fault.empty());
+			if (ImGui::BeginTable("Fields", 2, ImGuiTableFlags_Resizable | ImGuiTableFlags_NoBordersInBody))
+			{
+				ImGui::TableSetupColumn("Label", ImGuiTableColumnFlags_WidthStretch, 0.36f);
+				ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch, 0.64f);
+				for (const ComponentField& field : type.Fields)
+					if (PassesSearch(type, &field)) DrawField(m_Materials.GetScene(), { &type, &field, &owner, &link }, theme);
+				ImGui::EndTable();
+			}
+			ImGui::EndDisabled();
+		}
+		ImGui::EndChild();
+		ImGui::PopID();
+	}
+
+	// The studio of Chapter 72b, but its scene stays, so every change is visible at once
+	void InspectorPanel::DrawPreview(const std::string& id)
+	{
+		if (Options.Preview == InspectorOptions::NoPreview) return;
+		static constexpr const char* shapes[] = { MaterialBall, "builtin/cube", "builtin/plane/2/1" };
+		const char* shape = shapes[Options.Preview];
+		const auto material = VizEngine::Assets::GetMaterial(id);
+		const std::string wanted = id + " " + shape;
+		if (wanted != m_Drawn || material != m_DrawnMaterial || (m_PreviewFault.empty() && !m_Studio.IsFilled()))
+		{
+			m_Drawn = wanted;
+			m_DrawnMaterial = material;
+			m_PreviewFault = m_Studio.Fill(id, shape);
+		}
+		if (!m_PreviewFault.empty()) return;  // The text above the preview says why
+		m_Studio.Look(m_Angle);
+
+		const float side = std::min(ImGui::GetContentRegionAvail().x, Options.PreviewSize * ImGui::GetFontSize());
+		ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 0.5f * (ImGui::GetContentRegionAvail().x - side));
+		const ImVec2 corner = ImGui::GetCursorScreenPos();
+		if (const auto& picture = m_Studio.GetPicture())
+			DrawPicture(*picture, corner, ImVec2(side, side));
+		ImGui::InvisibleButton("##Preview", ImVec2(side, side));
+		if (ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Left, 0.0f))
+		{
+			m_HasTurned = true;
+			m_Angle.Turn(-0.7f * ImGui::GetIO().MouseDelta.x, 0.7f * ImGui::GetIO().MouseDelta.y);
+		}
+		if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+			m_Angle = {};
+		if (ImGui::IsItemHovered())
+			ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
+		if (!m_HasTurned)  // It covers what they want to see
+			ImGui::SetItemTooltip("Drag: turn. Double click: back to the front. Right click: another shape");
+		ImGui::OpenPopupOnItemClick("Shape", ImGuiPopupFlags_MouseButtonRight);
+		if (!ImGui::BeginPopup("Shape")) return;
+		for (const auto& [value, name] : { std::pair<int, const char*>{ InspectorOptions::Ball, "Ball" }, { InspectorOptions::Cube, "Cube" }, { InspectorOptions::Plane, "Plane" } })
+			if (ImGui::MenuItem(name, nullptr, Options.Preview == value)) Options.Preview = value;
+		ImGui::EndPopup();
+	}
+
+	void InspectorPanel::SaveAsLater(const ComponentType& owner, const ComponentField& link, const std::string& name)
+	{
+		m_NewOwner = owner.Name;
+		m_NewLink = link.Name;
+		m_Place.Open("assets/materials", name, ".material");
+		m_IsPlaceNew = true;
+	}
+
+	void InspectorPanel::DrawSaveAs(Scene& scene)
+	{
+		if (std::exchange(m_IsPlaceNew, false))
+			ImGui::OpenPopup("Save as Material File");
+		ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetWorkCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+		if (!ImGui::BeginPopupModal("Save as Material File", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) return;
+
+		m_Place.Draw();
+		const bool canSave = m_Place.IsValid() && !m_Place.Exists();
+		ImGui::BeginDisabled(!canSave);
+		const bool isDone = ImGui::Button("Save") || (canSave && ImGui::IsKeyPressed(ImGuiKey_Enter, false));
+		ImGui::EndDisabled();
+		ImGui::SameLine();
+		const bool isCancelled = ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+
+		// By name, because a new build of the game can come while the question is open
+		const ComponentType* owner = VizEngine::ComponentRegistry::Find(m_NewOwner);
+		const ComponentField* link = nullptr;
+		for (size_t i = 0; owner && i < owner->Fields.size(); i++)
+			if (owner->Fields[i].Name == m_NewLink) link = &owner->Fields[i];
+		const bool isGone = !link || m_Shown.empty() || !owner->Has(scene.GetRegistry(), m_Shown.front());
+		if (isDone && !isGone && SaveMaterialAs(scene, m_Shown, *owner, *link, m_Place.GetPath()) && !m_Materials.IsEmpty())
+			(m_IsLocked ? m_LockedMaterials : m_Clicked).assign(1, m_Place.GetPath());  // The new one takes the place of the old one here
+		if (isDone || isCancelled || isGone)
+			ImGui::CloseCurrentPopup();
+		ImGui::EndPopup();
 	}
 
 	// =========================================================================
@@ -859,6 +1059,9 @@ namespace Editor
 			.Field("Colored Axes", &InspectorOptions::ColorAxes)
 			.Field("Digits", &InspectorOptions::Digits, { 0.0f, 6.0f }).Help("After the decimal point")
 			.Field("Count from Zero", &InspectorOptions::CountFromZero).Help("The first element of a list has the number 0, as in the code")
+			.Field("Pictures", &InspectorOptions::Pictures).Help("Of meshes, materials, textures, skies, prefabs and scenes, in fields and lists")
+			.Choice("Preview", &InspectorOptions::Preview, { "Ball", "Cube", "Plane", "None" }).Help("The shape for a material that was clicked in the asset browser")
+			.Field("Size of the Preview", &InspectorOptions::PreviewSize, { 6.0f, 40.0f }).Help("In letters")
 			.Hidden("Closed", &InspectorOptions::Closed);
 	}
 }

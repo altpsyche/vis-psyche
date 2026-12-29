@@ -5,6 +5,8 @@
 // Chapter 72d: Changing Files — a name that can be written, folders as targets, unused and missing files.
 // Chapter 72e: Importing Files — GetDropFolder.
 // Chapter 72f: File Dialog — GetOpenFolder.
+// Chapter 72g: Materials — tells which materials somebody has clicked.
+// Chapter 72h: New Assets — entities can be dropped on a folder.
 
 #pragma once
 
@@ -16,6 +18,7 @@
 
 #include <VizEngine/Core/FieldFile.h>
 #include <VizEngine/Core/Paths.h>
+#include <VizEngine/Core/Scene.h>
 
 #include <functional>
 #include <map>
@@ -57,6 +60,12 @@ namespace Editor
 		std::function<void(const std::vector<std::string>& paths, const std::string& folder)> DrawFileMenu;
 		const ProjectUses* Uses = nullptr;
 		bool ShowsCode = true;  // In the tooltip
+
+		std::function<void(const std::vector<std::string>& ids)> ShowMaterials;  // Chapter 72g. The first one is the main one
+
+		// Chapter 72h
+		std::function<std::string(const std::vector<entt::entity>& entities)> CheckPrefabs;  // Why it is not possible, or an empty text
+		std::function<void(const std::vector<entt::entity>& entities, const std::string& folder)> MakePrefabs;
 
 		void Load() { m_Places.Load(); Pictures.Angles.Load(); }
 
@@ -106,6 +115,7 @@ namespace Editor
 		void DrawMenu();
 		void DrawName(const AssetItem& item, float width);  // Chapter 72d
 		void TakeFiles(const std::string& folder);
+		void TakeEntities(const std::string& folder);  // Chapter 72h
 		void ListItemsAgain();
 		void ApplyRequests(const ImGuiMultiSelectIO& io);
 		std::vector<std::string> GetSelected(const std::string& first) const;
@@ -139,6 +149,8 @@ namespace Editor
 		std::string m_Renamed;       // Its name is a text field
 		std::string m_NewName;       // Without the ending, which says what the file is
 		bool m_IsRenamingNew = false;
+		bool m_HasChosen = false;    // In this frame (Chapter 72g)
+		void ShowMaterialsLater();
 		std::string m_Pointed;       // The folder below the mouse (Chapter 72e)
 
 		std::function<void()> m_Next;  // After the list, because it can change it

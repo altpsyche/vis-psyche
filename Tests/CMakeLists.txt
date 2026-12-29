@@ -50,6 +50,7 @@ add_executable(VizEngineTests
     src/ThumbnailTests.cpp
     src/FileChangeTests.cpp
     src/FileImportTests.cpp
+    src/TextureSetTests.cpp
 )
 
 target_link_libraries(VizEngineTests PRIVATE VizEngine EditorCore)

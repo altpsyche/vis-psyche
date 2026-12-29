@@ -22,6 +22,7 @@ namespace Editor
 
 	/** Next to the mouse, below the name of the asset: why it cannot be dropped here. For this frame. */
 	void ShowDropFault(const std::string& fault);
+	std::string TakeDropFault();  // For whoever draws the text at the mouse (Chapter 72h)
 	inline constexpr const char* NoAssetsInGame = "Stop the game first. After the stop, the scene is as it was before.";
 
 	/**

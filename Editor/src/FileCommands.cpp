@@ -1,9 +1,14 @@
 // Editor/src/FileCommands.cpp
 
 #include "FileCommands.h"
+#include "Core/MaterialEditing.h"
+#include "Core/SceneDocument.h"
+#include "Core/TextureSets.h"
 #include "Panels/AssetDrag.h"
 
+#include <VizEngine/Core/Material.h>
 #include <VizEngine/Core/Paths.h>
+#include <VizEngine/Core/SceneFile.h>
 #include <VizEngine/Log.h>
 
 #include <imgui.h>
@@ -68,6 +73,50 @@ namespace Editor
 			return;
 		}
 		m_Assets.StartRenaming(path);
+	}
+
+	// ----- New files (Chapter 72h). They are made where the user looks, and get their names afterwards -----
+
+	void FileCommands::NewMaterial(const std::string& folder, const std::vector<std::string>& pictures)
+	{
+		std::vector<std::string> leftOut, made;
+		std::vector<TextureSet> sets = FindTextureSets(pictures, leftOut);
+		if (pictures.empty())
+			sets.emplace_back();
+		for (const TextureSet& set : sets)
+		{
+			const std::string path = FindFreeName(folder + "/" + set.Name + ".material");
+			if (SaveNewMaterial(MakeMaterial(set), path)) made.push_back(path);
+		}
+
+		if (made.size() < sets.size())
+			m_Scenes.ShowMessage("Not every material could be written. The console says why.");
+		else if (!leftOut.empty())
+		{
+			std::string text = "These pictures have no place in a material:";
+			for (const std::string& id : leftOut) text += "\n" + GetName(id);
+			m_Scenes.ShowMessage(text);
+		}
+		if (made.empty()) return;
+		if (made.size() == 1 && leftOut.empty())
+			m_Assets.StartRenaming(made.front());
+		else
+		{
+			m_Assets.Refresh();
+			m_Assets.Show(made.front());
+		}
+		m_Assets.ShowMaterials(made);  // In the inspector (Chapter 72g)
+	}
+
+	void FileCommands::NewScene(const std::string& folder)
+	{
+		const std::string path = FindFreeName(folder + "/new scene.scene");
+		VizEngine::Scene scene;
+		MakeNewScene(scene);
+		if (VizEngine::SaveScene(Paths::Resolve(path), scene))
+			m_Assets.StartRenaming(path);
+		else
+			m_Scenes.ShowMessage(path + " cannot be written. The console says why.");
 	}
 
 	void FileCommands::Duplicate(const std::vector<std::string>& paths)
@@ -202,9 +251,16 @@ namespace Editor
 	{
 		ImGui::Separator();
 		if (ImGui::MenuItem("New Folder", nullptr, false, m_CanChange)) NewFolder(folder);
+		// Chapter 72h
+		std::vector<std::string> pictures = paths;
+		std::erase_if(pictures, [](const std::string& path) { return GetAssetKind(path) != AssetKind::Texture; });
+		const std::string material = pictures.empty() ? "New Material" : pictures.size() == 1 ? "New Material from This Picture" : "New Material from " + std::to_string(pictures.size()) + " Pictures";
+		if (ImGui::MenuItem(material.c_str(), nullptr, false, m_CanChange)) NewMaterial(folder, pictures);
+		if (ImGui::MenuItem("New Scene", nullptr, false, m_CanChange)) NewScene(folder);
 		if (ImGui::MenuItem("Import...", nullptr, false, m_CanChange)) Import(folder);  // Chapter 72f
 		if (!paths.empty())
 		{
+			ImGui::Separator();  // Chapter 72h
 			if (ImGui::MenuItem("Rename", GetKeys("Rename").c_str(), false, m_CanChange && paths.size() == 1)) m_Assets.StartRenaming(paths.front());
 			if (ImGui::MenuItem("Duplicate", GetKeys("Duplicate").c_str(), false, m_CanChange)) Duplicate(paths);
 			if (ImGui::MenuItem("Delete", GetKeys("Delete").c_str(), false, m_CanChange)) Delete(paths);
