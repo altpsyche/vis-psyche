@@ -1,0 +1,3 @@
+{
+  "Move": { "type": "vector", "bindings": [ { "up": "W", "down": "S", "left": "A", "right": "D" }, { "up": "Up", "down": "Down", "left": "Left", "right": "Right" }, "LeftStick" ] }
+}

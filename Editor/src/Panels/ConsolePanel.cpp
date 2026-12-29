@@ -2,7 +2,9 @@
 
 #include "ConsolePanel.h"
 
+#include <algorithm>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace Editor
@@ -57,6 +59,7 @@ namespace Editor
 			ImGui::PushFont(appearance.GetCodeFont(), 0.0f);  // 0: the same size
 
 			// A thousand lines, but only those that fit into the panel cost time
+			const LogLine* hovered = nullptr;  // Chapter 72j
 			ImGuiListClipper clipper;
 			clipper.Begin(static_cast<int>(m_Shown.size()));
 			while (clipper.Step())
@@ -84,17 +87,38 @@ namespace Editor
 					ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(color.x, color.y, color.z, 1.0f));
 					ImGui::TextUnformatted(line->Text.c_str());
 					ImGui::PopStyleColor();
+					if (ImGui::IsItemHovered())
+						hovered = line;
 				}
 			}
 
 			ImGui::PopFont();
+			if (hovered)
+				OfferPlace(hovered->Text);
 
 			// Follow the end, unless somebody has scrolled up to read
 			if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY())
 				ImGui::SetScrollHereY(1.0f);
+
+			// Chapter 72j
+			const std::string logger = std::exchange(m_ShowErrorOf, "");
+			const auto error = std::find_if(m_Shown.begin(), m_Shown.end(), [&](const CountedLine& each) { return each.Line->Logger == logger && each.Line->Level >= spdlog::level::err; });
+			if (error != m_Shown.end())
+				ImGui::SetScrollY(static_cast<float>(error - m_Shown.begin()) * ImGui::GetTextLineHeightWithSpacing());
 		}
 		ImGui::EndChild();
 		ImGui::End();
+	}
+
+	// Chapter 72j. Only for the line below the mouse, because looking for a place in all of them is slow
+	void ConsolePanel::OfferPlace(const std::string& line)
+	{
+		const std::string place = FindPlace ? FindPlace(line) : "";
+		if (place.empty()) return;
+		ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+		ImGui::SetTooltip("Double click: open %s", place.c_str());
+		if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+			OpenPlace(line);
 	}
 
 	void ConsolePanel::ChooseLines()

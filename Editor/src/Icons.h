@@ -8,6 +8,8 @@
 // Chapter 71g: Game View — Numbers.
 // Chapter 72: Asset Browser — Back, File, Film, Filter, Folder, Forward, Image, List, Palette, Shape, Star and Tiles.
 // Chapter 72f: File Dialog — Up.
+// Chapter 72i: Creating and Opening Projects — FolderOpen, Search and Warning.
+// Chapter 72j: Building the Code — Build.
 
 #pragma once
 
@@ -17,6 +19,7 @@ namespace Editor::Icons
 {
 	inline constexpr const char* Add = "\xEF\x81\xA7";         // f067 plus
 	inline constexpr const char* Back = "\xEF\x81\xA0";        // f060 arrow-left
+	inline constexpr const char* Build = "\xEF\x9B\xA3";       // f6e3 hammer
 	inline constexpr const char* Bulb = "\xEF\x83\xAB";        // f0eb lightbulb
 	inline constexpr const char* Camera = "\xEF\x80\xBD";      // f03d video
 	inline constexpr const char* Circle = "\xEF\x86\x92";      // f192 circle-dot
@@ -31,6 +34,7 @@ namespace Editor::Icons
 	inline constexpr const char* Film = "\xEF\x80\x88";        // f008 film
 	inline constexpr const char* Filter = "\xEF\x82\xB0";      // f0b0 filter
 	inline constexpr const char* Folder = "\xEF\x81\xBB";      // f07b folder
+	inline constexpr const char* FolderOpen = "\xEF\x81\xBC";  // f07c folder-open
 	inline constexpr const char* Forward = "\xEF\x81\xA1";     // f061 arrow-right
 	inline constexpr const char* Globe = "\xEF\x82\xAC";       // f0ac globe
 	inline constexpr const char* Grip = "\xEF\x96\x8E";        // f58e grip-vertical
@@ -51,6 +55,7 @@ namespace Editor::Icons
 	inline constexpr const char* Remove = "\xEF\x80\x8D";      // f00d xmark
 	inline constexpr const char* Reset = "\xEF\x83\xA2";       // f0e2 arrow-rotate-left
 	inline constexpr const char* Scale = "\xEF\x90\xA4";       // f424 up-right-and-down-left-from-center
+	inline constexpr const char* Search = "\xEF\x80\x82";      // f002 magnifying-glass
 	inline constexpr const char* Select = "\xEF\x89\x85";      // f245 arrow-pointer
 	inline constexpr const char* Shape = "\xEF\x97\xAE";       // f5ee draw-polygon
 	inline constexpr const char* Sky = "\xEF\x9B\x84";         // f6c4 cloud-sun
@@ -63,4 +68,5 @@ namespace Editor::Icons
 	inline constexpr const char* Tiles = "\xEF\x80\x8A";       // f00a table-cells
 	inline constexpr const char* Turn = "\xEF\x8B\xB1";        // f2f1 rotate
 	inline constexpr const char* Up = "\xEF\x81\xA2";          // f062 arrow-up
+	inline constexpr const char* Warning = "\xEF\x81\xB1";     // f071 triangle-exclamation
 }

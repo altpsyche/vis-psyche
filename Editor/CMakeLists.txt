@@ -12,6 +12,8 @@ add_library(EditorCore STATIC
     src/Core/AssetUsers.h
     src/Core/BrowserPlaces.cpp
     src/Core/BrowserPlaces.h
+    src/Core/BuildOutput.cpp
+    src/Core/BuildOutput.h
     src/Core/Calculation.cpp
     src/Core/Calculation.h
     src/Core/ComponentEditing.cpp
@@ -28,6 +30,8 @@ add_library(EditorCore STATIC
     src/Core/FileImport.h
     src/Core/FolderList.cpp
     src/Core/FolderList.h
+    src/Core/GameBuild.cpp
+    src/Core/GameBuild.h
     src/Core/GameScreen.cpp
     src/Core/GameScreen.h
     src/Core/Gizmo.cpp
@@ -57,6 +61,12 @@ add_library(EditorCore STATIC
     src/Core/PlayMode.h
     src/Core/Previews.cpp
     src/Core/Previews.h
+    src/Core/Programs.cpp
+    src/Core/Programs.h
+    src/Core/ProjectList.cpp
+    src/Core/ProjectList.h
+    src/Core/ProjectTemplates.cpp
+    src/Core/ProjectTemplates.h
     src/Core/Recovery.cpp
     src/Core/Recovery.h
     src/Core/RenderingOptions.cpp
@@ -88,6 +98,7 @@ add_library(EditorCore STATIC
 )
 target_link_libraries(EditorCore PUBLIC VizEngineImGui)  # Only Style.cpp needs it, and draws nothing (Chapter 67d)
 target_include_directories(EditorCore PUBLIC src)
+target_compile_definitions(EditorCore PRIVATE EDITOR_BUILD_TYPE="$<CONFIG>")  # GameBuild.cpp (Chapter 72j)
 
 # The program: panels, menus and keys
 add_executable(Editor
@@ -96,6 +107,8 @@ add_executable(Editor
     src/EditorApp.h
     src/Appearance.cpp
     src/Appearance.h
+    src/CodeCommands.cpp
+    src/CodeCommands.h
     src/EntityCommands.cpp
     src/EntityCommands.h
     src/FileCommands.cpp
@@ -106,6 +119,8 @@ add_executable(Editor
     src/Layouts.h
     src/SceneFiles.cpp
     src/SceneFiles.h
+    src/StartScreen.cpp
+    src/StartScreen.h
     src/Commands.cpp
     src/Commands.h
     src/Icons.h
@@ -153,7 +168,7 @@ foreach(target EditorCore Editor)
     endif()
 endforeach()
 
-# What it opens without an argument
+# Where the engine is, and an example for the list of projects (Chapter 72i)
 vizpsyche_add_project(Editor ../Sandbox/Sandbox.vizproject)
 
 # A part of the package (Chapter 68)

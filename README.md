@@ -50,7 +50,8 @@ git clone --recursive https://github.com/altpsyche/vis-psyche-docs.git
 - Input actions for keyboard, mouse and gamepad, fixed time steps
 
 **Editor** (in progress)
-- Opens the Sandbox or any game, and loads the game again after a new build
+- Starts with a list of your projects, and makes new ones from templates
+- Builds the C++ code of a project in the background when you save a file, and loads it without a new start. A double click on a mistake opens your code editor
 - New, Open, Save and Save As for scenes, with a question before changes are lost
 - Unsaved changes come back after a crash, and survive a new build of the game
 - A viewport with its own camera, and a console with the log
@@ -235,7 +236,7 @@ You can also use assets of your own: change the paths in `Sandbox/assets/materia
 build/bin/Player build/bin/MyGame.paths.json
 ```
 
-The editor opens the same file.
+The editor opens the same file. It can also open the project file of a game, and then it builds the code itself, see [The Editor](#the-editor).
 
 ### Installed Engine
 
@@ -260,8 +261,10 @@ vizpsyche_add_game(MyGame MyGame.vizproject src/MyGame.cpp)
 ```bash
 cmake -B build -DCMAKE_PREFIX_PATH=../VizPsycheEngine
 cmake --build build
-../VizPsycheEngine/bin/Editor build/MyGame.paths.json
+../VizPsycheEngine/bin/Player build/MyGame.paths.json
 ```
+
+The editor does all of this for you: `../VizPsycheEngine/bin/Editor` makes a new project with these files, builds it and plays it.
 
 The code of the game includes `<VizEngine/Game.h>`. It needs the same kind of compiler as the engine, GCC 14 or Clang 20 or newer. A Debug game runs in a Release engine.
 
@@ -272,9 +275,11 @@ The code of the game includes `<VizEngine/Game.h>`. It needs the same kind of co
 ![The editor with its preferences open, in front of a street scene](https://raw.githubusercontent.com/altpsyche/vis-psyche-docs/main/images/67d-dark.png)
 
 ```bash
-build/bin/Editor                                # the Sandbox project
-build/bin/Editor build/bin/MyGame.paths.json    # a game
+build/bin/Editor                             # the list of projects, with the Sandbox
+build/bin/Editor Sandbox/Sandbox.vizproject  # one project
 ```
+
+For a first game, click **New Project...**, choose the template "First Game", and wait until the bar in the menu bar is gone. Then press F5. This needs CMake and a compiler on your computer.
 
 On Windows, the program is `build\bin\Debug\Editor.exe`. The scenes of the Sandbox need the files from [Assets of the Sandbox](#assets-of-the-sandbox).
 
@@ -293,6 +298,9 @@ On Windows, the program is `build\bin\Debug\Editor.exe`. The scenes of the Sandb
 | Ctrl+D, Ctrl+G | Duplicate, group |
 | F2, Ctrl+D, Delete in the asset browser | Rename, duplicate, move into the trash |
 | F2, Delete | Rename, delete |
+| F5, F8 | Play the game, stop it |
+| Ctrl+B | Build the code of the game |
+| Ctrl+Shift+Q | Back to the list of projects |
 | Ctrl+, | Preferences |
 | Ctrl+Q | Quit |
 

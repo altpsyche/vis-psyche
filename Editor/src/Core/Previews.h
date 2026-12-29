@@ -2,6 +2,7 @@
 // Chapter 72b: Previews — a picture for each asset that somebody sees, made while nobody needs the editor.
 // Chapter 72c: Thumbnails — pictures stay in a folder, and threads read them, textures and skies. Also scenes.
 // Chapter 72d: Changing Files — PreviewAngles::Rename.
+// Chapter 72i: Creating and Opening Projects — OnScenePicture.
 
 #pragma once
 
@@ -129,6 +130,7 @@ namespace Editor
 		// Chapter 72c
 		/** The next frame gives the picture of the scene that is open. @param camera For a square picture */
 		void TakeScene(const std::string& path, const VizEngine::Camera& camera);
+		std::function<void(const VizEngine::Image& picture)> OnScenePicture;  // Somebody else can use it too (Chapter 72i)
 		void DeleteAll();
 
 		/** Null if nobody has wanted a picture of it, or not yet. */

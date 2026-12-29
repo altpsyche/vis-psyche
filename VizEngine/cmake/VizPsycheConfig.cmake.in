@@ -26,6 +26,12 @@ endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/VizPsycheTargets.cmake")
 
+# A build folder of Visual Studio has several engines. The editor says which one it runs with (Chapter 72j)
+if(VIZPSYCHE_ENGINE_TYPE)
+    string(TOUPPER "${VIZPSYCHE_ENGINE_TYPE}" engine_type)
+    set_target_properties(VizPsyche::VizEngine VizPsyche::Player PROPERTIES IMPORTED_CONFIGURATIONS "${engine_type}")
+endif()
+
 # Visual Studio has two standard libraries, and game and engine need the same one. So a Debug game takes the one of
 # the engine. It still has no optimization and all assertions, but fits into a Release engine, as on Linux
 if(MSVC)

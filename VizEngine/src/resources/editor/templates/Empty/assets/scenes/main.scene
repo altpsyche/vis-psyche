@@ -1,0 +1,31 @@
+{
+  "Version": 2,
+  "Camera": "72900000-0000-4000-8000-000000000003",
+  "Materials": [],
+  "Entities": [
+    {
+      "ID": "72900000-0000-4000-8000-000000000001",
+      "Components": {
+        "Name": { "Value": "Sky" },
+        "Environment": { "IBLIntensity": 1.0 },
+        "Atmosphere": {},
+        "PostProcessing": {}
+      }
+    },
+    {
+      "ID": "72900000-0000-4000-8000-000000000002",
+      "Components": {
+        "Name": { "Value": "Sun" },
+        "DirectionalLight": { "Direction": [ -0.5, -0.7, 0.5 ], "Diffuse": [ 4.0, 3.9, 3.7 ] }
+      }
+    },
+    {
+      "ID": "72900000-0000-4000-8000-000000000003",
+      "Components": {
+        "Name": { "Value": "Camera" },
+        "Transform": { "Position": [ 0.0, 1.7, -8.0 ] },
+        "CameraLens": {}
+      }
+    }
+  ]
+}

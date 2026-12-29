@@ -17,10 +17,13 @@
 // Chapter 72d: Changing Files — commands for files.
 // Chapter 72e: Importing Files — files that are dropped on the window.
 // Chapter 72f: File Dialog — connects the commands for files with the import.
+// Chapter 72i: Creating and Opening Projects — the way back to the list of projects, and the picture for it.
+// Chapter 72j: Building the Code — connects the build with console, menu bar and engine.
 
 #pragma once
 
 #include "Appearance.h"
+#include "CodeCommands.h"
 #include "Commands.h"
 #include "Core/IdleTimer.h"
 #include "Core/Layout.h"
@@ -59,7 +62,8 @@ namespace Editor
 	class EditorApp : public VizEngine::Application
 	{
 	public:
-		explicit EditorApp(std::shared_ptr<LogHistory> history) : m_Console(std::move(history)) {}
+		/** @param next What the program opens after this one, if the user wants something else (Chapter 72i) */
+		EditorApp(std::shared_ptr<LogHistory> history, std::optional<std::string>& next) : m_Next(next), m_Console(std::move(history)) {}
 
 		void OnCreate() override;
 		void OnSceneLoaded(VizEngine::Scene& scene) override;
@@ -96,6 +100,12 @@ namespace Editor
 		void UpdateIdle();
 		void PlacePanels();
 		void DrawSceneFiles(bool isWidgetActive);
+
+		// Chapter 72i
+		void Quit(std::optional<std::string> next);
+		void TakeProjectPicture();
+		std::optional<std::string>& m_Next;
+		double m_PictureTime = 1.0;  // When to take the first one. 0: there is one
 
 		std::vector<Command> m_Commands;
 		ViewportPanel m_Viewport;
@@ -154,6 +164,8 @@ namespace Editor
 		AssetPanel m_Assets;
 		FileCommands m_FileCommands{ m_SceneFiles, m_Assets, m_Visibility };  // Chapter 72d
 		ImportWindow m_Import{ m_SceneFiles, m_Assets, m_Viewport };  // Chapter 72e
+
+		CodeCommands m_Code{ m_SceneFiles, m_Console };  // Chapter 72j
 
 		OpenPanels m_Open;
 		bool m_ShowPreferences = false;

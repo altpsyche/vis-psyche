@@ -19,6 +19,7 @@
 // Chapter 67e: Scene Documents — the application can refuse to quit, and change the title of the window.
 // Chapter 71f: Play Mode — an exception of the game goes to the application, which can also ask for the game to be loaded again.
 // Chapter 72b: Previews — draws more scenes than the active one.
+// Chapter 72j: Building the Code — a game can come later, and an editor also runs without one.
 
 #pragma once
 
@@ -76,6 +77,9 @@ namespace VizEngine
 
 		// False for a program that shows the scene only in views of its own, such as an editor (Chapter 67b)
 		bool SceneInWindow = true;
+
+		// False for a program that goes on without the game if its library cannot be loaded (Chapter 72j)
+		bool NeedsGame = true;
 	};
 
 	/**
@@ -130,6 +134,12 @@ namespace VizEngine
 		 * As after a new build (Chapter 66e), but also if there is none. Without a library, only the scene comes again.
 		 */
 		void ReloadGame() { m_WantsReload = true; }
+
+		/**
+		 * Before the next frame, replace the game with another library, with the scene of Application::KeepScene() (Chapter 72j).
+		 * From then on, its new builds come by themselves (Chapter 66e). In OnCreate(), it is the first game.
+		 */
+		void LoadGame(const std::filesystem::path& library);
 
 		/**
 		 * Draws the active scene into the window, through its active camera (Chapter 65b).
@@ -265,6 +275,7 @@ namespace VizEngine
 		double m_IdleWait = 0.0;  // Seconds (Chapter 67c)
 		bool m_HasNewEvent = false;  // Ends the wait
 		bool m_WantsReload = false;  // Chapter 71f
+		bool m_WantsGame = false;    // Chapter 72j
 		bool m_Running = false;
 		bool m_SceneInWindow = true;  // Chapter 67b
 		bool m_HasDebugContext = false;

@@ -1,0 +1,52 @@
+// Editor/src/CodeCommands.h
+// Chapter 72j: Building the Code — commands for the code of the project, and what the user sees of a build.
+
+#pragma once
+
+#include "Commands.h"
+#include "Core/GameBuild.h"
+#include "Core/Theme.h"
+
+#include <VizEngine/Core/FieldFile.h>
+
+#include <spdlog/logger.h>
+
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace Editor
+{
+	class ConsolePanel;
+	class SceneFiles;
+
+	class CodeCommands
+	{
+	public:
+		CodeCommands(SceneFiles& files, ConsolePanel& console);
+
+		/** In OnCreate(), after the options are loaded. Gives the engine the game of the last build, and starts the next one. */
+		void Create(std::function<void()> showConsole);
+
+		void AddCommands(std::vector<Command>& commands);
+		void DescribeOptions(VizEngine::FieldFile& file) { m_Build.DescribeOptions(file); }
+
+		/** In each frame. Also draws the state into the menu bar. */
+		void Update(const Theme& theme);
+
+		bool IsWorking() const { return m_Build.IsWorking(); }
+
+	private:
+		void OnEnd();
+		void ShowMistake();
+		void DrawState(const Theme& theme);
+		void Open(const std::filesystem::path& path, int line);
+
+		SceneFiles& m_Files;
+		ConsolePanel& m_Console;
+		GameBuild m_Build;
+		std::shared_ptr<spdlog::logger> m_Log;  // Writes where the others do, under a name of its own
+		std::function<void()> m_ShowConsole;
+	};
+}

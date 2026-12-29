@@ -420,6 +420,20 @@ write_basic_package_version_file(VizPsycheConfigVersion.cmake
     VERSION ${VizPsyche_VERSION}
     COMPATIBILITY SameMinorVersion
 )
+
+# The same for the build folder, so that the editor can build games without an installed engine (Chapter 72j).
+# These files name the places in the source tree and in the build folder
+set(BUILD_PACKAGE_FOLDER ${CMAKE_BINARY_DIR}/${PACKAGE_FOLDER})
+set(RESOURCES_FOLDER ${CMAKE_CURRENT_SOURCE_DIR}/src/resources)
+configure_package_config_file(cmake/VizPsycheConfig.cmake.in ${BUILD_PACKAGE_FOLDER}/VizPsycheConfig.cmake
+    INSTALL_DESTINATION ${BUILD_PACKAGE_FOLDER}
+    PATH_VARS RESOURCES_FOLDER
+    INSTALL_PREFIX ${CMAKE_BINARY_DIR}
+)
+configure_file(${CMAKE_CURRENT_BINARY_DIR}/VizPsycheConfigVersion.cmake ${BUILD_PACKAGE_FOLDER}/VizPsycheConfigVersion.cmake COPYONLY)
+configure_file(cmake/VizPsycheGame.cmake ${BUILD_PACKAGE_FOLDER}/VizPsycheGame.cmake COPYONLY)
+export(EXPORT VizPsycheTargets NAMESPACE VizPsyche:: FILE ${BUILD_PACKAGE_FOLDER}/VizPsycheTargets.cmake)
+
 install(
     FILES
         ${CMAKE_CURRENT_BINARY_DIR}/VizPsycheConfig.cmake

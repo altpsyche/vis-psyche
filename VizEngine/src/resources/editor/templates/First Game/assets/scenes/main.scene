@@ -1,0 +1,95 @@
+{
+  "Version": 2,
+  "Camera": "72900000-0000-4000-8000-000000000003",
+  "Materials": [],
+  "Entities": [
+    {
+      "ID": "72900000-0000-4000-8000-000000000001",
+      "Components": {
+        "Name": { "Value": "Sky" },
+        "Environment": { "IBLIntensity": 1.0 },
+        "Atmosphere": {},
+        "PostProcessing": {}
+      }
+    },
+    {
+      "ID": "72900000-0000-4000-8000-000000000002",
+      "Components": {
+        "Name": { "Value": "Sun" },
+        "DirectionalLight": { "Direction": [ -0.5, -0.7, 0.5 ], "Diffuse": [ 4.0, 3.9, 3.7 ] }
+      }
+    },
+    {
+      "ID": "72900000-0000-4000-8000-000000000003",
+      "Components": {
+        "Name": { "Value": "Camera" },
+        "Transform": { "Position": [ 0.0, 9.0, -13.0 ], "Rotation": [ 38.0, 0.0, 0.0 ] },
+        "CameraLens": {},
+        "Follow": {}
+      }
+    },
+    {
+      "ID": "72900000-0000-4000-8000-000000000004",
+      "Components": {
+        "Name": { "Value": "Floor" },
+        "Transform": {},
+        "MeshRenderer": { "Mesh": "builtin/plane/20", "Material": "assets/materials/floor.material" }
+      }
+    },
+    {
+      "ID": "72900000-0000-4000-8000-000000000005",
+      "Components": {
+        "Name": { "Value": "Ball" },
+        "Transform": { "Position": [ 0.0, 0.5, -5.0 ], "Scale": [ 0.5, 0.5, 0.5 ] },
+        "MeshRenderer": { "Mesh": "builtin/sphere", "Material": "assets/materials/ball.material" },
+        "SmoothMotion": {},
+        "Ball": {}
+      }
+    },
+    {
+      "ID": "72900000-0000-4000-8000-000000000011",
+      "Components": {
+        "Name": { "Value": "Gem 1" },
+        "Transform": { "Position": [ -6.0, 0.6, -2.0 ], "Scale": [ 0.6, 0.6, 0.6 ] },
+        "MeshRenderer": { "Mesh": "builtin/pyramid", "Material": "assets/materials/gem.material" },
+        "Gem": {}
+      }
+    },
+    {
+      "ID": "72900000-0000-4000-8000-000000000012",
+      "Components": {
+        "Name": { "Value": "Gem 2" },
+        "Transform": { "Position": [ 5.0, 0.6, -3.0 ], "Scale": [ 0.6, 0.6, 0.6 ] },
+        "MeshRenderer": { "Mesh": "builtin/pyramid", "Material": "assets/materials/gem.material" },
+        "Gem": {}
+      }
+    },
+    {
+      "ID": "72900000-0000-4000-8000-000000000013",
+      "Components": {
+        "Name": { "Value": "Gem 3" },
+        "Transform": { "Position": [ 0.0, 0.6, 1.0 ], "Scale": [ 0.6, 0.6, 0.6 ] },
+        "MeshRenderer": { "Mesh": "builtin/pyramid", "Material": "assets/materials/gem.material" },
+        "Gem": {}
+      }
+    },
+    {
+      "ID": "72900000-0000-4000-8000-000000000014",
+      "Components": {
+        "Name": { "Value": "Gem 4" },
+        "Transform": { "Position": [ -4.0, 0.6, 5.0 ], "Scale": [ 0.6, 0.6, 0.6 ] },
+        "MeshRenderer": { "Mesh": "builtin/pyramid", "Material": "assets/materials/gem.material" },
+        "Gem": {}
+      }
+    },
+    {
+      "ID": "72900000-0000-4000-8000-000000000015",
+      "Components": {
+        "Name": { "Value": "Gem 5" },
+        "Transform": { "Position": [ 6.0, 0.6, 4.0 ], "Scale": [ 0.6, 0.6, 0.6 ] },
+        "MeshRenderer": { "Mesh": "builtin/pyramid", "Material": "assets/materials/gem.material" },
+        "Gem": {}
+      }
+    }
+  ]
+}

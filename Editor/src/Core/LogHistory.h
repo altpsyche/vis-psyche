@@ -1,6 +1,7 @@
 // Editor/src/Core/LogHistory.h
 // Chapter 67b: The Editor Program — keeps the last messages of the log for the console.
 // Chapter 67c: Preferences — equal lines become one, and the limit can change.
+// Chapter 72j: Building the Code — forgets the lines of one source.
 
 #pragma once
 
@@ -50,6 +51,7 @@ namespace Editor
 		void Read(std::deque<LogLine>& lines, uint64_t& version);
 
 		void Clear();
+		void Forget(const std::string& logger);  // Chapter 72j
 
 	protected:
 		// spdlog calls both of them, and locks before

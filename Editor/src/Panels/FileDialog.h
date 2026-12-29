@@ -1,5 +1,6 @@
 // Editor/src/Panels/FileDialog.h
 // Chapter 72f: File Dialog — chooses files and folders of the computer.
+// Chapter 72i: Creating and Opening Projects — OpenForFolder.
 
 #pragma once
 
@@ -35,6 +36,9 @@ namespace Editor
 		/** @param kinds The first one is chosen */
 		void Open(const std::string& title, const std::string& button, std::vector<Kind> kinds);
 
+		/** The user chooses one folder, and sees no files (Chapter 72i). @param folder Where it begins, if it is there */
+		void OpenForFolder(const std::string& title, const std::string& button, const std::string& folder);
+
 		/** In each frame. @return True once, when the user has chosen something. See GetPaths() */
 		bool Draw(const Theme& theme);
 		const std::vector<std::string>& GetPaths() const { return m_Paths; }
@@ -65,6 +69,7 @@ namespace Editor
 		std::string m_Button;
 		std::vector<Kind> m_Kinds;
 		size_t m_Kind = 0;
+		bool m_WantsFolder = false;    // Chapter 72i
 		bool m_IsOpen = false;
 		bool m_IsNew = false;
 

@@ -1,8 +1,11 @@
 // Editor/src/EditorApp.cpp
 
 #include "EditorApp.h"
+#include "Core/PictureFolder.h"
+#include "Core/ProjectList.h"
 #include "Core/Surfaces.h"
 #include "Icons.h"
+#include "StartScreen.h"
 
 #include <VizEngine/Core/Input.h>
 #include <VizEngine/Core/SceneRuntime.h>
@@ -51,6 +54,12 @@ namespace Editor
 		m_Appearance.LoadFonts();
 		AddCommands();
 		LoadPreferences();
+		m_Code.Create([this]  // Chapter 72j
+		{
+			if (!m_Whole.empty()) return;
+			m_Open.Console = true;
+			ImGui::SetWindowFocus(ConsolePanel::Name);  // To the front of its tabs
+		});
 
 		// OnUpdate() is too late, because the frame of ImGui has begun by then (Chapter 67d)
 		ImGuiContextHook hook;
@@ -69,6 +78,11 @@ namespace Editor
 		m_Hierarchy.AddAssets = [this](const std::vector<std::string>& ids, entt::entity parent, entt::entity before) { m_Entities.Add(ids, parent, before); };
 		m_Viewport.OnDropped = [this](const EditResult& result) { m_Entities.Show(result); };
 		m_SceneFiles.OnSaved = [this](const std::string& path) { m_Assets.Pictures.TakeScene(path, m_Viewport.GetCamera(1.0f)); };  // Chapter 72c
+		// Chapter 72i
+		const std::filesystem::path picture = GetProjectPicture(VizEngine::Paths::ToUtf8(VizEngine::Paths::GetProjectFile().generic_u8string()));
+		m_Assets.Pictures.OnScenePicture = [picture](const VizEngine::Image& image) { WritePicture(picture, image); };
+		if (std::error_code error; std::filesystem::exists(picture, error))
+			m_PictureTime = 0.0;
 		// Chapter 72f
 		m_Import.Sources.Load();
 		m_FileCommands.Import = [this](const std::string& folder) { m_Import.OpenDialog(folder); };
@@ -97,6 +111,25 @@ namespace Editor
 		m_Assets.Show(id);
 	}
 
+	// ----- Other projects (Chapter 72i) -----
+
+	// There may be a question first, and the user can cancel. The next Quit() decides again what comes afterwards
+	void EditorApp::Quit(std::optional<std::string> next)
+	{
+		m_Next = std::move(next);
+		m_WantsQuit = true;
+		Engine::Get().Quit();
+	}
+
+	// A new project has nothing to show in the list yet. Later, each saved scene gives a picture
+	void EditorApp::TakeProjectPicture()
+	{
+		const std::string& path = Engine::Get().GetSceneRuntime().GetScenePath();
+		if (m_PictureTime == 0.0 || ImGui::GetTime() < m_PictureTime || path.empty() || m_Play.IsActive()) return;
+		m_PictureTime = 0.0;
+		m_Assets.Pictures.TakeScene(path, m_Viewport.GetCamera(1.0f));
+	}
+
 	void EditorApp::BetweenFrames()
 	{
 		m_Layouts.ApplyNext(m_Open);
@@ -117,12 +150,14 @@ namespace Editor
 		for (Command& command : m_Commands)
 			command.IsPossible = [this, isPossible = command.IsPossible] { return !m_Play.IsActive() && (!isPossible || isPossible()); };
 		m_Commands.push_back({ "File", "Preferences", "Ctrl+Comma", [this] { m_ShowPreferences = true; } });
-		m_Commands.push_back({ "File", "Quit", "Ctrl+Q", [this] { m_WantsQuit = true; Engine::Get().Quit(); } });
+		m_Commands.push_back({ "File", "Projects...", "Ctrl+Shift+Q", [this] { Quit(StartScreen::Argument); } });  // Chapter 72i
+		m_Commands.push_back({ "File", "Quit", "Ctrl+Q", [this] { Quit({}); } });
 		m_Entities.AddCommands(m_Commands);
 		m_FileCommands.ShareCommands(m_Commands);  // Chapter 72d
 		m_Hierarchy.DrawMenu = [this](bool isOnLine) { m_Entities.DrawMenu(m_Commands, isOnLine); };
 		AddTools();  // Chapter 71d
 		AddPlayCommands();  // Chapter 71f
+		m_Code.AddCommands(m_Commands);  // Chapter 72j
 		addSwitch("View", "Grid", "G", m_Viewport.Grid.Show);  // Chapter 71b
 		addSwitch("View", "Icons", "", m_Viewport.Icons.Show);
 		addSwitch("View", "All Shapes", "Ctrl+L", m_Viewport.Options.ShowShapes);
@@ -382,6 +417,7 @@ namespace Editor
 		m_Layouts.DescribeOptions(m_File);
 		m_SceneFiles.DescribeOptions(m_File);
 		m_Play.DescribeOptions(m_File);  // Chapter 71f
+		m_Code.DescribeOptions(m_File);  // Chapter 72j
 		DescribePanels(m_File, m_Open);
 
 		m_File.Load();
@@ -447,7 +483,10 @@ namespace Editor
 		else if (event.GetEventType() == VizEngine::EventType::WindowLostFocus)
 			m_HasFocus = false;
 		else if (event.GetEventType() == VizEngine::EventType::WindowClose)
+		{
+			m_Next.reset();      // Chapter 72i
 			m_WantsQuit = true;  // Chapter 71f
+		}
 		else if (event.GetEventType() == VizEngine::EventType::FileDrop)
 			m_Import.OnDrop(static_cast<VizEngine::FileDropEvent&>(event).GetPaths());  // Chapter 72e
 	}
@@ -475,6 +514,7 @@ namespace Editor
 		if (m_Viewport.FrameColor)
 			ImGui::PopStyleColor();
 		DrawPlayBar();
+		m_Code.Update(m_Appearance.GetTheme());  // Chapter 72j
 		m_Entities.Draw(m_Appearance.GetTheme());
 		m_ResetLayout |= m_Layouts.DrawMenu(m_Open);
 		// A key without Ctrl may be a command now, but not while it moves the camera (Chapter 67c).
@@ -513,6 +553,7 @@ namespace Editor
 			m_File.Save();
 		m_WasWidgetActive = isWidgetActive;
 		DrawSceneFiles(isWidgetActive);
+		TakeProjectPicture();
 		UpdateIdle();
 		m_IsDrawing = false;
 	}
@@ -561,7 +602,7 @@ namespace Editor
 		// The trail has everything that ImGui got from mouse and keyboard for this frame
 		const bool hasInput = !ImGui::GetCurrentContext()->InputEventsTrail.empty() || ImGui::IsAnyMouseDown() || m_Import.IsBusy();
 		m_Assets.Pictures.Update(ImGui::GetTime(), hasInput || m_Viewport.IsMoving(), !m_Play.IsActive());  // Chapter 72b
-		m_Idle.Update(ImGui::GetTime(), hasInput || m_Viewport.IsMoving() || m_Play.IsPlaying() || m_Assets.Pictures.IsWorking(), m_HasFocus);
+		m_Idle.Update(ImGui::GetTime(), hasInput || m_Viewport.IsMoving() || m_Play.IsPlaying() || m_Assets.Pictures.IsWorking() || m_Code.IsWorking(), m_HasFocus);
 		Engine::Get().SetIdleWait(m_Idle.GetWait());
 	}
 

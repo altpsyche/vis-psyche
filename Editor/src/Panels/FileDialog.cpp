@@ -51,6 +51,7 @@ namespace Editor
 		m_Button = button;
 		m_Kinds = std::move(kinds);
 		m_Kind = 0;
+		m_WantsFolder = false;
 		m_IsOpen = m_IsNew = true;
 		m_Search.clear();
 		m_Places = ListPlaces();
@@ -63,6 +64,15 @@ namespace Editor
 		std::erase_if(m_Kept.Last, [&](const std::string& folder) { return !fs::is_directory(Paths::Resolve(folder), error); });
 		const bool isThere = !m_Kept.Folder.empty() && fs::is_directory(Paths::Resolve(m_Kept.Folder), error);
 		Go(isThere || m_Places.empty() ? m_Kept.Folder : m_Places.front().Path);
+	}
+
+	// Chapter 72i
+	void FileDialog::OpenForFolder(const std::string& title, const std::string& button, const std::string& folder)
+	{
+		Open(title, button, { { "Folders", {} } });
+		m_WantsFolder = true;
+		std::error_code error;
+		if (!folder.empty() && fs::is_directory(Paths::Resolve(folder), error)) Go(folder);
 	}
 
 	void FileDialog::Go(const std::string& folder)
@@ -101,7 +111,7 @@ namespace Editor
 		for (const FolderEntry& entry : m_Contents.Entries)
 		{
 			const auto& isPossible = m_Kinds[m_Kind].IsPossible;
-			if ((!m_Kept.ShowHidden && entry.IsHidden) || !search.PassFilter(entry.Name.c_str())) continue;
+			if ((m_WantsFolder && !entry.IsFolder) || (!m_Kept.ShowHidden && entry.IsHidden) || !search.PassFilter(entry.Name.c_str())) continue;
 			if (entry.IsFolder || !isPossible || isPossible(entry.Name)) m_Visible.push_back(entry);
 		}
 		std::set<std::string> visible;
@@ -149,8 +159,10 @@ namespace Editor
 		}
 
 		m_Paths.clear();
-		ImGui::BeginDisabled(m_Selected.empty());
-		if (ImGui::Button(m_Button.c_str())) m_Next = [this] { Finish({ m_Selected.begin(), m_Selected.end() }); };
+		// Without a selection, the folder that is open is meant (Chapter 72i)
+		const std::vector<std::string> chosen = m_Selected.empty() && m_WantsFolder ? std::vector{ m_Kept.Folder } : std::vector(m_Selected.begin(), m_Selected.end());
+		ImGui::BeginDisabled(chosen.empty() || (m_WantsFolder && chosen.size() > 1));
+		if (ImGui::Button(m_Button.c_str())) m_Next = [this, chosen] { Finish(chosen); };
 		ImGui::EndDisabled();
 		ImGui::SameLine();
 		const bool isCancelled = ImGui::Button("Cancel") || (ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::IsAnyItemActive() && ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows));
@@ -236,7 +248,7 @@ namespace Editor
 		}
 		if (m_Visible.empty())
 		{
-			ImGui::TextDisabled(m_Contents.Folder != m_Kept.Folder ? "Reading..." : m_Contents.Entries.empty() ? "This folder is empty" : "No file of this kind");
+			ImGui::TextDisabled(m_Contents.Folder != m_Kept.Folder ? "Reading..." : m_Contents.Entries.empty() ? "This folder is empty" : m_WantsFolder ? "No other folder in here" : "No file of this kind");
 			return;
 		}
 		const float letter = ImGui::GetFontSize();

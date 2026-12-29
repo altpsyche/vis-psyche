@@ -62,6 +62,13 @@ namespace Editor
 		m_Version++;
 	}
 
+	void LogHistory::Forget(const std::string& logger)
+	{
+		const std::lock_guard<std::mutex> lock(mutex_);
+		std::erase_if(m_Lines, [&](const LogLine& line) { return line.Logger == logger; });
+		m_Version++;
+	}
+
 	std::vector<CountedLine> MergeEqual(const std::vector<CountedLine>& lines)
 	{
 		// From the end, because the newest one of them stays

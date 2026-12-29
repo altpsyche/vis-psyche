@@ -5,6 +5,8 @@
 // Chapter 66d: The Game as a Library — GetGameLibrary added.
 // Chapter 67b: The Editor Program — SetUserFolder added.
 // Chapter 72d: Changing Files — GetProjectFile and SetStartScene added.
+// Chapter 72i: Creating and Opening Projects — a program can open a project without a paths file, or none at all.
+// Chapter 72j: Building the Code — ReadGameLibrary and SetGameLibrary added.
 
 #pragma once
 
@@ -29,6 +31,20 @@ namespace VizEngine
 		 * @return What went wrong, or an empty text
 		 */
 		static std::string Init(std::filesystem::path file = {});
+
+		// Chapter 72i
+		/**
+		 * Without a paths file, for a program that knows where the engine is.
+		 * @param projectFile Such as "/home/me/Game/Game.vizproject". Empty: no project, and nothing is in "assets/..."
+		 * @return What went wrong, or an empty text
+		 */
+		static std::string OpenProject(const std::filesystem::path& projectFile, const std::filesystem::path& resources);
+
+		/** The name in a project file, without opening it. Empty if it is none. */
+		static std::string ReadProjectName(const std::filesystem::path& projectFile);
+
+		/** The program itself. The working directory says nothing about where it is. */
+		static std::filesystem::path GetProgramFile();
 
 		/**
 		 * The file on the disk for a path such as "assets/Duck.glb". An absolute path stays as it is.
@@ -72,6 +88,10 @@ namespace VizEngine
 
 		/** The library with the code of the game. Empty if the program contains its game itself (Chapter 66d). */
 		static const std::filesystem::path& GetGameLibrary() { return s_GameLibrary; }
+		/** See Engine::LoadGame() (Chapter 72j). */
+		static void SetGameLibrary(const std::filesystem::path& file) { s_GameLibrary = file; }
+		/** The library in a paths file, without opening it. Empty if the file is for another project (Chapter 72j). */
+		static std::filesystem::path ReadGameLibrary(const std::filesystem::path& pathsFile, const std::filesystem::path& projectFile);
 
 		/**
 		 * Text for the log and for libraries. On Windows, path.string() loses some characters.
@@ -85,7 +105,6 @@ namespace VizEngine
 		static std::string s_ProjectName;
 		static std::string s_StartScene;
 		static std::filesystem::path s_GameLibrary;
-		static std::string s_ProgramName;
 		static std::string s_UserFolder;  // Empty: the name of the project
 	};
 }

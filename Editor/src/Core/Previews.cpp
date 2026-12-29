@@ -401,6 +401,7 @@ namespace Editor
 		{
 			Image image{ picture->GetWidth(), picture->GetHeight(), picture->ReadPixels() };
 			image.Flip();
+			if (OnScenePicture) OnScenePicture(image);
 			Keep(m_SavedScene, GetStamp(m_SavedScene), image);
 			Show(m_SavedScene, GetStamp(m_SavedScene), std::move(image), time);
 		}

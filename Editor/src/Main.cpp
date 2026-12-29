@@ -1,14 +1,33 @@
 // Editor/src/Main.cpp
 // Chapter 67b: The Editor Program — starts the editor: Editor MyGame.paths.json
+// Chapter 72i: Creating and Opening Projects — also Editor MyGame.vizproject, or without an argument a list of projects.
+// Chapter 72j: Building the Code — goes on without the game if its library cannot be loaded.
 // Not with EntryPoint.h, because the editor keeps its files in a folder of its own, and shows the log.
 
 #include "EditorApp.h"
+#include "Core/Programs.h"
+#include "Core/ProjectList.h"
+#include "StartScreen.h"
 
 #include <VizEngine/Core/Paths.h>
 #include <VizEngine/Engine.h>
 #include <VizEngine/Log.h>
 
 #include <memory>
+#include <optional>
+#include <string>
+
+using VizEngine::Paths;
+
+// Chapter 72i
+static std::string ToText(const std::filesystem::path& path) { return Paths::ToUtf8(path.generic_u8string()); }
+
+static std::filesystem::path FindResources()
+{
+	// In a build folder, CMake has written a paths file next to the program. An installed editor has none (Chapter 68)
+	if (Paths::Init().empty()) return Paths::Resolve("resources");
+	return Paths::GetProgramFile().parent_path().parent_path() / "share/vizpsyche/resources";
+}
 
 #ifdef VP_PLATFORM_WINDOWS
 int wmain(int argc, wchar_t** argv)
@@ -16,14 +35,40 @@ int wmain(int argc, wchar_t** argv)
 int main(int argc, char** argv)
 #endif
 {
-	using VizEngine::Paths;
-
 	// One log, one layout and one set of settings for all projects
 	Paths::SetUserFolder("Editor");
-	const std::string pathError = Paths::Init(argc > 1 ? std::filesystem::path(argv[1]) : std::filesystem::path());
+	const std::filesystem::path argument = argc > 1 ? std::filesystem::path(argv[1]) : std::filesystem::path();
+	const std::filesystem::path resources = FindResources();
+	Editor::ProjectList projects{ Editor::GetProjectListFile() };
+	projects.Load();
+
+	// The first start in a build folder: an example is better than an empty list
+	if (const std::string example = ToText(Paths::GetProjectFile()); !example.empty() && projects.Get().empty())
+		projects.Add({ example });
+
+	std::string pathError, projectFile;
+	if (argument.extension() == ".json")
+		pathError = Paths::Init(argument);
+	else
+	{
+		if (argument.empty() && projects.Options.OpenLast)
+			projectFile = projects.GetLast();
+		else if (!argument.empty() && argument != Editor::StartScreen::Argument)
+		{
+			projectFile = Editor::FindProjectFile(argument);
+			if (projectFile.empty()) pathError = "There is no project " + ToText(argument);
+		}
+		if (pathError.empty())
+			pathError = Paths::OpenProject(std::filesystem::path(std::u8string(projectFile.begin(), projectFile.end())), resources);
+	}
+	const std::string projectError = pathError;
+	if (!pathError.empty())
+		pathError = Paths::OpenProject({}, resources);  // The list can still be shown, with a message
 
 	const auto history = std::make_shared<Editor::LogHistory>();
 	VizEngine::Log::Init(Paths::GetUserFile(".log"), { history });
+	if (!projectError.empty())
+		VP_CORE_ERROR("{}", projectError);
 	if (!pathError.empty())
 	{
 		VP_CORE_CRITICAL("{}", pathError);
@@ -31,10 +76,24 @@ int main(int argc, char** argv)
 	}
 
 	VizEngine::EngineConfig config;
-	config.Title = Paths::GetProjectName() + " - VizPsyche Editor";
 	config.Width = 1600;
 	config.Height = 900;
 	config.SceneInWindow = false;  // The viewport shows it
+	config.NeedsGame = false;      // Its code can have a mistake that somebody wants to correct (Chapter 72j)
 
-	return VizEngine::Engine::Get().Run(std::make_unique<Editor::EditorApp>(history), config) ? 0 : 1;
+	std::optional<std::string> next;  // The argument for another start of this program
+	std::unique_ptr<VizEngine::Application> app;
+	if (Paths::GetProjectFile().empty())
+	{
+		config.Title = "Projects - VizPsyche Editor";
+		app = std::make_unique<Editor::StartScreen>(next, projectError);
+	}
+	else
+	{
+		config.Title = Paths::GetProjectName() + " - VizPsyche Editor";
+		projects.NoteOpened(ToText(Paths::GetProjectFile()));
+		app = std::make_unique<Editor::EditorApp>(history, next);
+	}
+	if (!VizEngine::Engine::Get().Run(std::move(app), config)) return 1;
+	return !next || Editor::StartProgram({ ToText(Paths::GetProgramFile()), *next }) ? 0 : 1;
 }

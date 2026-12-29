@@ -72,7 +72,8 @@ namespace VizEngine
 			// Before the first scene, which needs the components of the game (Chapter 66d)
 			const std::filesystem::path copies = config.HotReload ? Paths::GetUserFile(".game") : std::filesystem::path();  // Chapter 66e
 			if (!Paths::GetGameLibrary().empty() && !m_Game.Load(Paths::GetGameLibrary(), copies))
-				m_Running = success = false;  // The log says why
+				m_Running = success = !config.NeedsGame;  // The log says why
+			m_WantsGame = false;  // Chapter 72j
 
 			// The window can have another size than the application asked for, because of the settings
 			// file or a scaled display. So tell the real size once (Chapter 55b)
@@ -126,6 +127,13 @@ namespace VizEngine
 				bool isReloaded = std::exchange(m_WantsReload, false);  // Chapter 71f
 				if (isReloaded)
 					m_Game.LoadAgain(keep);
+				if (m_WantsGame && app->CanReloadGame())  // Chapter 72j
+				{
+					m_WantsGame = false;
+					keep();
+					m_Game.Load(Paths::GetGameLibrary(), copies);  // If it fails, the log says why
+					isReloaded = true;
+				}
 				if (config.HotReload && currentTime >= nextFileCheck)
 				{
 					nextFileCheck = currentTime + 0.25;
@@ -299,6 +307,12 @@ namespace VizEngine
 		catch (...) { fault = "Unknown exception"; }
 		if (!m_App->OnGameFault(fault)) throw std::runtime_error(fault);
 		return false;
+	}
+
+	void Engine::LoadGame(const std::filesystem::path& library)
+	{
+		Paths::SetGameLibrary(library);
+		m_WantsGame = true;
 	}
 
 	SceneRenderer& Engine::GetSceneRenderer()

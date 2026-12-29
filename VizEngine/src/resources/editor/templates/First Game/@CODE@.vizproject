@@ -1,0 +1,5 @@
+{
+  "name": "@NAME@",
+  "assets": "assets",
+  "startScene": "assets/scenes/main.scene"
+}
