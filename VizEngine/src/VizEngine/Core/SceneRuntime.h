@@ -4,6 +4,7 @@
 // Chapter 66b: Messages — the scene has to know that the game is stopped.
 // Chapter 66c: Timers and Coroutines — what waits in a behaviour goes on before its update.
 // Chapter 67e: Scene Documents — a scene can also come from a text.
+// Chapter 71f: Play Mode — an exception says which behaviour or system it comes from.
 
 #pragma once
 

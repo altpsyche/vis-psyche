@@ -8,6 +8,7 @@
 // Chapter 71c: Hiding and Locking — leaves out what is hidden, and has more numbers.
 // Chapter 71d: Gizmos — a toolbar, and handles that move, turn and scale what is selected.
 // Chapter 71e: Placing — surfaces for the handles, copies, and typed numbers.
+// Chapter 71f: Play Mode — a frame around the picture while the game plays.
 
 #pragma once
 
@@ -23,6 +24,7 @@
 #include <VizEngine/Renderer/RenderView.h>
 
 #include <functional>
+#include <optional>
 #include <map>
 #include <optional>
 #include <set>
@@ -79,6 +81,7 @@ namespace Editor
 		IconOptions Icons;           // Chapter 71b
 		GridOptions Grid;
 		Gizmo Handles;               // Chapter 71d
+		std::optional<glm::vec3> FrameColor;  // Chapter 71f
 
 		static constexpr const char* Name = "Viewport";
 

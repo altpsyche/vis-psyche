@@ -5,6 +5,7 @@
 // Chapter 70b: Values of Copies — the question before one value is written, and Save as Prefab.
 // Chapter 70e: Undo System — tells the history which file it is going to write.
 // Chapter 71c: Hiding and Locking — the menu Visibility.
+// Chapter 71f: Play Mode — writes no files while the game plays.
 
 #pragma once
 
@@ -31,6 +32,8 @@ namespace Editor
 	{
 	public:
 		EditingOptions Options;
+
+		bool CanWriteFiles = true;  // Not while the game plays (Chapter 71f)
 
 		/** @param showFault Tells the user why something is impossible */
 		EntityCommands(Selection& selection, Visibility& visibility, HierarchyPanel& hierarchy, const ViewportPanel& viewport, History& history,
@@ -67,6 +70,7 @@ namespace Editor
 		// Chapter 69c
 		entt::entity GetOuterCopy() const;  // That the main entity belongs to, or entt::null
 		void RevertParts();
+		void DrawFileMenus();  // Chapter 71f
 		void DrawApplyMenu();
 		void DrawApplyQuestion(const Theme& theme);
 		void DrawAddMenu();        // Chapter 69d

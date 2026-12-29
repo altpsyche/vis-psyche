@@ -17,12 +17,14 @@
 // Chapter 67b: The Editor Program — the window can stay without a picture of the scene.
 // Chapter 67c: Preferences — waits between two frames on request.
 // Chapter 67e: Scene Documents — the application can refuse to quit, and change the title of the window.
+// Chapter 71f: Play Mode — an exception of the game goes to the application, which can also ask for the game to be loaded again.
 
 #pragma once
 
 #include <string>
 #include <memory>
 #include <cstdint>
+#include <functional>
 #include <vector>
 #include "Core.h"
 #include "Core/Settings.h"
@@ -113,6 +115,19 @@ namespace VizEngine
 		GameClock& GetClock() { return m_Clock; }       // Chapter 63
 		const InputActions& GetActions() const { return m_Actions; }  // Chapter 64, from assets/input.json
 		SceneRuntime& GetSceneRuntime() { return m_SceneRuntime; }    // Chapter 65
+
+		/**
+		 * Call something that runs code of the game. An exception goes to Application::OnGameFault() (Chapter 71f).
+		 * The engine does this in each frame. An editor needs it too, because deleting an entity calls OnDestroy().
+		 * @return False if there was one
+		 */
+		bool RunGame(const std::function<void()>& function);
+
+		/**
+		 * Before the next frame, load the library of the game again, with the scene of Application::KeepScene() (Chapter 71f).
+		 * As after a new build (Chapter 66e), but also if there is none. Without a library, only the scene comes again.
+		 */
+		void ReloadGame() { m_WantsReload = true; }
 
 		/**
 		 * Draws the active scene into the window, through its active camera (Chapter 65b).
@@ -236,6 +251,7 @@ namespace VizEngine
 		float m_DeltaTime = 0.0f;
 		double m_IdleWait = 0.0;  // Seconds (Chapter 67c)
 		bool m_HasNewEvent = false;  // Ends the wait
+		bool m_WantsReload = false;  // Chapter 71f
 		bool m_Running = false;
 		bool m_SceneInWindow = true;  // Chapter 67b
 		bool m_HasDebugContext = false;

@@ -8,6 +8,7 @@
 // Chapter 65b: The Engine Draws — the scene is there before OnRender().
 // Chapter 67e: Scene Documents — CanQuit added.
 // Chapter 67f: Never Losing Work — KeepScene added.
+// Chapter 71f: Play Mode — OnGameFault and CanReloadGame added.
 
 #pragma once
 
@@ -94,6 +95,19 @@ namespace VizEngine
 		 * @return A text from WriteSceneText(), if the scene has something that is not in its file. Empty: the file is enough
 		 */
 		virtual std::string KeepScene() { return ""; }
+
+		/**
+		 * Called when the game, and not the application, has thrown an exception (Chapter 71f).
+		 * @param fault Who has thrown it, and its text
+		 * @return False: the program ends. True: it goes on, and what has thrown is not repeated in this frame
+		 */
+		virtual bool OnGameFault(const std::string& fault) { (void)fault; return false; }
+
+		/**
+		 * Called a few times per second (Chapter 71f).
+		 * @return False: a new build of the game has to wait
+		 */
+		virtual bool CanReloadGame() { return true; }
 
 		/**
 		 * Called once after the game loop ends.

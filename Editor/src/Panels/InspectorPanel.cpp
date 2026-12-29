@@ -90,7 +90,7 @@ namespace Editor
 		ImGui::End();
 
 		if (m_Next)
-			std::exchange(m_Next, nullptr)();
+			VizEngine::Engine::Get().RunGame(std::exchange(m_Next, nullptr));  // It can end behaviours (Chapter 71f)
 	}
 
 	// =========================================================================

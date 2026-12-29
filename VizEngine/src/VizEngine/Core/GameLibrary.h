@@ -3,6 +3,7 @@
 // Chapter 66e: Reloading the Game — loads a copy, and replaces it when there is a new build. The text has a hash of all headers.
 // Chapter 67f: Never Losing Work — says when the old game is about to go.
 // Chapter 68: Installed Engine — asks for the kind of compiler, not for its version.
+// Chapter 71f: Play Mode — LoadAgain, for a game without old values.
 
 #pragma once
 
@@ -88,6 +89,12 @@ namespace VizEngine
 		 * @return True if the game was unloaded. The scene is empty then, and GetScenePath() still knows the file
 		 */
 		bool ReloadChanged(const std::function<void()>& beforeUnload = {});
+
+		/**
+		 * Unload the game and load the same build again, so that its static variables are new (Chapter 71f). Between two frames.
+		 * @param beforeUnload Runs in any case. Without a game, nothing else happens
+		 */
+		void LoadAgain(const std::function<void()>& beforeUnload);
 
 		/**
 		 * Remove everything that has been added since Load(), and then the library. The scene is empty afterwards.

@@ -8,12 +8,15 @@
 #include <VizEngine/Core/SceneRuntime.h>
 #include <VizEngine/Engine.h>
 #include <VizEngine/Events/ApplicationEvent.h>
+#include <VizEngine/Log.h>
 #include <VizEngine/Renderer/EntityShapes.h>
 #include <VizEngine/Renderer/SceneRenderer.h>
 
 #include <imgui.h>
 #include <imgui_internal.h>  // DockBuilder
+#include <spdlog/fmt/fmt.h>
 
+#include <algorithm>
 #include <utility>
 
 namespace Editor
@@ -67,11 +70,15 @@ namespace Editor
 			m_Commands.push_back({ menu, name, keys, [&value] { value = !value; }, [&value] { return value; } });
 		};
 		m_SceneFiles.AddCommands(m_Commands);
+		// They belong to the scene as it was before the start (Chapter 71f)
+		for (Command& command : m_Commands)
+			command.IsPossible = [this, isPossible = command.IsPossible] { return !m_Play.IsActive() && (!isPossible || isPossible()); };
 		m_Commands.push_back({ "File", "Preferences", "Ctrl+Comma", [this] { m_ShowPreferences = true; } });
-		m_Commands.push_back({ "File", "Quit", "Ctrl+Q", [] { Engine::Get().Quit(); } });
+		m_Commands.push_back({ "File", "Quit", "Ctrl+Q", [this] { m_WantsQuit = true; Engine::Get().Quit(); } });
 		m_Entities.AddCommands(m_Commands);
 		m_Hierarchy.DrawMenu = [this](bool isOnLine) { m_Entities.DrawMenu(m_Commands, isOnLine); };
 		AddTools();  // Chapter 71d
+		AddPlayCommands();  // Chapter 71f
 		addSwitch("View", "Grid", "G", m_Viewport.Grid.Show);  // Chapter 71b
 		addSwitch("View", "Icons", "", m_Viewport.Icons.Show);
 		addSwitch("View", "All Shapes", "Ctrl+L", m_Viewport.Options.ShowShapes);
@@ -146,6 +153,105 @@ namespace Editor
 			m_SceneFiles.ShowMessage("There is nothing below:" + names);
 	}
 
+	// ----- Play mode (Chapter 71f) -----
+
+	void EditorApp::AddPlayCommands()
+	{
+		const auto isEditing = [this] { return !m_Play.IsActive(); };
+		const auto isRunning = [this] { return m_Play.CanStep(); };
+		const auto add = [this](const char* name, const char* keys, const char* icon, std::function<void()> run, std::function<bool()> isPossible, std::function<bool()> isOn = {})
+		{
+			m_Commands.push_back({ "Game", name, keys, std::move(run), std::move(isOn), std::move(isPossible) });
+			if (icon)
+				m_Commands.back().Icon = [icon] { return icon; };
+		};
+		add("Play", "F5", Icons::Play, [this] { Play(); }, isEditing);
+		add("Play the First Scene", "Shift+F5", nullptr, [this] { Play(VizEngine::Paths::GetStartScene()); },
+			[isEditing] { return isEditing() && !VizEngine::Paths::GetStartScene().empty(); });
+		add("Hold", "F9", Icons::Hold, [this] { m_Play.Hold(m_Play.IsPlaying()); }, isRunning, [this] { return m_Play.GetState() == PlayState::Held; });
+		add("One Step", "F10", Icons::Step, [this] { m_Play.Step(); }, isRunning);
+		m_Commands.back().Repeats = true;
+		add("Stop", "F8", Icons::Stop, [this] { m_Play.Stop(); }, [this] { return m_Play.IsActive(); });
+		add("Keep Changes", "K", Icons::Keep, [this] { m_Play.Keep(m_Selection.GetEntities(Engine::Get().GetSceneRuntime().GetScene())); },
+			[this] { return m_Play.IsActive() && m_Selection.GetCount() > 0; });
+		m_Commands.back().Label = [this] { return m_Play.GetKeptCount() > 0 ? fmt::format("Keep Changes ({} kept)", m_Play.GetKeptCount()) : std::string("Keep Changes"); };
+	}
+
+	void EditorApp::Play(const std::string& scene)
+	{
+		m_WantsQuit = false;  // An earlier wish, which the user has taken back
+		if (m_Play.Options.ClearConsole)
+			m_Console.Clear();
+		m_Play.Start(m_SceneFiles.StartPlaying(), scene);
+	}
+
+	// The scene is as before the start
+	void EditorApp::OnPlayEnd(VizEngine::Scene& scene)
+	{
+		m_Selection = m_Play.GetBefore().Selected;
+		m_Selection.Update(scene);
+		m_SceneFiles.EndPlaying();
+
+		const size_t kept = m_Play.GetKeptCount();
+		if (const std::vector<entt::entity> entities = m_Play.ApplyKept(); !entities.empty())
+			m_SceneFiles.AddStep(entities.size() == 1 ? "Kept changes of " + GetName(scene, entities.front()) : fmt::format("Kept changes of {} entities", entities.size()));
+		else if (kept > 0)
+			m_SceneFiles.ShowMessage("Nothing was kept. The game has made these entities, so the scene does not have them.");
+
+		if (std::exchange(m_WantsQuit, false))
+			Engine::Get().Quit();
+		else if (std::string first; m_Play.TakeRestart(first))
+			Play(first);
+	}
+
+	bool EditorApp::OnGameFault(const std::string& fault)
+	{
+		if (!m_Play.IsActive()) return false;
+		VP_ERROR("The game has thrown an exception. {}", fault);
+		m_Play.OnFault();
+
+		// It may have left windows open that it has begun. In OnImGuiRender(), they would be our own
+		ImGuiContext& context = *ImGui::GetCurrentContext();
+		if (!m_IsDrawing && context.WithinFrameScope)
+		{
+			const bool canAssert = std::exchange(context.IO.ConfigErrorRecoveryEnableAssert, false);
+			ImGui::ErrorRecoveryTryToRecoverState(&context.StackSizesInNewFrame);
+			context.IO.ConfigErrorRecoveryEnableAssert = canAssert;
+		}
+		return true;
+	}
+
+	bool EditorApp::CanQuit()
+	{
+		if (!m_Play.IsActive()) return m_SceneFiles.CanQuit();
+		m_Play.Stop();  // If the user wants to quit, OnPlayEnd() goes on with it. Quit() in the game only ends the game
+		return false;
+	}
+
+	glm::vec3 EditorApp::GetPlayColor() const
+	{
+		const Theme& theme = m_Appearance.GetTheme();
+		return m_Play.GetState() == PlayState::Broken ? theme.Error : m_Play.GetState() == PlayState::Held ? theme.Warning : theme.Playing;
+	}
+
+	// In the middle of the menu bar
+	void EditorApp::DrawPlayBar()
+	{
+		if (!ImGui::BeginMainMenuBar()) return;
+		const float slider = 5.0f * ImGui::GetFontSize();
+		ImGui::SetCursorPosX(std::max(0.5f * (ImGui::GetWindowWidth() - m_PlayBarWidth), ImGui::GetCursorPosX()));  // Not over the menus of a narrow window
+		const float begin = ImGui::GetCursorPosX();
+		DrawToolbar(m_Commands, "Game");
+		ImGui::SetNextItemWidth(slider);
+		ImGui::SliderFloat("##Speed", &m_Play.Speed, 0.1f, 4.0f, "%.2f x", ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_AlwaysClamp);
+		if (ImGui::IsItemClicked(ImGuiMouseButton_Right))
+			m_Play.Speed = 1.0f;
+		ImGui::SetItemTooltip("Speed of the game. Right click: normal");
+		ImGui::SameLine();
+		m_PlayBarWidth = ImGui::GetCursorPosX() - begin;  // For the next frame
+		ImGui::EndMainMenuBar();
+	}
+
 	// Chapter 67c
 	void EditorApp::LoadPreferences()
 	{
@@ -162,6 +268,7 @@ namespace Editor
 		m_Preferences.AddKeys(m_File, m_Commands);
 		m_Layouts.DescribeOptions(m_File);
 		m_SceneFiles.DescribeOptions(m_File);
+		m_Play.DescribeOptions(m_File);  // Chapter 71f
 		DescribePanels(m_File, m_Open);
 
 		m_File.Load();
@@ -177,6 +284,17 @@ namespace Editor
 
 	void EditorApp::OnSceneLoaded(VizEngine::Scene& scene)
 	{
+		// Chapter 71f
+		const bool isBack = m_Play.OnSceneLoaded();
+		if (isBack || m_Play.IsActive())
+		{
+			m_Viewport.ForgetEntities();
+			if (isBack) OnPlayEnd(scene);
+			else m_Selection.Update(scene);  // The game has opened it. The rest still belongs to the scene from before the start
+			m_Inspector.OnSceneLoaded();
+			return;
+		}
+
 		if (!m_IsSameScene && !m_SceneFiles.GetHistory().IsRestoring())  // Chapter 70e
 		{
 			m_Viewport.OnSceneLoaded(scene, Engine::Get().GetSceneRuntime().GetScenePath());
@@ -190,6 +308,7 @@ namespace Editor
 
 	std::string EditorApp::KeepScene()
 	{
+		if (m_Play.IsActive()) return m_Play.KeepScene();  // Chapter 71f
 		m_IsSameScene = true;  // A new scene has no path, so the viewport cannot know it
 		return m_SceneFiles.KeepScene();
 	}
@@ -211,12 +330,38 @@ namespace Editor
 			m_HasFocus = true;
 		else if (event.GetEventType() == VizEngine::EventType::WindowLostFocus)
 			m_HasFocus = false;
+		else if (event.GetEventType() == VizEngine::EventType::WindowClose)
+			m_WantsQuit = true;  // Chapter 71f
 	}
 
 	void EditorApp::OnImGuiRender()
 	{
+		// Chapter 71f
+		m_IsDrawing = true;
+		const bool wasStarting = m_Play.GetState() == PlayState::Starting;
+		m_Play.EndFrame();
+		if (wasStarting && !m_Play.IsPlaying())
+			m_SceneFiles.ShowMessage("The first scene cannot be loaded. The console says why.");
+		if (m_Play.IsActive())
+		{
+			// All keys belong to the editor. ImGui alone would give them to the game while no panel has the focus
+			ImGui::SetNextFrameWantCaptureKeyboard(true);
+			if (!m_Viewport.IsMoving())
+				VizEngine::Input::SetCursorCaptured(false);  // The game must not take the mouse either
+		}
+		m_Entities.CanWriteFiles = !m_Play.IsActive();
+		m_Viewport.FrameColor = m_Play.IsActive() && m_Play.Options.ShowFrame ? std::optional(GetPlayColor()) : std::nullopt;
+
 		m_Appearance.Update();
+		if (m_Viewport.FrameColor)
+		{
+			const glm::vec3 color = glm::mix(m_Appearance.GetTheme().Background, *m_Viewport.FrameColor, 0.35f);
+			ImGui::PushStyleColor(ImGuiCol_MenuBarBg, ImVec4(color.r, color.g, color.b, 1.0f));
+		}
 		DrawMenuBar(m_Commands);
+		if (m_Viewport.FrameColor)
+			ImGui::PopStyleColor();
+		DrawPlayBar();
 		m_Entities.Draw(m_Appearance.GetTheme());
 		m_ResetLayout |= m_Layouts.DrawMenu(m_Open);
 		// A key without Ctrl may be a command now, but not while it moves the camera (Chapter 67c).
@@ -244,6 +389,7 @@ namespace Editor
 		m_WasWidgetActive = isWidgetActive;
 		DrawSceneFiles(isWidgetActive);
 		UpdateIdle();
+		m_IsDrawing = false;
 	}
 
 	// Chapter 70
@@ -271,6 +417,7 @@ namespace Editor
 		if (last && typed && typed != last)
 			isWidgetActive = false;
 		m_SceneFiles.Draw(m_Appearance.GetTheme(), hasInput, isWidgetActive || VizEngine::Input::IsCursorCaptured());
+		if (m_Play.IsActive()) return;  // The game can open other scenes (Chapter 71f)
 		m_Viewport.SetScenePath(Engine::Get().GetSceneRuntime().GetScenePath());  // Save As changes it
 		m_Visibility.SetPath(Engine::Get().GetSceneRuntime().GetScenePath());
 	}
@@ -288,7 +435,7 @@ namespace Editor
 	{
 		// The trail has everything that ImGui got from mouse and keyboard for this frame
 		const bool hasInput = !ImGui::GetCurrentContext()->InputEventsTrail.empty() || ImGui::IsAnyMouseDown();
-		m_Idle.Update(ImGui::GetTime(), hasInput || m_Viewport.IsMoving(), m_HasFocus);
+		m_Idle.Update(ImGui::GetTime(), hasInput || m_Viewport.IsMoving() || m_Play.IsPlaying(), m_HasFocus);
 		Engine::Get().SetIdleWait(m_Idle.GetWait());
 	}
 

@@ -215,6 +215,15 @@ namespace VizEngine
 		return true;
 	}
 
+	void GameLibrary::LoadAgain(const std::function<void()>& beforeUnload)
+	{
+		beforeUnload();
+		if (!m_Library) return;
+		const fs::path file = m_File;  // The copy. The build may be writing the other one
+		Close();
+		Start(file, OpenGame(file, ""));
+	}
+
 	// Calls VP_GAME() of an open library. After a failure, the library and its copy are gone
 	bool GameLibrary::Start(const fs::path& file, void* library)
 	{

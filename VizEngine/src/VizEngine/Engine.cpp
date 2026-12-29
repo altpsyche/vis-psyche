@@ -26,6 +26,8 @@
 
 #include <algorithm>
 #include <exception>
+#include <stdexcept>
+#include <utility>
 
 namespace VizEngine
 {
@@ -118,23 +120,29 @@ namespace VizEngine
 				m_Window->PollEvents();
 
 				// Between two frames, so that nobody is drawing with what we replace (Chapter 57)
+				std::string text;  // What the application does not want to lose (Chapter 67f)
+				const auto keep = [&] { text = app->KeepScene(); };
+				bool isReloaded = std::exchange(m_WantsReload, false);  // Chapter 71f
+				if (isReloaded)
+					m_Game.LoadAgain(keep);
 				if (config.HotReload && currentTime >= nextFileCheck)
 				{
 					nextFileCheck = currentTime + 0.25;
 					Shader::ReloadChanged();
 					Assets::ReloadChanged();
 					m_Actions.ReloadChanged();  // Chapter 64
-					std::string text;  // What the application does not want to lose (Chapter 67f)
-					if (m_Game.ReloadChanged([&] { text = app->KeepScene(); }))  // Chapter 66e
-					{
-						// At once, or the next picture would be empty. The scene that was open, and not
-						// the one that VP_GAME() asks for: that is where a new game starts. Also without a game,
-						// or an editor would save an empty scene over the file (Chapter 67e)
-						if (!text.empty() || !m_SceneRuntime.GetScenePath().empty())
-							m_SceneRuntime.RestoreScene(std::move(text), m_SceneRuntime.GetScenePath());
-						SwitchScene();
-						prevTime = glfwGetTime();
-					}
+					if (!isReloaded && app->CanReloadGame())  // Chapter 71f
+						isReloaded = m_Game.ReloadChanged(keep);  // Chapter 66e
+				}
+				if (isReloaded)
+				{
+					// At once, or the next picture would be empty. The scene that was open, and not
+					// the one that VP_GAME() asks for: that is where a new game starts. Also without a game,
+					// or an editor would save an empty scene over the file (Chapter 67e)
+					if (!text.empty() || !m_SceneRuntime.GetScenePath().empty())
+						m_SceneRuntime.RestoreScene(std::move(text), m_SceneRuntime.GetScenePath());
+					SwitchScene();
+					prevTime = glfwGetTime();
 				}
 
 				// Input phase
@@ -152,16 +160,19 @@ namespace VizEngine
 
 				// None, one or several, so that they keep up with the time of the game (Chapter 63b)
 				m_CPUTimer.Begin("Fixed steps");
-				m_SceneRuntime.SwitchBehaviours(&m_CPUTimer);  // Chapter 66
-				while (m_Clock.TakeStep())
+				RunGame([&]  // Chapter 71f
 				{
-					DebugDraw::BeginStep();
-					m_Actions.BeginStep();
-					m_SceneRuntime.GetScene().BeginStep();
-					app->OnFixedUpdate(static_cast<float>(GameClock::StepTime));
-					m_SceneRuntime.RunSystems(Phase::FixedStep, static_cast<float>(GameClock::StepTime), &m_CPUTimer);  // Chapter 65
-					m_SceneRuntime.GetScene().EndStep();
-				}
+					m_SceneRuntime.SwitchBehaviours(&m_CPUTimer);  // Chapter 66
+					while (m_Clock.TakeStep())
+					{
+						DebugDraw::BeginStep();
+						m_Actions.BeginStep();
+						m_SceneRuntime.GetScene().BeginStep();
+						app->OnFixedUpdate(static_cast<float>(GameClock::StepTime));
+						m_SceneRuntime.RunSystems(Phase::FixedStep, static_cast<float>(GameClock::StepTime), &m_CPUTimer);  // Chapter 65
+						m_SceneRuntime.GetScene().EndStep();
+					}
+				});
 				DebugDraw::EndSteps();
 				m_Actions.EndSteps();
 				m_CPUTimer.End();
@@ -169,7 +180,7 @@ namespace VizEngine
 				// Application hooks
 				m_CPUTimer.Begin("Update");
 				app->OnUpdate(m_Clock.GetDelta());
-				m_SceneRuntime.Update(m_Clock.GetDelta(), m_Clock.GetStepFraction(), &m_CPUTimer);  // Chapter 65
+				RunGame([&] { m_SceneRuntime.Update(m_Clock.GetDelta(), m_Clock.GetStepFraction(), &m_CPUTimer); });  // Chapter 65
 				m_CPUTimer.End();
 
 				m_CPUTimer.Begin("Drawing");
@@ -255,7 +266,9 @@ namespace VizEngine
 
 	bool Engine::SwitchScene()
 	{
-		if (!m_SceneRuntime.LoadWantedScene()) return false;
+		bool isNew = false;
+		RunGame([&] { isNew = m_SceneRuntime.LoadWantedScene(); });  // The old behaviours end (Chapter 71f)
+		if (!isNew) return false;
 
 		// Both lists. In a pause, the lines of the last fixed step would stay in the new scene
 		DebugDraw::Clear();
@@ -270,6 +283,21 @@ namespace VizEngine
 		// After loading, so that what both scenes use stays in memory
 		Assets::RemoveUnused();
 		return true;
+	}
+
+	bool Engine::RunGame(const std::function<void()>& function)
+	{
+		// Only the text goes on. The exception can belong to the library of the game, which may be unloaded next
+		std::string fault;
+		try
+		{
+			function();
+			return true;
+		}
+		catch (const std::exception& e) { fault = e.what(); }
+		catch (...) { fault = "Unknown exception"; }
+		if (!m_App->OnGameFault(fault)) throw std::runtime_error(fault);
+		return false;
 	}
 
 	SceneRenderer& Engine::GetSceneRenderer()

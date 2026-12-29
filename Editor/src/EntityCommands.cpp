@@ -53,7 +53,7 @@ namespace Editor
 		// Chapter 69c
 		const auto isCopy = [this] { return GetOuterCopy() != entt::null && VizEngine::IsPrefabComplete(GetScene(), GetOuterCopy()); };
 		const auto isPart = [this, isCopy] { return isCopy() && m_Selection.GetMain() != GetOuterCopy(); };
-		commands.push_back({ "Prefab", "Save as Prefab...", "", [this] { SaveAsPrefab(); }, {}, isSelected });  // Chapter 70b
+		commands.push_back({ "Prefab", "Save as Prefab...", "", [this] { SaveAsPrefab(); }, {}, [this, isSelected] { return CanWriteFiles && isSelected(); } });  // Chapter 70b
 		commands.push_back({ "Prefab", "Revert Part", "", [this] { RevertParts(); }, {}, isPart });
 		commands.push_back({ "Prefab", "Revert Whole Copy", "", [this] { VizEngine::RevertPrefab(GetScene(), GetOuterCopy()); }, {}, isCopy });
 		commands.push_back({ "Prefab", "Unpack", "", [this] { VizEngine::UnpackPrefab(GetScene(), GetOuterCopy()); }, {}, isCopy });
@@ -174,7 +174,8 @@ namespace Editor
 		if (const Loss loss = CountLoss(GetScene(), entities); !Options.AskBeforeDelete && (loss.References > 0 || loss.HasActiveCamera))
 			VP_WARN("Deleted {} entities. References of others that are empty now: {}{}", loss.Entities, loss.References,
 				loss.HasActiveCamera ? ". The scene has no camera any more" : "");  // Chapter 70e
-		const entt::entity next = DeleteEntities(GetScene(), entities);
+		entt::entity next = entt::null;
+		VizEngine::Engine::Get().RunGame([&] { next = DeleteEntities(GetScene(), entities); });  // Chapter 71f
 
 		// Nothing that the user cannot see, because the next Delete would hit it
 		const bool isVisible = next != entt::null && m_Hierarchy.HasLine(GetScene(), next);
@@ -353,6 +354,11 @@ namespace Editor
 
 	void EntityCommands::Apply(const ChangeLine& change, entt::entity copy)
 	{
+		if (!CanWriteFiles)
+		{
+			m_ShowFault("Prefab files cannot change while the game plays. Keep the changes, and apply them after the stop.");  // Chapter 71f
+			return;
+		}
 		m_Value = change.Value;
 		m_ValueName = change.Name;
 		m_ValueEntity = GetScene().GetID(change.Entity);
@@ -472,6 +478,14 @@ namespace Editor
 		ImGui::EndMenu();
 	}
 
+	void EntityCommands::DrawFileMenus()
+	{
+		if (!CanWriteFiles) return;  // Chapter 71f
+		DrawApplyMenu();
+		DrawAddMenu();
+		DrawOtherFileMenu();
+	}
+
 	void EntityCommands::DrawMenu(const std::vector<Command>& commands, bool isOnLine)
 	{
 		m_IsBelow = isOnLine;
@@ -495,9 +509,7 @@ namespace Editor
 		ImGui::Separator();
 		if (!ImGui::BeginMenu("Prefab##Copy")) return;
 		DrawMenuItems(commands, "Prefab");
-		DrawApplyMenu();
-		DrawAddMenu();
-		DrawOtherFileMenu();
+		DrawFileMenus();
 		ImGui::EndMenu();
 	}
 
@@ -512,9 +524,7 @@ namespace Editor
 			}
 			if (ImGui::BeginMenu("Prefab"))
 			{
-				DrawApplyMenu();
-				DrawAddMenu();
-				DrawOtherFileMenu();
+				DrawFileMenus();
 				ImGui::EndMenu();
 			}
 			ImGui::EndMainMenuBar();

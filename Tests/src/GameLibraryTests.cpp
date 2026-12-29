@@ -2,6 +2,7 @@
 // Chapter 66d: The Game as a Library — loads the small game in Tests/game, and nothing of it may be left. Works without a window.
 // Chapter 66e: Reloading the Game — a new build replaces the game, and one that does not work changes nothing.
 // Chapter 67f: Never Losing Work — the application hears of it before the scene goes.
+// Chapter 71f: Play Mode — the same build again, with new static variables.
 
 #include <doctest.h>
 
@@ -472,4 +473,39 @@ TEST_CASE_FIXTURE(GameFixture, "Without a folder for copies, nothing is copied o
 	CHECK(!HasLogged("Cannot"));
 	Game.Unload();
 	CHECK(fs::exists(Built));
+}
+
+TEST_CASE_FIXTURE(GameFixture, "Loading the same build again makes its static variables new")
+{
+	Build(TEST_GAME);
+	REQUIRE(LoadBuild());
+	bool isAsked = false;
+	const auto ask = [&]
+	{
+		isAsked = true;
+		CHECK(Game.IsLoaded());
+		CHECK_FALSE(Registry.view<Name>().empty());  // The scene is still there
+	};
+	Game.LoadAgain(ask);
+	CHECK(isAsked);
+	CHECK(Game.IsLoaded());
+	CHECK(Order.Loads == 1);
+	CHECK(CountCopies() == 1);
+	CHECK(LetGo == 1);
+
+	// A new build is still found
+	Build(TEST_GAME_2);
+	CHECK(Reload());
+	CHECK(Order.Version == 2);
+	CHECK(CountCopies() == 1);
+	Game.Unload();
+	UseScene();
+}
+
+TEST_CASE_FIXTURE(GameFixture, "Without a game, only the question comes")
+{
+	bool isAsked = false;
+	Game.LoadAgain([&] { isAsked = true; });
+	CHECK(isAsked);
+	CHECK_FALSE(Game.IsLoaded());
 }

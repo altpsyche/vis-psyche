@@ -100,8 +100,8 @@ namespace Editor
 		look.Width = Selecting.OutlineWidth;
 		look.HiddenOpacity = Selecting.HiddenOpacity;
 
-		// Not the time of the game, which can stand still (Chapter 63)
-		m_Camera.Update(ReadInput(scene, selection), Engine::Get().GetClock().GetUnscaledDelta());
+		// Not the time of the game, which can stand still (Chapter 63). The clock can be held as a whole (Chapter 71f)
+		m_Camera.Update(ReadInput(scene, selection), std::min(Engine::Get().GetDeltaTime(), static_cast<float>(VizEngine::GameClock::MaxFrameTime)));
 
 		// Before the picture, or the object would be one frame behind its handles (Chapter 71d)
 		UpdateDrag(scene, selection);
@@ -287,8 +287,9 @@ namespace Editor
 		look.Size = Icons.Size * ImGui::GetIO().DisplayFramebufferScale.y * Options.Resolution / 100.0f;
 		look.HiddenOpacity = Icons.HiddenOpacity;
 
-		// A new build of the game can bring new icons
-		if (std::set<std::string> letters = ListIconLetters(); letters != m_Letters)
+		// A new build of the game can bring new icons, and the engine makes a new renderer for it, without our image
+		const bool isLost = !look.Image && !m_IconAreas.empty();
+		if (std::set<std::string> letters = ListIconLetters(); isLost || letters != m_Letters)
 		{
 			const IconImage image = MakeIconImage(VizEngine::Paths::Resolve("resources/editor/fonts/FontAwesome6-Solid.ttf"), letters);
 			m_Letters = std::move(letters);
@@ -511,6 +512,9 @@ namespace Editor
 				DrawHandles(theme);
 				DrawIsolation(corner, size, visibility);
 			}
+			if (FrameColor)  // Chapter 71f
+				ImGui::GetWindowDrawList()->AddRect(corner, corner + size, ImGui::ColorConvertFloat4ToU32(ImVec4(FrameColor->r, FrameColor->g, FrameColor->b, 1.0f)),
+					0.0f, ImDrawFlags_None, 0.2f * ImGui::GetFontSize());
 			DrawOverlay(scene, corner);
 			DrawList(scene, selection);
 		}

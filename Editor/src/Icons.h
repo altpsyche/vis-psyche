@@ -4,6 +4,7 @@
 // Chapter 70d: Lists and Prefab References — Add, Grip and Remove.
 // Chapter 71d: Gizmos — Common, Globe, Magnet, Move, Scale, Select and Turn.
 // Chapter 71e: Placing — Drop and Surface.
+// Chapter 71f: Play Mode — Hold, Keep, Play, Step and Stop.
 
 #pragma once
 
@@ -24,6 +25,8 @@ namespace Editor::Icons
 	inline constexpr const char* EyeOff = "\xEF\x81\xB0";      // f070 eye-slash
 	inline constexpr const char* Globe = "\xEF\x82\xAC";       // f0ac globe
 	inline constexpr const char* Grip = "\xEF\x96\x8E";        // f58e grip-vertical
+	inline constexpr const char* Hold = "\xEF\x81\x8C";        // f04c pause
+	inline constexpr const char* Keep = "\xEF\x82\x8D";        // f08d thumbtack
 	inline constexpr const char* Link = "\xEF\x83\x81";        // f0c1 link
 	inline constexpr const char* Lock = "\xEF\x80\xA3";        // f023 lock
 	inline constexpr const char* LockOpen = "\xEF\x8F\x81";    // f3c1 lock-open
@@ -31,11 +34,14 @@ namespace Editor::Icons
 	inline constexpr const char* Menu = "\xEF\x85\x82";        // f142 ellipsis-vertical
 	inline constexpr const char* Move = "\xEF\x82\xB2";        // f0b2 up-down-left-right
 	inline constexpr const char* Options = "\xEF\x87\x9E";     // f1de sliders
+	inline constexpr const char* Play = "\xEF\x81\x8B";        // f04b play
 	inline constexpr const char* Remove = "\xEF\x80\x8D";      // f00d xmark
 	inline constexpr const char* Reset = "\xEF\x83\xA2";       // f0e2 arrow-rotate-left
 	inline constexpr const char* Scale = "\xEF\x90\xA4";       // f424 up-right-and-down-left-from-center
 	inline constexpr const char* Select = "\xEF\x89\x85";      // f245 arrow-pointer
 	inline constexpr const char* Sky = "\xEF\x9B\x84";         // f6c4 cloud-sun
+	inline constexpr const char* Step = "\xEF\x81\x91";        // f051 forward-step
+	inline constexpr const char* Stop = "\xEF\x81\x8D";        // f04d stop
 	inline constexpr const char* Sun = "\xEF\x86\x85";         // f185 sun
 	inline constexpr const char* Surface = "\xEF\x97\xBD";     // f5fd layer-group
 	inline constexpr const char* Target = "\xEF\x81\x9B";      // f05b crosshairs

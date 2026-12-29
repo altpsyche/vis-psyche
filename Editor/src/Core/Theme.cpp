@@ -28,7 +28,8 @@ namespace Editor
 			.Color("Grid", &Theme::Grid).Help("On the ground in the viewport")
 			.Color("X Axis", &Theme::AxisX).Help("Of the handles in the viewport")
 			.Color("Y Axis", &Theme::AxisY)
-			.Color("Z Axis", &Theme::AxisZ);
+			.Color("Z Axis", &Theme::AxisZ)
+			.Color("Playing", &Theme::Playing).Help("Around the viewport and in the menu bar while the game plays. Held: the color of a warning, after an error: that of an error");
 	}
 
 	bool ReadTheme(const std::filesystem::path& file, Theme& theme)

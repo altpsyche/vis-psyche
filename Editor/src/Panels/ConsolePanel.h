@@ -2,6 +2,7 @@
 // Chapter 67b: The Editor Program — the log in a panel.
 // Chapter 67c: Preferences — options, equal lines in one, and work only after a change.
 // Chapter 67d: Themes and Layouts — colors of the theme, and a font for code.
+// Chapter 71f: Play Mode — Clear.
 
 #pragma once
 
@@ -40,6 +41,8 @@ namespace Editor
 		void Draw(bool& isOpen, const Appearance& appearance);
 
 		void DescribeOptions(VizEngine::FieldFile& file);  // Chapter 67c
+
+		void Clear() { m_History->Clear(); }  // Chapter 71f
 
 	private:
 		std::shared_ptr<LogHistory> m_History;

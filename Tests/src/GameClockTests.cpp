@@ -1,5 +1,6 @@
 // Tests/src/GameClockTests.cpp
 // Chapter 63: Time — limit, pause, scale and single steps. Works without a window.
+// Chapter 71f: Play Mode — holding and speed, which the game does not see.
 
 #include <doctest.h>
 
@@ -87,4 +88,55 @@ TEST_CASE("The scale is never negative")
 	CHECK(clock.GetScale() == 0.0f);
 	clock.SetScale(std::numeric_limits<float>::quiet_NaN());
 	CHECK(clock.GetScale() == 0.0f);
+}
+
+TEST_CASE("Holding the clock is no pause of the game")
+{
+	GameClock clock;
+	clock.SetHeld(true);
+	clock.Advance(0.02);
+	CHECK(clock.GetDelta() == 0.0f);
+	CHECK(clock.GetUnscaledDelta() == 0.0f);
+	CHECK_FALSE(clock.IsPaused());
+
+	// Exactly one fixed step, however long the frame was
+	clock.StepHeld();
+	clock.Advance(0.09);
+	CHECK(clock.GetDelta() == doctest::Approx(GameClock::StepTime));
+	CHECK(clock.TakeStep());
+	CHECK_FALSE(clock.TakeStep());
+	clock.Advance(0.02);
+	CHECK(clock.GetDelta() == 0.0f);
+
+	// The own scale and pause of the game still count
+	clock.SetScale(0.5f);
+	clock.StepHeld();
+	clock.Advance(0.02);
+	CHECK(clock.GetDelta() == doctest::Approx(0.5 * GameClock::StepTime));
+	clock.SetPaused(true);
+	clock.StepHeld();
+	clock.Advance(0.02);
+	CHECK(clock.GetDelta() == 0.0f);
+	CHECK(clock.GetUnscaledDelta() == doctest::Approx(GameClock::StepTime));
+
+	// A step without holding does not wait for later
+	clock.SetPaused(false);
+	clock.SetHeld(false);
+	clock.StepHeld();
+	clock.Advance(0.02);
+	CHECK(clock.GetUnscaledDelta() == doctest::Approx(0.02));
+}
+
+TEST_CASE("The speed changes all times")
+{
+	GameClock clock;
+	clock.SetSpeed(4.0f);
+	clock.SetScale(0.5f);
+	clock.Advance(0.02);
+	CHECK(clock.GetUnscaledDelta() == doctest::Approx(0.08));
+	CHECK(clock.GetDelta() == doctest::Approx(0.04));
+	CHECK(clock.GetScale() == 0.5f);
+	clock.SetSpeed(-1.0f);
+	clock.Advance(0.02);
+	CHECK(clock.GetDelta() == 0.0f);
 }

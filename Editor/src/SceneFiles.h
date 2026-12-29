@@ -3,11 +3,13 @@
 // Chapter 67f: Never Losing Work — asks after a crash, and when somebody else has changed the file.
 // Chapter 70b: Values of Copies — FilePlace, which Save as Prefab uses too.
 // Chapter 70e: Undo System — looks for changes after each action, and goes back and forward.
+// Chapter 71f: Play Mode — stands still while the game plays.
 
 #pragma once
 
 #include "Commands.h"
 #include "Core/History.h"
+#include "Core/PlayMode.h"
 #include "Core/Recovery.h"
 #include "Core/SceneDocument.h"
 #include "Core/Theme.h"
@@ -39,6 +41,14 @@ namespace Editor
 
 		/** For Application::KeepScene(). */
 		std::string KeepScene();
+
+		// Chapter 71f
+		/** The game begins to change the scene. Until EndPlaying(), nothing is compared, and nothing is written. */
+		BeforePlay StartPlaying();
+		/** The scene is as before the start, with the same history. */
+		void EndPlaying();
+		/** A step for something that no input has caused. */
+		void AddStep(const std::string& name) { Look(true, name); }
 
 		void ShowMessage(const std::string& text);
 		void DescribeOptions(VizEngine::FieldFile& file) { m_Recovery.DescribeOptions(file); m_History.DescribeOptions(file); }
@@ -83,6 +93,7 @@ namespace Editor
 
 		SceneDocument m_Document;
 		std::string m_Title;
+		bool m_IsPlaying = false;  // Chapter 71f
 		bool m_MayHaveChanged = false;
 		double m_NextCompare = 0.0;
 

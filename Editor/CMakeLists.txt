@@ -31,6 +31,8 @@ add_library(EditorCore STATIC
     src/Core/MaterialEditing.h
     src/Core/Picking.cpp
     src/Core/Picking.h
+    src/Core/PlayMode.cpp
+    src/Core/PlayMode.h
     src/Core/Recovery.cpp
     src/Core/Recovery.h
     src/Core/RenderingOptions.cpp

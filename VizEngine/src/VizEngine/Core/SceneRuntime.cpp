@@ -4,12 +4,14 @@
 #include "Behaviour.h"
 #include "CPUTimer.h"
 #include "ComponentRegistry.h"
+#include "Components.h"
 #include "Paths.h"
 #include "Prefab.h"
 #include "SceneFile.h"
 #include "VizEngine/Log.h"
 #include "VizEngine/Renderer/SkyAtmosphere.h"
 
+#include <stdexcept>
 #include <utility>
 
 namespace VizEngine
@@ -26,6 +28,14 @@ namespace VizEngine
 		m_Systems.push_back({ name, phase, std::move(run), whenStopped, "System: " + name });
 	}
 
+	// If the function throws, the message says who it was (Chapter 71f)
+	template <typename Function, typename GetWho>
+	static void RunNamed(Function function, GetWho getWho)
+	{
+		try { function(); }
+		catch (const std::exception& e) { throw std::runtime_error(getWho() + ": " + e.what()); }
+	}
+
 	// Calls the function for all behaviours of one class (Chapter 66)
 	template <typename Function>
 	static void ForEachBehaviour(Scene& scene, const ComponentType& type, CPUTimer* timer, Function function)
@@ -39,7 +49,13 @@ namespace VizEngine
 		const std::vector<entt::entity> entities(storage->begin(), storage->end());
 		for (entt::entity entity : entities)
 		{
-			if (Behaviour* behaviour = type.FindBehaviour(registry, entity)) function(*behaviour, entity);
+			Behaviour* behaviour = type.FindBehaviour(registry, entity);
+			if (!behaviour) continue;
+			RunNamed([&] { function(*behaviour, entity); }, [&]
+			{
+				const Name* name = registry.try_get<Name>(entity);
+				return type.Name + " of \"" + (name ? name->Value : "") + "\"";
+			});
 		}
 	}
 
@@ -98,7 +114,7 @@ namespace VizEngine
 			if (system.When != phase || !system.Enabled || !(IsRunning() || system.WhenStopped)) continue;
 
 			CPUTimer::Scope scope(timer, system.Stage.c_str());
-			system.Run(m_Scene, deltaTime);
+			RunNamed([&] { system.Run(m_Scene, deltaTime); }, [&] { return "System \"" + system.Name + "\""; });
 		}
 	}
 

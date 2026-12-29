@@ -67,6 +67,29 @@ namespace Editor
 		m_Looks = 1;
 	}
 
+	// ----- Play mode (Chapter 71f) -----
+
+	BeforePlay SceneFiles::StartPlaying()
+	{
+		Look(m_HasAction);
+		if (!m_HasRecovery)
+			m_Recovery.Write(m_Document);  // The game can crash
+		m_IsPlaying = true;
+		return { m_Document.GetText(), m_Document.GetPath(), m_Document.GetMaterialText(), m_Selection };
+	}
+
+	void SceneFiles::EndPlaying()
+	{
+		m_IsPlaying = false;
+		if (m_Document.IsSceneChanged())
+			m_Document.Compare();  // Saved is still what was saved
+		else
+			m_Document.MarkSaved();  // A new build of the game can have new fields
+		m_History.OnSceneRestored(m_Document.GetText(), m_Selection);
+		m_HasAction = false;
+		m_Looks = 1;
+	}
+
 	// ----- Undo (Chapter 70e) -----
 
 	bool SceneFiles::Look(bool isAction, const std::string& name)
@@ -77,7 +100,7 @@ namespace Editor
 
 	void SceneFiles::GoTo(size_t count)
 	{
-		if (m_History.IsRestoring()) return;
+		if (m_History.IsRestoring() || m_IsPlaying) return;
 		Look(false);
 		m_History.GoTo(count);
 	}
@@ -241,7 +264,8 @@ namespace Editor
 		m_IsUnsaved = m_IsSame = false;
 
 		// Questions that nobody has asked for wait until the user is done with the others (Chapter 67f)
-		CheckFile();
+		if (!m_IsPlaying)
+			CheckFile();
 		if (m_Popup == Popup::None && m_HasRecovery)
 			Show(Popup::Recovery);
 		else if (m_Popup == Popup::None && WaitsForAnswer())
@@ -276,8 +300,9 @@ namespace Editor
 			ImGui::EndPopup();
 		}
 
-		LookForChanges(hasInput, isBusy);  // Chapter 70e
-		if (!m_HasRecovery)
+		if (!m_IsPlaying)
+			LookForChanges(hasInput, isBusy);  // Chapter 70e
+		if (!m_HasRecovery && !m_IsPlaying)
 			m_Recovery.Update(ImGui::GetTime(), m_Document);
 		DrawName(theme);
 	}
@@ -424,7 +449,7 @@ namespace Editor
 
 	void SceneFiles::DrawName(const Theme& theme)
 	{
-		const std::string name = m_Document.GetName() + (m_Document.IsChanged() ? "*" : "");
+		const std::string name = m_Document.GetName() + (m_IsPlaying ? " (playing)" : m_Document.IsChanged() ? "*" : "");
 		const std::string title = name + " - " + VizEngine::Paths::GetProjectName() + " - VizPsyche Editor";
 		if (title != m_Title)
 			Engine::Get().SetTitle(title);

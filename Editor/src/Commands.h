@@ -4,6 +4,7 @@
 // Chapter 69b: Editing Entities — commands that are not always possible, and menus outside of the menu bar.
 // Chapter 70e: Undo System — names that change, and commands that go on while the key is held.
 // Chapter 71d: Gizmos — a menu can be a toolbar too.
+// Chapter 71f: Play Mode — buttons that are not always possible.
 
 #pragma once
 

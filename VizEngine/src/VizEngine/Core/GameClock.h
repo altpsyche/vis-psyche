@@ -1,6 +1,7 @@
 // VizEngine/src/VizEngine/Core/GameClock.h
 // Chapter 63: Time — turns the measured time into the time of the game.
 // Chapter 63b: Fixed Time Step — splits game time into steps of the same length.
+// Chapter 71f: Play Mode — an editor can hold the game and change its speed, and the game does not see it.
 
 #pragma once
 
@@ -39,6 +40,17 @@ namespace VizEngine
 		void SetScale(float scale) { m_Scale = scale > 0.0f ? scale : 0.0f; }
 		float GetScale() const { return m_Scale; }
 
+		// For an editor around the game (Chapter 71f). The game cannot see it, so its own pause and scale stay as they are
+
+		/** No time passes, except for StepHeld(). */
+		void SetHeld(bool held) { m_Held = held; }
+
+		/** The next frame gets StepTime, whatever the measured time is. Does nothing if the clock is not held. */
+		void StepHeld() { m_HeldSteps++; }
+
+		/** Changes the real time, as if the computer had another clock. */
+		void SetSpeed(float speed) { m_Speed = speed > 0.0f ? speed : 0.0f; }
+
 		/** Game time of this frame, in seconds. Application::OnUpdate() gets the same value. */
 		float GetDelta() const { return m_Delta; }
 
@@ -61,6 +73,11 @@ namespace VizEngine
 		bool m_Paused = false;
 		int m_WaitingSteps = 0;
 		float m_Scale = 1.0f;
+
+		// Chapter 71f
+		bool m_Held = false;
+		int m_HeldSteps = 0;
+		float m_Speed = 1.0f;
 
 		float m_Delta = 0.0f;
 		float m_UnscaledDelta = 0.0f;

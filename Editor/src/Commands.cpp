@@ -69,8 +69,10 @@ namespace Editor
 			if (command.Menu != menu || !command.Icon) continue;
 			const bool isOn = command.IsOn && command.IsOn();
 			ImGui::PushStyleColor(ImGuiCol_Button, isOn ? ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive) : ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+			ImGui::BeginDisabled(command.IsPossible && !command.IsPossible());  // Chapter 71f
 			if (ImGui::Button((command.Icon() + "###" + command.Name).c_str()))
 				command.Run();
+			ImGui::EndDisabled();
 			ImGui::PopStyleColor();
 			const std::string name = command.Label ? command.Label() : command.Name;
 			ImGui::SetItemTooltip("%s", (command.Keys.empty() ? name : name + " (" + command.Keys + ")").c_str());

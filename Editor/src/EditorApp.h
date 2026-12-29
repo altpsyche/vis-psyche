@@ -11,6 +11,7 @@
 // Chapter 71c: Hiding and Locking — what the viewport leaves out, and the statistics.
 // Chapter 71d: Gizmos — the tools of the viewport.
 // Chapter 71e: Placing — the command that drops what is selected.
+// Chapter 71f: Play Mode — the menu Game, its buttons, and what happens after an exception.
 
 #pragma once
 
@@ -19,6 +20,7 @@
 #include "Core/IdleTimer.h"
 #include "Core/Layout.h"
 #include "Core/LogHistory.h"
+#include "Core/PlayMode.h"
 #include "Core/RenderingOptions.h"
 #include "Core/Selection.h"
 #include "Core/Visibility.h"
@@ -36,6 +38,7 @@
 #include <VizEngine/Application.h>
 #include <VizEngine/Core/FieldFile.h>
 #include <VizEngine/Core/Paths.h>
+#include <VizEngine/Engine.h>
 
 #include <memory>
 #include <vector>
@@ -52,14 +55,24 @@ namespace Editor
 		void OnUpdate(float deltaTime) override;
 		void OnEvent(VizEngine::Event& event) override;
 		void OnImGuiRender() override;
-		bool CanQuit() override { return m_SceneFiles.CanQuit(); }
+		bool CanQuit() override;
 		std::string KeepScene() override;
+		bool OnGameFault(const std::string& fault) override;  // Chapter 71f
+		bool CanReloadGame() override { return m_Play.CanReloadGame(); }
 		void OnDestroy() override;
 
 	private:
 		void AddCommands();
 		void AddTools();  // Chapter 71d
 		void DropSelection();  // Chapter 71e
+
+		// Chapter 71f
+		void AddPlayCommands();
+		void Play(const std::string& scene = "");
+		void OnPlayEnd(VizEngine::Scene& scene);
+		void DrawPlayBar();
+		glm::vec3 GetPlayColor() const;
+
 		void LoadPreferences();
 		void ApplyRendering();
 		void UpdateIdle();
@@ -89,6 +102,12 @@ namespace Editor
 		Visibility m_Visibility{ VizEngine::Paths::GetUserFile(".visibility.json") };  // Chapter 71c
 		SceneFiles m_SceneFiles{ m_Selection };  // Chapter 67e
 		bool m_IsSameScene = false;  // It comes again after a new build of the game (Chapter 67f)
+
+		// Chapter 71f
+		PlayMode m_Play{ VizEngine::Engine::Get().GetSceneRuntime(), VizEngine::Engine::Get().GetClock(), [] { VizEngine::Engine::Get().ReloadGame(); } };
+		float m_PlayBarWidth = 0.0f;
+		bool m_IsDrawing = false;    // In OnImGuiRender()
+		bool m_WantsQuit = false;    // The user, and not the game
 
 		HierarchyPanel m_Hierarchy;  // Chapter 69
 		EntityCommands m_Entities{ m_Selection, m_Visibility, m_Hierarchy, m_Viewport, m_SceneFiles.GetHistory(), [this](const std::string& fault) { m_SceneFiles.ShowMessage(fault); } };  // Chapter 69b
