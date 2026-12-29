@@ -69,6 +69,12 @@ namespace Editor
 		m_Hierarchy.AddAssets = [this](const std::vector<std::string>& ids, entt::entity parent, entt::entity before) { m_Entities.Add(ids, parent, before); };
 		m_Viewport.OnDropped = [this](const EditResult& result) { m_Entities.Show(result); };
 		m_SceneFiles.OnSaved = [this](const std::string& path) { m_Assets.Pictures.TakeScene(path, m_Viewport.GetCamera(1.0f)); };  // Chapter 72c
+		// Chapter 72f
+		m_Import.Sources.Load();
+		m_FileCommands.Import = [this](const std::string& folder) { m_Import.OpenDialog(folder); };
+		m_FileCommands.ImportAgain = [this](const std::vector<std::string>& paths) { m_Import.ImportAgain(paths); };
+		m_FileCommands.GetSource = [this](const std::string& path) { return m_Import.Sources.Get(path); };
+		m_FileCommands.OnRenamed = [this](const NewNames& names) { m_Import.Sources.Rename(names); };
 		m_Entities.ShowAsset = m_Inspector.ShowAsset = [this](const std::string& id) { ShowAsset(id); };
 	}
 
@@ -93,6 +99,7 @@ namespace Editor
 			m_Commands.push_back({ menu, name, keys, [&value] { value = !value; }, [&value] { return value; } });
 		};
 		m_SceneFiles.AddCommands(m_Commands);
+		m_Import.AddCommands(m_Commands);  // Chapter 72f
 		// They belong to the scene as it was before the start (Chapter 71f)
 		for (Command& command : m_Commands)
 			command.IsPossible = [this, isPossible = command.IsPossible] { return !m_Play.IsActive() && (!isPossible || isPossible()); };
@@ -355,6 +362,7 @@ namespace Editor
 		m_Rendering.Describe(m_File);
 		m_Assets.DescribeOptions(m_File);  // Chapter 72
 		m_FileCommands.DescribeOptions(m_File);  // Chapter 72d
+		m_Import.DescribeOptions(m_File);  // Chapter 72e
 		m_Console.DescribeOptions(m_File);
 		m_Idle.DescribeOptions(m_File);
 		m_Preferences.AddKeys(m_File, m_Commands);
@@ -427,6 +435,8 @@ namespace Editor
 			m_HasFocus = false;
 		else if (event.GetEventType() == VizEngine::EventType::WindowClose)
 			m_WantsQuit = true;  // Chapter 71f
+		else if (event.GetEventType() == VizEngine::EventType::FileDrop)
+			m_Import.OnDrop(static_cast<VizEngine::FileDropEvent&>(event).GetPaths());  // Chapter 72e
 	}
 
 	void EditorApp::OnImGuiRender()
@@ -475,6 +485,7 @@ namespace Editor
 		m_Game.Draw(show(GamePanel::Name, m_Open.Game), m_Play.IsPlaying(), m_Whole == GamePanel::Name, GetKeys("Free the Mouse"), m_Viewport.Options);
 		m_Assets.Draw(show(AssetPanel::Name, m_Open.Assets), !m_Play.IsActive(), theme);  // Chapter 72
 		m_FileCommands.Draw(!m_Play.IsActive(), theme);  // Chapter 72d
+		m_Import.Draw(!m_Play.IsActive(), theme);  // Chapter 72e
 		m_Console.Draw(show(ConsolePanel::Name, m_Open.Console), m_Appearance);
 		m_History.Draw(show(HistoryPanel::Name, m_Open.History), m_SceneFiles);
 		m_Statistics.Draw(show(StatisticsPanel::Name, m_Open.Statistics), scene, m_Viewport.GetView(), m_Visibility, m_Selection.GetEntities(scene));  // Chapter 71c
@@ -535,7 +546,7 @@ namespace Editor
 	void EditorApp::UpdateIdle()
 	{
 		// The trail has everything that ImGui got from mouse and keyboard for this frame
-		const bool hasInput = !ImGui::GetCurrentContext()->InputEventsTrail.empty() || ImGui::IsAnyMouseDown();
+		const bool hasInput = !ImGui::GetCurrentContext()->InputEventsTrail.empty() || ImGui::IsAnyMouseDown() || m_Import.IsBusy();
 		m_Assets.Pictures.Update(ImGui::GetTime(), hasInput || m_Viewport.IsMoving(), !m_Play.IsActive());  // Chapter 72b
 		m_Idle.Update(ImGui::GetTime(), hasInput || m_Viewport.IsMoving() || m_Play.IsPlaying() || m_Assets.Pictures.IsWorking(), m_HasFocus);
 		Engine::Get().SetIdleWait(m_Idle.GetWait());

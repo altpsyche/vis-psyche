@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Events/Event.h
 // Chapter 25: Event System — base Event class, EventType enum, and EventDispatcher template.
+// Chapter 72e: Importing Files — FileDrop.
 
 #pragma once
 
@@ -16,7 +17,8 @@ namespace VizEngine
         None = 0,
         WindowClose, WindowResize, WindowFocus, WindowLostFocus,
         KeyPressed, KeyReleased, KeyTyped,
-        MouseButtonPressed, MouseButtonReleased, MouseMoved, MouseScrolled
+        MouseButtonPressed, MouseButtonReleased, MouseMoved, MouseScrolled,
+        FileDrop  // Chapter 72e
     };
 
     // Event categories (bit flags for filtering)

@@ -24,6 +24,10 @@ add_library(EditorCore STATIC
     src/Core/FieldEditing.h
     src/Core/FileChanges.cpp
     src/Core/FileChanges.h
+    src/Core/FileImport.cpp
+    src/Core/FileImport.h
+    src/Core/FolderList.cpp
+    src/Core/FolderList.h
     src/Core/GameScreen.cpp
     src/Core/GameScreen.h
     src/Core/Gizmo.cpp
@@ -35,6 +39,8 @@ add_library(EditorCore STATIC
     src/Core/IconImage.cpp
     src/Core/IconImage.h
     src/Core/IdleTimer.h
+    src/Core/ImportSources.cpp
+    src/Core/ImportSources.h
     src/Core/Layout.cpp
     src/Core/Layout.h
     src/Core/LogHistory.cpp
@@ -92,6 +98,8 @@ add_executable(Editor
     src/EntityCommands.h
     src/FileCommands.cpp
     src/FileCommands.h
+    src/ImportWindow.cpp
+    src/ImportWindow.h
     src/Layouts.cpp
     src/Layouts.h
     src/SceneFiles.cpp
@@ -105,6 +113,8 @@ add_executable(Editor
     src/Panels/AssetPanel.h
     src/Panels/FieldWidgets.cpp
     src/Panels/FieldWidgets.h
+    src/Panels/FileDialog.cpp
+    src/Panels/FileDialog.h
     src/Panels/FilePlace.cpp
     src/Panels/FilePlace.h
     src/Panels/GamePanel.cpp

@@ -185,6 +185,7 @@ namespace Editor
 			m_Visibility.Rename(path, other);
 		}
 		m_Assets.Rename(done);
+		OnRenamed(done);  // Chapter 72f
 		m_Shown = GetNewName(m_Shown, done);
 	}
 
@@ -201,11 +202,18 @@ namespace Editor
 	{
 		ImGui::Separator();
 		if (ImGui::MenuItem("New Folder", nullptr, false, m_CanChange)) NewFolder(folder);
+		if (ImGui::MenuItem("Import...", nullptr, false, m_CanChange)) Import(folder);  // Chapter 72f
 		if (!paths.empty())
 		{
 			if (ImGui::MenuItem("Rename", GetKeys("Rename").c_str(), false, m_CanChange && paths.size() == 1)) m_Assets.StartRenaming(paths.front());
 			if (ImGui::MenuItem("Duplicate", GetKeys("Duplicate").c_str(), false, m_CanChange)) Duplicate(paths);
 			if (ImGui::MenuItem("Delete", GetKeys("Delete").c_str(), false, m_CanChange)) Delete(paths);
+			// Chapter 72f
+			const std::string source = GetSource(paths.front());
+			const bool isKnown = std::any_of(paths.begin(), paths.end(), [this](const std::string& path) { return !GetSource(path).empty(); });
+			if (ImGui::MenuItem("Import Again", nullptr, false, m_CanChange && isKnown)) ImportAgain(paths);
+			if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_AllowWhenDisabled))
+				ImGui::SetTooltip("%s", !isKnown ? "This file was not imported on this computer" : paths.size() == 1 ? source.c_str() : "All of them that were imported");
 			ImGui::Separator();
 			if (ImGui::MenuItem("Who Uses This?", nullptr, false, paths.size() == 1)) m_Shown = paths.front();
 		}

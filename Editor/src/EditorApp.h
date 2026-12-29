@@ -15,6 +15,8 @@
 // Chapter 71g: Game View — who has keys, mouse and cursor, and a panel that fills the window.
 // Chapter 72: Asset Browser — another panel, and what it can do to the scene.
 // Chapter 72d: Changing Files — commands for files.
+// Chapter 72e: Importing Files — files that are dropped on the window.
+// Chapter 72f: File Dialog — connects the commands for files with the import.
 
 #pragma once
 
@@ -29,6 +31,7 @@
 #include "Core/Visibility.h"
 #include "EntityCommands.h"
 #include "FileCommands.h"
+#include "ImportWindow.h"
 #include "Layouts.h"
 #include "Panels/AssetPanel.h"
 #include "Panels/ConsolePanel.h"
@@ -150,6 +153,7 @@ namespace Editor
 		void ShowAsset(const std::string& id);
 		AssetPanel m_Assets;
 		FileCommands m_FileCommands{ m_SceneFiles, m_Assets, m_Visibility };  // Chapter 72d
+		ImportWindow m_Import{ m_SceneFiles, m_Assets, m_Viewport };  // Chapter 72e
 
 		OpenPanels m_Open;
 		bool m_ShowPreferences = false;

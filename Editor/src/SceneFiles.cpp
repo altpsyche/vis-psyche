@@ -173,6 +173,23 @@ namespace Editor
 		return fault;
 	}
 
+	void SceneFiles::TakeContents(const std::vector<std::string>& paths)
+	{
+		if (m_IsPlaying || m_History.IsRestoring()) return;
+		Look(std::exchange(m_HasAction, false));
+
+		// Textures, materials and prefabs are watched (Chapter 57). Models with their textures and skies are not
+		AssetFiles files;
+		Follow({}, [&](const std::string& file)
+		{
+			const AssetKind kind = GetAssetKind(file);
+			const auto isNew = [&](const std::string& path) { return std::find(paths.begin(), paths.end(), path) != paths.end(); };
+			if (kind != AssetKind::Model) return kind == AssetKind::Sky && isNew(file);
+			const std::vector<std::string>& uses = files.GetUses(file);
+			return isNew(file) || std::any_of(uses.begin(), uses.end(), isNew);
+		});
+	}
+
 	// The files are ready. Now what we have in memory
 	void SceneFiles::Follow(const NewNames& names, const std::function<bool(const std::string& file)>& isOther)
 	{

@@ -48,6 +48,7 @@ namespace Editor
 		static constexpr std::pair<const char*, AssetKind> endings[] = {
 			{ ".scene", AssetKind::Scene }, { ".prefab", AssetKind::Prefab }, { ".glb", AssetKind::Model }, { ".gltf", AssetKind::Model },
 			{ ".material", AssetKind::Material }, { ".png", AssetKind::Texture }, { ".jpg", AssetKind::Texture }, { ".jpeg", AssetKind::Texture },
+			{ ".tga", AssetKind::Texture }, { ".bmp", AssetKind::Texture },  // Chapter 72e
 			{ ".hdr", AssetKind::Sky } };
 		for (const auto& [ending, kind] : endings)
 			if (id.ends_with(ending)) return kind;

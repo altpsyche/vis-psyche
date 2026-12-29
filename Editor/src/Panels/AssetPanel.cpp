@@ -47,6 +47,7 @@ namespace Editor
 	void AssetPanel::Draw(bool& isOpen, bool canAdd, const Theme& theme)
 	{
 		m_IsVisible = isOpen && ImGui::Begin(Name, &isOpen);
+		m_Pointed.clear();
 		// A menu takes the focus, but its commands are still for this panel (Chapter 72d)
 		const ImGuiWindow* focused = ImGui::GetCurrentContext()->NavWindow;
 		if (m_IsVisible && ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows))
@@ -771,6 +772,7 @@ namespace Editor
 	// The last item is a folder, and files can be dropped on it
 	void AssetPanel::TakeFiles(const std::string& folder)
 	{
+		if (ImGui::IsItemHovered()) m_Pointed = folder;  // Chapter 72e
 		std::vector<std::string> paths = GetDraggedAssets();
 		std::erase_if(paths, [&](const std::string& path) { return GetFile(path) != path || path == folder || GetFolder(path) == folder || !path.starts_with("assets/"); });
 		if (paths.empty() || !ImGui::BeginDragDropTarget()) return;

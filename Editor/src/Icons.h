@@ -7,6 +7,7 @@
 // Chapter 71f: Play Mode — Hold, Keep, Play, Step and Stop.
 // Chapter 71g: Game View — Numbers.
 // Chapter 72: Asset Browser — Back, File, Film, Filter, Folder, Forward, Image, List, Palette, Shape, Star and Tiles.
+// Chapter 72f: File Dialog — Up.
 
 #pragma once
 
@@ -61,4 +62,5 @@ namespace Editor::Icons
 	inline constexpr const char* Target = "\xEF\x81\x9B";      // f05b crosshairs
 	inline constexpr const char* Tiles = "\xEF\x80\x8A";       // f00a table-cells
 	inline constexpr const char* Turn = "\xEF\x8B\xB1";        // f2f1 rotate
+	inline constexpr const char* Up = "\xEF\x81\xA2";          // f062 arrow-up
 }

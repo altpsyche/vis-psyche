@@ -1,5 +1,6 @@
 // Editor/src/FileCommands.h
 // Chapter 72d: Changing Files — what the user can do with files, the questions before it, and the window with the users of a file.
+// Chapter 72f: File Dialog — Import and Import Again in the menu.
 
 #pragma once
 
@@ -12,6 +13,7 @@
 #include "Panels/ViewportPanel.h"
 #include "SceneFiles.h"
 
+#include <functional>
 #include <set>
 #include <string>
 #include <vector>
@@ -28,6 +30,12 @@ namespace Editor
 	{
 	public:
 		FileOptions Options;
+
+		// Chapter 72f
+		std::function<void(const std::string& folder)> Import;
+		std::function<void(const std::vector<std::string>& paths)> ImportAgain;
+		std::function<std::string(const std::string& path)> GetSource;  // Empty: nobody knows it
+		std::function<void(const NewNames& names)> OnRenamed;
 
 		FileCommands(SceneFiles& scenes, AssetPanel& assets, const Visibility& visibility);
 

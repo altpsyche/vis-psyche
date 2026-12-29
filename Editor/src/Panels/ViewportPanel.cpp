@@ -319,6 +319,14 @@ namespace Editor
 		ImGui::EndDragDropTarget();
 	}
 
+	// Chapter 72e
+	void ViewportPanel::Place(VizEngine::Scene& scene, const std::string& id, const glm::vec2& mouse)
+	{
+		DraggedObject object;
+		object.Move(scene, id, GetGizmoView().GetRay(mouse), Grid.Height, m_View->Hidden, Handles.Options, Handles.Options.Steps, *m_Editing);
+		OnDropped(object.Drop(scene));
+	}
+
 	// The object below the mouse gets it. A locked one lets it through, like a click
 	void ViewportPanel::TakeMaterial(VizEngine::Scene& scene, const std::string& id, bool isDropped)
 	{

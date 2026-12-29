@@ -7,6 +7,7 @@
 // Chapter 72: Asset Browser — opens a scene that somebody has chosen in another panel.
 // Chapter 72c: Thumbnails — tells when a scene was saved.
 // Chapter 72d: Changing Files — the open scene follows when files get other names, or are deleted.
+// Chapter 72e: Importing Files — the open scene shows new contents of files.
 
 #pragma once
 
@@ -79,6 +80,8 @@ namespace Editor
 		std::string ChangeFiles(const NewNames& names, bool isMove);
 		/** Into the trash. @param others Who takes their place, if somebody does */
 		std::string DeleteFiles(const std::vector<std::string>& paths, const NewNames& others);
+		/** These files have new contents. What the engine does not notice itself is loaded again (Chapter 72e). */
+		void TakeContents(const std::vector<std::string>& paths);
 		std::map<std::string, std::string> GetUnsaved() const { return m_Document.GetUnsaved(); }
 
 	private:

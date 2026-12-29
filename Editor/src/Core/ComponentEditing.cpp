@@ -134,7 +134,7 @@ namespace Editor
 				for (size_t i = 0; i < textures.size(); i++)
 					if (textures[i]) ids.insert(file + "texture/" + std::to_string(i));  // The model has loaded it for this use
 			});
-			for (const char* ending : { ".png", ".jpg", ".jpeg" }) addFiles(ending);
+			for (const char* ending : { ".png", ".jpg", ".jpeg", ".tga", ".bmp" }) addFiles(ending);
 		}
 		else if (std::holds_alternative<std::shared_ptr<const VizEngine::Prefab>*>(value))  // Chapter 70d
 			addFiles(".prefab");

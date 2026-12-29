@@ -68,6 +68,7 @@ namespace VizEngine
         glfwSetCursorPosCallback(m_Window, CursorPosCallback);
         glfwSetWindowCloseCallback(m_Window, WindowCloseCallback);
         glfwSetWindowFocusCallback(m_Window, WindowFocusCallback);
+        glfwSetDropCallback(m_Window, DropCallback);  // Chapter 72e
 
         // Initialize Input system with the new window
         Input::Init(m_Window);
@@ -226,6 +227,17 @@ namespace VizEngine
         if (manager && manager->m_EventCallback)
         {
             WindowCloseEvent event;
+            manager->m_EventCallback(event);
+        }
+    }
+
+    // Chapter 72e
+    void GLFWManager::DropCallback(GLFWwindow* window, int count, const char** paths)
+    {
+        auto* manager = static_cast<GLFWManager*>(glfwGetWindowUserPointer(window));
+        if (manager && manager->m_EventCallback)
+        {
+            FileDropEvent event(std::vector<std::string>(paths, paths + count));  // GLFW frees its own ones after this call
             manager->m_EventCallback(event);
         }
     }

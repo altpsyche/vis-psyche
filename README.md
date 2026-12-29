@@ -71,9 +71,10 @@ git clone --recursive https://github.com/altpsyche/vis-psyche-docs.git
 - A panel with the picture that the players see, in the shape of their screen. The game gets keys and mouse there until you take them back
 - Find the files of the project in a browser with pictures of models, prefabs, materials, textures, skies and scenes, and drag them into the scene, onto objects and into fields. A model stands on what is below the mouse while you drag it
 - Rename, move, duplicate and delete files. The scenes, prefabs, materials and models that use them are repaired. See who uses a file, and which files are unused or missing
+- Import files with a drop on the window or with a file dialog. The editor finds what belongs to a model, asks if a file has the same name, and can import the newest version again
 - Panels that dock, layouts with names, themes, preferences, and keys that you can change
 
-**Not there yet**: physics, audio, text and user interface for games, animation, and export. In the editor, the asset browser cannot import files yet.
+**Not there yet**: physics, audio, text and user interface for games, animation, and export.
 
 **Tested on**: Linux. A Windows build made with Clang passes all tests in Wine. The current version has not been tried with Visual Studio or on a real Windows.
 

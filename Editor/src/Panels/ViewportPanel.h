@@ -13,6 +13,7 @@
 // Chapter 72: Asset Browser — takes models, prefabs, materials and skies that somebody drops.
 // Chapter 72c: Thumbnails — gives its camera to the picture of a saved scene.
 // Chapter 72d: Changing Files — RenameScene.
+// Chapter 72e: Importing Files — Place.
 
 #pragma once
 
@@ -96,6 +97,11 @@ namespace Editor
 		float PreviewRatio = 16.0f / 9.0f;    // Chapter 71g
 		std::function<void(const EditResult&)> OnDropped;  // Chapter 72
 		bool CanAddAssets = true;             // Not while the game plays
+
+		// Chapter 72e
+		bool IsHovered() const { return m_IsVisible && m_IsHovered; }
+		/** As if the asset had been dropped there. @param mouse In the window */
+		void Place(VizEngine::Scene& scene, const std::string& id, const glm::vec2& mouse);
 
 		static constexpr const char* Name = "Viewport";
 

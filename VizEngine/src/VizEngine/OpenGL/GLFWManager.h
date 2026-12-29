@@ -6,6 +6,7 @@
 // Chapter 64: Input Actions — Escape no longer closes the window, Input hears of each press.
 // Chapter 67c: Preferences — waits for events, starts maximized.
 // Chapter 67e: Scene Documents — the title can change, and the window can stay open.
+// Chapter 72e: Importing Files — files that are dropped on the window.
 
 #pragma once
 
@@ -47,6 +48,7 @@ namespace VizEngine
         static void WindowCloseCallback(GLFWwindow* window);
         static void WindowFocusCallback(GLFWwindow* window, int focused);
         static void CharCallback(GLFWwindow* window, unsigned int codepoint);
+        static void DropCallback(GLFWwindow* window, int count, const char** paths);  // Chapter 72e
         void Init(unsigned int width, unsigned int height, const std::string& title, bool debugContext, bool maximized);
         void Shutdown();
     };

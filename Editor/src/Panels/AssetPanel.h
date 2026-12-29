@@ -3,6 +3,8 @@
 // Chapter 72b: Previews — pictures instead of icons, and a mode to turn what is on them.
 // Chapter 72c: Thumbnails — also of textures, skies and scenes, and a large one at the mouse.
 // Chapter 72d: Changing Files — a name that can be written, folders as targets, unused and missing files.
+// Chapter 72e: Importing Files — GetDropFolder.
+// Chapter 72f: File Dialog — GetOpenFolder.
 
 #pragma once
 
@@ -78,6 +80,11 @@ namespace Editor
 		const ProjectFiles& GetFiles() const { return m_Watch.Get(); }
 		void OnNewUses() { m_IsListOld |= m_Filter != Filter::All; }
 
+		/** For files of another program: the one below the mouse, or the open one (Chapter 72e). */
+		const std::string& GetDropFolder() const { return m_Pointed.empty() ? m_Places.GetFolder() : m_Pointed; }
+
+		const std::string& GetOpenFolder() const { return m_Places.GetFolder(); }  // The open one (Chapter 72f)
+
 		void DescribeOptions(VizEngine::FieldFile& file);
 
 	private:
@@ -132,6 +139,7 @@ namespace Editor
 		std::string m_Renamed;       // Its name is a text field
 		std::string m_NewName;       // Without the ending, which says what the file is
 		bool m_IsRenamingNew = false;
+		std::string m_Pointed;       // The folder below the mouse (Chapter 72e)
 
 		std::function<void()> m_Next;  // After the list, because it can change it
 	};
