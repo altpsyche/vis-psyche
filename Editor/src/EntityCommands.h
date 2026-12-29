@@ -4,6 +4,7 @@
 // Chapter 69d: Missing Prefabs — new parts, and another file for copies whose file is missing.
 // Chapter 70b: Values of Copies — the question before one value is written, and Save as Prefab.
 // Chapter 70e: Undo System — tells the history which file it is going to write.
+// Chapter 71c: Hiding and Locking — the menu Visibility.
 
 #pragma once
 
@@ -32,7 +33,7 @@ namespace Editor
 		EditingOptions Options;
 
 		/** @param showFault Tells the user why something is impossible */
-		EntityCommands(Selection& selection, HierarchyPanel& hierarchy, const ViewportPanel& viewport, History& history,
+		EntityCommands(Selection& selection, Visibility& visibility, HierarchyPanel& hierarchy, const ViewportPanel& viewport, History& history,
 			std::function<void(const std::string&)> showFault);
 
 		void AddCommands(std::vector<Command>& commands);
@@ -78,7 +79,12 @@ namespace Editor
 		void SaveAsPrefab();
 		void DrawSaveAsPrefab();
 
+		// Chapter 71c
+		void AddVisibilityCommands(std::vector<Command>& commands);
+		std::vector<entt::entity> GetMainFirst() const;
+
 		Selection& m_Selection;
+		Visibility& m_Visibility;
 		HierarchyPanel& m_Hierarchy;
 		const ViewportPanel& m_Viewport;
 		History& m_History;  // Chapter 70e

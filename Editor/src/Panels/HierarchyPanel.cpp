@@ -61,7 +61,7 @@ namespace Editor
 	// The Panel
 	// =========================================================================
 
-	void HierarchyPanel::Draw(bool& isOpen, Scene& scene, Selection& selection, const Theme& theme, const PartChangeMap& changes)
+	void HierarchyPanel::Draw(bool& isOpen, Scene& scene, Selection& selection, Visibility& visibility, const Theme& theme, const PartChangeMap& changes)
 	{
 		if (!isOpen) return;
 		if (!ImGui::Begin(Name, &isOpen))
@@ -75,6 +75,7 @@ namespace Editor
 		const float bottom = ImGui::GetTextLineHeightWithSpacing();
 		m_Hovered = entt::null;
 		m_Changes = &changes;
+		m_Visibility = &visibility;
 		CountChanges(scene, changes);
 		DrawLines(scene, selection, theme);
 
@@ -136,12 +137,13 @@ namespace Editor
 		if (Options.ShowKind)
 			flags |= ImGuiTableFlags_Resizable;
 		const ImVec2 size(0.0f, -ImGui::GetTextLineHeightWithSpacing());
-		if (!ImGui::BeginTable("Entities", 3, flags, size)) return;
+		if (!ImGui::BeginTable("Entities", 4, flags, size)) return;
 
 		ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch);
 		ImGui::TableSetupColumn("Kind", ImGuiTableColumnFlags_WidthFixed | (Options.ShowKind ? 0 : ImGuiTableColumnFlags_Disabled),
-			6.0f * ImGui::GetFontSize());
-		ImGui::TableSetupColumn("On", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoResize, 1.6f * ImGui::GetFontSize());
+			4.2f * ImGui::GetFontSize());
+		for (const char* name : { "Eye", "Lock" })  // Chapter 71c
+			ImGui::TableSetupColumn(name, ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoResize, 1.2f * ImGui::GetFontSize());
 
 		// ImGui knows the rules for mouse and keyboard, we have the selection. Both sides only exchange requests
 		const ImGuiMultiSelectIO* io = ImGui::BeginMultiSelect(ImGuiMultiSelectFlags_ClearOnEscape | ImGuiMultiSelectFlags_ClearOnClickVoid
@@ -259,7 +261,8 @@ namespace Editor
 		ImGui::SetNextItemSelectionUserData(ToUserData(line.Entity));
 		ImGui::TreeNodeEx("##Line", flags);
 
-		if (ImGui::IsItemHovered())
+		const bool isHovered = ImGui::IsItemHovered();
+		if (isHovered)
 			m_Hovered = line.Entity;
 
 		// A search opens its branches itself
@@ -370,8 +373,11 @@ namespace Editor
 			ImGui::AlignTextToFramePadding();
 			ImGui::TextDisabled("%s", GetKindName(scene, line.Entity).c_str());
 		}
-		ImGui::TableNextColumn();
-		DrawSwitch(scene, selection, theme, line.Entity);
+		for (Mark mark : { Mark::Hidden, Mark::Locked })
+		{
+			ImGui::TableNextColumn();
+			DrawVisibility(mark, scene, selection, theme, line.Entity, isHovered);
+		}
 		ImGui::PopID();
 	}
 
@@ -467,35 +473,59 @@ namespace Editor
 		}
 	}
 
-	void HierarchyPanel::DrawSwitch(Scene& scene, const Selection& selection, const Theme& theme, entt::entity entity)
+	// Chapter 71c
+	void HierarchyPanel::DrawVisibility(Mark mark, Scene& scene, const Selection& selection, const Theme& theme, entt::entity entity, bool isLineHovered)
 	{
-		const bool isOn = scene.IsEnabled(entity);
+		const MarkState state = m_Visibility->GetState(mark, entity);
+		const bool isMarked = IsMarked(state);
+		const bool isHiding = mark == Mark::Hidden;
 
 		// The arrow keys should stay in the tree
 		ImGui::PushItemFlag(ImGuiItemFlags_NoNav, true);
-		const bool isPressed = ImGui::InvisibleButton("Switch", ImVec2(1.6f * ImGui::GetFontSize(), ImGui::GetFrameHeight()));
+		const bool isPressed = ImGui::InvisibleButton(isHiding ? "Eye" : "Lock", ImVec2(1.2f * ImGui::GetFontSize(), ImGui::GetFrameHeight()));
 		ImGui::PopItemFlag();
 		const bool isHovered = ImGui::IsItemHovered();
-		ImGui::SetItemTooltip("%s", isOn ? "Switch off, with everything below" : "Switch on");
-
-		const char* icon = isOn ? Icons::Eye : Icons::EyeOff;
 		const ImVec2 min = ImGui::GetItemRectMin();
 		const ImVec2 max = ImGui::GetItemRectMax();
-		const ImVec2 size = ImGui::CalcTextSize(icon);
-		const float alpha = isHovered || !isOn ? 1.0f : 0.6f;
-		ImGui::GetWindowDrawList()->AddText(ImVec2(0.5f * (min.x + max.x - size.x), 0.5f * (min.y + max.y - size.y)),
-			ImGui::GetColorU32(ToColor(isHovered ? theme.Text : theme.DimText, alpha)), icon);
 
+		if (isHovered && ImGui::BeginTooltip())
+		{
+			if (state == MarkState::Above)
+			{
+				entt::entity above = scene.GetParent(entity);
+				while (m_Visibility->GetState(mark, above) != MarkState::Own)
+					above = scene.GetParent(above);
+				ImGui::Text("%s with \"%s\". A click changes both", isHiding ? "Hidden" : "Locked", GetName(scene, above).c_str());
+			}
+			else if (state == MarkState::Outside)
+				ImGui::TextUnformatted("Hidden, because only the selection is visible. Show it too");
+			else if (isHiding)
+				ImGui::TextUnformatted(isMarked ? "Show it in the viewport" : "Hide it in the viewport. The game does not change");
+			else
+				ImGui::TextUnformatted(isMarked ? "Let clicks in the viewport find it" : "Clicks in the viewport go through it");
+			if (state == MarkState::Below)
+				ImGui::TextDisabled(isHiding ? "Something below it is hidden" : "Something below it is locked");
+			ImGui::EndTooltip();
+		}
+
+		// Nothing in most lines, or the few that matter would be hard to find
+		if (state != MarkState::None || isLineHovered || isHovered || Options.AlwaysMarks)
+		{
+			const char* icon = isHiding ? (isMarked ? Icons::EyeOff : Icons::Eye) : (isMarked ? Icons::Lock : Icons::LockOpen);
+			const ImVec2 size = ImGui::CalcTextSize(icon);
+			const float alpha = isHovered || state == MarkState::Own ? 1.0f : state == MarkState::None ? 0.4f : 0.6f;
+			ImGui::GetWindowDrawList()->AddText(ImVec2(0.5f * (min.x + max.x - size.x), 0.5f * (min.y + max.y - size.y)),
+				ImGui::GetColorU32(ToColor(isHovered || state == MarkState::Own ? theme.Text : theme.DimText, alpha)), icon);
+		}
 		if (!isPressed) return;
 
-		// One of the selected lines switches all of them
-		if (!selection.Contains(scene.GetID(entity)))
-		{
-			scene.SetEnabled(entity, !isOn);
-			return;
-		}
-		for (entt::entity each : selection.GetEntities(scene))
-			scene.SetEnabled(each, !isOn);
+		// One of the selected lines changes all of them
+		std::vector<entt::entity> entities = { entity };
+		if (selection.Contains(scene.GetID(entity)))
+			for (entt::entity each : selection.GetEntities(scene))
+				if (each != entity)
+					entities.push_back(each);
+		m_Visibility->Switch(mark, scene, entities);
 	}
 
 	// =========================================================================
@@ -590,6 +620,7 @@ namespace Editor
 			.Field("Guides", &HierarchyOptions::ShowGuides).Help("Lines from a parent down to its last child")
 			.Field("Stripes", &HierarchyOptions::Stripes)
 			.Field("Changes", &HierarchyOptions::ShowChanges).Help("A dot at each part of a prefab copy that is different from the prefab")
+			.Field("Always Eyes and Locks", &HierarchyOptions::AlwaysMarks).Help("Otherwise only in the line below the mouse, and where something is hidden or locked")
 			.Field("Row Height", &HierarchyOptions::RowHeight, { 1.0f, 2.5f })
 			.Field("Parts of Prefabs", &HierarchyOptions::ShowParts)
 			.Field("Switched Off", &HierarchyOptions::ShowDisabled)

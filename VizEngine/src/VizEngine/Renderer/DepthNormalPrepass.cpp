@@ -62,8 +62,8 @@ namespace VizEngine
 	}
 
 	PrepassOutput DepthNormalPrepass::Process(PrepassTargets& targets, const std::shared_ptr<Texture>& depth,
-		Scene& scene, const std::vector<entt::entity>& objects, Camera& camera,
-		Renderer& renderer, bool drawInstanced, bool useNormalMaps)
+		Scene& scene, const std::vector<entt::entity>& objects, const std::vector<entt::entity>& instances,
+		Camera& camera, Renderer& renderer, bool useNormalMaps)
 	{
 		PrepassOutput result;
 
@@ -115,23 +115,21 @@ namespace VizEngine
 		}
 		renderer.DisableFaceCulling();
 
-		if (drawInstanced)
+		if (!instances.empty())
 		{
 			m_InstancedShader->Bind();
 			m_InstancedShader->SetMatrix4fv("u_View", view);
 			m_InstancedShader->SetMatrix4fv("u_Projection", projection);
 
-			for (auto [entity, object, instances] :
-				scene.GetRegistry().view<MeshRenderer, Instances>(entt::exclude<Inactive>).each())
+			for (entt::entity entity : instances)
 			{
-				if (!object.MeshPtr) continue;
-
+				const auto& object = registry.get<MeshRenderer>(entity);
 				object.MeshPtr->Bind();
 				renderer.DrawInstanced(
 					object.MeshPtr->GetVertexArray(),
 					object.MeshPtr->GetIndexBuffer(),
 					*m_InstancedShader,
-					instances.Count
+					registry.get<Instances>(entity).Count
 				);
 			}
 		}

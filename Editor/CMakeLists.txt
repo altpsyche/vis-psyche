@@ -37,6 +37,8 @@ add_library(EditorCore STATIC
     src/Core/SceneDocument.h
     src/Core/SceneEditing.cpp
     src/Core/SceneEditing.h
+    src/Core/SceneStatistics.cpp
+    src/Core/SceneStatistics.h
     src/Core/Selection.cpp
     src/Core/Selection.h
     src/Core/Style.cpp
@@ -45,6 +47,8 @@ add_library(EditorCore STATIC
     src/Core/Theme.h
     src/Core/ViewportIcons.cpp
     src/Core/ViewportIcons.h
+    src/Core/Visibility.cpp
+    src/Core/Visibility.h
 )
 target_link_libraries(EditorCore PUBLIC VizEngineImGui)  # Only Style.cpp needs it, and draws nothing (Chapter 67d)
 target_include_directories(EditorCore PUBLIC src)
@@ -77,6 +81,8 @@ add_executable(Editor
     src/Panels/InspectorPanel.h
     src/Panels/Picker.cpp
     src/Panels/Picker.h
+    src/Panels/StatisticsPanel.cpp
+    src/Panels/StatisticsPanel.h
     src/Panels/ViewportPanel.cpp
     src/Panels/ViewportPanel.h
     src/Panels/ConsolePanel.cpp

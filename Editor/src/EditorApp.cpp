@@ -34,7 +34,8 @@ namespace Editor
 		// Lights and cameras have no mesh (Chapter 61). The long name, because the game may have a system "Helpers"
 		runtime.AddSystem("Editor: Helpers", VizEngine::Phase::LateUpdate, [this](VizEngine::Scene& scene, float)
 		{
-			m_Viewport.AddHelpers(scene, m_Appearance.GetTheme());  // Chapter 71b
+			m_Visibility.Update(scene);  // Chapter 71c
+			m_Viewport.AddHelpers(scene, m_Visibility, m_Appearance.GetTheme());  // Chapter 71b
 		}, VizEngine::RunWhenStopped);
 
 		m_Viewport.Create();
@@ -92,6 +93,7 @@ namespace Editor
 		addSwitch("Window", ViewportPanel::Name, "", m_Open.Viewport);
 		addSwitch("Window", ConsolePanel::Name, "", m_Open.Console);
 		addSwitch("Window", HistoryPanel::Name, "", m_Open.History);
+		addSwitch("Window", StatisticsPanel::Name, "", m_Open.Statistics);  // Chapter 71c
 		m_Commands.push_back({ "Window", "Reset Layout", "", [this] { m_ResetLayout = true; } });
 	}
 
@@ -127,7 +129,10 @@ namespace Editor
 	void EditorApp::OnSceneLoaded(VizEngine::Scene& scene)
 	{
 		if (!m_IsSameScene && !m_SceneFiles.GetHistory().IsRestoring())  // Chapter 70e
+		{
 			m_Viewport.OnSceneLoaded(scene, Engine::Get().GetSceneRuntime().GetScenePath());
+			m_Visibility.Load(Engine::Get().GetSceneRuntime().GetScenePath());  // Chapter 71c
+		}
 		m_Viewport.ForgetEntities();  // Chapter 71
 		m_SceneFiles.OnSceneLoaded();
 		m_Selection.Update(scene);  // The entities are new, also if it is the same scene (Chapter 69)
@@ -170,11 +175,13 @@ namespace Editor
 		if (!m_Preferences.IsWaitingForKey() && !VizEngine::Input::IsCursorCaptured() && !ImGui::GetTopMostPopupModal())
 			RunShortcuts(m_Commands);
 		PlacePanels();
-		m_Hierarchy.Draw(m_Open.Hierarchy, Engine::Get().GetSceneRuntime().GetScene(), m_Selection, m_Appearance.GetTheme(), m_SceneFiles.GetPartChanges());
+		m_Hierarchy.Draw(m_Open.Hierarchy, Engine::Get().GetSceneRuntime().GetScene(), m_Selection, m_Visibility, m_Appearance.GetTheme(), m_SceneFiles.GetPartChanges());
 		m_Inspector.Draw(m_Open.Inspector, Engine::Get().GetSceneRuntime().GetScene(), m_Selection, m_Appearance.GetTheme(), m_SceneFiles.GetPartChanges(), m_SceneFiles.GetChangedMaterials(), m_Entities.Options);
-		m_Viewport.Draw(m_Open.Viewport, Engine::Get().GetSceneRuntime().GetScene(), m_Selection);
+		m_Viewport.Draw(m_Open.Viewport, Engine::Get().GetSceneRuntime().GetScene(), m_Selection, m_Visibility);
 		m_Console.Draw(m_Open.Console, m_Appearance);
 		m_History.Draw(m_Open.History, m_SceneFiles);
+		const VizEngine::Scene& scene = Engine::Get().GetSceneRuntime().GetScene();
+		m_Statistics.Draw(m_Open.Statistics, scene, m_Viewport.GetView(), m_Visibility, m_Selection.GetEntities(scene));  // Chapter 71c
 
 		m_Rendering.Read(Engine::Get().GetSettings());
 		m_Preferences.Draw(m_ShowPreferences, m_File, m_Appearance.GetTheme());
@@ -215,6 +222,7 @@ namespace Editor
 			isWidgetActive = false;
 		m_SceneFiles.Draw(m_Appearance.GetTheme(), hasInput, isWidgetActive || VizEngine::Input::IsCursorCaptured());
 		m_Viewport.SetScenePath(Engine::Get().GetSceneRuntime().GetScenePath());  // Save As changes it
+		m_Visibility.SetPath(Engine::Get().GetSceneRuntime().GetScenePath());
 	}
 
 	void EditorApp::ApplyRendering()
@@ -234,7 +242,8 @@ namespace Editor
 		Engine::Get().SetIdleWait(m_Idle.GetWait());
 	}
 
-	// If the layout is older than the panel, it gets a place next to the viewport (Chapter 69) or to another panel (Chapter 70e)
+	// If the layout is older than the panel, it gets a place next to the viewport (Chapter 69) or to another panel (Chapter 70e).
+	// Without a side, it becomes a tab of its neighbor (Chapter 71c)
 	static void PlaceNewPanel(ImGuiID space, const char* name, const char* neighbor, ImGuiDir side)
 	{
 		if (ImGui::FindWindowSettingsByID(ImHashStr(name))) return;
@@ -242,8 +251,9 @@ namespace Editor
 		const ImGuiDockNode* node = settings ? ImGui::DockBuilderGetNode(settings->DockId) : nullptr;
 		if (!node) return;
 		ImGui::DockBuilderSetNodeSize(node->ID, node->SizeRef);  // The one in the file. It has no other before the first frame
-		ImGuiID place = 0, rest = 0;
-		ImGui::DockBuilderSplitNode(settings->DockId, side, 0.25f, &place, &rest);
+		ImGuiID place = settings->DockId, rest = 0;
+		if (side != ImGuiDir_None)
+			ImGui::DockBuilderSplitNode(settings->DockId, side, 0.25f, &place, &rest);
 		ImGui::DockBuilderDockWindow(name, place);
 		ImGui::DockBuilderFinish(space);
 	}
@@ -274,6 +284,7 @@ namespace Editor
 			ImGui::DockBuilderDockWindow(ViewportPanel::Name, rest);
 			ImGui::DockBuilderDockWindow(ConsolePanel::Name, bottom);
 			ImGui::DockBuilderDockWindow(HistoryPanel::Name, history);
+			ImGui::DockBuilderDockWindow(StatisticsPanel::Name, bottom);  // A tab next to the console (Chapter 71c)
 			ImGui::DockBuilderFinish(space);
 		}
 		else
@@ -281,6 +292,7 @@ namespace Editor
 			PlaceNewPanel(space, HierarchyPanel::Name, ViewportPanel::Name, ImGuiDir_Left);
 			PlaceNewPanel(space, InspectorPanel::Name, ViewportPanel::Name, ImGuiDir_Right);
 			PlaceNewPanel(space, HistoryPanel::Name, ConsolePanel::Name, ImGuiDir_Right);
+			PlaceNewPanel(space, StatisticsPanel::Name, ConsolePanel::Name, ImGuiDir_None);
 		}
 		ImGui::DockSpaceOverViewport(space);
 	}

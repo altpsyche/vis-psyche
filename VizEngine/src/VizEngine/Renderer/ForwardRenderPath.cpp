@@ -196,12 +196,9 @@ namespace VizEngine
 
 	void ForwardRenderPath::RenderInstancedObjects(const RenderPassData& data)
 	{
-		for (auto [entity, object, instances] :
-			data.ScenePtr->GetRegistry().view<MeshRenderer, Instances>(entt::exclude<Inactive>).each())
-		{
-			if (object.MeshPtr)
-				RenderInstancedObject(object, instances.Count, data);
-		}
+		const entt::registry& registry = data.ScenePtr->GetRegistry();
+		for (entt::entity entity : data.View->VisibleInstances)  // Chapter 71c
+			RenderInstancedObject(registry.get<MeshRenderer>(entity), registry.get<Instances>(entity).Count, data);
 	}
 
 	void ForwardRenderPath::ExecuteTransparent(const RenderPassData& data)

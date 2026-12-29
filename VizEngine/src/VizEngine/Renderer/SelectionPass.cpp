@@ -108,11 +108,12 @@ namespace VizEngine
 		renderer.Draw(object.MeshPtr->GetVertexArray(), object.MeshPtr->GetIndexBuffer(), *m_Shader);
 	}
 
-	void SelectionPass::DrawBranch(const Scene& scene, entt::entity entity, uint32_t number, Renderer& renderer)
+	void SelectionPass::DrawBranch(const RenderView& view, const Scene& scene, entt::entity entity, uint32_t number, Renderer& renderer)
 	{
-		Draw(scene, entity, number, renderer);
+		if (!view.Hidden.contains(entity))  // Chapter 71c
+			Draw(scene, entity, number, renderer);
 		for (entt::entity child : scene.GetChildren(entity))
-			DrawBranch(scene, child, number, renderer);
+			DrawBranch(view, scene, child, number, renderer);
 	}
 
 	void SelectionPass::Pick(RenderView& view, const Scene& scene, const Camera& camera, Renderer& renderer, IconPass& icons)
@@ -149,12 +150,13 @@ namespace VizEngine
 			renderer.DisableDepthTest();
 
 		Begin(camera, area.All);
-		for (entt::entity entity : view.VisibleObjects)
-			Draw(scene, entity, entt::to_integral(entity), renderer);
-		for (entt::entity entity : scene.GetRegistry().view<const MeshRenderer, const Instances>(entt::exclude<Inactive>))
-			Draw(scene, entity, entt::to_integral(entity), renderer);
+		for (const std::vector<entt::entity>* objects : { &view.VisibleObjects, &view.VisibleInstances })
+			for (entt::entity entity : *objects)
+				if (!view.Locked.contains(entity))  // Chapter 71c
+					Draw(scene, entity, entt::to_integral(entity), renderer);
 		for (size_t i = 0; i < view.Icons.size(); i++)  // Chapter 71b
-			icons.DrawNumber(view, i, entt::to_integral(view.Icons[i].Entity), area.All, camera, renderer);
+			if (!view.Locked.contains(view.Icons[i].Entity))
+				icons.DrawNumber(view, i, entt::to_integral(view.Icons[i].Entity), area.All, camera, renderer);
 
 		renderer.DisableFaceCulling();
 		renderer.EnableDepthTest();
@@ -218,7 +220,7 @@ namespace VizEngine
 		const auto mark = [&](entt::entity entity, uint32_t number)
 		{
 			if (!isThere(entity)) return;
-			DrawBranch(scene, entity, number, renderer);
+			DrawBranch(view, scene, entity, number, renderer);
 			for (size_t i = 0; i < view.Icons.size(); i++)  // Chapter 71b
 			{
 				const entt::entity owner = view.Icons[i].Entity;

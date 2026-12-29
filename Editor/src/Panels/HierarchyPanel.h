@@ -4,6 +4,7 @@
 // Chapter 69c: Changes in Copies — a mark at changed parts of a prefab copy.
 // Chapter 70: Inspector — an entity can be dragged to a field, and dragging does not select it.
 // Chapter 71b: Viewport Helpers — components of the game can have their own icon.
+// Chapter 71c: Hiding and Locking — an eye and a lock in each line, only for the editor.
 
 #pragma once
 
@@ -11,6 +12,7 @@
 #include "Core/SceneDocument.h"
 #include "Core/Selection.h"
 #include "Core/Theme.h"
+#include "Core/Visibility.h"
 
 #include <VizEngine/Core/FieldFile.h>
 #include <VizEngine/Core/Scene.h>
@@ -37,6 +39,7 @@ namespace Editor
 		bool ShowGuides = true;
 		bool Stripes = false;
 		bool ShowChanges = true;  // Chapter 69c
+		bool AlwaysMarks = false;  // Eyes and locks, also in lines that have none (Chapter 71c)
 		float RowHeight = 1.3f;  // In letters
 
 		bool Follow = true;
@@ -50,7 +53,7 @@ namespace Editor
 
 		static constexpr const char* Name = "Hierarchy";
 
-		void Draw(bool& isOpen, VizEngine::Scene& scene, Selection& selection, const Theme& theme, const PartChangeMap& changes);
+		void Draw(bool& isOpen, VizEngine::Scene& scene, Selection& selection, Visibility& visibility, const Theme& theme, const PartChangeMap& changes);
 		void DescribeOptions(VizEngine::FieldFile& file);
 
 		// Chapter 69b
@@ -67,7 +70,7 @@ namespace Editor
 		void DrawTop(VizEngine::Scene& scene, const Selection& selection);
 		void DrawLines(VizEngine::Scene& scene, Selection& selection, const Theme& theme);
 		void DrawLine(VizEngine::Scene& scene, Selection& selection, const Theme& theme, int index);
-		void DrawSwitch(VizEngine::Scene& scene, const Selection& selection, const Theme& theme, entt::entity entity);
+		void DrawVisibility(Mark mark, VizEngine::Scene& scene, const Selection& selection, const Theme& theme, entt::entity entity, bool isLineHovered);
 		void DrawNameField(VizEngine::Scene& scene, entt::entity entity);
 		void CountChanges(VizEngine::Scene& scene, const PartChangeMap& changes);
 		void DrawMark(const Theme& theme, const HierarchyLine& line) const;
@@ -94,6 +97,7 @@ namespace Editor
 
 		// Chapter 69c
 		const PartChangeMap* m_Changes = nullptr;   // Only while it draws
+		Visibility* m_Visibility = nullptr;         // The same (Chapter 71c)
 		std::map<entt::entity, int> m_ChangesInside;  // For each copy, how many of its parts are changed or gone
 	};
 }

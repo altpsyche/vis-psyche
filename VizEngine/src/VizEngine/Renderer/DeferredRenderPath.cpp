@@ -193,21 +193,18 @@ namespace VizEngine
 		}
 		renderer.DisableFaceCulling();
 
-		// Without an instanced shader nobody draws their color, so they must not leave depth either
-		if (!data.InstancedShader) return;
+		if (data.View->VisibleInstances.empty()) return;  // Chapter 71c
 
 		m_GeometryInstancedShader->Bind();
 		m_GeometryInstancedShader->SetMatrix4fv("u_View", view);
 		m_GeometryInstancedShader->SetMatrix4fv("u_Projection", projection);
 
-		for (auto [entity, object, instances] :
-			scene.GetRegistry().view<MeshRenderer, Instances>(entt::exclude<Inactive>).each())
+		for (entt::entity entity : data.View->VisibleInstances)
 		{
-			if (!object.MeshPtr) continue;
-
+			const auto& object = registry.get<MeshRenderer>(entity);
 			object.MeshPtr->Bind();
 			renderer.DrawInstanced(object.MeshPtr->GetVertexArray(), object.MeshPtr->GetIndexBuffer(),
-				*m_GeometryInstancedShader, instances.Count);
+				*m_GeometryInstancedShader, registry.get<Instances>(entity).Count);
 		}
 	}
 

@@ -48,6 +48,7 @@ namespace VizEngine
 		 */
 		float GetMilliseconds(const std::string& name) const { return m_Averages.Get(name); }
 		float GetTotalMilliseconds() const { return m_Averages.GetTotal(); }
+		const std::vector<TimeAverages::Time>& GetTimes() const { return m_Averages.GetAll(); }  // Chapter 71c
 
 	private:
 		void AddTimeSinceLast();

@@ -5,6 +5,7 @@
 // Chapter 69: Scene Hierarchy — the selected entity has an outline.
 // Chapter 71: Selecting in the Viewport — clicks, a rectangle, a list, focus, and turning around the selection.
 // Chapter 71b: Viewport Helpers — shapes, icons and a grid.
+// Chapter 71c: Hiding and Locking — leaves out what is hidden, and has more numbers.
 
 #pragma once
 
@@ -12,6 +13,7 @@
 #include "Core/Picking.h"
 #include "Core/Theme.h"
 #include "Core/ViewportIcons.h"
+#include "Core/Visibility.h"
 
 #include <VizEngine/Core/Scene.h>
 #include <VizEngine/Renderer/RenderView.h>
@@ -35,6 +37,9 @@ namespace Editor
 		bool ShowGPUTime = true;
 		bool ShowSize = true;
 		bool ShowCamera = true;
+		bool ShowDrawn = true;      // Chapter 71c
+		bool ShowObjects = true;
+		bool ShowSelection = true;
 	};
 
 	// Chapter 71
@@ -77,11 +82,14 @@ namespace Editor
 		 */
 		bool Update(VizEngine::Scene& scene, Selection& selection, const Theme& theme);
 
-		/** After Scene::UpdateWorldTransforms(): shapes, icons and the grid for the next picture (Chapter 71b). */
-		void AddHelpers(const VizEngine::Scene& scene, const Theme& theme);
+		/** After Scene::UpdateWorldTransforms(): shapes, icons and the grid for the next picture (Chapter 71b), without what is hidden. */
+		void AddHelpers(const VizEngine::Scene& scene, const Visibility& visibility, const Theme& theme);
 
 		/** The panel itself. It also notes how large the next picture has to be. */
-		void Draw(bool& isOpen, VizEngine::Scene& scene, Selection& selection);
+		void Draw(bool& isOpen, VizEngine::Scene& scene, Selection& selection, Visibility& visibility);
+
+		/** nullptr if nobody sees it (Chapter 71c). */
+		const VizEngine::RenderView* GetView() const { return m_IsVisible ? m_View : nullptr; }
 
 		// Chapter 71
 		void Focus(const VizEngine::Scene& scene, const std::vector<entt::entity>& entities);
@@ -99,7 +107,8 @@ namespace Editor
 
 	private:
 		CameraInput ReadInput(const VizEngine::Scene& scene, const Selection& selection);
-		void DrawOverlay() const;
+		void DrawOverlay(const VizEngine::Scene& scene) const;
+		void DrawIsolation(const ImVec2& corner, const ImVec2& size, Visibility& visibility);  // Chapter 71c
 		void UpdateIcons(const VizEngine::Scene& scene, const Theme& theme);  // Chapter 71b
 
 		VizEngine::RenderView* m_View = nullptr;  // Belongs to the engine

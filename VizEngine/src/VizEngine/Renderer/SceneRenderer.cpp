@@ -181,7 +181,7 @@ namespace VizEngine
 				if (!view->FreezeCulling)
 					view->CullingView = view->ActiveCamera->GetProjectionMatrix() * view->ActiveCamera->GetViewMatrix();
 				const Frustum cameraView(view->CullingView);
-				view->VisibleObjects = CollectVisible(scene, cameraView);
+				CollectObjects(*view, scene, cameraView);
 				DrawCullingShapes(*view, scene, cameraView);
 			}
 
@@ -194,15 +194,17 @@ namespace VizEngine
 		// =====================================================================
 		// 1. Shadow Pass (shared across all render paths and views)
 		// =====================================================================
-		// Without an instanced shader the main pass skips instanced objects, so no other pass may draw them
+		// Without an instanced shader the main pass skips instanced objects, so they throw no shadow either
 		const bool drawInstanced = m_InstancedShader != nullptr;
 
 		ShadowData shadowData;
+		const DrawCount before = renderer.GetDrawn();
 		if (drawShadows)
 		{
 			GPUTimer::Scope scope(m_Timer.get(), "Shadow");
 			shadowData = m_ShadowPass->Process(scene, m_ShadowCasters, m_LightManager->GetDirectionalLight(), renderer, drawInstanced);
 		}
+		m_ShadowDrawn = renderer.GetDrawn() - before;
 
 		// =====================================================================
 		// The rest of the frame, once per view (Chapter 67)
@@ -213,7 +215,9 @@ namespace VizEngine
 		{
 			// Around all passes of the view, so that a tool shows which picture they belong to
 			renderer.PushDebugGroup(view->Name);
+			const DrawCount start = renderer.GetDrawn();
 			RenderPicture(*view, scene, renderer, shadowData, environment, look);
+			view->Drawn = renderer.GetDrawn() - start;
 			renderer.PopDebugGroup();
 
 			view->Timer.EndFrame();
@@ -235,6 +239,22 @@ namespace VizEngine
 				visible.push_back(entity);
 		}
 		return visible;
+	}
+
+	void SceneRenderer::CollectObjects(RenderView& view, const Scene& scene, const Frustum& frustum)
+	{
+		view.VisibleObjects = CollectVisible(scene, frustum);
+		std::erase_if(view.VisibleObjects, [&view](entt::entity entity) { return view.Hidden.contains(entity); });
+
+		// Without a shader for them, no pass may draw them, or they would leave depth without a color
+		view.VisibleInstances.clear();
+		if (!m_InstancedShader) return;
+		for (auto [entity, object, instances] :
+			scene.GetRegistry().view<const MeshRenderer, const Instances>(entt::exclude<Inactive>).each())
+		{
+			if (object.MeshPtr && !view.Hidden.contains(entity))
+				view.VisibleInstances.push_back(entity);
+		}
 	}
 
 	void SceneRenderer::DrawCullingShapes(const RenderView& view, const Scene& scene, const Frustum& frustum) const
@@ -319,7 +339,6 @@ namespace VizEngine
 		RenderPath& path = GetPath(view);
 		if (!path.ProvidesGBufferDepth())
 			view.Geometry = {};  // From another path. It is large, so do not keep it
-		const bool drawInstanced = m_InstancedShader != nullptr;
 
 		// =====================================================================
 		// 2. Depth/Normal Prepass (Chapter 45)
@@ -336,7 +355,7 @@ namespace VizEngine
 			&& m_DepthPrepass && m_DepthPrepass->IsValid())
 		{
 			GPUTimer::Scope scope(&view.Timer, "Prepass");
-			prepassOutput = m_DepthPrepass->Process(view.Prepass, view.HDRDepth, scene, view.VisibleObjects, camera, renderer, drawInstanced, m_EnableNormalMaps);
+			prepassOutput = m_DepthPrepass->Process(view.Prepass, view.HDRDepth, scene, view.VisibleObjects, view.VisibleInstances, camera, renderer, m_EnableNormalMaps);
 		}
 
 		// =====================================================================

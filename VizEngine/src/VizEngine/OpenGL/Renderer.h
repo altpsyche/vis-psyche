@@ -25,6 +25,15 @@
 
 namespace VizEngine
 {
+    // What Draw() and DrawInstanced() have done (Chapter 71c)
+    struct DrawCount
+    {
+        uint64_t Calls = 0;
+        uint64_t Triangles = 0;
+
+        DrawCount operator-(const DrawCount& other) const { return { Calls - other.Calls, Triangles - other.Triangles }; }
+    };
+
     class VizEngine_API Renderer
     {
     public:
@@ -33,7 +42,7 @@ namespace VizEngine
         void ClearColor(const float clearColor[4]);  // Color only, keeps depth and stencil (Chapter 45)
         void ClearNumbers(uint32_t number);          // The color of a texture with whole numbers (Chapter 71)
         void SetViewport(int x, int y, int width, int height);
-        void Draw(const VertexArray& va, const IndexBuffer& ib, const Shader& shader) const;
+        void Draw(const VertexArray& va, const IndexBuffer& ib, const Shader& shader);
 
         // Shadow mapping helpers
         void EnablePolygonOffset(float factor, float units);
@@ -79,7 +88,7 @@ namespace VizEngine
         // =====================================================================
 
         void DrawInstanced(const VertexArray& va, const IndexBuffer& ib,
-                           const Shader& shader, int instanceCount) const;
+                           const Shader& shader, int instanceCount);
 
         // Chapter 67: Tools such as RenderDoc show everything between the two below this name
         void PushDebugGroup(const std::string& name);
@@ -107,7 +116,11 @@ namespace VizEngine
         void EnableScissorTest(int x, int y, int width, int height);
         void DisableScissorTest();
 
+        // Since the start of the program. The cost of a pass is the difference between before and after it (Chapter 71c)
+        const DrawCount& GetDrawn() const { return m_Drawn; }
+
     private:
+        DrawCount m_Drawn;
         std::vector<std::array<int, 4>> m_ViewportStack;
     };
 }

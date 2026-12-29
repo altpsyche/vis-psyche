@@ -11,6 +11,7 @@
 #include <VizEngine/Core/ComponentRegistry.h>
 #include <VizEngine/Core/Light.h>
 #include <VizEngine/Renderer/EntityShapes.h>
+#include <VizEngine/Renderer/RenderView.h>
 
 #include <algorithm>
 #include <string>
@@ -70,10 +71,11 @@ TEST_CASE("Icons: which entity has which one")
 
 	const glm::vec3 white(1.0f);
 	Editor::IconOptions options;
+	entt::sparse_set hidden;  // Chapter 71c
 	const auto list = [&]
 	{
 		scene.UpdateWorldTransforms();
-		return Editor::ListIcons(scene, options, white);
+		return Editor::ListIcons(scene, options, white, hidden);
 	};
 	const auto find = [&](entt::entity entity) -> std::string
 	{
@@ -99,6 +101,11 @@ TEST_CASE("Icons: which entity has which one")
 	options = {};
 	scene.SetEnabled(lamp, false);
 	CHECK(find(lamp).empty());
+	options.Show = true;
+	hidden.push(fence);
+	CHECK(find(fence).empty());
+	CHECK(list().size() == 1);
+	hidden.clear();
 	options.Show = false;
 	CHECK(list().empty());
 
@@ -152,12 +159,13 @@ TEST_CASE("Shapes: a component of the game draws itself")
 	registry.emplace<Gate>(gate);
 	scene.UpdateWorldTransforms();
 
-	LineList lines;
-	DrawEntityShapes(lines, scene, { fence }, false, 1.0f, nullptr);
+	RenderView view("Test", 1, 1, false);
+	const LineList& lines = view.Lines;
+	DrawEntityShapes(view, scene, { fence }, false, 1.0f, nullptr);
 	REQUIRE(lines.GetLines().size() == 1 + 3);  // And its axes, because there is no mesh
 	CHECK(lines.GetLines()[0].To == glm::vec4(3.0f, 0.0f, 5.0f, 1.0f));
 
-	lines.Clear();
-	DrawEntityShapes(lines, scene, {}, true, 1.0f, nullptr);
+	view.Lines.Clear();
+	DrawEntityShapes(view, scene, {}, true, 1.0f, nullptr);
 	CHECK(lines.GetLines().size() == 1 + 96);
 }

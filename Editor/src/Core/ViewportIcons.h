@@ -35,7 +35,8 @@ namespace Editor
 	 * Call it after Scene::UpdateWorldTransforms().
 	 * @param color Of all icons but the lights, which have their own
 	 */
-	std::vector<EntityIcon> ListIcons(const VizEngine::Scene& scene, const IconOptions& options, const glm::vec3& color);
+	std::vector<EntityIcon> ListIcons(const VizEngine::Scene& scene, const IconOptions& options, const glm::vec3& color,
+		const entt::sparse_set& hidden);
 
 	/** All letters that ListIcons() can use with the components that are registered now. */
 	std::set<std::string> ListIconLetters();

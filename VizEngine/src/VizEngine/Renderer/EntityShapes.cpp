@@ -2,6 +2,7 @@
 
 #include "EntityShapes.h"
 #include "LightManager.h"
+#include "RenderView.h"
 #include "SceneRenderer.h"
 #include "ShadowPass.h"
 #include "VizEngine/Core/ComponentRegistry.h"
@@ -58,12 +59,13 @@ namespace VizEngine
 			|| std::any_of(children.begin(), children.end(), [&](entt::entity child) { return HasMesh(scene, child); });
 	}
 
-	void DrawEntityShapes(LineList& lines, const Scene& scene, const std::vector<entt::entity>& selected,
+	void DrawEntityShapes(RenderView& view, const Scene& scene, const std::vector<entt::entity>& selected,
 		bool all, float aspectRatio, const SceneRenderer* renderer, bool activeCameraToo)
 	{
 		const auto& registry = scene.GetRegistry();
+		LineList& lines = view.Lines;
 		// We are inside the view of the active camera, so there is nothing to see. Unless we use another one (Chapter 67b)
-		const entt::entity hidden = activeCameraToo ? entt::entity(entt::null) : scene.GetActiveCamera();
+		const entt::entity ours = activeCameraToo ? entt::entity(entt::null) : scene.GetActiveCamera();
 		const auto isSelected = [&](entt::entity entity)
 		{
 			return std::any_of(selected.begin(), selected.end(), [&](entt::entity each)
@@ -77,7 +79,7 @@ namespace VizEngine
 			if (!entities) continue;
 			for (entt::entity entity : *entities)
 			{
-				if (entity == hidden || registry.all_of<Inactive>(entity) || !(all || isSelected(entity))) continue;
+				if (entity == ours || view.Hidden.contains(entity) || registry.all_of<Inactive>(entity) || !(all || isSelected(entity))) continue;
 				const auto* world = registry.try_get<WorldTransform>(entity);
 				type.DrawShape(registry, entity, { scene, entity, world ? world->Matrix : glm::mat4(1.0f), aspectRatio, renderer, lines });
 			}
@@ -86,7 +88,7 @@ namespace VizEngine
 		// A selected entity can be gone. With a mesh, also in one of its children, it has an outline already
 		for (entt::entity entity : selected)
 		{
-			if (registry.valid(entity) && entity != hidden && registry.all_of<WorldTransform>(entity) && !HasMesh(scene, entity))
+			if (registry.valid(entity) && entity != ours && !view.Hidden.contains(entity) && registry.all_of<WorldTransform>(entity) && !HasMesh(scene, entity))
 				lines.Axes(registry.get<WorldTransform>(entity).Matrix);
 		}
 	}

@@ -7,6 +7,7 @@
 #include <VizEngine/Core/Scene.h>
 #include <VizEngine/Renderer/DebugDraw.h>
 #include <VizEngine/Renderer/EntityShapes.h>
+#include <VizEngine/Renderer/RenderView.h>
 
 #include <gtc/matrix_transform.hpp>
 
@@ -135,12 +136,13 @@ TEST_CASE("Which entities have a shape")
 	}
 	scene.SetActiveCamera(eye);
 
-	VizEngine::LineList lines;
+	VizEngine::RenderView view("Test", 1, 1, false);  // Without a picture, it needs no window (Chapter 71c)
+	VizEngine::LineList& lines = view.Lines;
 	auto count = [&](entt::entity selected, bool all)
 	{
 		lines.Clear();
 		scene.UpdateWorldTransforms();
-		VizEngine::DrawEntityShapes(lines, scene, { selected }, all, 1.5f, nullptr);
+		VizEngine::DrawEntityShapes(view, scene, { selected }, all, 1.5f, nullptr);
 		return lines.GetLines().size();
 	};
 
@@ -167,7 +169,11 @@ TEST_CASE("Which entities have a shape")
 	registry.emplace<VizEngine::Transform>(copy);
 	REQUIRE(scene.SetParent(lamp, copy));
 	CHECK(count(copy, false) == 96);        // The light is a part of it
-	VizEngine::DrawEntityShapes(lines, scene, { copy, lamp }, false, 1.5f, nullptr);
+	VizEngine::DrawEntityShapes(view, scene, { copy, lamp }, false, 1.5f, nullptr);
 	CHECK(lines.GetLines().size() == 2 * 96);  // Once for both, after the ones from before
 	CHECK(DebugDraw::GetLines().empty());
+
+	// Chapter 71c
+	view.Hidden.push(lamp);
+	CHECK(count(copy, false) == 0);
 }

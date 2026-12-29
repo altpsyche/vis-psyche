@@ -29,13 +29,16 @@ namespace VizEngine
 		float Get(const std::string& name) const;
 		float GetTotal() const;
 
-	private:
 		struct Time
 		{
 			std::string Name;
 			double Milliseconds = 0.0;
 		};
 
+		/** All of them, in the order in which they were added (Chapter 71c). */
+		const std::vector<Time>& GetAll() const { return m_Averages; }
+
+	private:
 		std::vector<Time> m_Sums;      // Since m_Start
 		std::vector<Time> m_Averages;  // Of the last finished half second
 		int m_FrameCount = 0;

@@ -8,6 +8,7 @@
 // Chapter 69b: Editing Entities — commands that change what is selected.
 // Chapter 70: Inspector — the components of what is selected.
 // Chapter 70e: Undo System — the history of the scene, and its panel.
+// Chapter 71c: Hiding and Locking — what the viewport leaves out, and the statistics.
 
 #pragma once
 
@@ -18,6 +19,7 @@
 #include "Core/LogHistory.h"
 #include "Core/RenderingOptions.h"
 #include "Core/Selection.h"
+#include "Core/Visibility.h"
 #include "EntityCommands.h"
 #include "Layouts.h"
 #include "Panels/ConsolePanel.h"
@@ -25,6 +27,7 @@
 #include "Panels/HistoryPanel.h"
 #include "Panels/InspectorPanel.h"
 #include "Panels/PreferencesPanel.h"
+#include "Panels/StatisticsPanel.h"
 #include "Panels/ViewportPanel.h"
 #include "SceneFiles.h"
 
@@ -79,15 +82,17 @@ namespace Editor
 		unsigned int m_Hook = 0;
 
 		Selection m_Selection;  // All panels share it (Chapter 69)
+		Visibility m_Visibility{ VizEngine::Paths::GetUserFile(".visibility.json") };  // Chapter 71c
 		SceneFiles m_SceneFiles{ m_Selection };  // Chapter 67e
 		bool m_IsSameScene = false;  // It comes again after a new build of the game (Chapter 67f)
 
 		HierarchyPanel m_Hierarchy;  // Chapter 69
-		EntityCommands m_Entities{ m_Selection, m_Hierarchy, m_Viewport, m_SceneFiles.GetHistory(), [this](const std::string& fault) { m_SceneFiles.ShowMessage(fault); } };  // Chapter 69b
+		EntityCommands m_Entities{ m_Selection, m_Visibility, m_Hierarchy, m_Viewport, m_SceneFiles.GetHistory(), [this](const std::string& fault) { m_SceneFiles.ShowMessage(fault); } };  // Chapter 69b
 		InspectorPanel m_Inspector{ [this](entt::entity entity) { SelectEntity(entity); },  // Chapter 70
 			[this](const ChangeLine& change, entt::entity copy) { m_Entities.Apply(change, copy); } };  // Chapter 70b
 		void SelectEntity(entt::entity entity);
 		HistoryPanel m_History;  // Chapter 70e
+		StatisticsPanel m_Statistics;  // Chapter 71c
 		unsigned int m_TypedField = 0;
 
 		OpenPanels m_Open;

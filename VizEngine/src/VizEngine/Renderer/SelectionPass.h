@@ -1,6 +1,7 @@
 // VizEngine/src/VizEngine/Renderer/SelectionPass.h
 // Chapter 71: Selecting in the Viewport — finds the entities below the mouse, and draws a line around the selected ones.
 // Chapter 71b: Viewport Helpers — icons have numbers too.
+// Chapter 71c: Hiding and Locking — no outline for what is hidden, no answer for what is locked.
 
 #pragma once
 
@@ -88,7 +89,7 @@ namespace VizEngine
 	private:
 		void Begin(const Camera& camera, bool listAll);
 		void Draw(const Scene& scene, entt::entity entity, uint32_t number, Renderer& renderer);
-		void DrawBranch(const Scene& scene, entt::entity entity, uint32_t number, Renderer& renderer);
+		void DrawBranch(const RenderView& view, const Scene& scene, entt::entity entity, uint32_t number, Renderer& renderer);
 
 		std::shared_ptr<Shader> m_Shader;
 		std::shared_ptr<Shader> m_InstancedShader;

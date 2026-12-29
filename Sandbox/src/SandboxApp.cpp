@@ -1298,7 +1298,7 @@ private:
 				// Chapter 61. Only in the window, not in the second view (Chapter 71b)
 				VizEngine::RenderView& window = VizEngine::Engine::Get().GetWindowView();
 				const std::vector<entt::entity> selected = m_ShowShapes ? std::vector{ m_SelectedObject } : std::vector<entt::entity>{};
-				VizEngine::DrawEntityShapes(window.Lines, scene, selected, m_ShowAllShapes, GetAspectRatio(), m_SceneRenderer);
+				VizEngine::DrawEntityShapes(window, scene, selected, m_ShowAllShapes, GetAspectRatio(), m_SceneRenderer);
 			}, RunWhenStopped);
 		runtime.AddSystem("Picture", Phase::LateUpdate, [this](Scene&, float) { UpdatePicture(); }, RunWhenStopped);
 		runtime.AddSystem("Second View", Phase::LateUpdate, [this](Scene&, float) { UpdateSecondView(); }, RunWhenStopped);  // Chapter 67

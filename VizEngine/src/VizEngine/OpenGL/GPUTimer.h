@@ -70,6 +70,7 @@ namespace VizEngine
 		 * The sum of all passes.
 		 */
 		float GetTotalMilliseconds() const { return m_Averages.GetTotal(); }
+		const std::vector<TimeAverages::Time>& GetTimes() const { return m_Averages.GetAll(); }  // Chapter 71c
 
 	private:
 		struct Pass

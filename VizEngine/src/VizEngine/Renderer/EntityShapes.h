@@ -3,6 +3,7 @@
 // Chapter 67b: The Editor Program — also for the active camera, if nobody looks through it.
 // Chapter 71: Selecting in the Viewport — no axes for a branch, because it has an outline now.
 // Chapter 71b: Viewport Helpers — each component draws itself. For several selected entities, with all parts.
+// Chapter 71c: Hiding and Locking — not for what the view hides.
 
 #pragma once
 
@@ -16,6 +17,7 @@ namespace VizEngine
 {
 	class Scene;
 	class SceneRenderer;
+	struct RenderView;
 	struct CameraLens;
 	struct DirectionalLight;
 	struct PointLight;
@@ -32,7 +34,7 @@ namespace VizEngine
 	};
 
 	/**
-	 * Adds lines to a list: the shapes of all components that have one, such as the range of a point light,
+	 * Adds lines to a view: the shapes of all components that have one, such as the range of a point light,
 	 * and axes for a selected entity if nothing in its branch has a mesh.
 	 * Call it once per frame, after Scene::UpdateWorldTransforms().
 	 * @param selected Everything below them counts too. An entity can be gone
@@ -41,7 +43,7 @@ namespace VizEngine
 	 * @param renderer nullptr: no shape for the sun
 	 * @param activeCameraToo For a picture that another camera takes (Chapter 67b)
 	 */
-	VizEngine_API void DrawEntityShapes(LineList& lines, const Scene& scene, const std::vector<entt::entity>& selected,
+	VizEngine_API void DrawEntityShapes(RenderView& view, const Scene& scene, const std::vector<entt::entity>& selected,
 		bool all, float aspectRatio, const SceneRenderer* renderer, bool activeCameraToo = false);
 
 	// The shapes of our own components (Chapter 71b)

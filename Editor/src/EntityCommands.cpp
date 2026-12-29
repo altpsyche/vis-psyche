@@ -12,15 +12,16 @@
 #include <VizEngine/Engine.h>
 #include <VizEngine/Log.h>
 
+#include <algorithm>
 #include <utility>
 
 namespace Editor
 {
 	static VizEngine::Scene& GetScene() { return VizEngine::Engine::Get().GetSceneRuntime().GetScene(); }
 
-	EntityCommands::EntityCommands(Selection& selection, HierarchyPanel& hierarchy, const ViewportPanel& viewport, History& history,
+	EntityCommands::EntityCommands(Selection& selection, Visibility& visibility, HierarchyPanel& hierarchy, const ViewportPanel& viewport, History& history,
 		std::function<void(const std::string&)> showFault)
-		: m_Selection(selection), m_Hierarchy(hierarchy), m_Viewport(viewport), m_History(history), m_ShowFault(std::move(showFault))
+		: m_Selection(selection), m_Visibility(visibility), m_Hierarchy(hierarchy), m_Viewport(viewport), m_History(history), m_ShowFault(std::move(showFault))
 	{
 	}
 
@@ -56,6 +57,51 @@ namespace Editor
 		commands.push_back({ "Prefab", "Revert Part", "", [this] { RevertParts(); }, {}, isPart });
 		commands.push_back({ "Prefab", "Revert Whole Copy", "", [this] { VizEngine::RevertPrefab(GetScene(), GetOuterCopy()); }, {}, isCopy });
 		commands.push_back({ "Prefab", "Unpack", "", [this] { VizEngine::UnpackPrefab(GetScene(), GetOuterCopy()); }, {}, isCopy });
+		AddVisibilityCommands(commands);
+	}
+
+	// Chapter 71c
+	std::vector<entt::entity> EntityCommands::GetMainFirst() const
+	{
+		std::vector<entt::entity> entities = m_Selection.GetEntities(GetScene());
+		if (const auto main = std::find(entities.begin(), entities.end(), m_Selection.GetMain()); main != entities.end())
+			std::iter_swap(main, entities.begin());
+		return entities;
+	}
+
+	void EntityCommands::AddVisibilityCommands(std::vector<Command>& commands)
+	{
+		const auto isSelected = [this] { return m_Selection.GetMain() != entt::null; };
+		const auto addMark = [&](Mark mark, const char* name, const char* opposite, const char* keys)
+		{
+			Command command{ "Visibility", name, keys, [this, mark] { m_Visibility.Switch(mark, GetScene(), GetMainFirst()); }, {}, isSelected };
+			command.Label = [this, mark, name, opposite]
+			{
+				return IsMarked(m_Visibility.GetState(mark, m_Selection.GetMain())) ? opposite : name;
+			};
+			commands.push_back(std::move(command));
+		};
+		addMark(Mark::Hidden, "Hide", "Show", "H");
+		commands.push_back({ "Visibility", "Only the Selection", "Shift+H", [this]
+		{
+			if (m_Visibility.IsIsolated())
+				m_Visibility.StopIsolating();
+			else
+				m_Visibility.Isolate(GetScene(), m_Selection.GetEntities(GetScene()));
+		}, [this] { return m_Visibility.IsIsolated(); }, [this, isSelected] { return m_Visibility.IsIsolated() || isSelected(); } });
+		commands.push_back({ "Visibility", "Show Everything", "Alt+H", [this] { m_Visibility.Clear(Mark::Hidden); }, {}, [this] { return m_Visibility.HasAny(Mark::Hidden); } });
+		addMark(Mark::Locked, "Lock", "Unlock", "L");
+		commands.push_back({ "Visibility", "Unlock Everything", "Alt+L", [this] { m_Visibility.Clear(Mark::Locked); }, {}, [this] { return m_Visibility.HasAny(Mark::Locked); } });
+
+		// The only one of them that changes the scene. The eye in the tree did it from Chapter 69 on
+		Command off{ "Visibility", "Switch Off in the Game", "Alt+Shift+A", [this]
+		{
+			const bool isOn = GetScene().IsEnabled(m_Selection.GetMain());
+			for (entt::entity entity : m_Selection.GetEntities(GetScene()))
+				GetScene().SetEnabled(entity, !isOn);
+		}, {}, isSelected };
+		off.Label = [this, isSelected] { return isSelected() && !GetScene().IsEnabled(m_Selection.GetMain()) ? "Switch On in the Game" : "Switch Off in the Game"; };
+		commands.push_back(std::move(off));
 	}
 
 	void EntityCommands::DescribeOptions(VizEngine::FieldFile& file)
@@ -438,6 +484,12 @@ namespace Editor
 		m_IsBelow = false;
 		ImGui::Separator();
 		DrawMenuItems(commands, "Edit");
+		ImGui::Separator();
+		if (ImGui::BeginMenu("Visibility##Menu"))  // Chapter 71c
+		{
+			DrawMenuItems(commands, "Visibility");
+			ImGui::EndMenu();
+		}
 		const entt::entity main = m_Selection.GetMain();
 		if (main == entt::null) return;
 		ImGui::Separator();

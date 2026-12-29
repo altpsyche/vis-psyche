@@ -3,6 +3,7 @@
 // Chapter 69: Scene Hierarchy — one more panel.
 // Chapter 70: Inspector — another one.
 // Chapter 70e: Undo System — and the history.
+// Chapter 71c: Hiding and Locking — and the statistics.
 
 #pragma once
 
@@ -25,6 +26,7 @@ namespace Editor
 		bool Hierarchy = true;  // Chapter 69
 		bool Inspector = true;  // Chapter 70
 		bool History = true;    // Chapter 70e
+		bool Statistics = false;  // Chapter 71c
 	};
 
 	struct Layout

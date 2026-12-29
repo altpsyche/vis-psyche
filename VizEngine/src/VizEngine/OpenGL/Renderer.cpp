@@ -35,12 +35,14 @@ namespace VizEngine
         glViewport(x, y, width, height);
     }
 
-    void Renderer::Draw(const VertexArray& va, const IndexBuffer& ib, const Shader& shader) const
+    void Renderer::Draw(const VertexArray& va, const IndexBuffer& ib, const Shader& shader)
     {
         shader.Bind();
         va.Bind();
         ib.Bind();
         glDrawElements(GL_TRIANGLES, ib.GetCount(), GL_UNSIGNED_INT, nullptr);
+        m_Drawn.Calls++;
+        m_Drawn.Triangles += ib.GetCount() / 3;
     }
 
     void Renderer::PushDebugGroup(const std::string& name)
@@ -188,13 +190,15 @@ namespace VizEngine
     // =========================================================================
 
     void Renderer::DrawInstanced(const VertexArray& va, const IndexBuffer& ib,
-                                 const Shader& shader, int instanceCount) const
+                                 const Shader& shader, int instanceCount)
     {
         shader.Bind();
         va.Bind();
         ib.Bind();
 
         glDrawElementsInstanced(GL_TRIANGLES, ib.GetCount(), GL_UNSIGNED_INT, nullptr, instanceCount);
+        m_Drawn.Calls++;
+        m_Drawn.Triangles += static_cast<uint64_t>(ib.GetCount() / 3) * instanceCount;
     }
 
     // =========================================================================

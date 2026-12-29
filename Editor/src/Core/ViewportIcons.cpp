@@ -22,7 +22,8 @@ namespace Editor
 		return brightness > 0.0f ? diffuse / brightness : glm::vec3(1.0f);
 	}
 
-	std::vector<EntityIcon> ListIcons(const VizEngine::Scene& scene, const IconOptions& options, const glm::vec3& color)
+	std::vector<EntityIcon> ListIcons(const VizEngine::Scene& scene, const IconOptions& options, const glm::vec3& color,
+		const entt::sparse_set& hidden)
 	{
 		std::vector<EntityIcon> icons;
 		if (!options.Show) return icons;
@@ -30,6 +31,7 @@ namespace Editor
 		const entt::registry& registry = scene.GetRegistry();
 		for (auto [entity, world] : registry.view<const VizEngine::WorldTransform>(entt::exclude<VizEngine::Inactive>).each())
 		{
+			if (hidden.contains(entity)) continue;  // Chapter 71c
 			const auto add = [&, place = world.GetPosition()](const glm::vec3& tint, const std::string& letter)
 			{
 				icons.push_back({ entity, place, tint, letter });

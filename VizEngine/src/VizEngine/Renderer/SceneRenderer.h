@@ -21,10 +21,12 @@
 // Chapter 67: Draws a list of views. What belongs to one picture is in the view, and the comparison is gone.
 // Chapter 71: SelectionPass replaces the outline from the stencil buffer, and answers what is at a pixel.
 // Chapter 71b: Draws the grid and the icons of a view.
+// Chapter 71c: Leaves out what a view hides, and counts what it draws.
 
 #pragma once
 
 #include "VizEngine/Core.h"
+#include "VizEngine/OpenGL/Renderer.h"
 #include "RenderPassData.h"
 #include <entt/entity/entity.hpp>
 #include <array>
@@ -172,6 +174,7 @@ namespace VizEngine
 		// In the last frame, without instanced objects
 		size_t GetObjectCount() const { return m_ObjectCount; }
 		size_t GetShadowCasterCount() const { return m_ShadowCasters.size(); }
+		const DrawCount& GetShadowDrawn() const { return m_ShadowDrawn; }  // For all views together (Chapter 71c)
 
 		// The timer of the engine. May be null
 		void SetCPUTimer(CPUTimer* timer) { m_CPUTimer = timer; }
@@ -207,6 +210,11 @@ namespace VizEngine
 		 * All objects with a mesh whose box is at least partly inside (Chapter 62).
 		 */
 		std::vector<entt::entity> CollectVisible(const Scene& scene, const Frustum& frustum);
+
+		/**
+		 * The lists of a view, without what it hides (Chapter 71c).
+		 */
+		void CollectObjects(RenderView& view, const Scene& scene, const Frustum& frustum);
 
 		void DrawCullingShapes(const RenderView& view, const Scene& scene, const Frustum& frustum) const;
 
@@ -245,6 +253,7 @@ namespace VizEngine
 		// Culling (Chapter 62). The list is made again in each frame
 		std::vector<entt::entity> m_ShadowCasters;   // In the box of the sun
 		size_t m_ObjectCount = 0;
+		DrawCount m_ShadowDrawn;                     // Chapter 71c
 		bool m_EnableCulling = true;
 		CPUTimer* m_CPUTimer = nullptr;
 

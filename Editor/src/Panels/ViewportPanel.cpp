@@ -2,6 +2,7 @@
 
 #include "ViewportPanel.h"
 #include "Core/IconImage.h"
+#include "Core/SceneStatistics.h"
 #include "HierarchyPanel.h"
 #include "Icons.h"
 
@@ -147,9 +148,16 @@ namespace Editor
 
 	// ----- Helpers (Chapter 71b) -----
 
-	void ViewportPanel::AddHelpers(const VizEngine::Scene& scene, const Theme& theme)
+	void ViewportPanel::AddHelpers(const VizEngine::Scene& scene, const Visibility& visibility, const Theme& theme)
 	{
-		VizEngine::DrawEntityShapes(m_View->Lines, scene, m_View->Selected, Options.ShowShapes, 16.0f / 9.0f,
+		// Chapter 71c
+		for (auto [mine, theirs] : { std::pair{ &m_View->Hidden, Mark::Hidden }, std::pair{ &m_View->Locked, Mark::Locked } })
+		{
+			const entt::sparse_set& entities = visibility.GetEntities(theirs);
+			mine->clear();
+			mine->push(entities.begin(), entities.end());
+		}
+		VizEngine::DrawEntityShapes(*m_View, scene, m_View->Selected, Options.ShowShapes, 16.0f / 9.0f,
 			&Engine::Get().GetSceneRenderer(), true);
 		UpdateIcons(scene, theme);
 		m_View->Grid.reset();
@@ -178,7 +186,7 @@ namespace Editor
 		}
 
 		m_View->Icons.clear();
-		for (const EntityIcon& icon : ListIcons(scene, Icons, theme.Text))
+		for (const EntityIcon& icon : ListIcons(scene, Icons, theme.Text, m_View->Hidden))
 		{
 			auto area = m_IconAreas.find(icon.Letter);
 			if (area == m_IconAreas.end())
@@ -264,6 +272,7 @@ namespace Editor
 		// A button keeps the mouse until it is let go, also outside of the panel. The keyboard does not reach it
 		ImGui::SetCursorScreenPos(corner);
 		ImGui::PushItemFlag(ImGuiItemFlags_NoNav, true);
+		ImGui::SetNextItemAllowOverlap();  // For the button of DrawIsolation() (Chapter 71c)
 		ImGui::InvisibleButton("Picture", size);
 		ImGui::PopItemFlag();
 		m_IsHovered = ImGui::IsItemHovered();
@@ -328,7 +337,7 @@ namespace Editor
 		ImGui::EndPopup();
 	}
 
-	void ViewportPanel::Draw(bool& isOpen, VizEngine::Scene& scene, Selection& selection)
+	void ViewportPanel::Draw(bool& isOpen, VizEngine::Scene& scene, Selection& selection, Visibility& visibility)
 	{
 		m_IsVisible = m_IsHovered = false;
 		if (!isOpen) return;
@@ -352,8 +361,9 @@ namespace Editor
 				Engine::Get().GetUIManager().Image(
 					reinterpret_cast<void*>(static_cast<uintptr_t>(m_View->Picture->GetID())), size.x, size.y);
 				HandleMouse(corner, size);  // Chapter 71
+				DrawIsolation(corner, size, visibility);
 			}
-			DrawOverlay();
+			DrawOverlay(scene);
 			ImGui::PopStyleVar();  // Not for the popup
 			DrawList(scene, selection);
 			ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
@@ -362,7 +372,18 @@ namespace Editor
 		ImGui::PopStyleVar();
 	}
 
-	void ViewportPanel::DrawOverlay() const
+	// Nobody should look for objects that are gone only because of a key (Chapter 71c)
+	void ViewportPanel::DrawIsolation(const ImVec2& corner, const ImVec2& size, Visibility& visibility)
+	{
+		if (!visibility.IsIsolated()) return;
+		const char* text = "Only the selection is visible. Show the rest";
+		const float width = ImGui::CalcTextSize(text).x + 2.0f * ImGui::GetStyle().FramePadding.x;
+		ImGui::SetCursorScreenPos(corner + ImVec2(0.5f * (size.x - width), size.y - 1.5f * ImGui::GetFrameHeight()));
+		if (ImGui::Button(text))
+			visibility.StopIsolating();
+	}
+
+	void ViewportPanel::DrawOverlay(const VizEngine::Scene& scene) const
 	{
 		std::string text;
 		if (Options.ShowOverlay)
@@ -373,6 +394,11 @@ namespace Editor
 			if (Options.ShowGPUTime) text += fmt::format("GPU {:.2f} ms\n", m_View->Timer.GetTotalMilliseconds());
 			if (Options.ShowSize) text += fmt::format("Picture {} x {}\n", m_View->Width, m_View->Height);
 			if (Options.ShowCamera) text += fmt::format("Camera {:.1f}, {:.1f}, {:.1f}\n", place.x, place.y, place.z);
+			// Chapter 71c
+			if (Options.ShowDrawn) text += fmt::format("{} draw calls, {} triangles\n", FormatCount(m_View->Drawn.Calls), FormatCount(m_View->Drawn.Triangles));
+			if (Options.ShowObjects) text += fmt::format("{} of {} objects\n", FormatCount(m_View->VisibleObjects.size()), FormatCount(Engine::Get().GetSceneRenderer().GetObjectCount()));
+			if (Options.ShowSelection && !m_View->Selected.empty())
+				text += fmt::format("{} selected, {} triangles\n", m_View->Selected.size(), FormatCount(CountTriangles(scene, m_View->Selected)));
 		}
 		if (m_IsFlying)
 			text += fmt::format("{:.1f} m/s\n", m_Camera.GetSpeed());
@@ -398,7 +424,10 @@ namespace Editor
 			.Field("Overlay: Frame Time", &ViewportOptions::ShowFrameTime)
 			.Field("Overlay: GPU Time", &ViewportOptions::ShowGPUTime).Help("Of the picture of the scene, without the panels")
 			.Field("Overlay: Size", &ViewportOptions::ShowSize).Help("Pixels of the picture")
-			.Field("Overlay: Camera", &ViewportOptions::ShowCamera).Help("Its place in the scene");
+			.Field("Overlay: Camera", &ViewportOptions::ShowCamera).Help("Its place in the scene")
+			.Field("Overlay: Draw Calls", &ViewportOptions::ShowDrawn).Help("How often the graphics card gets an object to draw, and how many triangles they have. Without the shadow map")
+			.Field("Overlay: Objects", &ViewportOptions::ShowObjects).Help("In the view of the camera, and in the whole scene")
+			.Field("Overlay: Selection", &ViewportOptions::ShowSelection);
 		file.AddGroup("Selecting", Selecting)
 			.Field("Parts at Once", &SelectingOptions::PartsAtOnce).Help("A click selects the part of a prefab copy. Otherwise the whole copy first, and the part with the next click")
 			.Field("Highlight below the Mouse", &SelectingOptions::ShowPointed).Help("Show what a click would select")
