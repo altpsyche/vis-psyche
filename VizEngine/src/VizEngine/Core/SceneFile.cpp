@@ -334,13 +334,15 @@ namespace VizEngine
 				for (const ComponentField& field : type.Fields)
 				{
 					const FieldValue value = field.Get(component);
-					auto* const* known = std::get_if<std::shared_ptr<Material>*>(&value);
-					if (!known || !**known || !Assets::FindID(**known).empty()) continue;
-					for (auto& material : materials)
+					ForEachValue<std::shared_ptr<Material>>(value, [&](const std::shared_ptr<Material>& known, int)
 					{
-						if (material->Name == (**known)->Name && WriteMaterial(*material) == WriteMaterial(***known))
-							material = **known;
-					}
+						if (!known || !Assets::FindID(known).empty()) return;
+						for (auto& material : materials)
+						{
+							if (material->Name == known->Name && WriteMaterial(*material) == WriteMaterial(*known))
+								material = known;
+						}
+					});
 				}
 			}
 		}

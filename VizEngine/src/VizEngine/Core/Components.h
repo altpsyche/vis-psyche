@@ -10,6 +10,7 @@
 // Chapter 60b: Editing Prefabs — a part knows its copy.
 // Chapter 63b: Fixed Time Step — SmoothMotion.
 // Chapter 69d: Missing Prefabs — what is kept until a file comes back.
+// Chapter 70d: Lists and Prefab References — a kept reference can be in a list.
 // Transform, PointLight and DirectionalLight are components too. They stay in their own files.
 
 #pragma once
@@ -185,6 +186,17 @@ namespace VizEngine
 	struct KeptReferences
 	{
 		std::map<std::string, UUID> IDs;
+
+		// "Door.Lock", or "Door.Locks.2" for an element of a list (Chapter 70d)
+		static std::string GetKey(const std::string& component, const std::string& field, int element = -1)
+		{
+			return component + "." + field + (element < 0 ? "" : "." + std::to_string(element));
+		}
+		void Forget(const std::string& component, const std::string& field)  // With all its elements
+		{
+			const std::string key = GetKey(component, field);
+			std::erase_if(IDs, [&](const auto& kept) { return kept.first == key || kept.first.starts_with(key + "."); });
+		}
 	};
 
 	// The entity belongs below a missing part. Scene::SetParent() removes it

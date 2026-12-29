@@ -9,6 +9,7 @@
 // Chapter 67c: Preferences — help for a field. FieldFile uses the descriptions for objects that are no components.
 // Chapter 69d: Missing Prefabs — a field knows whether it is a material.
 // Chapter 70c: Values of Materials — fields for a color with alpha, a texture and the alpha mode.
+// Chapter 70d: Lists and Prefab References — a field can be a list, a prefab or a scene.
 
 #pragma once
 
@@ -33,10 +34,45 @@ namespace VizEngine
 	class Mesh;
 	class Sky;
 
+	// For each type, a pointer to one value and a pointer to a list of them (Chapter 70d).
+	// Not for bool: std::vector<bool> stores bits, and there is no pointer to a bit
+	template <typename... Types>
+	using WithLists = std::variant<bool*, Material::AlphaMode*, Types*..., std::vector<Types>*...>;
+
 	// Points to one field of one component. These are the types that a field can have
-	using FieldValue = std::variant<float*, int*, bool*, std::string*, glm::vec3*,
-		std::shared_ptr<Mesh>*, std::shared_ptr<Material>*, std::shared_ptr<Sky>*, entt::entity*, MessageName*,
-		glm::vec4*, std::shared_ptr<Texture>*, Material::AlphaMode*>;  // Chapter 70c: a vec4 is a color with alpha
+	using FieldValue = WithLists<float, int, std::string, glm::vec3, glm::vec4,  // A vec4 is a color with alpha (Chapter 70c)
+		std::shared_ptr<Mesh>, std::shared_ptr<Material>, std::shared_ptr<Sky>, std::shared_ptr<Texture>,
+		entt::entity, MessageName, std::shared_ptr<const Prefab>, SceneLink>;
+
+	// The type of one value of a field (Chapter 70d)
+	template <typename Value> struct ElementOf { using Type = Value; };
+	template <typename Value> struct ElementOf<std::vector<Value>> { using Type = Value; };
+
+	// A new element of a list (Chapter 70d). An entity with the number 0 would be a real one
+	template <typename Type>
+	Type MakeElement()
+	{
+		if constexpr (std::is_same_v<Type, entt::entity>)
+			return entt::null;
+		else
+			return Type();
+	}
+
+	/**
+	 * Visits all values of one type in a field: the value itself, each element of a list, or nothing if the type is another one (Chapter 70d).
+	 * @param function Gets the value and its number in the list, or -1
+	 */
+	template <typename Type, typename Function>
+	void ForEachValue(const FieldValue& field, const Function& function)
+	{
+		if (auto* const* value = std::get_if<Type*>(&field))
+			function(**value, -1);
+		else if (auto* const* list = std::get_if<std::vector<Type>*>(&field))
+		{
+			for (size_t i = 0; i < (*list)->size(); i++)
+				function((**list)[i], static_cast<int>(i));
+		}
+	}
 
 	// Limits for the mouse in the inspector. Code and files can set other values
 	struct FieldRange
@@ -58,6 +94,7 @@ namespace VizEngine
 		std::string Help = {};  // Appears under the mouse (Chapter 67c)
 		bool IsMaterial = false;  // In a file, it can be the number of a material (Chapter 69d)
 		TextureUse Use = TextureUse::Data;  // Of a texture (Chapter 70c)
+		bool IsList = false;  // The rest describes each element (Chapter 70d)
 	};
 
 	// A function of a behaviour that gets a message (Chapter 66b)
@@ -111,32 +148,41 @@ namespace VizEngine
 		template <typename Value, typename Owner>
 		ComponentBuilder& Field(const std::string& name, Value Owner::* member, const FieldRange& range = {})
 		{
+			using Element = typename ElementOf<Value>::Type;
+			static_assert(std::is_constructible_v<FieldValue, Value*>, "A field cannot have this type. There are no lists of bool");
 			// The compiler knows the type here. Later there is only a void*
 			auto get = [member](void* component) { return FieldValue(&(static_cast<Component*>(component)->*member)); };
 			m_Type.Fields.push_back({ name, get, range });
-			m_Type.Fields.back().IsMaterial = std::is_same_v<Value, std::shared_ptr<Material>>;
+			m_Type.Fields.back().IsMaterial = std::is_same_v<Element, std::shared_ptr<Material>>;
+			m_Type.Fields.back().IsList = !std::is_same_v<Element, Value>;
 			return *this;
 		}
 
 		// An angle in radians. People see and write degrees
-		ComponentBuilder& Degrees(const std::string& name, glm::vec3 Component::* member)
+		template <typename Value, typename Owner>
+		ComponentBuilder& Degrees(const std::string& name, Value Owner::* member)
 		{
+			static_assert(std::is_same_v<typename ElementOf<Value>::Type, glm::vec3>, "Angles are a vec3");
 			Field(name, member, { 0.0f, 0.0f, 1.0f });
 			m_Type.Fields.back().Degrees = true;
 			return *this;
 		}
 
 		// A color from 0 to 1. The picker cannot set brighter ones (Chapter 58b)
-		ComponentBuilder& Color(const std::string& name, glm::vec3 Component::* member)
+		template <typename Value, typename Owner>
+		ComponentBuilder& Color(const std::string& name, Value Owner::* member)
 		{
+			static_assert(std::is_same_v<typename ElementOf<Value>::Type, glm::vec3>, "A color is a vec3. A vec4 is always one, with alpha");
 			Field(name, member);
 			m_Type.Fields.back().Color = true;
 			return *this;
 		}
 
 		// The same image can be a color or data. Loading has to know which (Chapter 56b)
-		ComponentBuilder& Texture(const std::string& name, std::shared_ptr<VizEngine::Texture> Component::* member, TextureUse use)
+		template <typename Value, typename Owner>
+		ComponentBuilder& Texture(const std::string& name, Value Owner::* member, TextureUse use)
 		{
+			static_assert(std::is_same_v<typename ElementOf<Value>::Type, std::shared_ptr<VizEngine::Texture>>, "This field is no texture");
 			Field(name, member);
 			m_Type.Fields.back().Use = use;
 			return *this;
@@ -146,7 +192,7 @@ namespace VizEngine
 		template <typename Value, typename Owner>
 		ComponentBuilder& Choice(const std::string& name, Value Owner::* member, const std::vector<std::string>& choices)
 		{
-			static_assert(std::is_same_v<Value, int> || std::is_same_v<Value, Material::AlphaMode>, "Only a number or the mode of a material can have names");
+			static_assert(std::is_same_v<typename ElementOf<Value>::Type, int> || std::is_same_v<Value, Material::AlphaMode>, "Only a number or the mode of a material can have names");
 			Field(name, member);
 			m_Type.Fields.back().Choices = choices;
 			return *this;

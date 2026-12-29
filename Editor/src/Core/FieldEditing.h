@@ -1,6 +1,7 @@
 // Editor/src/Core/FieldEditing.h
 // Chapter 70: Inspector — one value of several entities.
 // Chapter 70c: Values of Materials — a value that belongs to the material of an entity.
+// Chapter 70d: Lists and Prefab References — one element of a list, and changes of the whole list.
 
 #pragma once
 
@@ -34,8 +35,10 @@ namespace Editor
 		const VizEngine::ComponentType* Owner = nullptr;
 		const VizEngine::ComponentField* Link = nullptr;
 
+		int Element = -1;  // The number in a list. -1 stands for the whole field (Chapter 70d)
+
 		VizEngine::FieldValue Get(entt::registry& registry, entt::entity entity) const;
-		bool Exists(const entt::registry& registry, entt::entity entity) const { return registry.valid(entity) && (Link ? Owner : Type)->Has(registry, entity); }
+		bool Exists(entt::registry& registry, entt::entity entity) const;  // The list can be shorter now
 	};
 
 	/** False if one of them has another value than the main one. */
@@ -45,11 +48,28 @@ namespace Editor
 	/** All of them get the value. */
 	void SetValue(entt::registry& registry, const Entities& entities, const FieldPlace& place, const StoredValue& value);
 
+	// ----- Lists (Chapter 70d) -----
+
+	/** 0 if the field is no list. */
+	int CountElements(entt::registry& registry, entt::entity entity, const FieldPlace& place);
+	bool HasSameCount(entt::registry& registry, const Entities& entities, const FieldPlace& place);
+
+	/**
+	 * Build the list again from its elements. Everything that a list can do is such an order.
+	 * @param order Numbers of the old elements, such as { 1, 0 } to exchange two of them. -1 is a new one. Numbers that a list does not have are left out
+	 */
+	void Arrange(entt::registry& registry, const Entities& entities, const FieldPlace& place, const std::vector<int>& order);
+
+	/** All old elements at their places. Each function changes such an order. */
+	std::vector<int> MakeOrder(int count);
+	std::vector<int> MoveInOrder(std::vector<int> order, int element, int before);
+
 	// ----- Defaults -----
 
 	/**
 	 * What a new component has there. Makes one each time, because a new build of the game can have other defaults.
-	 * Nothing for entities, meshes, materials, skies and textures: an empty field is no useful default.
+	 * Nothing for entities, meshes, materials, skies, textures and prefabs: an empty field is no useful default.
+	 * Nothing for a single element of a list either.
 	 */
 	std::optional<StoredValue> GetDefault(const FieldPlace& place);
 
@@ -90,7 +110,7 @@ namespace Editor
 	private:
 		void Set(entt::registry& registry, size_t entity, double number, bool keepProportions);
 		// The scene can have changed since Begin()
-		bool Exists(const entt::registry& registry, size_t entity) const;
+		bool Exists(entt::registry& registry, size_t entity) const;
 
 		Entities m_Entities;
 		std::vector<StoredValue> m_Before;

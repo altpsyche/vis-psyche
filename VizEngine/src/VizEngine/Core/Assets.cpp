@@ -601,6 +601,11 @@ namespace VizEngine
 		return "";
 	}
 
+	std::string Assets::FindID(const std::shared_ptr<const Prefab>& prefab)
+	{
+		return prefab ? prefab->Path : "";
+	}
+
 	// One pointer is ours. The model does not know who has a pointer to it, only who uses its parts
 	static long CountUsers(const std::shared_ptr<Model>& model)
 	{

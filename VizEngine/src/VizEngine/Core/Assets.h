@@ -7,6 +7,7 @@
 // Chapter 60: Prefabs — GetPrefab and LoadPrefab.
 // Chapter 60b: Editing Prefabs — a change reaches the prefabs that contain the changed one.
 // Chapter 70c: Values of Materials — which files have materials with other values, saving and reverting them.
+// Chapter 70d: Lists and Prefab References — FindID for prefabs.
 
 #pragma once
 
@@ -108,6 +109,7 @@ namespace VizEngine
 		static std::string FindID(const std::shared_ptr<Material>& material);
 		static std::string FindID(const std::shared_ptr<Texture>& texture);
 		static std::string FindID(const std::shared_ptr<Sky>& sky);
+		static std::string FindID(const std::shared_ptr<const Prefab>& prefab);  // Its path, also of an older version (Chapter 70d)
 
 		struct Entry
 		{

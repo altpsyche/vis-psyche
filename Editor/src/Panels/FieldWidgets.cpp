@@ -7,6 +7,8 @@
 
 #include <VizEngine/Core/Assets.h>
 #include <VizEngine/Core/Components.h>
+#include <VizEngine/Core/Paths.h>
+#include <VizEngine/Core/Prefab.h>
 #include <VizEngine/Engine.h>
 #include <VizEngine/GUI/UIManager.h>
 
@@ -15,6 +17,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <filesystem>
 
 namespace Editor
 {
@@ -268,7 +271,7 @@ namespace Editor
 			preview = s_Mixed;
 		else if (isValid)
 			preview = std::string(GetIcon(GetKind(*m_Scene, *value))) + "  " + GetName(*m_Scene, *value);
-		else if (const auto* kept = registry.try_get<VizEngine::KeptReferences>(m_Entities->front()); kept && kept->IDs.contains(m_Place.Type->Name + "." + m_Place.Field->Name))
+		else if (const auto* kept = registry.try_get<VizEngine::KeptReferences>(m_Entities->front()); kept && kept->IDs.contains(VizEngine::KeptReferences::GetKey(m_Place.Type->Name, m_Place.Field->Name, m_Place.Element)))
 			preview = "Missing";  // Chapter 69d
 
 		const bool canShow = isValid && !m_IsMixed;
@@ -325,9 +328,34 @@ namespace Editor
 		return "..." + text.substr(start);
 	}
 
+	// The entities that somebody drops on the last item. A line of the hierarchy stands for one or several (Chapter 70d)
+	static std::vector<entt::entity> TakeDropped(const entt::registry& registry)
+	{
+		std::vector<entt::entity> entities;
+		if (!ImGui::BeginDragDropTarget()) return entities;
+		if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EntityPayload))
+		{
+			const auto* first = static_cast<const entt::entity*>(payload->Data);
+			entities.assign(first, first + payload->DataSize / sizeof(entt::entity));
+			std::erase_if(entities, [&](entt::entity entity) { return !registry.valid(entity); });
+		}
+		ImGui::EndDragDropTarget();
+		return entities;
+	}
+
+	// The files of those that are copies of a prefab (Chapter 70d)
+	static std::vector<std::shared_ptr<const VizEngine::Prefab>> FindPrefabs(const VizEngine::Scene& scene, const std::vector<entt::entity>& entities)
+	{
+		std::vector<std::shared_ptr<const VizEngine::Prefab>> prefabs;
+		for (entt::entity entity : entities)
+			if (scene.GetRegistry().all_of<VizEngine::PrefabCopy>(entity)) prefabs.push_back(VizEngine::Assets::GetPrefab(VizEngine::GetPrefabPath(scene, entity)));
+		return prefabs;
+	}
+
 	template <typename Asset>
 	void FieldWidgets::DrawValue(std::shared_ptr<Asset>* value)
 	{
+		constexpr bool isPrefab = std::is_same_v<Asset, const VizEngine::Prefab>;
 		constexpr bool isMesh = std::is_same_v<Asset, VizEngine::Mesh>;
 		constexpr bool isMaterial = std::is_same_v<Asset, VizEngine::Material>;
 		constexpr bool isTexture = std::is_same_v<Asset, VizEngine::Texture>;
@@ -335,6 +363,8 @@ namespace Editor
 		std::string preview = id.empty() ? (*value ? "In the scene" : "None") : ToItem(id).Name;
 		if constexpr (isMaterial)
 			if (*value && id.empty() && !(*value)->Name.empty()) preview = (*value)->Name;  // It can be in a prefab too (Chapter 70c)
+		if constexpr (isPrefab)
+			if (VizEngine::IsPrefabMissing(*value)) preview += " (missing)";  // Chapter 70d
 		if (m_IsMixed)
 			preview = s_Mixed;
 
@@ -371,6 +401,10 @@ namespace Editor
 		}, true);
 		if (!id.empty() && !m_IsMixed)
 			ImGui::SetItemTooltip("%s", id.c_str());
+		if constexpr (isPrefab)  // Chapter 70d
+		{
+			if (const auto dropped = FindPrefabs(*m_Scene, TakeDropped(m_Scene->GetRegistry())); !dropped.empty()) SetAll(dropped.front());
+		}
 		if (!isChosen) return;
 
 		const std::string name = m_Picker.GetChosen().Folder + m_Picker.GetChosen().Name;
@@ -385,7 +419,74 @@ namespace Editor
 			SetAll(VizEngine::Assets::GetMaterial(name));
 		else if constexpr (isTexture)
 			SetAll(VizEngine::Assets::GetTexture(name, m_Place.Field->Use));
+		else if constexpr (isPrefab)
+		{
+			if (const auto prefab = VizEngine::Assets::GetPrefab(name); !VizEngine::IsPrefabMissing(prefab)) SetAll(prefab);
+		}
 		else
 			SetAll(VizEngine::Assets::GetSky(name));
+	}
+
+	// Chapter 70d
+	void FieldWidgets::DrawValue(VizEngine::SceneLink* value)
+	{
+		std::string preview = value->Path.empty() ? "None" : ToItem(value->Path).Name;
+		if (!value->Path.empty() && !std::filesystem::exists(VizEngine::Paths::Resolve(value->Path))) preview += " (missing)";
+		if (m_IsMixed) preview = s_Mixed;
+		preview = FitEnd(preview, ImGui::CalcItemWidth() - ImGui::GetFrameHeight() - 2.0f * ImGui::GetStyle().FramePadding.x);
+		const bool isChosen = m_Picker.Draw("##Scene", preview, [value]
+		{
+			std::vector<PickerItem> items = { { "None" } };
+			for (const std::string& scene : ListAssets(value)) items.push_back(ToItem(scene));
+			return items;
+		});
+		if (!value->Path.empty() && !m_IsMixed) ImGui::SetItemTooltip("%s", value->Path.c_str());
+		if (!isChosen) return;
+		const std::string path = m_Picker.GetChosen().Folder + m_Picker.GetChosen().Name;
+		SetAll(VizEngine::SceneLink{ path == "None" ? "" : path });
+	}
+
+	// The panel draws the elements, each one with a line of its own
+	template <typename Element>
+	void FieldWidgets::DrawValue(std::vector<Element>* list)
+	{
+		entt::registry& registry = m_Scene->GetRegistry();
+		const int count = static_cast<int>(list->size());
+		const bool isSameCount = HasSameCount(registry, *m_Entities, m_Place);
+		const std::string text = !isSameCount ? "Different" : count == 0 ? "Empty" : std::to_string(count) + (count == 1 ? " element" : " elements");
+		const char* label = isSameCount ? Icons::Add : "Make Equal";
+		const float button = isSameCount ? ImGui::GetFrameHeight() : ImGui::CalcTextSize(label).x + 2.0f * ImGui::GetStyle().FramePadding.x;
+		const float right = ImGui::GetCursorPosX() + ImGui::CalcItemWidth() - button;
+
+		std::vector<int> order = MakeOrder(count);
+		ImGui::BeginGroup();
+		ImGui::AlignTextToFramePadding();
+		ImGui::TextDisabled("%s", text.c_str());
+		ImGui::SameLine();
+		ImGui::SetCursorPosX(right);
+		const bool isPressed = ImGui::Button(label, ImVec2(button, 0.0f));
+		ImGui::SetItemTooltip("%s", isSameCount ? "Add an element" : "The lists have different lengths. All of them get the one of the main entity");
+		ImGui::EndGroup();
+
+		// Something that is dropped here comes at the end of the list
+		std::vector<Element> added;
+		if constexpr (std::is_same_v<Element, entt::entity>)
+			added = TakeDropped(registry);
+		else if constexpr (std::is_same_v<Element, std::shared_ptr<const VizEngine::Prefab>>)
+			added = FindPrefabs(*m_Scene, TakeDropped(registry));
+
+		if (isPressed && !isSameCount)
+			SetAll(std::vector<Element>(*list));
+		else if (isSameCount && (isPressed || !added.empty()))
+		{
+			order.insert(order.end(), isPressed ? 1 : added.size(), -1);
+			Arrange(registry, *m_Entities, m_Place, order);  // From here on, "list" has other elements
+			for (size_t i = 0; i < added.size() && !isPressed; i++)
+			{
+				FieldPlace place = m_Place;
+				place.Element = count + static_cast<int>(i);
+				SetValue(registry, *m_Entities, place, added[i]);
+			}
+		}
 	}
 }

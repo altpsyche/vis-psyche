@@ -56,9 +56,14 @@ namespace Editor
 				if (field.IsMaterial) links.emplace_back(&type, &field);
 		for (entt::entity entity : registry.view<entt::entity>())
 		{
-			if (std::any_of(links.begin(), links.end(), [&](const auto& user)
-				{ return user.first->Has(registry, entity) && materials.contains(GetMaterial(registry, entity, *user.first, *user.second)); }))
-				info.Users.push_back(entity);
+			bool isUser = false;
+			for (const auto& [type, field] : links)
+			{
+				if (!type->Has(registry, entity)) continue;
+				VizEngine::ForEachValue<std::shared_ptr<Material>>(field->Get(type->Find(registry, entity)),  // Also in a list (Chapter 70d)
+					[&](const std::shared_ptr<Material>& material, int) { isUser |= materials.contains(material); });
+			}
+			if (isUser) info.Users.push_back(entity);
 		}
 		return info;
 	}

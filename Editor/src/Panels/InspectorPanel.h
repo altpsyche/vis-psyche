@@ -2,6 +2,7 @@
 // Chapter 70: Inspector — the components of what is selected.
 // Chapter 70b: Values of Copies — marks at values that are different from the prefab, and a list of all changes.
 // Chapter 70c: Values of Materials — a section for the material of a component.
+// Chapter 70d: Lists and Prefab References — a line for each element of a list.
 
 #pragma once
 
@@ -23,7 +24,8 @@ namespace Editor
 {
 	struct InspectorOptions : FieldOptions
 	{
-		std::string Closed;  // Names of components, with a comma after each one
+		std::string Closed;  // Names of components and lists, with a comma after each one
+		bool CountFromZero = false;  // As in the code (Chapter 70d)
 	};
 
 	class InspectorPanel
@@ -53,6 +55,11 @@ namespace Editor
 		bool DrawSection(VizEngine::Scene& scene, const VizEngine::ComponentType& type, const Theme& theme, bool isSearch);
 		void DrawSectionMenu(VizEngine::Scene& scene, const VizEngine::ComponentType& type);
 		void DrawField(VizEngine::Scene& scene, const FieldPlace& place, const Theme& theme);
+		void DrawElements(VizEngine::Scene& scene, const FieldPlace& list, const Theme& theme);  // Chapter 70d
+		void DrawElement(VizEngine::Scene& scene, const FieldPlace& place, int count, unsigned int list, const Theme& theme);
+		void ArrangeLater(VizEngine::Scene& scene, const FieldPlace& list, const std::vector<int>& order);
+		bool IsClosed(const std::string& name) const { return ("," + Options.Closed).find("," + name + ",") != std::string::npos; }
+		void Toggle(const std::string& name);
 		void DrawAddList(VizEngine::Scene& scene, const ComponentList& components);
 		void DrawRemoveQuestion(VizEngine::Scene& scene, EditingOptions& editing);
 		bool PassesSearch(const VizEngine::ComponentType& type, const VizEngine::ComponentField* field) const;

@@ -7,6 +7,7 @@
 // Chapter 69d: Missing Prefabs — copies wait for their file or take another one, and new parts go into the file at once.
 // Chapter 70b: Values of Copies — one value goes back to the file or into it, and a single deleted part comes back.
 // Chapter 70c: Values of Materials — FindMaterialFile.
+// Chapter 70d: Lists and Prefab References — AddPrefab and IsPrefabMissing for a field.
 
 #pragma once
 
@@ -23,6 +24,7 @@ namespace VizEngine
 {
 	class Scene;
 	struct Material;
+	struct Prefab;
 
 	/**
 	 * Write an entity and everything below it to a new file, and turn the branch into a copy of it.
@@ -37,6 +39,9 @@ namespace VizEngine
 	 * @return Its root, or entt::null if the file is missing or broken
 	 */
 	VizEngine_API entt::entity AddPrefab(Scene& scene, const std::string& path);
+
+	/** The same for a field of a component (Chapter 70d). It takes the newest version of the file. */
+	VizEngine_API entt::entity AddPrefab(Scene& scene, const std::shared_ptr<const Prefab>& prefab);
 
 	/**
 	 * Cut the link: from now on the scene file contains the whole branch. The entities keep their IDs.
@@ -144,6 +149,9 @@ namespace VizEngine
 	/** True for the root of a copy whose file is missing. There is nothing below it. */
 	VizEngine_API bool IsPrefabMissing(const Scene& scene, entt::entity entity);
 
+	/** The same for a field of a component (Chapter 70d). False if the field is empty. */
+	VizEngine_API bool IsPrefabMissing(const std::shared_ptr<const Prefab>& prefab);
+
 	/** False if the file of the copy is missing, or a file inside of it (Chapter 69d). */
 	VizEngine_API bool IsPrefabComplete(const Scene& scene, entt::entity root);
 
@@ -163,6 +171,7 @@ namespace VizEngine
 	/**
 	 * All copies of a missing file become copies of another one, for example because somebody has renamed it (Chapter 69d).
 	 * What they have of their own stays, if the other file has a part with the same ID.
+	 * Fields that point to the missing file get the other one too (Chapter 70d).
 	 * @return False if the other file is missing or broken
 	 */
 	VizEngine_API bool UseOtherPrefab(Scene& scene, const std::string& missing, const std::string& path);

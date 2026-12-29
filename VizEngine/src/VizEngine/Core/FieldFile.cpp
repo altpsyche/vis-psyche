@@ -104,14 +104,18 @@ namespace VizEngine
 			for (const ComponentField& field : group.Type.Fields)
 			{
 				const FieldValue value = field.Get(group.Object);
-				if (int* const* number = std::get_if<int*>(&value); number && !field.Choices.empty())
-					**number = std::clamp(**number, 0, static_cast<int>(field.Choices.size()) - 1);
-				else if (field.Range.Min >= field.Range.Max)
-					continue;  // No limits
-				else if (number)
-					**number = std::clamp(**number, static_cast<int>(field.Range.Min), static_cast<int>(field.Range.Max));
-				else if (float* const* real = std::get_if<float*>(&value))
-					**real = std::clamp(**real, field.Range.Min, field.Range.Max);
+				const bool hasLimits = field.Range.Min < field.Range.Max;
+				ForEachValue<int>(value, [&](int& number, int)
+				{
+					if (!field.Choices.empty())
+						number = std::clamp(number, 0, static_cast<int>(field.Choices.size()) - 1);
+					else if (hasLimits)
+						number = std::clamp(number, static_cast<int>(field.Range.Min), static_cast<int>(field.Range.Max));
+				});
+				ForEachValue<float>(value, [&](float& number, int)
+				{
+					if (hasLimits) number = std::clamp(number, field.Range.Min, field.Range.Max);
+				});
 			}
 		}
 	}

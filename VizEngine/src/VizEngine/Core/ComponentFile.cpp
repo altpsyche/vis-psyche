@@ -3,6 +3,7 @@
 #include "ComponentRegistry.h"
 #include "Components.h"
 #include "JsonFiles.h"
+#include "Paths.h"
 #include "VizEngine/Log.h"
 
 #include <algorithm>
@@ -32,6 +33,7 @@ namespace VizEngine
 		void operator()(const bool* value) const { Object[Field.Name] = *value; }
 		void operator()(const std::string* value) const { Object[Field.Name] = *value; }
 		void operator()(const MessageName* value) const { Object[Field.Name] = value->Value; }  // Chapter 66b
+		void operator()(const SceneLink* value) const { Object[Field.Name] = value->Path; }     // Chapter 70d
 
 		void operator()(const glm::vec3* value) const
 		{
@@ -55,7 +57,21 @@ namespace VizEngine
 				VP_CORE_WARN("\"{}\" points to an entity that is not saved", Field.Name);
 		}
 
-		template <typename Asset>  // Mesh, Material, Sky or Texture
+		// Each element as if it were a field of its own (Chapter 70d)
+		template <typename Element>
+		void operator()(const std::vector<Element>* list) const
+		{
+			json all = json::array();
+			for (const Element& element : *list)
+			{
+				json object = json::object();
+				FieldWriter{ Field, object, Registry, Context }(&element);
+				all.push_back(object.value(Field.Name, json()));  // null keeps the place of an empty element
+			}
+			Object[Field.Name] = std::move(all);
+		}
+
+		template <typename Asset>  // Mesh, Material, Sky, Texture or Prefab
 		void operator()(const std::shared_ptr<Asset>* value) const
 		{
 			if (!*value) return;
@@ -204,38 +220,86 @@ namespace VizEngine
 			else if (Entry.is_null()) *value = entt::null;
 			else Warn("the ID of an entity in this scene");
 		}
+
+		// Chapter 70d
+		void operator()(std::shared_ptr<const Prefab>* value) const
+		{
+			if (Entry.is_string()) *value = Assets::GetPrefab(Entry.get<std::string>());  // The log says so if it is missing
+			else if (Entry.is_null()) *value = nullptr;
+			else Warn("the path of a prefab");
+		}
+
+		void operator()(SceneLink* value) const
+		{
+			(*this)(&value->Path);
+			if (!value->Path.empty() && !std::filesystem::exists(Paths::Resolve(value->Path)))
+				VP_CORE_WARN("\"{}\" points to a scene that does not exist: {}", Field.Name, value->Path);
+		}
+
+		// The whole list is replaced. What cannot be read keeps its place, but is empty
+		template <typename Element>
+		void operator()(std::vector<Element>* list) const
+		{
+			if (!Entry.is_array())
+			{
+				Warn("a list");
+				return;
+			}
+			std::vector<Element> elements(Entry.size(), MakeElement<Element>());
+			for (size_t i = 0; i < elements.size(); i++)
+				if (!Entry[i].is_null()) FieldReader{ Field, Entry[i], Context }(&elements[i]);
+			*list = std::move(elements);
+		}
 	};
 
-	// The ID that a scene file has for this field, if it points to a part whose prefab is missing (Chapter 69d)
+	// The IDs that a scene file has for this field, if it points to parts whose prefab is missing (Chapter 69d)
 	static bool WriteKept(json& object, const entt::registry& registry, entt::entity entity, const std::string& type,
-		const ComponentField& field, const FieldValue& value, const FileContext& context)
+		const ComponentField& field, const FieldValue& value, FileContext& context)
 	{
-		auto* const* target = std::get_if<entt::entity*>(&value);
 		const auto* kept = registry.try_get<KeptReferences>(entity);
-		if (!target || registry.valid(**target) || !kept) return false;
-		const auto id = kept->IDs.find(type + "." + field.Name);
-		if (id == kept->IDs.end()) return false;
+		if (!kept) return false;
+		std::map<int, UUID> missing;  // By the number in a list (Chapter 70d)
+		ForEachValue<entt::entity>(value, [&](entt::entity target, int element)
+		{
+			const auto id = kept->IDs.find(KeptReferences::GetKey(type, field.Name, element));
+			if (!registry.valid(target) && id != kept->IDs.end()) missing[element] = id->second;
+		});
+		if (missing.empty()) return false;
+		if (!context.KeepsMissing)
+		{
+			if (!context.IsQuiet) VP_CORE_WARN("\"{}\" points to a part of a missing prefab, so it is empty in this file", field.Name);
+			return false;
+		}
 
-		if (context.KeepsMissing)
-			object[field.Name] = id->second.ToText();
-		else if (!context.IsQuiet)
-			VP_CORE_WARN("\"{}\" points to a part of a missing prefab, so it is empty in this file", field.Name);
-		return context.KeepsMissing;
+		std::visit(FieldWriter{ field, object, registry, context }, value);  // The other elements
+		for (const auto& [element, id] : missing)
+			(element < 0 ? object[field.Name] : object[field.Name][element]) = id.ToText();
+		return true;
 	}
 
-	static bool ReadKept(const json& entry, entt::registry& registry, entt::entity entity, const std::string& type,
+	// Remembers IDs that nobody has, and takes them out of the entry
+	static void ReadKept(json& entry, entt::registry& registry, entt::entity entity, const std::string& type,
 		const ComponentField& field, const FieldValue& value, const FileContext& context)
 	{
-		auto* const* target = std::get_if<entt::entity*>(&value);
-		if (!target) return false;
+		const bool isList = std::holds_alternative<std::vector<entt::entity>*>(value);
+		if (!isList && !std::holds_alternative<entt::entity*>(value)) return;
 
-		const std::string name = type + "." + field.Name;
-		if (auto* kept = registry.try_get<KeptReferences>(entity)) kept->IDs.erase(name);
-		const auto id = entry.is_string() ? UUID::FromText(entry.get<std::string>()) : std::nullopt;
-		if (!context.KeepsMissing || !id || context.Entities.contains(*id)) return false;
-		registry.get_or_emplace<KeptReferences>(entity).IDs[name] = *id;
-		**target = entt::null;
-		return true;
+		if (auto* kept = registry.try_get<KeptReferences>(entity)) kept->Forget(type, field.Name);
+		if (!context.KeepsMissing) return;
+		const auto keep = [&](json& each, int element)
+		{
+			const auto id = each.is_string() ? UUID::FromText(each.get<std::string>()) : std::nullopt;
+			if (!id || context.Entities.contains(*id)) return;
+			registry.get_or_emplace<KeptReferences>(entity).IDs[KeptReferences::GetKey(type, field.Name, element)] = *id;
+			each = nullptr;
+		};
+		if (!isList)
+			keep(entry, -1);
+		else if (entry.is_array())  // Chapter 70d
+		{
+			for (size_t i = 0; i < entry.size(); i++)
+				keep(entry[i], static_cast<int>(i));
+		}
 	}
 
 	json WriteFields(const ComponentType& type, entt::registry& registry, entt::entity entity, FileContext& context)
@@ -304,11 +368,12 @@ namespace VizEngine
 			void* component = type->Find(registry, entity);
 			for (const ComponentField& field : type->Fields)
 			{
-				const auto entry = object.find(field.Name);
-				if (entry == object.end()) continue;
+				const auto found = object.find(field.Name);
+				if (found == object.end()) continue;
+				json entry = *found;
 				const FieldValue value = field.Get(component);
-				if (!ReadKept(*entry, registry, entity, name, field, value, context))
-					std::visit(FieldReader{ field, *entry, context }, value);
+				ReadKept(entry, registry, entity, name, field, value, context);
+				std::visit(FieldReader{ field, entry, context }, value);
 			}
 		}
 	}
@@ -369,13 +434,15 @@ namespace VizEngine
 					std::swap(context.Materials, prefabMaterials);
 
 					// An entity of the prefab has another ID in each copy, so compare the one from the prefab file
-					if (auto* const* target = std::get_if<entt::entity*>(&value); target && registry.valid(**target))
+					ForEachValue<entt::entity>(value, [&](entt::entity target, int element)
 					{
-						if (**target == root)
-							mine[field.Name] = prefab.RootID.ToText();
-						else if (const auto* part = registry.try_get<PrefabPart>(**target))
-							mine[field.Name] = GetPartID(registry, *part, root).ToText();
-					}
+						if (!registry.valid(target)) return;
+						json& id = element < 0 ? mine[field.Name] : mine[field.Name][element];  // Chapter 70d
+						if (target == root)
+							id = prefab.RootID.ToText();
+						else if (const auto* part = registry.try_get<PrefabPart>(target))
+							id = GetPartID(registry, *part, root).ToText();
+					});
 					if (mine.value(field.Name, json()) == inFile->value(field.Name, json())) continue;
 					object[field.Name] = nullptr;  // Stays if there is nothing to write, such as no sky
 				}

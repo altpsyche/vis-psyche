@@ -191,11 +191,11 @@ namespace VizEngine
                 for (const ComponentField& field : type.Fields)
                 {
                     const FieldValue value = field.Get(component);
-                    auto* const* reference = std::get_if<entt::entity*>(&value);
-                    if (!reference) continue;
-
-                    const auto target = copies.find(**reference);
-                    if (target != copies.end()) **reference = target->second;
+                    ForEachValue<entt::entity>(value, [&](entt::entity& reference, int)  // Also in a list (Chapter 70d)
+                    {
+                        const auto target = copies.find(reference);
+                        if (target != copies.end()) reference = target->second;
+                    });
                 }
             }
         }

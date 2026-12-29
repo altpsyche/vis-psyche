@@ -27,11 +27,11 @@ namespace VizEngine
 			for (const ComponentField& field : type.Fields)
 			{
 				const FieldValue value = field.Get(component);
-				auto* const* material = std::get_if<std::shared_ptr<Material>*>(&value);
-				if (!material) continue;
-
-				const auto other = materials.find(**material);
-				if (other != materials.end()) **material = other->second;
+				ForEachValue<std::shared_ptr<Material>>(value, [&](std::shared_ptr<Material>& material, int)
+				{
+					const auto other = materials.find(material);
+					if (other != materials.end()) material = other->second;
+				});
 			}
 		}
 	}
@@ -163,8 +163,7 @@ namespace VizEngine
 				for (const ComponentField& field : type.Fields)
 				{
 					const FieldValue value = field.Get(component);
-					auto* const* angles = std::get_if<glm::vec3*>(&value);
-					if (angles && field.Degrees) **angles = glm::radians(glm::degrees(**angles));
+					ForEachValue<glm::vec3>(value, [&](glm::vec3& angles, int) { if (field.Degrees) angles = glm::radians(glm::degrees(angles)); });
 				}
 			}
 		}
@@ -441,7 +440,11 @@ namespace VizEngine
 				for (const ComponentField& field : type->Fields)
 				{
 					const auto number = object.find(field.Name);
-					if (field.IsMaterial && number != object.end() && number->is_number_unsigned()) function(*number);
+					if (!field.IsMaterial || number == object.end()) continue;
+					if (number->is_number_unsigned()) function(*number);
+					if (!number->is_array()) continue;
+					for (json& element : *number)  // Chapter 70d
+						if (element.is_number_unsigned()) function(element);
 				}
 			}
 		}
@@ -635,6 +638,13 @@ namespace VizEngine
 	{
 		const auto prefab = Assets::GetPrefab(path);
 		return !IsComplete(*prefab) ? entt::null : CreateCopy(scene, prefab, UUID::Create());
+	}
+
+	entt::entity AddPrefab(Scene& scene, const std::shared_ptr<const Prefab>& prefab)
+	{
+		if (prefab) return AddPrefab(scene, prefab->Path);
+		VP_CORE_ERROR("There is no prefab to add. A field is empty");
+		return entt::null;
 	}
 
 	void UnpackPrefab(Scene& scene, entt::entity root)
@@ -876,9 +886,11 @@ namespace VizEngine
 				for (const ComponentField& field : type.Fields)
 				{
 					const FieldValue value = field.Get(component);
-					auto* const* target = std::get_if<entt::entity*>(&value);
-					const auto id = target ? kept.IDs.find(type.Name + "." + field.Name) : kept.IDs.end();
-					if (id != kept.IDs.end() && !registry.valid(**target)) **target = find(id->second);
+					ForEachValue<entt::entity>(value, [&](entt::entity& target, int element)
+					{
+						const auto id = kept.IDs.find(KeptReferences::GetKey(type.Name, field.Name, element));
+						if (id != kept.IDs.end() && !registry.valid(target)) target = find(id->second);
+					});
 				}
 			}
 		}
@@ -982,6 +994,26 @@ namespace VizEngine
 		return result;
 	}
 
+	// Fields that point to the missing file (Chapter 70d)
+	static void ReplacePrefab(entt::registry& registry, const std::string& missing, const std::shared_ptr<const Prefab>& other)
+	{
+		for (entt::entity entity : registry.view<entt::entity>())
+		{
+			for (const ComponentType& type : ComponentRegistry::GetAll())
+			{
+				void* component = type.Find(registry, entity);
+				if (!component) continue;
+				for (const ComponentField& field : type.Fields)
+				{
+					ForEachValue<std::shared_ptr<const Prefab>>(field.Get(component), [&](std::shared_ptr<const Prefab>& prefab, int)
+					{
+						if (prefab && prefab->Path == missing) prefab = other;
+					});
+				}
+			}
+		}
+	}
+
 	bool UseOtherPrefab(Scene& scene, const std::string& missing, const std::string& path)
 	{
 		const auto prefab = Assets::GetPrefab(path);
@@ -997,6 +1029,7 @@ namespace VizEngine
 		for (entt::entity root : FindCopies(scene, missing))
 			if (registry.valid(root)) UpdateCopy(scene, root, prefab, context, {});
 		FindMissing(scene);
+		ReplacePrefab(registry, missing, prefab);  // Chapter 70d
 		return true;
 	}
 
@@ -1359,10 +1392,12 @@ namespace VizEngine
 					if (!field.empty()) return "Each copy has its own";
 					continue;
 				}
-				const FieldValue now = each.Get(found);
-				auto* const* target = std::get_if<entt::entity*>(&now);
-				if (!target) continue;
-				const bool isOutside = registry.valid(**target) ? !context.IDs.contains(**target) : kept && kept->IDs.contains(component + "." + each.Name);
+				bool isOutside = false;
+				ForEachValue<entt::entity>(each.Get(found), [&](entt::entity target, int element)
+				{
+					isOutside |= registry.valid(target) ? !context.IDs.contains(target)
+						: kept && kept->IDs.contains(KeptReferences::GetKey(component, each.Name, element));
+				});
 				if (isOutside) return each.Name + " points to an entity that is not in this copy";
 			}
 		}
@@ -1580,7 +1615,9 @@ namespace VizEngine
 		FileContext context = MakeSceneContext(registry);
 		context.IsQuiet = true;
 		const json now = WriteFields(*type, registry, entity, context);
-		const auto describe = [&](const json& each, const auto& materials, const auto& getName) -> std::string
+		const auto known = std::find_if(type->Fields.begin(), type->Fields.end(), [&](const auto& other) { return other.Name == field; });
+		if (known == type->Fields.end()) return {};
+		const auto describeOne = [&](const json& each, const auto& materials, const auto& getName) -> std::string
 		{
 			if (each.is_null()) return "None";
 			if (each.is_boolean()) return each.get<bool>() ? "On" : "Off";
@@ -1595,10 +1632,18 @@ namespace VizEngine
 				const auto id = UUID::FromText(each.get<std::string>());
 				return id ? getName(*id) : each.get<std::string>();
 			}
-			const auto known = std::find_if(type->Fields.begin(), type->Fields.end(), [&](const auto& other) { return other.Name == field; });
-			if (known != type->Fields.end() && known->IsMaterial && each.is_number_unsigned() && each.get<size_t>() < materials.size())
+			if (known->IsMaterial && each.is_number_unsigned() && each.get<size_t>() < materials.size())
 				return materials[each.get<size_t>()]->Name;
 			return each.dump();
+		};
+		const auto describe = [&](const json& all, const auto& materials, const auto& getName) -> std::string
+		{
+			if (!known->IsList || !all.is_array()) return describeOne(all, materials, getName);
+			if (all.empty()) return "Empty";
+			std::string text;  // One line for each element, but not for a thousand (Chapter 70d)
+			for (size_t i = 0; i < all.size() && i < 10; i++)
+				text += "\n" + std::to_string(i + 1) + ": " + describeOne(all[i], materials, getName);
+			return all.size() > 10 ? text + "\nand " + std::to_string(all.size() - 10) + " more" : text;
 		};
 		ValueTexts texts;
 		texts.InFile = describe(FindObject(GetOriginal(registry, entity, copy), component.c_str()).value(field, json()), prefab.AllMaterials, [&](const UUID& id)
@@ -1624,6 +1669,11 @@ namespace VizEngine
 	{
 		const auto* copy = scene.GetRegistry().try_get<PrefabCopy>(entity);
 		return copy && copy->Source->IsMissing;
+	}
+
+	bool IsPrefabMissing(const std::shared_ptr<const Prefab>& prefab)
+	{
+		return prefab && Assets::GetPrefab(prefab->Path)->IsMissing;
 	}
 
 	void ShowMissingPrefabs(Scene& scene)

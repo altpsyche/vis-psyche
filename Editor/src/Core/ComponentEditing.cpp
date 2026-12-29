@@ -136,6 +136,10 @@ namespace Editor
 			});
 			for (const char* ending : { ".png", ".jpg", ".jpeg" }) addFiles(ending);
 		}
+		else if (std::holds_alternative<std::shared_ptr<const VizEngine::Prefab>*>(value))  // Chapter 70d
+			addFiles(".prefab");
+		else if (std::holds_alternative<VizEngine::SceneLink*>(value))
+			addFiles(".scene");
 		return { ids.begin(), ids.end() };
 	}
 }

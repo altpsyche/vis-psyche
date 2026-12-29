@@ -13,6 +13,7 @@
 // Chapter 66d: The Game as a Library — Renew.
 // Chapter 69: Scene Hierarchy — Place, for the order of children and roots.
 // Chapter 69d: Missing Prefabs — the camera can be in a prefab whose file is missing.
+// Chapter 70d: Lists and Prefab References — SceneLink.
 
 #pragma once
 
@@ -29,6 +30,13 @@
 
 namespace VizEngine
 {
+    // Another scene, as a field of a component (Chapter 70d). Empty: none. Nobody keeps it loaded
+    struct SceneLink
+    {
+        std::string Path;  // For SceneRuntime::SwitchScene()
+        bool operator==(const SceneLink&) const = default;
+    };
+
     /**
      * Scene owns the entities of the scene and their components (Chapter 51).
      *

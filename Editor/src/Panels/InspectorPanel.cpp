@@ -221,7 +221,7 @@ namespace Editor
 			if (type->Name != "Name")  // The header has it
 				hasFound |= DrawSection(scene, *type, theme, isSearch);
 			for (const ComponentField& field : type->Fields)
-				if (field.IsMaterial && !field.Hidden) hasFound |= DrawMaterial(scene, *type, field, theme, isSearch);  // Chapter 70c
+				if (field.IsMaterial && !field.IsList && !field.Hidden) hasFound |= DrawMaterial(scene, *type, field, theme, isSearch);  // Chapter 70c
 		}
 		if (isSearch)
 		{
@@ -249,24 +249,24 @@ namespace Editor
 		DrawAddList(scene, components);
 	}
 
+	// The state is the same for all entities. It is in the preferences, so it lasts
+	void InspectorPanel::Toggle(const std::string& name)
+	{
+		if (IsClosed(name))
+			Options.Closed.erase(("," + Options.Closed).find("," + name + ","), name.size() + 1);
+		else
+			Options.Closed += name + ",";
+	}
+
 	// The line with the title and the button for the menu "Component"
 	bool InspectorPanel::DrawSectionHeader(const std::string& name, const std::string& title, bool isSearch)
 	{
-		// The state is the same for all entities. It is in the preferences, so it lasts
-		const std::string entry = name + ",";
-		const size_t place = Options.Closed.find(entry);
-		const bool isClosed = place != std::string::npos && (place == 0 || Options.Closed[place - 1] == ',');
-		ImGui::SetNextItemOpen(isSearch || !isClosed);
+		ImGui::SetNextItemOpen(isSearch || !IsClosed(name));
 		const bool isOpen = ImGui::CollapsingHeader((title + "###Header").c_str(), ImGuiTreeNodeFlags_AllowOverlap);
 		if (IsChanged(name))
 			ImGui::SetItemTooltip("The prefab does not have this component");
 		if (ImGui::IsItemToggledOpen() && !isSearch)
-		{
-			if (isClosed)
-				Options.Closed.erase(place, entry.size());
-			else
-				Options.Closed += entry;
-		}
+			Toggle(name);
 		ImGui::OpenPopupOnItemClick("Component", ImGuiPopupFlags_MouseButtonRight);
 		GoRight(ImGui::GetFrameHeight());
 		ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
@@ -342,7 +342,17 @@ namespace Editor
 			DrawMark(theme);
 		ImGui::AlignTextToFramePadding();
 		ImGui::PushStyleColor(ImGuiCol_Text, isChanged ? ToColor(theme.Accent) : ImGui::GetStyleColorVec4(ImGuiCol_Text));
-		ImGui::TextUnformatted(ToWords(field.Name).c_str());
+		bool isOpen = false;
+		if (field.IsList && CountElements(registry, m_Shown.front(), place) > 0 && HasSameCount(registry, m_Shown, place))  // Chapter 70d
+		{
+			ImGui::SetNextItemOpen(!IsClosed(name));
+			isOpen = ImGui::TreeNodeEx("##List", ImGuiTreeNodeFlags_NoTreePushOnOpen | ImGuiTreeNodeFlags_FramePadding | ImGuiTreeNodeFlags_SpanAvailWidth,
+				"%s", ToWords(field.Name).c_str());
+			if (ImGui::IsItemToggledOpen())
+				Toggle(name);
+		}
+		else
+			ImGui::TextUnformatted(ToWords(field.Name).c_str());
 		ImGui::PopStyleColor();
 		if ((isChanged || !field.Help.empty()) && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) && ImGui::BeginTooltip())
 		{
@@ -399,10 +409,127 @@ namespace Editor
 				m_Next = [this, &scene, name = field.Name] { VizEngine::ReadComponent(GetClipboard(), "The clipboard", scene, m_Shown, name); };
 			if (ImGui::MenuItem("Reset to Default", nullptr, false, canReset))
 				SetValue(registry, m_Shown, place, *standard);
+			if (field.IsList && ImGui::MenuItem("Remove All Elements"))
+				ArrangeLater(scene, place, {});
 			if (!place.Link)
 				DrawChangeMenu(scene, name);
 			ImGui::EndPopup();
 		}
+		if (isOpen)
+			DrawElements(scene, place, theme);
+		ImGui::PopID();
+	}
+
+	// =========================================================================
+	// Lists (Chapter 70d)
+	// =========================================================================
+
+	static constexpr const char* s_ElementPayload = "Element";
+	struct DraggedElement
+	{
+		ImGuiID List = 0;  // Elements cannot move to another list
+		int Number = 0;
+	};
+
+	// After the panel, because its other widgets still count on the old list
+	void InspectorPanel::ArrangeLater(Scene& scene, const FieldPlace& list, const std::vector<int>& order)
+	{
+		m_Next = [this, &scene, list, order] { Arrange(scene.GetRegistry(), m_Shown, list, order); };
+	}
+
+	void InspectorPanel::DrawElements(Scene& scene, const FieldPlace& list, const Theme& theme)
+	{
+		// "Add" can have made it longer since the first line
+		const int count = CountElements(scene.GetRegistry(), m_Shown.front(), list);
+		const ImGuiID id = ImGui::GetID("Elements");
+		ImGuiListClipper clipper;  // Only the lines that somebody can see
+		clipper.Begin(count);
+		while (clipper.Step())
+		{
+			for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
+			{
+				FieldPlace place = list;
+				place.Element = i;
+				DrawElement(scene, place, count, id, theme);
+			}
+		}
+	}
+
+	void InspectorPanel::DrawElement(Scene& scene, const FieldPlace& place, int count, unsigned int list, const Theme& theme)
+	{
+		const int number = place.Element;
+		const std::string label = std::to_string(number + (Options.CountFromZero ? 0 : 1));
+		const float button = ImGui::GetFrameHeight();
+		FieldPlace whole = place;
+		whole.Element = -1;
+		ImGui::PushID(number);
+		ImGui::TableNextRow();
+		ImGui::TableNextColumn();
+
+		// The whole cell is the handle
+		const ImVec2 corner = ImGui::GetCursorScreenPos();
+		ImGui::InvisibleButton("Handle", ImVec2(std::max(1.0f, ImGui::GetContentRegionAvail().x), button));
+		const ImU32 color = ImGui::GetColorU32(ImGui::IsItemHovered() || ImGui::IsItemActive() ? ImGuiCol_Text : ImGuiCol_TextDisabled);
+		const float left = corner.x + ImGui::GetTreeNodeToLabelSpacing(), top = corner.y + ImGui::GetStyle().FramePadding.y;
+		ImGui::GetWindowDrawList()->AddText(ImVec2(left, top), color, Icons::Grip);
+		ImGui::GetWindowDrawList()->AddText(ImVec2(left + ImGui::GetFontSize(), top), color, label.c_str());
+		if (ImGui::BeginDragDropSource())
+		{
+			const DraggedElement dragged{ list, number };
+			ImGui::SetDragDropPayload(s_ElementPayload, &dragged, sizeof(dragged));
+			ImGui::Text("%s %s", ToWords(place.Field->Name).c_str(), label.c_str());
+			ImGui::EndDragDropSource();
+		}
+		if (ImGui::BeginPopupContextItem("Element"))
+		{
+			std::vector<int> order = MakeOrder(count);
+			if (ImGui::MenuItem("Duplicate"))
+			{
+				order.insert(order.begin() + number, number);
+				ArrangeLater(scene, whole, order);
+			}
+			if (ImGui::MenuItem("Insert Above"))
+			{
+				order.insert(order.begin() + number, -1);
+				ArrangeLater(scene, whole, order);
+			}
+			if (ImGui::MenuItem("Move to the Top", nullptr, false, number > 0))
+				ArrangeLater(scene, whole, MoveInOrder(order, number, 0));
+			if (ImGui::MenuItem("Move to the Bottom", nullptr, false, number < count - 1))
+				ArrangeLater(scene, whole, MoveInOrder(order, number, count));
+			ImGui::EndPopup();
+		}
+
+		ImGui::TableNextColumn();
+		ImGui::SetNextItemWidth(-(button + ImGui::GetStyle().ItemInnerSpacing.x));
+		m_Widgets.Draw(m_Shown, place);
+		GoRight(button);
+		if (ImGui::Button(Icons::Remove, ImVec2(button, 0.0f)))
+		{
+			std::vector<int> order = MakeOrder(count);
+			order.erase(order.begin() + number);
+			ArrangeLater(scene, whole, order);
+		}
+		ImGui::SetItemTooltip("Remove this element");
+
+		// The upper half of the line stands for the place above, the lower half for the one below
+		ImRect line(corner, ImVec2(ImGui::GetItemRectMax().x, corner.y + button));
+		line.ClipWith(ImGui::GetCurrentWindow()->InnerClipRect);
+		ImGui::PushClipRect(line.Min, line.Max, false);  // Otherwise, only the column with the value would count
+		if (ImGui::BeginDragDropTargetCustom(line, ImGui::GetID("Line")))
+		{
+			const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(s_ElementPayload, ImGuiDragDropFlags_AcceptBeforeDelivery | ImGuiDragDropFlags_AcceptNoDrawDefaultRect);
+			if (const DraggedElement dragged = payload ? *static_cast<const DraggedElement*>(payload->Data) : DraggedElement(); dragged.List == list && dragged.Number < count)
+			{
+				const bool isBelow = ImGui::GetMousePos().y > line.GetCenter().y;
+				const float edge = isBelow ? line.Max.y : line.Min.y;
+				ImGui::GetForegroundDrawList()->AddLine(ImVec2(line.Min.x, edge), ImVec2(line.Max.x, edge), ImGui::GetColorU32(ToColor(theme.Accent)), 2.0f);
+				if (payload->IsDelivery())
+					ArrangeLater(scene, whole, MoveInOrder(MakeOrder(count), dragged.Number, number + isBelow));
+			}
+			ImGui::EndDragDropTarget();
+		}
+		ImGui::PopClipRect();
 		ImGui::PopID();
 	}
 
@@ -722,6 +849,7 @@ namespace Editor
 			.Field("Keep Proportions", &InspectorOptions::KeepProportions).Help("One number of a scale changes the other two")
 			.Field("Colored Axes", &InspectorOptions::ColorAxes)
 			.Field("Digits", &InspectorOptions::Digits, { 0.0f, 6.0f }).Help("After the decimal point")
+			.Field("Count from Zero", &InspectorOptions::CountFromZero).Help("The first element of a list has the number 0, as in the code")
 			.Hidden("Closed", &InspectorOptions::Closed);
 	}
 }

@@ -19,6 +19,7 @@ namespace VizEngine
 	struct MessageName
 	{
 		std::string Value;
+		bool operator==(const MessageName&) const = default;  // Chapter 70d
 	};
 
 	// A message that has a name

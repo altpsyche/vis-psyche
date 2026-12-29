@@ -322,9 +322,7 @@ namespace Editor
 				if (!component) continue;
 				for (const VizEngine::ComponentField& field : type.Fields)
 				{
-					const VizEngine::FieldValue value = field.Get(component);
-					auto* const* target = std::get_if<entt::entity*>(&value);
-					loss.References += target && gone.contains(**target);
+					VizEngine::ForEachValue<entt::entity>(field.Get(component), [&](entt::entity target, int) { loss.References += gone.contains(target); });
 				}
 			}
 

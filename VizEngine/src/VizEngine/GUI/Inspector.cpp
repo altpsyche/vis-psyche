@@ -124,6 +124,42 @@ namespace VizEngine
 			}
 		}
 
+		// Chapter 70d
+		void operator()(std::shared_ptr<const Prefab>* value) const
+		{
+			std::string id = Assets::FindID(*value);
+			if (UI.InputID(Field.Name.c_str(), id))
+				*value = id.empty() ? nullptr : Assets::GetPrefab(id);
+		}
+
+		void operator()(SceneLink* value) const
+		{
+			std::string path = value->Path;
+			if (UI.InputID(Field.Name.c_str(), path))
+				value->Path = path;
+		}
+
+		// A line for each element. "Cars 2" is the name of its widget
+		template <typename Element>
+		void operator()(std::vector<Element>* list) const
+		{
+			UI.Text("%s: %d", Field.Name.c_str(), static_cast<int>(list->size()));
+			ComponentField field = Field;
+			for (size_t i = 0; i < list->size(); i++)
+			{
+				field.Name = Field.Name + " " + std::to_string(i + 1);
+				FieldDrawer{ UI, Registry, field, Kept, Name + "." + std::to_string(i) }(&(*list)[i]);
+			}
+			if (UI.Button(("Add##" + Field.Name).c_str()))
+				list->push_back(MakeElement<Element>());
+			UI.SameLine();
+			if (UI.Button(("Remove Last##" + Field.Name).c_str()) && !list->empty())
+			{
+				list->pop_back();
+				if (Kept) Kept->erase(Name + "." + std::to_string(list->size()));
+			}
+		}
+
 		// All messages that have a name (Chapter 66b)
 		void operator()(MessageName* value) const
 		{

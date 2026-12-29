@@ -2,20 +2,52 @@
 
 #include "FieldEditing.h"
 
+#include <VizEngine/Core/Assets.h>
 #include <VizEngine/Core/Components.h>
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
+#include <numeric>
 #include <type_traits>
 
 namespace Editor
 {
 	using VizEngine::FieldValue;
 
+	// Chapter 70d
+	template <typename Type> constexpr bool IsList = false;
+	template <typename Element> constexpr bool IsList<std::vector<Element>> = true;
+
+	static int Count(const FieldValue& value)
+	{
+		return std::visit([](const auto* pointer)
+		{
+			if constexpr (IsList<std::remove_cvref_t<decltype(*pointer)>>)
+				return static_cast<int>(pointer->size());
+			else
+				return 0;
+		}, value);
+	}
+
 	FieldValue FieldPlace::Get(entt::registry& registry, entt::entity entity) const
 	{
-		if (!Link) return Field->Get(Type->Find(registry, entity));
-		return Field->Get(std::get<std::shared_ptr<VizEngine::Material>*>(Link->Get(Owner->Find(registry, entity)))->get());
+		void* object = Link ? std::get<std::shared_ptr<VizEngine::Material>*>(Link->Get(Owner->Find(registry, entity)))->get() : Type->Find(registry, entity);
+		const FieldValue value = Field->Get(object);
+		if (Element < 0) return value;
+		return std::visit([&](auto* pointer) -> FieldValue
+		{
+			if constexpr (IsList<std::remove_cvref_t<decltype(*pointer)>>)
+				return &(*pointer)[Element];
+			else
+				return pointer;
+		}, value);
+	}
+
+	bool FieldPlace::Exists(entt::registry& registry, entt::entity entity) const
+	{
+		if (!registry.valid(entity) || !(Link ? Owner : Type)->Has(registry, entity)) return false;
+		return Element < 0 || Element < CountElements(registry, entity, *this);
 	}
 
 	StoredValue ReadValue(const FieldValue& value)
@@ -32,16 +64,24 @@ namespace Editor
 		}, to);
 	}
 
+	// After a change of its file, a prefab is a new object with the same path (Chapter 60)
+	template <typename Type>
+	static bool IsEqual(const Type& a, const Type& b)
+	{
+		if constexpr (std::is_same_v<Type, std::shared_ptr<const VizEngine::Prefab>>)
+			return VizEngine::Assets::FindID(a) == VizEngine::Assets::FindID(b);
+		else if constexpr (IsList<Type>)
+			return std::equal(a.begin(), a.end(), b.begin(), b.end(), [](const auto& one, const auto& other) { return IsEqual(one, other); });
+		else
+			return a == b;
+	}
+
 	static bool IsSame(const FieldValue& a, const StoredValue& b)
 	{
 		return std::visit([&](const auto* pointer)
 		{
-			using Type = std::remove_cvref_t<decltype(*pointer)>;
-			const Type* other = std::get_if<Type>(&b);
-			if constexpr (std::is_same_v<Type, VizEngine::MessageName>)
-				return other && pointer->Value == other->Value;
-			else
-				return other && *pointer == *other;
+			const auto* other = std::get_if<std::remove_cvref_t<decltype(*pointer)>>(&b);
+			return other && IsEqual(*pointer, *other);
 		}, a);
 	}
 
@@ -62,8 +102,78 @@ namespace Editor
 			WriteValue(place.Get(registry, entity), value);
 			if (place.Link) continue;
 			// It does not wait for a missing part any more (Chapter 69d)
-			if (auto* kept = registry.try_get<VizEngine::KeptReferences>(entity)) kept->IDs.erase(place.Type->Name + "." + place.Field->Name);
+			auto* kept = registry.try_get<VizEngine::KeptReferences>(entity);
+			if (!kept) continue;
+			if (place.Element < 0)
+				kept->Forget(place.Type->Name, place.Field->Name);
+			else
+				kept->IDs.erase(VizEngine::KeptReferences::GetKey(place.Type->Name, place.Field->Name, place.Element));
 		}
+	}
+
+	// =========================================================================
+	// Lists (Chapter 70d)
+	// =========================================================================
+
+	int CountElements(entt::registry& registry, entt::entity entity, const FieldPlace& place)
+	{
+		FieldPlace whole = place;
+		whole.Element = -1;
+		return Count(whole.Get(registry, entity));
+	}
+
+	bool HasSameCount(entt::registry& registry, const Entities& entities, const FieldPlace& place)
+	{
+		const int count = CountElements(registry, entities.front(), place);
+		return std::all_of(entities.begin(), entities.end(), [&](entt::entity entity) { return CountElements(registry, entity, place) == count; });
+	}
+
+	void Arrange(entt::registry& registry, const Entities& entities, const FieldPlace& place, const std::vector<int>& order)
+	{
+		using VizEngine::KeptReferences;
+		for (entt::entity entity : entities)
+		{
+			std::vector<int> known;  // Without the numbers that this list does not have
+			const int count = CountElements(registry, entity, place);
+			std::copy_if(order.begin(), order.end(), std::back_inserter(known), [&](int element) { return element < count; });
+
+			std::visit([&](auto* pointer)
+			{
+				using List = std::remove_cvref_t<decltype(*pointer)>;
+				if constexpr (IsList<List>)
+				{
+					List list;
+					for (int element : known)
+						list.push_back(element < 0 ? VizEngine::MakeElement<typename List::value_type>() : (*pointer)[element]);
+					*pointer = std::move(list);
+				}
+			}, place.Get(registry, entity));
+
+			// What waits for a missing part moves too (Chapter 69d)
+			auto* kept = registry.try_get<KeptReferences>(entity);
+			if (!kept) continue;
+			const auto old = kept->IDs;
+			kept->Forget(place.Type->Name, place.Field->Name);
+			for (size_t i = 0; i < known.size(); i++)
+			{
+				const auto id = known[i] < 0 ? old.end() : old.find(KeptReferences::GetKey(place.Type->Name, place.Field->Name, known[i]));
+				if (id != old.end()) kept->IDs[KeptReferences::GetKey(place.Type->Name, place.Field->Name, static_cast<int>(i))] = id->second;
+			}
+		}
+	}
+
+	std::vector<int> MakeOrder(int count)
+	{
+		std::vector<int> order(count);
+		std::iota(order.begin(), order.end(), 0);
+		return order;
+	}
+
+	std::vector<int> MoveInOrder(std::vector<int> order, int element, int before)
+	{
+		order.insert(order.begin() + before, order[element]);
+		order.erase(order.begin() + (element < before ? element : element + 1));
+		return order;
 	}
 
 	// =========================================================================
@@ -72,6 +182,7 @@ namespace Editor
 
 	std::optional<StoredValue> GetDefault(const FieldPlace& place)
 	{
+		if (place.Element >= 0) return std::nullopt;
 		// A registry of its own, so that no behaviour starts and nobody sees the component
 		entt::registry registry;
 		VizEngine::Material material;  // Chapter 70c
@@ -80,9 +191,9 @@ namespace Editor
 		const FieldValue value = place.Field->Get(place.Link ? &material : place.Type->Find(registry, entity));
 		return std::visit([&](const auto* pointer) -> std::optional<StoredValue>
 		{
-			using Type = std::remove_cvref_t<decltype(*pointer)>;
+			using Type = typename VizEngine::ElementOf<std::remove_cvref_t<decltype(*pointer)>>::Type;
 			if constexpr (std::is_arithmetic_v<Type> || std::is_same_v<Type, std::string> || std::is_same_v<Type, glm::vec3> || std::is_same_v<Type, glm::vec4>
-				|| std::is_same_v<Type, VizEngine::MessageName> || std::is_same_v<Type, VizEngine::Material::AlphaMode>)
+				|| std::is_same_v<Type, VizEngine::MessageName> || std::is_same_v<Type, VizEngine::SceneLink> || std::is_same_v<Type, VizEngine::Material::AlphaMode>)
 				return *pointer;
 			else
 				return std::nullopt;
@@ -145,7 +256,7 @@ namespace Editor
 			m_Before.push_back(ReadValue(place.Get(registry, entity)));
 	}
 
-	bool NumberChange::Exists(const entt::registry& registry, size_t entity) const
+	bool NumberChange::Exists(entt::registry& registry, size_t entity) const
 	{
 		return m_Place.Exists(registry, m_Entities[entity]);
 	}

@@ -61,6 +61,7 @@ git clone --recursive https://github.com/altpsyche/vis-psyche-docs.git
 - Change the components of one or many entities. Number fields calculate, each value has a way back to its default, and components can be copied
 - See which values of a prefab copy are different. Bring one back, or write it into the prefab, so that all copies follow
 - Change the values and textures of a material in the inspector, and see who shares it. Save writes it into its material file or prefab
+- Give a component a list of values, or a field that points to a prefab or a scene, and drag the elements into another order
 - Panels that dock, layouts with names, themes, preferences, and keys that you can change
 
 **Not there yet**: physics, audio, text and user interface for games, animation, and export. The editor cannot change the components of entities yet. That, undo, gizmos and play mode are the next chapters.
