@@ -70,9 +70,10 @@ git clone --recursive https://github.com/altpsyche/vis-psyche-docs.git
 - Play the game in the editor: hold it, go on step by step, and stop. Then the scene is as before, except for the changes that you keep
 - A panel with the picture that the players see, in the shape of their screen. The game gets keys and mouse there until you take them back
 - Find the files of the project in a browser with pictures of models, prefabs, materials, textures, skies and scenes, and drag them into the scene, onto objects and into fields. A model stands on what is below the mouse while you drag it
+- Rename, move, duplicate and delete files. The scenes, prefabs, materials and models that use them are repaired. See who uses a file, and which files are unused or missing
 - Panels that dock, layouts with names, themes, preferences, and keys that you can change
 
-**Not there yet**: physics, audio, text and user interface for games, animation, and export. In the editor, the asset browser cannot rename or import files yet.
+**Not there yet**: physics, audio, text and user interface for games, animation, and export. In the editor, the asset browser cannot import files yet.
 
 **Tested on**: Linux. A Windows build made with Clang passes all tests in Wine. The current version has not been tried with Visual Studio or on a real Windows.
 
@@ -288,6 +289,7 @@ On Windows, the program is `build\bin\Debug\Editor.exe`. The scenes of the Sandb
 | Arrows, Ctrl+A, Escape in the hierarchy | Move, select all, select nothing |
 | Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+Shift+V | Cut, copy, paste entities, paste below the selected one |
 | Ctrl+D, Ctrl+G | Duplicate, group |
+| F2, Ctrl+D, Delete in the asset browser | Rename, duplicate, move into the trash |
 | F2, Delete | Rename, delete |
 | Ctrl+, | Preferences |
 | Ctrl+Q | Quit |

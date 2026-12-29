@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <fstream>
+#include <functional>
 #include <iterator>
 
 namespace fs = std::filesystem;
@@ -34,32 +35,67 @@ namespace Editor
 		return text.starts_with("assets/") || text.starts_with("resources/");
 	}
 
-	// All paths in our own files begin with "assets" or "resources", and every string of a JSON file is between two quotes.
-	// So nobody has to know what the fields mean
-	static std::vector<std::string> FindPaths(const std::string& path)
+	// What stands between two quotes in a text, and where
+	struct Quoted
 	{
-		const bool isModel = path.ends_with(".gltf");
-		if (!isModel && !path.ends_with(".material") && !path.ends_with(".prefab") && !path.ends_with(".scene")) return {};
+		size_t Begin = 0;
+		std::string Text;
+		bool IsAddress = false;  // Comes after "uri"
+	};
 
-		std::ifstream stream(Paths::Resolve(path), std::ios::binary);
-		const std::string text{ std::istreambuf_iterator<char>(stream), {} };
-		std::vector<std::string> paths;
-		std::string last;
+	// Every string of a JSON file is between two quotes. So nobody has to know what the fields mean
+	static std::vector<Quoted> FindQuoted(const std::string& text)
+	{
+		std::vector<Quoted> all;
+		bool isAddress = false;
 		for (size_t begin = text.find('"'); begin != std::string::npos; begin = text.find('"', begin))
 		{
 			size_t end = ++begin;
 			while (end < text.size() && text[end] != '"')
 				end += text[end] == '\\' ? 2 : 1;  // A name can contain \"
 			if (end >= text.size()) break;
-			const bool isAddress = isModel && last == "uri" && text.compare(begin, 5, "data:") != 0;  // Its files are next to it
-			last = text.substr(begin, std::min<size_t>(end - begin, 512));
+			if (end - begin <= 512)  // Not the contents of a file
+				all.push_back({ begin, text.substr(begin, end - begin), isAddress && text.compare(begin, 5, "data:") != 0 });
+			isAddress = end - begin == 3 && text.compare(begin, 3, "uri") == 0;
 			begin = end + 1;
-			const std::string found = isAddress ? GetFolder(path) + "/" + Decode(last) : !isModel && IsPath(last) ? GetFile(last) : "";
-			if (const std::string clean = found.empty() ? "" : Paths::Clean(found); !clean.empty())
-				paths.push_back(clean);
 		}
+		return all;
+	}
+
+	static void SortOnce(std::vector<std::string>& paths)
+	{
 		std::sort(paths.begin(), paths.end());
 		paths.erase(std::unique(paths.begin(), paths.end()), paths.end());
+	}
+
+	static bool IsModel(const std::string& path) { return path.ends_with(".gltf"); }
+
+	bool HasNames(const std::string& path)
+	{
+		return IsModel(path) || path.ends_with(".material") || path.ends_with(".prefab") || path.ends_with(".scene") || path.ends_with(".json");
+	}
+
+	std::vector<std::string> FindNames(const std::string& text)
+	{
+		std::vector<std::string> paths;
+		for (const Quoted& quoted : FindQuoted(text))
+			if (IsPath(quoted.Text)) paths.push_back(Paths::Clean(GetFile(quoted.Text)));
+		SortOnce(paths);
+		return paths;
+	}
+
+	static std::vector<std::string> ReadNames(const std::string& path)
+	{
+		if (!HasNames(path)) return {};
+		std::ifstream stream(Paths::Resolve(path), std::ios::binary);
+		const std::string text{ std::istreambuf_iterator<char>(stream), {} };
+		if (!IsModel(path)) return FindNames(text);
+
+		std::vector<std::string> paths;
+		for (const Quoted& quoted : FindQuoted(text))
+			if (const std::string file = quoted.IsAddress ? Paths::Clean(GetFolder(path) + "/" + Decode(quoted.Text)) : ""; !file.empty())
+				paths.push_back(file);
+		SortOnce(paths);
 		return paths;
 	}
 
@@ -76,7 +112,7 @@ namespace Editor
 		File& known = m_Known[path];
 		if (known.Time != file.Time || known.Size != file.Size)
 		{
-			file.Uses = FindPaths(path);
+			file.Uses = ReadNames(path);
 			known = std::move(file);
 		}
 		return known;
@@ -96,5 +132,61 @@ namespace Editor
 					result.Files.push_back(path);
 		}
 		return result;
+	}
+
+	// ----- Other names (Chapter 72d) -----
+
+	std::string GetNewName(const std::string& id, const NewNames& names)
+	{
+		// First the file, then each folder above it
+		const std::string file = GetFile(id);
+		for (size_t end = file.size(); end != std::string::npos && end > 0; end = file.rfind('/', end - 1))
+			if (const auto found = names.find(file.substr(0, end)); found != names.end()) return found->second + id.substr(end);
+		return id;
+	}
+
+	// From back to front, so that the places before a change stay right
+	static std::string Replace(std::string text, const std::vector<Quoted>& all, const std::function<std::string(const Quoted&)>& getNew)
+	{
+		for (size_t i = all.size(); i-- > 0;)
+			if (const std::string other = getNew(all[i]); other != all[i].Text) text.replace(all[i].Begin, all[i].Text.size(), other);
+		return text;
+	}
+
+	std::string ReplaceNames(const std::string& text, const NewNames& names)
+	{
+		return Replace(text, FindQuoted(text), [&](const Quoted& quoted) { return IsPath(quoted.Text) ? GetNewName(quoted.Text, names) : quoted.Text; });
+	}
+
+	static fs::path ToPath(const std::string& text) { return fs::path(std::u8string(text.begin(), text.end())); }
+
+	static std::string Encode(const std::string& path)
+	{
+		std::string address;
+		for (const char letter : path)
+		{
+			if (letter == ' ') address += "%20";
+			else if (letter == '%') address += "%25";
+			else if (letter == '#') address += "%23";
+			else address += letter;
+		}
+		return address;
+	}
+
+	std::string ReplaceNamesInModel(const std::string& text, const std::string& path, const NewNames& names, bool isMoved)
+	{
+		const std::string before = GetFolder(path), after = isMoved ? GetFolder(GetNewName(path, names)) : before;
+		return Replace(text, FindQuoted(text), [&](const Quoted& quoted)
+		{
+			const std::string file = quoted.IsAddress ? Paths::Clean(before + "/" + Decode(quoted.Text)) : "";
+			if (file.empty()) return quoted.Text;
+
+			// If the whole folder moves, the way from the model to its file stays the same
+			const auto getWay = [](const std::string& to, const std::string& from) { return ToPath(to).lexically_relative(ToPath(from)); };
+			const fs::path way = getWay(GetNewName(file, names), after);
+			if (way == getWay(file, before)) return quoted.Text;
+			const std::u8string name = way.generic_u8string();
+			return Encode(std::string(name.begin(), name.end()));
+		});
 	}
 }

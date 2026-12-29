@@ -1,8 +1,10 @@
 // Editor/src/Core/BrowserPlaces.h
 // Chapter 72: Asset Browser — the open folder, the way there, and the favorites.
+// Chapter 72d: Changing Files — Rename.
 
 #pragma once
 
+#include "AssetFiles.h"
 #include "AssetList.h"
 
 #include <filesystem>
@@ -31,6 +33,8 @@ namespace Editor
 
 		/** Another program can delete the open folder. Then the next one above it opens. */
 		void Check(const ProjectFiles& files);
+
+		void Rename(const NewNames& names);  // Chapter 72d
 
 	private:
 		void Save() const;

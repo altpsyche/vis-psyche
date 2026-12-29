@@ -8,6 +8,8 @@ add_library(EditorCore STATIC
     src/Core/AssetList.h
     src/Core/AssetPlacing.cpp
     src/Core/AssetPlacing.h
+    src/Core/AssetUsers.cpp
+    src/Core/AssetUsers.h
     src/Core/BrowserPlaces.cpp
     src/Core/BrowserPlaces.h
     src/Core/Calculation.cpp
@@ -20,6 +22,8 @@ add_library(EditorCore STATIC
     src/Core/EditorCamera.h
     src/Core/FieldEditing.cpp
     src/Core/FieldEditing.h
+    src/Core/FileChanges.cpp
+    src/Core/FileChanges.h
     src/Core/GameScreen.cpp
     src/Core/GameScreen.h
     src/Core/Gizmo.cpp
@@ -67,6 +71,8 @@ add_library(EditorCore STATIC
     src/Core/Surfaces.h
     src/Core/Theme.cpp
     src/Core/Theme.h
+    src/Core/Trash.cpp
+    src/Core/Trash.h
     src/Core/ViewportIcons.cpp
     src/Core/ViewportIcons.h
     src/Core/Visibility.cpp
@@ -84,6 +90,8 @@ add_executable(Editor
     src/Appearance.h
     src/EntityCommands.cpp
     src/EntityCommands.h
+    src/FileCommands.cpp
+    src/FileCommands.h
     src/Layouts.cpp
     src/Layouts.h
     src/SceneFiles.cpp

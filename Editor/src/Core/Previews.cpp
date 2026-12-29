@@ -128,6 +128,13 @@ namespace Editor
 			Save();
 	}
 
+	// Chapter 72d
+	void PreviewAngles::Rename(const NewNames& names)
+	{
+		for (const auto& [id, angle] : std::exchange(m_Angles, {})) m_Angles[GetNewName(id, names)] = angle;
+		Save();
+	}
+
 	// =========================================================================
 	// The Pictures
 	// =========================================================================

@@ -1,5 +1,6 @@
 // Editor/src/Core/Visibility.h
 // Chapter 71c: Hiding and Locking — what the viewport does not show, and what a click does not find.
+// Chapter 72d: Changing Files — Rename.
 
 #pragma once
 
@@ -44,6 +45,8 @@ namespace Editor
 		void Load(const std::string& path);
 		/** After Save As. The marks stay, and belong to the new path too. */
 		void SetPath(const std::string& path);
+		/** Another scene than the open one got a new path (Chapter 72d). */
+		void Rename(const std::string& path, const std::string& newPath) const;
 
 		/** Once per frame, before anybody asks. */
 		void Update(const VizEngine::Scene& scene);

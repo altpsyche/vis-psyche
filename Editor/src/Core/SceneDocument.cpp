@@ -101,6 +101,29 @@ namespace Editor
 		return m_FileText != old;
 	}
 
+	// Chapter 72d
+	void SceneDocument::Rename(const NewNames& names, const std::string& path)
+	{
+		m_Saved = path.empty() ? "" : ReplaceNames(m_Saved, names);
+		m_Text = ReplaceNames(m_Text, names);
+		m_Kept.clear();
+		m_ChangedMaterials.clear();  // The next Compare() finds them again
+		m_Runtime.SetScenePath(path);
+		m_WatchedPath.clear();  // Its file was written by us
+		WatchFile();
+	}
+
+	std::map<std::string, std::string> SceneDocument::GetUnsaved() const
+	{
+		std::map<std::string, std::string> texts;
+		if (m_IsChanged) texts[GetPath().empty() ? "New Scene" : GetPath()] = m_Text;
+		if (m_ChangedMaterials.empty()) return texts;
+		const std::map<std::string, std::string> materials = Assets::GetMaterialTexts();
+		for (const std::string& path : m_ChangedMaterials)
+			if (const auto text = materials.find(path); text != materials.end()) texts[path] = text->second;
+		return texts;
+	}
+
 	std::string SceneDocument::GetName() const
 	{
 		std::string name = m_Runtime.GetScenePath();

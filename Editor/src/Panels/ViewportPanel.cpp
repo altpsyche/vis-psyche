@@ -78,6 +78,20 @@ namespace Editor
 		file.Save();
 	}
 
+	// Chapter 72d
+	void ViewportPanel::RenameScene(const std::string& path, const std::string& newPath)
+	{
+		EditorCamera camera;
+		const glm::vec3 position = camera.Place.Position;
+		const std::filesystem::path places = VizEngine::Paths::GetUserFile(".cameras.json");
+		VizEngine::FieldFile before(places), after(places);
+		camera.DescribePlace(before, GetPlaceName(path));
+		before.Read();
+		if (camera.Place.Position == position) return;  // Nobody has moved the camera in this scene
+		camera.DescribePlace(after, GetPlaceName(newPath));
+		after.Save();
+	}
+
 	void ViewportPanel::GoToSceneCamera(VizEngine::Scene& scene)
 	{
 		const entt::entity entity = scene.GetActiveCamera();

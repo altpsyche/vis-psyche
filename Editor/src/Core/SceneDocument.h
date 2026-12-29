@@ -6,8 +6,11 @@
 // Chapter 69d: Missing Prefabs — each scene can be saved, and the name of the scene says which files are missing.
 // Chapter 70: Inspector — ListFiles.
 // Chapter 70c: Values of Materials — materials with unsaved values belong to what is saved.
+// Chapter 72d: Changing Files — Rename and GetUnsaved.
 
 #pragma once
+
+#include "AssetFiles.h"
 
 #include <VizEngine/Core/FileWatch.h>
 #include <VizEngine/Core/Prefab.h>
@@ -65,6 +68,16 @@ namespace Editor
 		 * Call it a few times per second.
 		 */
 		bool HasFileChanged();
+
+		// Chapter 72d
+		/**
+		 * After files got other names, also inside of the scene file. What was not saved is still not saved.
+		 * @param path Of the scene. Empty if its own file is gone
+		 */
+		void Rename(const NewNames& names, const std::string& path);
+
+		/** The scene and the materials, if they are different from their files. By path, or "New Scene". */
+		std::map<std::string, std::string> GetUnsaved() const;
 
 		const std::string& GetPath() const { return m_Runtime.GetScenePath(); }
 

@@ -1,6 +1,8 @@
 // Editor/src/SceneFiles.cpp
 
 #include "SceneFiles.h"
+#include "Core/AssetList.h"
+#include "Core/Trash.h"
 
 #include <VizEngine/Core/Assets.h>
 #include <VizEngine/Core/Paths.h>
@@ -12,6 +14,7 @@
 
 namespace Editor
 {
+	using VizEngine::Assets;
 	using VizEngine::Engine;
 
 	static VizEngine::SceneRuntime& GetRuntime() { return Engine::Get().GetSceneRuntime(); }
@@ -125,6 +128,68 @@ namespace Editor
 		}
 		else
 			m_MayHaveChanged = false;
+	}
+
+	// ----- Other names (Chapter 72d) -----
+
+	std::string SceneFiles::ChangeFiles(const NewNames& names, bool isMove)
+	{
+		if (m_IsPlaying || m_History.IsRestoring()) return "The scene is still loading";
+		Look(std::exchange(m_HasAction, false));
+
+		const FileChange change = PlanChange(names, isMove);
+		std::string fault;
+		if (!CarryOut(change, fault)) return fault;
+		Follow(names, [&](const std::string& file)
+		{
+			// A model with other textures has to be loaded again. A scene with another material is still the same scene
+			const auto isUser = [&](const FileChange::Text& text) { return text.User == file; };
+			return !isMove && (names.contains(file) || (GetAssetKind(file) == AssetKind::Model && std::any_of(change.Texts.begin(), change.Texts.end(), isUser)));
+		});
+		return fault;
+	}
+
+	std::string SceneFiles::DeleteFiles(const std::vector<std::string>& paths, const NewNames& others)
+	{
+		if (m_IsPlaying || m_History.IsRestoring()) return "The scene is still loading";
+		Look(std::exchange(m_HasAction, false));
+
+		// First the files. If the trash does not take them, nobody has changed
+		const FileChange change = PlanChange(others, false);
+		if (!change.Fault.empty()) return change.Fault;
+		std::vector<std::string> gone;
+		std::string fault;
+		for (const std::string& path : paths)
+		{
+			if (MoveToTrash(VizEngine::Paths::Resolve(path))) gone.push_back(path);
+			else fault = path + " cannot be moved into the trash. It is still there.";
+		}
+		if (gone.empty()) return fault;
+		if (fault.empty()) CarryOut(change, fault);
+		Follow(others, [&](const std::string& file)
+		{
+			return std::any_of(gone.begin(), gone.end(), [&](const std::string& path) { return file == path || file.starts_with(path + "/"); });
+		});
+		return fault;
+	}
+
+	// The files are ready. Now what we have in memory
+	void SceneFiles::Follow(const NewNames& names, const std::function<bool(const std::string& file)>& isOther)
+	{
+		const auto getNewID = [&](const std::string& id) { return isOther(GetFile(id)) ? "" : GetNewName(id, names); };
+		const std::string path = m_Document.GetPath().empty() ? "" : getNewID(m_Document.GetPath());
+
+		// Most files are not in the open scene. Then nothing has to be loaded again
+		bool isConcerned = path != m_Document.GetPath() || ReplaceNames(m_Document.GetText(), names) != m_Document.GetText();
+		for (const Assets::Entry& entry : Assets::GetList()) isConcerned |= getNewID(entry.ID) != entry.ID;
+		if (!isConcerned) return;
+
+		const std::string materials = ReplaceNames(m_Document.GetMaterialText(), names);
+		Assets::Rename(getNewID);
+		Assets::ReadChangedMaterials(materials);  // They are in memory again now, with the values that nobody has saved
+		m_ChangedPath = GetNewName(m_ChangedPath, names);
+		m_Document.Rename(names, path);
+		m_History.Rename(names, path);  // Loads the scene before the next frame
 	}
 
 	// ----- What the commands do -----
@@ -277,7 +342,7 @@ namespace Editor
 		else if (m_Popup == Popup::None && WaitsForAnswer())
 			Show(Popup::FileChange);
 
-		static const char* const titles[] = { "", "Open Scene", "Save Scene As", "Save the changes?", "Scene", "Bring back your work?", "The file has changed" };
+		static const char* const titles[] = { "", "Open Scene", "Save Scene As", "Save the changes?", "Message", "Bring back your work?", "The file has changed" };
 		const Popup popup = m_Popup;
 		const char* title = titles[static_cast<int>(popup)];
 
@@ -399,7 +464,8 @@ namespace Editor
 		ImGui::TextUnformatted(m_Message.c_str());
 		ImGui::PopTextWrapPos();
 		ImGui::Spacing();
-		if (ImGui::Button("OK") || ImGui::IsKeyPressed(ImGuiKey_Enter, false))
+		// The Enter that opened the message does not close it (Chapter 72d)
+		if (ImGui::Button("OK") || (ImGui::IsKeyPressed(ImGuiKey_Enter, false) && !ImGui::IsWindowAppearing()))
 			m_Popup = Popup::None;
 	}
 

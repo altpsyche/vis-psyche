@@ -4,6 +4,7 @@
 // Chapter 65: Scene Runtime — GetStartScene added.
 // Chapter 66d: The Game as a Library — GetGameLibrary added.
 // Chapter 67b: The Editor Program — SetUserFolder added.
+// Chapter 72d: Changing Files — GetProjectFile and SetStartScene added.
 
 #pragma once
 
@@ -63,6 +64,11 @@ namespace VizEngine
 
 		/** The first scene of the project, such as "assets/scenes/sandbox.scene". Can be empty (Chapter 65). */
 		static const std::string& GetStartScene() { return s_StartScene; }
+		/** After its file got another name. Does not change the project file (Chapter 72d). */
+		static void SetStartScene(const std::string& path) { s_StartScene = path; }
+
+		/** Such as "/home/me/Game/Game.vizproject" (Chapter 72d). */
+		static const std::filesystem::path& GetProjectFile() { return s_ProjectFile; }
 
 		/** The library with the code of the game. Empty if the program contains its game itself (Chapter 66d). */
 		static const std::filesystem::path& GetGameLibrary() { return s_GameLibrary; }
@@ -75,6 +81,7 @@ namespace VizEngine
 	private:
 		static std::filesystem::path s_Resources;
 		static std::filesystem::path s_Assets;
+		static std::filesystem::path s_ProjectFile;
 		static std::string s_ProjectName;
 		static std::string s_StartScene;
 		static std::filesystem::path s_GameLibrary;

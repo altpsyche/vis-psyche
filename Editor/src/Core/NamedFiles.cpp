@@ -27,6 +27,13 @@ namespace Editor
 		return text;
 	}
 
+	bool IsDeviceName(const std::string& name)
+	{
+		const std::string lower = ToLower(name);
+		const bool hasNumber = lower.size() == 4 && (lower.starts_with("com") || lower.starts_with("lpt")) && lower[3] >= '1' && lower[3] <= '9';
+		return hasNumber || lower == "con" || lower == "prn" || lower == "aux" || lower == "nul";
+	}
+
 	// The same rules on all systems, because people give their themes to others
 	std::string NamedFiles::CheckName(const std::string& name)
 	{
@@ -35,11 +42,7 @@ namespace Editor
 		const auto isGood = [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ' ' || c == '-' || c == '_'; };
 		if (!std::all_of(name.begin(), name.end(), isGood)) return "Only letters from A to Z, digits, spaces, - and _";
 		if (name.front() == ' ' || name.back() == ' ') return "No space at the beginning or the end";
-
-		// Windows keeps these names for devices, with any ending
-		const std::string lower = ToLower(name);
-		const bool hasNumber = lower.size() == 4 && (lower.starts_with("com") || lower.starts_with("lpt")) && lower[3] >= '1' && lower[3] <= '9';
-		if (hasNumber || lower == "con" || lower == "prn" || lower == "aux" || lower == "nul") return "Windows does not allow this name";
+		if (IsDeviceName(name)) return "Windows does not allow this name";
 		return "";
 	}
 

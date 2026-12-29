@@ -221,6 +221,40 @@ namespace Editor
 		m_CanAdd = false;
 	}
 
+	// Chapter 72d
+	void History::Rename(const NewNames& names, const std::string& path)
+	{
+		const auto renameAll = [&](HistoryStep::Texts& texts)
+		{
+			for (auto& [file, both] : std::exchange(texts, {}))
+				texts[GetNewName(file, names)] = { ReplaceNames(both.first, names), ReplaceNames(both.second, names) };
+		};
+
+		// A step knows only the piece that is different, and its place. With a longer name before it, the place is wrong.
+		// So go back to the first text, and make each step again
+		std::string old = m_Text;
+		for (size_t i = m_Done; i-- > 0;) Undo(old, m_Steps[i].Scene);
+		std::string before = ReplaceNames(old, names);
+		if (m_Done == 0) m_Text = before;
+		for (size_t i = 0; i < m_Steps.size(); i++)
+		{
+			HistoryStep& step = m_Steps[i];
+			Redo(old, step.Scene);
+			std::string after = ReplaceNames(old, names);
+			step.Scene = FindChange(before, after);
+			before = std::move(after);
+			if (i + 1 == m_Done) m_Text = before;
+			renameAll(step.Materials);
+			renameAll(step.Files);
+		}
+
+		for (auto& [file, text] : std::exchange(m_Materials, {})) m_Materials[GetNewName(file, names)] = ReplaceNames(text, names);
+		m_Path = path;
+		m_Runtime.RestoreScene(ReplaceNames(m_Seen, names), path);
+		m_IsRestoring = true;
+		m_CanAdd = false;
+	}
+
 	void History::OnSceneRestored(const std::string& text, Selection& selection)
 	{
 		if (std::exchange(m_IsRestoring, false)) selection = m_Selection;

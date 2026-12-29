@@ -99,6 +99,7 @@ namespace Editor
 		m_Commands.push_back({ "File", "Preferences", "Ctrl+Comma", [this] { m_ShowPreferences = true; } });
 		m_Commands.push_back({ "File", "Quit", "Ctrl+Q", [this] { m_WantsQuit = true; Engine::Get().Quit(); } });
 		m_Entities.AddCommands(m_Commands);
+		m_FileCommands.ShareCommands(m_Commands);  // Chapter 72d
 		m_Hierarchy.DrawMenu = [this](bool isOnLine) { m_Entities.DrawMenu(m_Commands, isOnLine); };
 		AddTools();  // Chapter 71d
 		AddPlayCommands();  // Chapter 71f
@@ -353,6 +354,7 @@ namespace Editor
 		m_Rendering.Read({});  // The values before Load() are the defaults
 		m_Rendering.Describe(m_File);
 		m_Assets.DescribeOptions(m_File);  // Chapter 72
+		m_FileCommands.DescribeOptions(m_File);  // Chapter 72d
 		m_Console.DescribeOptions(m_File);
 		m_Idle.DescribeOptions(m_File);
 		m_Preferences.AddKeys(m_File, m_Commands);
@@ -472,6 +474,7 @@ namespace Editor
 		m_Viewport.Draw(show(ViewportPanel::Name, m_Open.Viewport), m_Whole == ViewportPanel::Name, scene, m_Selection, m_Visibility, m_Commands, theme);
 		m_Game.Draw(show(GamePanel::Name, m_Open.Game), m_Play.IsPlaying(), m_Whole == GamePanel::Name, GetKeys("Free the Mouse"), m_Viewport.Options);
 		m_Assets.Draw(show(AssetPanel::Name, m_Open.Assets), !m_Play.IsActive(), theme);  // Chapter 72
+		m_FileCommands.Draw(!m_Play.IsActive(), theme);  // Chapter 72d
 		m_Console.Draw(show(ConsolePanel::Name, m_Open.Console), m_Appearance);
 		m_History.Draw(show(HistoryPanel::Name, m_Open.History), m_SceneFiles);
 		m_Statistics.Draw(show(StatisticsPanel::Name, m_Open.Statistics), scene, m_Viewport.GetView(), m_Visibility, m_Selection.GetEntities(scene));  // Chapter 71c

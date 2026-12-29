@@ -48,6 +48,7 @@ add_executable(VizEngineTests
     src/AssetBrowserTests.cpp
     src/PreviewTests.cpp
     src/ThumbnailTests.cpp
+    src/FileChangeTests.cpp
 )
 
 target_link_libraries(VizEngineTests PRIVATE VizEngine EditorCore)

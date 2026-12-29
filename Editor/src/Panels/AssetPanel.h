@@ -2,10 +2,12 @@
 // Chapter 72: Asset Browser — the files of the project, to find them and to drag them to where they are needed.
 // Chapter 72b: Previews — pictures instead of icons, and a mode to turn what is on them.
 // Chapter 72c: Thumbnails — also of textures, skies and scenes, and a large one at the mouse.
+// Chapter 72d: Changing Files — a name that can be written, folders as targets, unused and missing files.
 
 #pragma once
 
 #include "Core/AssetList.h"
+#include "Core/AssetUsers.h"
 #include "Core/BrowserPlaces.h"
 #include "Core/Previews.h"
 #include "Core/Theme.h"
@@ -46,6 +48,14 @@ namespace Editor
 		std::function<void(const std::string& path)> OpenScene;
 		std::function<void(const std::vector<std::string>& ids)> AddToScene;
 
+		// Chapter 72d
+		std::function<void(const std::string& path, const std::string& name)> RenameFile;
+		std::function<void(const std::vector<std::string>& paths, const std::string& folder)> MoveFiles;
+		std::function<void(const std::string& path)> UseAnotherFile;  // A missing one
+		std::function<void(const std::vector<std::string>& paths, const std::string& folder)> DrawFileMenu;
+		const ProjectUses* Uses = nullptr;
+		bool ShowsCode = true;  // In the tooltip
+
 		void Load() { m_Places.Load(); Pictures.Angles.Load(); }
 
 		/** @param canAdd False while the game plays */
@@ -53,6 +63,20 @@ namespace Editor
 
 		/** Goes to the folder of an asset and selects it. */
 		void Show(const std::string& id);
+
+		// Chapter 72d
+		/** The last panel that the user has clicked. It stays so while a menu is open. */
+		bool HasFocus() const { return m_HasFocus; }
+		bool IsVisible() const { return m_IsVisible; }
+		bool ShowsMissing() const { return m_Filter == Filter::Missing; }
+
+		/** Files and folders, also missing ones. No parts of models, and nothing that is inside of another one. */
+		std::vector<std::string> GetSelectedFiles() const;
+		void StartRenaming(const std::string& path);
+		void Rename(const NewNames& names);  // They have other names now
+		void Refresh();
+		const ProjectFiles& GetFiles() const { return m_Watch.Get(); }
+		void OnNewUses() { m_IsListOld |= m_Filter != Filter::All; }
 
 		void DescribeOptions(VizEngine::FieldFile& file);
 
@@ -73,6 +97,9 @@ namespace Editor
 		void TurnPicture(const AssetItem& item, const ImVec2& corner, const ImVec2& size);
 		void DrawTooltip(const AssetItem& item);  // Chapter 72c
 		void DrawMenu();
+		void DrawName(const AssetItem& item, float width);  // Chapter 72d
+		void TakeFiles(const std::string& folder);
+		void ListItemsAgain();
 		void ApplyRequests(const ImGuiMultiSelectIO& io);
 		std::vector<std::string> GetSelected(const std::string& first) const;
 
@@ -96,6 +123,16 @@ namespace Editor
 		bool m_ShowsFolder = true;   // Open the tree down to the folder
 		bool m_CanAdd = true;
 		std::pair<std::string, std::string> m_Facts;  // About the asset in the tooltip, because reading its file takes time (Chapter 72c)
+
+		// Chapter 72d
+		enum class Filter { All, Unused, Missing };
+		Filter m_Filter = Filter::All;
+		bool m_HasFocus = false;
+		bool m_IsVisible = false;
+		std::string m_Renamed;       // Its name is a text field
+		std::string m_NewName;       // Without the ending, which says what the file is
+		bool m_IsRenamingNew = false;
+
 		std::function<void()> m_Next;  // After the list, because it can change it
 	};
 }

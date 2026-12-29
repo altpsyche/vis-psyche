@@ -664,6 +664,38 @@ namespace VizEngine
 		});
 	}
 
+	void Assets::Rename(const std::function<std::string(const std::string& id)>& getNewID)
+	{
+		// The files of these say other names now, and reading them again is fast
+		s_Materials.clear();
+		s_Prefabs.clear();
+		s_SavedMaterials.clear();
+
+		// Missing ones get a new chance, because their file may be there now
+		std::erase_if(s_Models, [](const auto& entry) { return !entry.second; });
+		std::erase_if(s_Meshes, [](const auto& entry) { return entry.second->IsMissing(); });
+		std::erase_if(s_Textures, [](const auto& entry)
+		{
+			const auto file = s_Files.find(entry.first.first);
+			return file == s_Files.end() || file->second.IsBroken;
+		});
+		std::erase_if(s_Skies, [](const auto& entry) { return !entry.second || s_MissingSkies.contains(entry.first); });
+		s_MissingSkies.clear();
+
+		const auto rename = [&](auto& assets)
+		{
+			for (auto& [id, asset] : std::exchange(assets, {}))
+				if (const std::string other = getNewID(id); !other.empty()) assets[other] = asset;
+		};
+		rename(s_Models);
+		rename(s_Skies);
+		for (auto& [key, texture] : std::exchange(s_Textures, {}))
+			if (const std::string other = getNewID(key.first); !other.empty()) s_Textures[{ other, key.second }] = texture;
+
+		s_Files.clear();
+		for (const auto& [key, texture] : s_Textures) Watch(key.first);
+	}
+
 	void Assets::Clear()
 	{
 		s_Prefabs.clear();

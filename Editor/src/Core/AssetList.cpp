@@ -97,6 +97,12 @@ namespace Editor
 		return true;
 	}
 
+	void ProjectWatch::Refresh()
+	{
+		if (m_Scan.valid()) m_Scan.get();  // It has begun before the change
+		m_Files = ListProject();
+	}
+
 	std::map<std::string, std::vector<std::string>> GetSubfolders(const ProjectFiles& files)
 	{
 		std::map<std::string, std::vector<std::string>> folders;
@@ -178,7 +184,7 @@ namespace Editor
 		{
 			const std::string folder = GetFolder(path);
 			const std::string name = path.substr(folder.empty() ? 0 : folder.size() + 1);
-			if (isSearch ? !HasWords(name, query.Search) : folder != query.Folder) return false;
+			if (isSearch ? !HasWords(name, query.Search) : folder != query.Folder && !query.AllFolders) return false;
 			items.push_back({ path, kind, name });
 			return true;
 		};

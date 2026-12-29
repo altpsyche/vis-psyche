@@ -14,6 +14,7 @@
 // Chapter 71f: Play Mode — the menu Game, its buttons, and what happens after an exception.
 // Chapter 71g: Game View — who has keys, mouse and cursor, and a panel that fills the window.
 // Chapter 72: Asset Browser — another panel, and what it can do to the scene.
+// Chapter 72d: Changing Files — commands for files.
 
 #pragma once
 
@@ -27,6 +28,7 @@
 #include "Core/Selection.h"
 #include "Core/Visibility.h"
 #include "EntityCommands.h"
+#include "FileCommands.h"
 #include "Layouts.h"
 #include "Panels/AssetPanel.h"
 #include "Panels/ConsolePanel.h"
@@ -147,6 +149,7 @@ namespace Editor
 		void ConnectAssets();
 		void ShowAsset(const std::string& id);
 		AssetPanel m_Assets;
+		FileCommands m_FileCommands{ m_SceneFiles, m_Assets, m_Visibility };  // Chapter 72d
 
 		OpenPanels m_Open;
 		bool m_ShowPreferences = false;

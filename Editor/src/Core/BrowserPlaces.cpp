@@ -81,4 +81,12 @@ namespace Editor
 		while (folder != "assets" && !std::binary_search(files.Folders.begin(), files.Folders.end(), folder))
 			folder = folder.starts_with("assets/") ? Editor::GetFolder(folder) : "assets";
 	}
+
+	// Chapter 72d
+	void BrowserPlaces::Rename(const NewNames& names)
+	{
+		for (auto* folders : { &m_Way, &m_Favorites })
+			for (std::string& folder : *folders) folder = GetNewName(folder, names);
+		Save();
+	}
 }

@@ -1,8 +1,10 @@
 // Editor/src/Core/History.h
 // Chapter 70e: Undo System — every step back to an earlier state of the scene, and forward again.
+// Chapter 72d: Changing Files — all steps follow when a file gets another name.
 
 #pragma once
 
+#include "AssetFiles.h"
 #include "Selection.h"
 
 #include <VizEngine/Core/FieldFile.h>
@@ -81,6 +83,12 @@ namespace Editor
 
 		/** The same state again: after GoTo(), or after a new build of the game. Its text can be another one now, with new fields. */
 		void OnSceneRestored(const std::string& text, Selection& selection);
+
+		/**
+		 * After files got other names. The steps stay, with the new names in them, and the runtime loads the scene again (Chapter 72d).
+		 * @param path Of the scene. Empty if its own file is gone
+		 */
+		void Rename(const NewNames& names, const std::string& path);
 
 		const std::vector<HistoryStep>& GetSteps() const { return m_Steps; }
 		size_t GetDone() const { return m_Done; }  // The others are undone

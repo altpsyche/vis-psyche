@@ -19,6 +19,7 @@ namespace VizEngine
 {
 	fs::path Paths::s_Resources;
 	fs::path Paths::s_Assets;
+	fs::path Paths::s_ProjectFile;
 	std::string Paths::s_ProjectName;
 	std::string Paths::s_StartScene;
 	fs::path Paths::s_GameLibrary;
@@ -124,6 +125,7 @@ namespace VizEngine
 		s_ProjectName = name;
 		s_Assets = projectFile.parent_path() / FromUtf8(ReadText(project, "assets"));
 		s_StartScene = ReadText(project, "startScene");  // Chapter 65
+		s_ProjectFile = projectFile.lexically_normal();  // Chapter 72d
 
 		return "";
 	}

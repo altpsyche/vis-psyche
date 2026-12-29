@@ -1,6 +1,7 @@
 // Editor/src/Core/AssetList.h
 // Chapter 72: Asset Browser — all files of the project, what they are, and a list of those that somebody wants to see.
 // Chapter 72c: Thumbnails — GetModelTexture.
+// Chapter 72d: Changing Files — a list from all folders, and names without a file.
 
 #pragma once
 
@@ -43,7 +44,7 @@ namespace Editor
 	public:
 		/** Once per frame while somebody is interested. @return True if there are other files now */
 		bool Update(double time);
-		void Refresh() { m_NextScan = 0.0; }
+		void Refresh();  // At once, after our own changes (Chapter 72d)
 
 		const ProjectFiles& Get() const { return m_Files; }
 
@@ -59,6 +60,7 @@ namespace Editor
 		AssetKind Kind = AssetKind::Other;
 		std::string Name;
 		bool IsPart = false;
+		bool IsMissing = false;  // Somebody uses this name, but there is no file (Chapter 72d)
 	};
 
 	struct AssetQuery
@@ -67,6 +69,7 @@ namespace Editor
 		std::string Search;             // Words that the name has to contain. Not empty: in all folders
 		std::set<AssetKind> Kinds;      // Empty: all
 		bool ShowOthers = false;        // Files that the engine does not know
+		bool AllFolders = false;        // As in a search (Chapter 72d)
 		std::set<std::string> Open;     // Models whose parts are in the list too. This loads them
 	};
 

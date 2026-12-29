@@ -9,6 +9,7 @@
 // Chapter 70c: Values of Materials — which files have materials with other values, saving and reverting them.
 // Chapter 70d: Lists and Prefab References — FindID for prefabs.
 // Chapter 70e: Undo System — GetMaterialTexts.
+// Chapter 72d: Changing Files — Rename.
 
 #pragma once
 
@@ -18,6 +19,7 @@
 #include "VizEngine/Core/Model.h"
 #include "VizEngine/OpenGL/Texture.h"
 #include "VizEngine/Renderer/Sky.h"
+#include <functional>
 #include <map>
 #include <memory>
 #include <set>
@@ -135,6 +137,13 @@ namespace VizEngine
 		 * and the IDs of missing meshes that somebody uses (Chapter 59).
 		 */
 		static std::set<std::string> GetBrokenFiles();
+
+		/**
+		 * After files got other names (Chapter 72d). Models, textures and skies stay loaded under their new IDs.
+		 * Materials, prefabs and everything that was missing are forgotten. Load the scene again after this.
+		 * @param getNewID Gets the old ID. An empty text means that the file has other contents now, or is gone
+		 */
+		static void Rename(const std::function<std::string(const std::string& id)>& getNewID);
 
 		/**
 		 * Free what nobody uses. Until then an asset stays loaded, also without users.

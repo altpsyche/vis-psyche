@@ -17,6 +17,7 @@
 #include <spdlog/fmt/fmt.h>
 
 #include <algorithm>
+#include <tuple>
 #include <utility>
 
 namespace Editor
@@ -45,8 +46,15 @@ namespace Editor
 
 	void AssetPanel::Draw(bool& isOpen, bool canAdd, const Theme& theme)
 	{
-		if (!isOpen) return;
-		if (!ImGui::Begin(Name, &isOpen))
+		m_IsVisible = isOpen && ImGui::Begin(Name, &isOpen);
+		// A menu takes the focus, but its commands are still for this panel (Chapter 72d)
+		const ImGuiWindow* focused = ImGui::GetCurrentContext()->NavWindow;
+		if (m_IsVisible && ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows))
+			m_HasFocus = true;
+		else if (!m_IsVisible || (focused && !(focused->RootWindow->Flags & (ImGuiWindowFlags_Popup | ImGuiWindowFlags_MenuBar))))
+			m_HasFocus = false;
+		if (!isOpen && !m_IsVisible) return;
+		if (!m_IsVisible)
 		{
 			ImGui::End();
 			return;
@@ -99,6 +107,7 @@ namespace Editor
 
 	void AssetPanel::Open(const AssetItem& item)
 	{
+		if (item.IsMissing) return;  // Chapter 72d
 		if (item.Kind == AssetKind::Folder)
 			Go(item.ID);
 		else if (item.Kind == AssetKind::Scene && m_CanAdd)
@@ -112,6 +121,7 @@ namespace Editor
 		const std::string file = GetFile(id);
 		Go(GetFolder(id));
 		m_Query.Kinds.clear();
+		m_Filter = Filter::All;  // Chapter 72d
 		if (file != id)
 			m_Query.Open.insert(file);
 		if (GetAssetKind(id) == AssetKind::Other)
@@ -146,11 +156,11 @@ namespace Editor
 		ImGui::InputTextWithHint("##Search", "Search in all folders", m_Search, sizeof(m_Search), ImGuiInputTextFlags_EscapeClearsAll);
 
 		ImGui::SameLine();
-		ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(m_Query.Kinds.empty() ? ImGuiCol_Button : ImGuiCol_ButtonActive));
+		ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(m_Query.Kinds.empty() && m_Filter == Filter::All ? ImGuiCol_Button : ImGuiCol_ButtonActive));
 		if (ImGui::Button(Icons::Filter, ImVec2(button, 0.0f)))
 			ImGui::OpenPopup("Filter");
 		ImGui::PopStyleColor();
-		ImGui::SetItemTooltip("Only some kinds");
+		ImGui::SetItemTooltip("Only some files");
 		DrawFilter();
 
 		ImGui::SameLine();
@@ -200,6 +210,7 @@ namespace Editor
 			ImGui::SameLine(0.0f, 0.0f);
 			if (ImGui::Button((path.substr(path.rfind('/') + 1) + "##" + path).c_str()))
 				m_Next = [this, path] { Go(path); };
+			TakeFiles(path);  // Chapter 72d
 			if (end == std::string::npos) break;
 			ImGui::SameLine(0.0f, 0.0f);
 			ImGui::TextUnformatted(">");
@@ -224,6 +235,18 @@ namespace Editor
 			if (m_Query.Kinds.erase(kind) == 0)
 				m_Query.Kinds.insert(kind);
 			m_IsListOld = true;
+		}
+		// Chapter 72d
+		ImGui::Separator();
+		for (const auto& [filter, name, help] : { std::tuple{ Filter::Unused, "Unused Files", "No scene, prefab, material or model names them, and no code. But code can put a name together" },
+			std::tuple{ Filter::Missing, "Missing Files", "Somebody uses these names, but there are no such files" } })
+		{
+			if (ImGui::MenuItem(name, nullptr, m_Filter == filter))
+			{
+				m_Filter = m_Filter == filter ? Filter::All : filter;
+				m_IsListOld = true;
+			}
+			ImGui::SetItemTooltip("%s", help);
 		}
 		ImGui::PopItemFlag();
 		ImGui::EndPopup();
@@ -261,12 +284,14 @@ namespace Editor
 		const bool isOpen = ImGui::TreeNodeEx(folder.c_str(), flags, "%s  %s", Icons::Folder, folder.substr(folder.rfind('/') + 1).c_str());
 		if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen())
 			m_Next = [this, folder] { Go(folder); };
+		TakeFiles(folder);  // Chapter 72d
 		if (m_ShowsFolder && folder == current)
 			ImGui::SetScrollHereY();
 		if (ImGui::BeginPopupContextItem())
 		{
 			if (ImGui::MenuItem(m_Places.IsFavorite(folder) ? "Remove from the Favorites" : "Add to the Favorites"))
 				m_Next = [this, folder] { m_Places.SwitchFavorite(folder); };
+			DrawFileMenu(folder == "assets" ? std::vector<std::string>() : std::vector{ folder }, folder);  // Chapter 72d
 			ImGui::EndPopup();
 		}
 		if (!isOpen) return;
@@ -305,7 +330,7 @@ namespace Editor
 			m_Query.Folder = m_Places.GetFolder();
 			m_Query.Search = m_Search;
 			m_Query.ShowOthers = Options.ShowOthers;
-			m_Items = ListItems(m_Watch.Get(), m_Query);
+			ListItemsAgain();
 			m_IsListOld = false;
 			if (isOther)
 				ImGui::SetScrollY(0.0f);
@@ -314,6 +339,8 @@ namespace Editor
 			for (const AssetItem& item : m_Items)
 				if (m_Selected.contains(item.ID)) visible.insert(item.ID);
 			m_Selected = std::move(visible);
+			if (std::none_of(m_Items.begin(), m_Items.end(), [this](const AssetItem& item) { return item.ID == m_Renamed; }))
+				m_Renamed.clear();
 		}
 
 		// A press on a file can be the begin of a drag, so the click counts when the button is up. The rectangle begins between the files
@@ -322,7 +349,8 @@ namespace Editor
 		if (ImGui::IsDragDropActive())
 			flags &= ~ImGuiMultiSelectFlags_ClearOnEscape;  // It only ends the drag
 		const ImGuiMultiSelectIO* io = ImGui::BeginMultiSelect(flags, static_cast<int>(m_Selected.size()), static_cast<int>(m_Items.size()));
-		ApplyRequests(*io);
+		if (m_Renamed.empty())  // The text field gets the focus, and that is no click on another file
+			ApplyRequests(*io);
 		if (Options.Tiles)
 			DrawTiles(theme, *io);
 		else
@@ -333,7 +361,24 @@ namespace Editor
 		m_ScrollTo.clear();
 
 		if (m_Items.empty())
-			ImGui::TextDisabled(m_Search[0] != '\0' || !m_Query.Kinds.empty() ? "Nothing found" : "This folder is empty");
+			ImGui::TextDisabled(m_Search[0] != '\0' || !m_Query.Kinds.empty() || m_Filter != Filter::All ? "Nothing found" : "This folder is empty");
+	}
+
+	// Chapter 72d
+	void AssetPanel::ListItemsAgain()
+	{
+		m_Query.AllFolders = m_Filter != Filter::All;
+		if (m_Filter == Filter::All)
+		{
+			m_Items = ListItems(m_Watch.Get(), m_Query);
+			return;
+		}
+		// As if the project had only these files
+		ProjectFiles files;
+		files.Files = m_Filter == Filter::Unused ? FindUnused(m_Watch.Get(), *Uses) : FindMissing(m_Watch.Get(), *Uses);
+		if (m_Filter == Filter::Missing) m_Query.Open.clear();  // A model without a file has no parts
+		m_Items = ListItems(files, m_Query);
+		for (AssetItem& item : m_Items) item.IsMissing = m_Filter == Filter::Missing;
 	}
 
 	void AssetPanel::ApplyRequests(const ImGuiMultiSelectIO& io)
@@ -360,14 +405,13 @@ namespace Editor
 		}
 	}
 
-	// Without folders and files that the engine does not know, because nobody can use them
+	// Whoever gets them takes what fits. Only a folder takes everything (Chapter 72d)
 	std::vector<std::string> AssetPanel::GetSelected(const std::string& first) const
 	{
-		const auto isAsset = [](const AssetItem& item) { return item.Kind != AssetKind::Folder && item.Kind != AssetKind::Other; };
 		std::vector<std::string> ids;
 		for (const AssetItem& item : m_Items)
 		{
-			if (!isAsset(item) || (item.ID != first && !(m_Selected.contains(first) && m_Selected.contains(item.ID)))) continue;
+			if (item.IsMissing || (item.ID != first && !(m_Selected.contains(first) && m_Selected.contains(item.ID)))) continue;
 			ids.insert(item.ID == first ? ids.begin() : ids.end(), item.ID);
 		}
 		return ids;
@@ -391,7 +435,10 @@ namespace Editor
 			OpenLater(item);
 		if (item.ID == m_ScrollTo)
 			ImGui::SetScrollHereY();
-		DragAssets(GetSelected(item.ID));
+		if (item.ID != m_Renamed)
+			DragAssets(GetSelected(item.ID));
+		if (item.Kind == AssetKind::Folder)
+			TakeFiles(item.ID);  // Chapter 72d
 		if (ImGui::IsItemActive() && ImGui::IsDragDropActive())
 			m_Dragged = item.ID;
 	}
@@ -422,7 +469,7 @@ namespace Editor
 	void AssetPanel::DrawPicture(const AssetItem& item, const Theme& theme, const ImVec2& corner, const ImVec2& size)
 	{
 		ImDrawList* list = ImGui::GetWindowDrawList();
-		const bool canShow = Previews::CanShow(item.Kind);
+		const bool canShow = Previews::CanShow(item.Kind) && !item.IsMissing;
 		if (const VizEngine::Texture* picture = canShow ? Pictures.Get(item.ID, ImGui::GetTime()) : nullptr)
 		{
 			// As large as possible. A texture can be wide or high (Chapter 72c)
@@ -438,7 +485,7 @@ namespace Editor
 		const char* icon = GetIcon(item.Kind);
 		const ImVec2 text = ImGui::GetFont()->CalcTextSizeA(iconSize, FLT_MAX, 0.0f, icon);
 		const bool isFaulty = canShow && Pictures.IsFaulty(item.ID, ImGui::GetTime());
-		list->AddText(ImGui::GetFont(), iconSize, corner + 0.5f * (size - text), isFaulty ? ImGui::GetColorU32(ImGuiCol_TextDisabled) : GetColor(item.Kind, theme), icon);
+		list->AddText(ImGui::GetFont(), iconSize, corner + 0.5f * (size - text), isFaulty || item.IsMissing ? ImGui::GetColorU32(ImGuiCol_TextDisabled) : GetColor(item.Kind, theme), icon);
 	}
 
 	// Chapter 72c
@@ -466,7 +513,7 @@ namespace Editor
 	void AssetPanel::DrawTooltip(const AssetItem& item)
 	{
 		if (!ImGui::BeginItemTooltip()) return;
-		if (Pictures.Options.ShowLarge && Previews::CanShow(item.Kind))
+		if (Pictures.Options.ShowLarge && Previews::CanShow(item.Kind) && !item.IsMissing)
 		{
 			if (const VizEngine::Texture* picture = Pictures.Get(item.ID, ImGui::GetTime()))
 			{
@@ -482,6 +529,13 @@ namespace Editor
 			ImGui::TextDisabled("%s", m_Facts.second.c_str());
 		if (const FilesBehind* files = Pictures.GetFiles(item.ID); files && files->Files.size() > 1)
 			ImGui::TextDisabled("Uses %zu other files", files->Files.size() - 1);
+		// Chapter 72d
+		if (item.IsMissing)
+			ImGui::TextUnformatted("There is no such file");
+		if (const size_t count = item.IsPart ? 0 : Uses->GetUsers(item.ID).size(); count > 0)
+			ImGui::TextDisabled(count == 1 ? "Used by 1 file" : "Used by %zu files", count);
+		if (const size_t count = item.IsPart || !ShowsCode ? 0 : Uses->GetCode(item.ID).size(); count > 0)
+			ImGui::TextDisabled(count == 1 ? "In 1 line of the code" : "In %zu lines of the code", count);
 		ImGui::EndTooltip();
 	}
 
@@ -514,6 +568,7 @@ namespace Editor
 			clipper.IncludeItemByIndex(std::min(static_cast<int>(io.RangeSrcItem), static_cast<int>(m_Items.size()) - 1));
 		Include(clipper, m_Items, m_Dragged, 1);
 		Include(clipper, m_Items, m_ScrollTo, 1);
+		Include(clipper, m_Items, m_Renamed, 1);
 		const float letter = ImGui::GetFontSize();
 		while (clipper.Step())
 		{
@@ -534,7 +589,10 @@ namespace Editor
 				const float left = corner.x + (item.IsPart ? 2.4f : 1.2f) * letter;
 				ImGui::GetWindowDrawList()->AddText(ImVec2(left, corner.y), GetColor(item.Kind, theme), GetIcon(item.Kind));
 				ImGui::SetCursorScreenPos(ImVec2(left + 1.6f * letter, corner.y));
-				ImGui::TextUnformatted(FitEnd(item.Name, ImGui::GetContentRegionAvail().x).c_str());
+				if (item.ID == m_Renamed)
+					DrawName(item, -FLT_MIN);  // Chapter 72d
+				else
+					ImGui::TextUnformatted(FitEnd(item.Name, ImGui::GetContentRegionAvail().x).c_str());
 				if (ImGui::TableNextColumn())
 					ImGui::TextDisabled("%s", GetKindName(item.Kind));
 				if (ImGui::TableNextColumn())
@@ -563,6 +621,7 @@ namespace Editor
 			clipper.IncludeItemByIndex(std::min(static_cast<int>(io.RangeSrcItem) / columns, rows - 1));
 		Include(clipper, m_Items, m_Dragged, columns);
 		Include(clipper, m_Items, m_ScrollTo, columns);
+		Include(clipper, m_Items, m_Renamed, columns);
 		const ImVec2 start = ImGui::GetCursorScreenPos();
 		while (clipper.Step())
 		{
@@ -591,8 +650,15 @@ namespace Editor
 				const char* rest = text;
 				ImGui::GetFont()->CalcTextSizeA(letter, space, 0.0f, text, nullptr, &rest);
 				const ImVec2 place = corner + ImVec2(padding, picture + padding);
-				list->AddText(place, ImGui::GetColorU32(ImGuiCol_Text), text, rest);
-				if (*rest)
+				const bool isRenamed = item.ID == m_Renamed;  // Chapter 72d
+				if (isRenamed)
+				{
+					ImGui::SetCursorScreenPos(place);
+					DrawName(item, space);
+				}
+				if (!isRenamed)
+					list->AddText(place, ImGui::GetColorU32(ImGuiCol_Text), text, rest);
+				if (!isRenamed && *rest)
 					list->AddText(place + ImVec2(0.0f, line), ImGui::GetColorU32(ImGuiCol_Text), FitEnd(rest, space).c_str());
 				if (Options.ShowKind)
 					list->AddText(place + ImVec2(0.0f, 2.0f * line), ImGui::GetColorU32(ImGuiCol_TextDisabled), GetKindName(item.Kind));
@@ -608,7 +674,17 @@ namespace Editor
 		const auto item = std::find_if(m_Items.begin(), m_Items.end(), [this](const AssetItem& each) { return each.ID == m_Main; });
 		if (item == m_Items.end() || !m_Selected.contains(m_Main))
 		{
-			ImGui::MenuItem("Nothing is selected", nullptr, false, false);
+			ImGui::TextDisabled("%s", m_Places.GetFolder().c_str());
+			DrawFileMenu({}, m_Places.GetFolder());  // Chapter 72d
+			ImGui::EndPopup();
+			return;
+		}
+		if (item->IsMissing)
+		{
+			if (ImGui::MenuItem("Use Another File...", nullptr, false, m_CanAdd))
+				UseAnotherFile(item->ID);
+			if (ImGui::MenuItem("Copy the Path"))
+				ImGui::SetClipboardText(item->ID.c_str());
 			ImGui::EndPopup();
 			return;
 		}
@@ -636,7 +712,92 @@ namespace Editor
 			m_Next = [this, id = item->ID] { Show(id); };
 		if (ImGui::MenuItem("Copy the Path"))
 			ImGui::SetClipboardText(item->ID.c_str());
+		if (const std::vector<std::string> files = GetSelectedFiles(); !files.empty())
+			DrawFileMenu(files, m_Places.GetFolder());  // Chapter 72d
 		ImGui::EndPopup();
+	}
+
+	// ----- Changing files (Chapter 72d) -----
+
+	std::vector<std::string> AssetPanel::GetSelectedFiles() const
+	{
+		std::vector<std::string> paths;
+		for (const AssetItem& item : m_Items)
+		{
+			if (item.IsPart || !m_Selected.contains(item.ID)) continue;
+			// A search can show a folder and a file in it
+			const auto isInside = [&](const std::string& other) { return item.ID.starts_with(other + "/"); };
+			if (std::none_of(m_Selected.begin(), m_Selected.end(), isInside)) paths.push_back(item.ID);
+		}
+		return paths;
+	}
+
+	void AssetPanel::StartRenaming(const std::string& path)
+	{
+		// The name could be in another folder, and a new one is not in the list yet
+		if (std::none_of(m_Items.begin(), m_Items.end(), [&](const AssetItem& item) { return item.ID == path; }))
+		{
+			Refresh();
+			Show(path);
+		}
+		const std::string name = path.substr(path.rfind('/') + 1);
+		m_Renamed = path;
+		const std::vector<std::string>& folders = m_Watch.Get().Folders;
+		m_NewName = std::binary_search(folders.begin(), folders.end(), path) ? name : name.substr(0, name.rfind('.'));
+		m_IsRenamingNew = true;
+		m_ScrollTo = path;
+	}
+
+	// The name as a text field
+	void AssetPanel::DrawName(const AssetItem& item, float width)
+	{
+		if (std::exchange(m_IsRenamingNew, false))
+			ImGui::SetKeyboardFocusHere();
+		ImGui::SetNextItemWidth(width);
+		ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(ImGui::GetStyle().FramePadding.x, 0.0f));
+		VizEngine::Engine::Get().GetUIManager().InputText("##Name", m_NewName);
+		ImGui::PopStyleVar();
+
+		// Enter, or a click somewhere else. Escape has given back the old text already
+		if (ImGui::IsItemDeactivated())
+		{
+			const std::string ending = item.Kind == AssetKind::Folder || item.Name.find('.') == std::string::npos ? "" : item.Name.substr(item.Name.rfind('.'));
+			if (const std::string name = m_NewName + ending; name != item.Name)
+				m_Next = [this, path = item.ID, name] { RenameFile(path, name); };
+			m_Renamed.clear();
+		}
+	}
+
+	// The last item is a folder, and files can be dropped on it
+	void AssetPanel::TakeFiles(const std::string& folder)
+	{
+		std::vector<std::string> paths = GetDraggedAssets();
+		std::erase_if(paths, [&](const std::string& path) { return GetFile(path) != path || path == folder || GetFolder(path) == folder || !path.starts_with("assets/"); });
+		if (paths.empty() || !ImGui::BeginDragDropTarget()) return;
+		if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(AssetPayload, ImGuiDragDropFlags_AcceptBeforeDelivery))
+		{
+			if (!m_CanAdd)
+				ShowDropFault(NoAssetsInGame);
+			else if (payload->IsDelivery())
+				m_Next = [this, paths, folder] { MoveFiles(paths, folder); };
+		}
+		ImGui::EndDragDropTarget();
+	}
+
+	void AssetPanel::Rename(const NewNames& names)
+	{
+		m_Places.Rename(names);
+		Pictures.Angles.Rename(names);
+		for (const std::string& id : std::exchange(m_Selected, {})) m_Selected.insert(GetNewName(id, names));
+		for (const std::string& id : std::exchange(m_Query.Open, {})) m_Query.Open.insert(GetNewName(id, names));
+		m_Main = m_ScrollTo = GetNewName(m_Main, names);
+	}
+
+	void AssetPanel::Refresh()
+	{
+		m_Watch.Refresh();
+		m_Subfolders = GetSubfolders(m_Watch.Get());
+		m_IsListOld = true;
 	}
 
 	void AssetPanel::DescribeOptions(VizEngine::FieldFile& file)

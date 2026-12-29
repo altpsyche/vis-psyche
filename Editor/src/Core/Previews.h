@@ -1,6 +1,7 @@
 // Editor/src/Core/Previews.h
 // Chapter 72b: Previews — a picture for each asset that somebody sees, made while nobody needs the editor.
 // Chapter 72c: Thumbnails — pictures stay in a folder, and threads read them, textures and skies. Also scenes.
+// Chapter 72d: Changing Files — PreviewAngles::Rename.
 
 #pragma once
 
@@ -73,6 +74,7 @@ namespace Editor
 		bool IsChanged(const std::string& id) const { return m_Angles.contains(id); }
 		void Set(const std::string& id, const StudioAngle& angle);  // Writes the file
 		void Reset(const std::string& id);
+		void Rename(const NewNames& names);  // Chapter 72d
 
 	private:
 		void Save() const;

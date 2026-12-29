@@ -6,10 +6,12 @@
 // Chapter 71f: Play Mode — stands still while the game plays.
 // Chapter 72: Asset Browser — opens a scene that somebody has chosen in another panel.
 // Chapter 72c: Thumbnails — tells when a scene was saved.
+// Chapter 72d: Changing Files — the open scene follows when files get other names, or are deleted.
 
 #pragma once
 
 #include "Commands.h"
+#include "Core/FileChanges.h"
 #include "Core/History.h"
 #include "Core/PlayMode.h"
 #include "Core/Recovery.h"
@@ -69,6 +71,16 @@ namespace Editor
 		std::string GetSceneName() const { return m_Document.GetName(); }
 		void GoTo(size_t count);  // That many steps are done afterwards
 
+		// Chapter 72d
+		/**
+		 * Move files, or let everybody use another file. Not while the game plays.
+		 * @return What went wrong, or an empty text
+		 */
+		std::string ChangeFiles(const NewNames& names, bool isMove);
+		/** Into the trash. @param others Who takes their place, if somebody does */
+		std::string DeleteFiles(const std::vector<std::string>& paths, const NewNames& others);
+		std::map<std::string, std::string> GetUnsaved() const { return m_Document.GetUnsaved(); }
+
 	private:
 		enum class Popup { None, Open, SaveAs, Question, Message, Recovery, FileChange };
 
@@ -97,6 +109,7 @@ namespace Editor
 		// Chapter 70e
 		void LookForChanges(bool hasInput, bool isBusy);
 		bool Look(bool isAction, const std::string& name = "");
+		void Follow(const NewNames& names, const std::function<bool(const std::string& file)>& isOther);  // Chapter 72d
 
 		SceneDocument m_Document;
 		std::string m_Title;

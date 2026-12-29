@@ -76,6 +76,18 @@ namespace Editor
 		Save();
 	}
 
+	// Chapter 72d
+	void Visibility::Rename(const std::string& path, const std::string& newPath) const
+	{
+		SavedMarks saved;
+		VizEngine::FieldFile before(m_File), after(m_File);
+		Describe(before, path, saved);
+		before.Read();
+		if (saved.Hidden.empty() && saved.Locked.empty()) return;
+		Describe(after, newPath, saved);
+		after.Save();
+	}
+
 	// At each change, so a crash loses nothing
 	void Visibility::Save() const
 	{

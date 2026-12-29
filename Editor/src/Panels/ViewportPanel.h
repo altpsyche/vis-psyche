@@ -12,6 +12,7 @@
 // Chapter 71g: Game View — a small picture of the selected camera, and it can fill the window.
 // Chapter 72: Asset Browser — takes models, prefabs, materials and skies that somebody drops.
 // Chapter 72c: Thumbnails — gives its camera to the picture of a saved scene.
+// Chapter 72d: Changing Files — RenameScene.
 
 #pragma once
 
@@ -128,6 +129,8 @@ namespace Editor
 		// Chapter 67c
 		void DescribeOptions(VizEngine::FieldFile& file);
 		void SavePlace();  // Of the camera, in the scene that is open
+		/** Another scene than the open one got a new path (Chapter 72d). */
+		static void RenameScene(const std::string& path, const std::string& newPath);
 		void GoToSceneCamera(VizEngine::Scene& scene);
 		bool IsMoving() const { return m_Camera.IsMoving() || m_View->IsWaiting(); }
 		bool NeedsCursor() const { return m_IsFlying || m_IsShifting || m_IsOrbiting; }  // Chapter 71g

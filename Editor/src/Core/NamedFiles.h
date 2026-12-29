@@ -1,6 +1,7 @@
 // Editor/src/Core/NamedFiles.h
 // Chapter 67d: Themes and Layouts — files in a folder that the user gives names to.
 // Chapter 67e: Scene Documents — CheckName is public, scenes follow the same rules.
+// Chapter 72d: Changing Files — IsDeviceName, because files in the project follow the rule as well.
 
 #pragma once
 
@@ -10,6 +11,9 @@
 
 namespace Editor
 {
+	/** Windows keeps these names for devices, with any ending, such as "con" (Chapter 72d). */
+	bool IsDeviceName(const std::string& name);
+
 	class NamedFiles
 	{
 	public:
