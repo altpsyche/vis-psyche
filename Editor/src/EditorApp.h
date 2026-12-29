@@ -70,6 +70,7 @@ namespace Editor
 		IdleTimer m_Idle;
 		bool m_HasFocus = true;  // The window gets the keys
 		bool m_WasWidgetActive = false;
+		bool m_HasPicked = false;  // In the viewport, in this frame (Chapter 71)
 
 		// Chapter 67d
 		void BetweenFrames();

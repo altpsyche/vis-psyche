@@ -311,7 +311,9 @@ namespace VizEngine
 		const auto forget = [](RenderView& view)
 		{
 			view.ForgetLastFrame();
-			view.SelectedObject = entt::null;
+			view.Selected.clear();
+			view.Pointed = entt::null;
+			view.ForgetQuestion();
 		};
 		forget(*m_WindowView);
 		for (const auto& view : m_Views)

@@ -9,6 +9,7 @@
 // Chapter 45: Depth & Normal Prepass — ClearColor added.
 // Chapter 46: Forward+ Rendering — Dispatch and IssueMemoryBarrier added.
 // Chapter 50: Render Path Comparison — scissor test added.
+// Chapter 71: Selecting in the Viewport — ClearNumbers added.
 
 #pragma once
 
@@ -18,6 +19,7 @@
 #include "IndexBuffer.h"
 #include "VizEngine/Core.h"
 #include <array>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -29,6 +31,7 @@ namespace VizEngine
         void Clear(const float clearColor[4]);
         void ClearDepth();
         void ClearColor(const float clearColor[4]);  // Color only, keeps depth and stencil (Chapter 45)
+        void ClearNumbers(uint32_t number);          // The color of a texture with whole numbers (Chapter 71)
         void SetViewport(int x, int y, int width, int height);
         void Draw(const VertexArray& va, const IndexBuffer& ib, const Shader& shader) const;
 

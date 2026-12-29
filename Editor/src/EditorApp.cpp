@@ -72,6 +72,11 @@ namespace Editor
 		m_Hierarchy.DrawMenu = [this](bool isOnLine) { m_Entities.DrawMenu(m_Commands, isOnLine); };
 		addSwitch("View", "Lights and Cameras", "Ctrl+L", m_Viewport.Options.ShowShapes);
 		addSwitch("View", "Overlay", "", m_Viewport.Options.ShowOverlay);
+		m_Commands.push_back({ "View", "Focus the Selection", "F", [this]
+		{
+			const VizEngine::Scene& scene = Engine::Get().GetSceneRuntime().GetScene();
+			m_Viewport.Focus(scene, m_Selection.GetEntities(scene));
+		}, {}, [this] { return m_Selection.GetCount() > 0; } });  // Chapter 71
 		m_Commands.push_back({ "View", "Go to the Camera of the Scene", "", [this]
 		{
 			m_Viewport.GoToSceneCamera(Engine::Get().GetSceneRuntime().GetScene());
@@ -123,6 +128,7 @@ namespace Editor
 	{
 		if (!m_IsSameScene && !m_SceneFiles.GetHistory().IsRestoring())  // Chapter 70e
 			m_Viewport.OnSceneLoaded(scene, Engine::Get().GetSceneRuntime().GetScenePath());
+		m_Viewport.ForgetEntities();  // Chapter 71
 		m_SceneFiles.OnSceneLoaded();
 		m_Selection.Update(scene);  // The entities are new, also if it is the same scene (Chapter 69)
 		m_Inspector.OnSceneLoaded();
@@ -138,7 +144,11 @@ namespace Editor
 	{
 		m_IsSameScene = false;
 		m_Selection.Update(Engine::Get().GetSceneRuntime().GetScene());
-		m_Viewport.Update(m_Selection.GetMain());
+		// Chapter 71
+		VizEngine::Scene& scene = Engine::Get().GetSceneRuntime().GetScene();
+		m_HasPicked = m_Viewport.Update(scene, m_Selection, m_Appearance.GetTheme());
+		if (m_HasPicked && m_Selection.GetMain() != entt::null)
+			m_Hierarchy.ShowMain(scene, m_Selection);
 	}
 
 	void EditorApp::OnEvent(VizEngine::Event& event)
@@ -162,7 +172,7 @@ namespace Editor
 		PlacePanels();
 		m_Hierarchy.Draw(m_Open.Hierarchy, Engine::Get().GetSceneRuntime().GetScene(), m_Selection, m_Appearance.GetTheme(), m_SceneFiles.GetPartChanges());
 		m_Inspector.Draw(m_Open.Inspector, Engine::Get().GetSceneRuntime().GetScene(), m_Selection, m_Appearance.GetTheme(), m_SceneFiles.GetPartChanges(), m_SceneFiles.GetChangedMaterials(), m_Entities.Options);
-		m_Viewport.Draw(m_Open.Viewport);
+		m_Viewport.Draw(m_Open.Viewport, Engine::Get().GetSceneRuntime().GetScene(), m_Selection);
 		m_Console.Draw(m_Open.Console, m_Appearance);
 		m_History.Draw(m_Open.History, m_SceneFiles);
 
@@ -193,7 +203,8 @@ namespace Editor
 	void EditorApp::DrawSceneFiles(bool isWidgetActive)
 	{
 		// Only what can change a scene. Moving the mouse is no reason to look at all entities
-		bool hasInput = false;
+		// The answer to a click in the viewport comes later than the click (Chapter 71)
+		bool hasInput = m_HasPicked;
 		for (const ImGuiInputEvent& event : ImGui::GetCurrentContext()->InputEventsTrail)
 			hasInput |= event.Type == ImGuiInputEventType_MouseButton || event.Type == ImGuiInputEventType_Key;
 

@@ -70,6 +70,12 @@ namespace VizEngine
         m_allocatedSize = size;
     }
 
+    void ShaderStorageBuffer::Read(void* data, size_t size, size_t offset) const
+    {
+        if (size == 0) return;
+        glGetNamedBufferSubData(m_ssbo, (GLintptr)offset, (GLsizeiptr)size, data);
+    }
+
     void ShaderStorageBuffer::Bind(unsigned int bindingPoint) const
     {
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, bindingPoint, m_ssbo);

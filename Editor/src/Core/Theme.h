@@ -1,5 +1,6 @@
 // Editor/src/Core/Theme.h
 // Chapter 67d: Themes and Layouts — the colors of the editor, by what they mean.
+// Chapter 71: Selecting in the Viewport — the outlines.
 
 #pragma once
 
@@ -25,6 +26,8 @@ namespace Editor
 		glm::vec3 Accent{ 0.69f, 0.561f, 0.753f };       // What is selected, switched on or moved
 		glm::vec3 Warning{ 1.0f, 0.8f, 0.302f };
 		glm::vec3 Error{ 1.0f, 0.4f, 0.349f };
+		glm::vec3 Outline{ 1.0f, 0.6f, 0.0f };           // Around what is selected in the viewport (Chapter 71)
+		glm::vec3 Pointed{ 1.0f, 1.0f, 1.0f };           // Around what is below the mouse
 
 		bool operator==(const Theme&) const = default;
 	};

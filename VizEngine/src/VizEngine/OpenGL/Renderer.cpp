@@ -23,6 +23,13 @@ namespace VizEngine
         glClear(GL_COLOR_BUFFER_BIT);
     }
 
+    void Renderer::ClearNumbers(uint32_t number)
+    {
+        // glClearColor() has only floats, and those have no exact value for every large number
+        const GLuint values[4] = { number, number, number, number };
+        glClearBufferuiv(GL_COLOR, 0, values);
+    }
+
     void Renderer::SetViewport(int x, int y, int width, int height)
     {
         glViewport(x, y, width, height);

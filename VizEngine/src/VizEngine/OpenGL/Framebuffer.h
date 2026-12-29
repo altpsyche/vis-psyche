@@ -3,6 +3,7 @@
 // Chapter 32: Depth and Stencil Testing — AttachDepthStencilTexture added.
 // Chapter 47: Deferred Rendering — SetDrawBuffers added for multiple color attachments.
 // Chapter 54: Debug and Release Builds — SetName added.
+// Chapter 71: Selecting in the Viewport — CopyNumbers added.
 
 #pragma once
 
@@ -12,6 +13,7 @@
 
 namespace VizEngine
 {
+	class ShaderStorageBuffer;
 	class Texture;
 
 	/**
@@ -90,6 +92,12 @@ namespace VizEngine
 		 * @param attachmentCount Number of color attachments to enable (1-8)
 		 */
 		void SetDrawBuffers(int attachmentCount);
+
+		/**
+		 * Copy pixels of the first color texture, which has whole numbers, into a buffer (Chapter 71).
+		 * The GPU does it when it gets there. ShaderStorageBuffer::Read() waits for that, so call it a frame later.
+		 */
+		void CopyNumbers(int x, int y, int width, int height, ShaderStorageBuffer& buffer) const;
 
 		/**
 		 * Get the width of the framebuffer.

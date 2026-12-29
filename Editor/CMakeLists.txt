@@ -25,6 +25,8 @@ add_library(EditorCore STATIC
     src/Core/NamedFiles.h
     src/Core/MaterialEditing.cpp
     src/Core/MaterialEditing.h
+    src/Core/Picking.cpp
+    src/Core/Picking.h
     src/Core/Recovery.cpp
     src/Core/Recovery.h
     src/Core/RenderingOptions.cpp

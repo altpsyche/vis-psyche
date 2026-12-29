@@ -3,15 +3,21 @@
 // Chapter 67c: Preferences — options, an overlay, and the camera returns to where it was in each scene.
 // Chapter 67e: Scene Documents — a new scene has no path.
 // Chapter 69: Scene Hierarchy — the selected entity has an outline.
+// Chapter 71: Selecting in the Viewport — clicks, a rectangle, a list, focus, and turning around the selection.
 
 #pragma once
 
 #include "Core/EditorCamera.h"
+#include "Core/Picking.h"
+#include "Core/Theme.h"
 
 #include <VizEngine/Core/Scene.h>
 #include <VizEngine/Renderer/RenderView.h>
 
 #include <string>
+#include <vector>
+
+struct ImVec2;
 
 namespace Editor
 {
@@ -27,34 +33,52 @@ namespace Editor
 		bool ShowCamera = true;
 	};
 
+	// Chapter 71
+	struct SelectingOptions
+	{
+		bool PartsAtOnce = false;
+		bool ShowPointed = false;
+		float OutlineWidth = 2.0f;    // Pixels
+		float HiddenOpacity = 0.3f;   // Behind other objects
+		int Reach = 3;                // Pixels around the mouse
+	};
+
 	class ViewportPanel
 	{
 	public:
 		ViewportOptions Options;
+		SelectingOptions Selecting;  // Chapter 71
 
 		static constexpr const char* Name = "Viewport";
 
 		void Create();
 		void OnSceneLoaded(VizEngine::Scene& scene, const std::string& path);
 
-		/** Before the picture: move the camera and give it to the view. The selected entity gets the outline (Chapter 69). */
-		void Update(entt::entity selected);
+		/**
+		 * Before the picture: move the camera and give it to the view. What is selected gets the outline (Chapter 69).
+		 * @return True if a click has changed the selection (Chapter 71)
+		 */
+		bool Update(VizEngine::Scene& scene, Selection& selection, const Theme& theme);
 
 		/** The panel itself. It also notes how large the next picture has to be. */
-		void Draw(bool& isOpen);
+		void Draw(bool& isOpen, VizEngine::Scene& scene, Selection& selection);
+
+		// Chapter 71
+		void Focus(const VizEngine::Scene& scene, const std::vector<entt::entity>& entities);
+		void ForgetEntities();  // The scene is another one now
 
 		// Chapter 67c
 		void DescribeOptions(VizEngine::FieldFile& file);
 		void SavePlace();  // Of the camera, in the scene that is open
 		void GoToSceneCamera(VizEngine::Scene& scene);
-		bool IsMoving() const { return m_Camera.IsMoving(); }
+		bool IsMoving() const { return m_Camera.IsMoving() || m_View->IsWaiting(); }
 
 		// Chapter 67e
 		const CameraPlace& GetCameraPlace() const { return m_Camera.Place; }
 		void SetScenePath(const std::string& path) { m_ScenePath = path; }  // After saving. The camera stays
 
 	private:
-		CameraInput ReadInput();
+		CameraInput ReadInput(const VizEngine::Scene& scene, const Selection& selection);
 		void DrawOverlay() const;
 
 		VizEngine::RenderView* m_View = nullptr;  // Belongs to the engine
@@ -65,5 +89,22 @@ namespace Editor
 		bool m_IsHovered = false;
 		bool m_IsFlying = false;
 		bool m_IsShifting = false;
+
+		// Chapter 71
+		enum class Reason { None, Click, Rectangle, List, Pointed };
+		void HandleMouse(const ImVec2& corner, const ImVec2& size);
+		void DrawList(VizEngine::Scene& scene, Selection& selection);
+		void Ask(Reason reason, const VizEngine::PickArea& area, glm::ivec2 pixel);
+		bool ApplyAnswer(VizEngine::Scene& scene, Selection& selection);
+
+		bool m_IsOrbiting = false;
+		bool m_WasOrbiting = false;  // Then letting go of the button is no click
+		Reason m_Reason = Reason::None;  // Of the question that is on its way
+		glm::ivec2 m_Pixel = glm::ivec2(0);
+		PickMode m_Mode = PickMode::Replace;
+		std::vector<entt::entity> m_List;
+		bool m_OpenList = false;
+		bool m_WasListUsed = false;
+		entt::entity m_Pointed = entt::null;
 	};
 }

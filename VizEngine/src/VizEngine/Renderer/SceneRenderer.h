@@ -19,6 +19,7 @@
 // Chapter 65b: Loads its own shaders. The engine owns the one for the window.
 // Chapter 66e: Can be moved, so that the engine can exchange its contents.
 // Chapter 67: Draws a list of views. What belongs to one picture is in the view, and the comparison is gone.
+// Chapter 71: SelectionPass replaces the outline from the stencil buffer, and answers what is at a pixel.
 
 #pragma once
 
@@ -37,6 +38,7 @@ namespace VizEngine
 	class DepthNormalPrepass;
 	class SSAOEffect;
 	class SSREffect;
+	class SelectionPass;
 	class PostProcessPipeline;
 	class LightManager;
 	class GPUTimer;
@@ -67,8 +69,8 @@ namespace VizEngine
 	 *   3. Main render path (Forward / Forward+ / Deferred), including SSAO and SSR before the lighting
 	 *   4. Skybox, then store the color for the SSR of the next frame
 	 *   5. Transparent objects
-	 *   6. Stencil outlines
-	 *   7. Post-processing (Bloom -> Tone Mapping -> Color Grading)
+	 *   6. Post-processing (Bloom -> Tone Mapping -> Color Grading)
+	 *   7. The outline of the selected entities (Chapter 71)
 	 *   8. Debug lines (Chapter 61)
 	 *
 	 * The engine has one and calls Render() in each frame, see Engine::GetSceneRenderer()
@@ -114,7 +116,7 @@ namespace VizEngine
 
 		// =====================================================================
 		// Setters for resources and switches. The shaders are there from the start (Chapter 65b), so an
-		// application calls SetPBRMaterial(), SetOutlineShader() or SetInstancedShader() only to replace one
+		// application calls SetPBRMaterial() or SetInstancedShader() only to replace one
 		// =====================================================================
 
 		void SetPBRMaterial(std::shared_ptr<PBRMaterial> material) { m_PBRMaterial = material; }
@@ -139,15 +141,10 @@ namespace VizEngine
 		LightManager* GetLightManager() { return m_LightManager.get(); }
 		const LightManager* GetLightManager() const { return m_LightManager.get(); }  // Chapter 61
 
-		// Stencil outlines
-		void SetOutlineShader(std::shared_ptr<Shader> shader) { m_OutlineShader = shader; }
+		// Outlines (Chapter 71). Colors and width are in SelectionPass::Look
 		void SetEnableOutlines(bool enable) { m_EnableOutlines = enable; }
-		void SetOutlineColor(const glm::vec4& color) { m_OutlineColor = color; }
-		void SetOutlineScale(float scale) { m_OutlineScale = scale; }
-
 		bool GetEnableOutlines() const { return m_EnableOutlines; }
-		glm::vec4 GetOutlineColor() const { return m_OutlineColor; }
-		float GetOutlineScale() const { return m_OutlineScale; }
+		SelectionPass* GetSelection() { return m_Selection.get(); }
 
 		// Instancing (Chapter 35)
 		void SetInstancedShader(std::shared_ptr<Shader> shader) { m_InstancedShader = shader; }
@@ -225,8 +222,6 @@ namespace VizEngine
 		RenderPath& GetPath(RenderPathType& type);
 		RenderPath& GetPath(const RenderView& view);  // Chapter 67
 
-		void RenderStencilOutline(const RenderView& view, Scene& scene, Renderer& renderer);
-
 		// Rendering pipeline components
 		std::array<std::unique_ptr<RenderPath>, 3> m_Paths;  // One per type, for all views (Chapter 67)
 		std::unique_ptr<ShadowPass> m_ShadowPass;
@@ -267,11 +262,9 @@ namespace VizEngine
 		double m_Time = 0.0;               // Chapter 63
 		size_t m_EnvironmentCount = 0;     // Active ones in the last frame
 
-		// Stencil outlines
-		std::shared_ptr<Shader> m_OutlineShader;
+		// Outlines and clicks (Chapter 71)
+		std::unique_ptr<SelectionPass> m_Selection;
 		bool m_EnableOutlines = true;
-		glm::vec4 m_OutlineColor = glm::vec4(1.0f, 0.6f, 0.0f, 1.0f);
-		float m_OutlineScale = 1.05f;
 
 		// Instancing
 		std::shared_ptr<Shader> m_InstancedShader;

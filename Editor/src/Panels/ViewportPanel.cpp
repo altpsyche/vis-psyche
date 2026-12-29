@@ -1,6 +1,7 @@
 // Editor/src/Panels/ViewportPanel.cpp
 
 #include "ViewportPanel.h"
+#include "HierarchyPanel.h"
 
 #include <VizEngine/Core/Components.h>
 #include <VizEngine/Core/Input.h>
@@ -8,10 +9,16 @@
 #include <VizEngine/Engine.h>
 #include <VizEngine/GUI/UIManager.h>
 #include <VizEngine/OpenGL/Texture.h>
+#include <VizEngine/Renderer/SceneRenderer.h>
 
 #define IMGUI_DEFINE_MATH_OPERATORS  // For + with ImVec2
 #include <imgui.h>
+#include <imgui_internal.h>  // Items without keyboard
 #include <spdlog/fmt/fmt.h>
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
 
 namespace Editor
 {
@@ -61,31 +68,49 @@ namespace Editor
 		m_Camera.MoveTo(scene.GetCamera(entity, 1.0f), lens->NearPlane, lens->FarPlane);
 	}
 
-	void ViewportPanel::Update(entt::entity selected)
+	bool ViewportPanel::Update(VizEngine::Scene& scene, Selection& selection, const Theme& theme)
 	{
-		m_View->SelectedObject = selected;
+		// Chapter 71
+		const bool isChanged = std::exchange(m_WasListUsed, false) | ApplyAnswer(scene, selection);
+		if (isChanged)
+			selection.Update(scene);
+		m_View->Selected = selection.GetEntities(scene);
+		if (const auto main = std::find(m_View->Selected.begin(), m_View->Selected.end(), selection.GetMain()); main != m_View->Selected.end())
+			std::iter_swap(main, m_View->Selected.end() - 1);
+		m_View->Pointed = m_Pointed;
+		VizEngine::OutlineLook& look = Engine::Get().GetSceneRenderer().GetSelection()->Look;
+		look.Main = glm::vec4(theme.Outline, 1.0f);
+		look.Others = glm::vec4(0.65f * theme.Outline, 1.0f);
+		look.Pointed = glm::vec4(theme.Pointed, 0.7f);
+		look.Width = Selecting.OutlineWidth;
+		look.HiddenOpacity = Selecting.HiddenOpacity;
 
 		// Not the time of the game, which can stand still (Chapter 63)
-		m_Camera.Update(ReadInput(), Engine::Get().GetClock().GetUnscaledDelta());
+		m_Camera.Update(ReadInput(scene, selection), Engine::Get().GetClock().GetUnscaledDelta());
 
 		// Without a camera, the engine draws no picture for this view (Chapter 67)
 		if (m_IsVisible)
 			m_View->ActiveCamera = m_Camera.GetCamera(static_cast<float>(m_View->Width) / m_View->Height);
+		return isChanged;
 	}
 
-	CameraInput ViewportPanel::ReadInput()
+	CameraInput ViewportPanel::ReadInput(const VizEngine::Scene& scene, const Selection& selection)
 	{
 		// It begins with a press on the picture, and ends when the button is up, wherever the cursor is
-		if (m_IsHovered && !m_IsShifting && ImGui::IsMouseClicked(ImGuiMouseButton_Right))
+		const ImGuiIO& io = ImGui::GetIO();
+		if (m_IsHovered && !m_IsShifting && !m_IsOrbiting && !io.KeyCtrl && ImGui::IsMouseClicked(ImGuiMouseButton_Right))
 		{
 			m_IsFlying = true;
 			ImGui::SetWindowFocus(Name);  // Or a text field would get the keys too
 		}
-		if (m_IsHovered && !m_IsFlying && ImGui::IsMouseClicked(ImGuiMouseButton_Middle))
+		if (m_IsHovered && !m_IsFlying && !m_IsOrbiting && ImGui::IsMouseClicked(ImGuiMouseButton_Middle))
 			m_IsShifting = true;
+		if (m_IsHovered && !m_IsFlying && !m_IsShifting && io.KeyAlt && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+			m_IsOrbiting = true;  // Chapter 71
 		m_IsFlying = m_IsFlying && ImGui::IsMouseDown(ImGuiMouseButton_Right);
 		m_IsShifting = m_IsShifting && ImGui::IsMouseDown(ImGuiMouseButton_Middle);
-		Input::SetCursorCaptured(m_IsFlying || m_IsShifting);
+		m_IsOrbiting = m_IsOrbiting && ImGui::IsMouseDown(ImGuiMouseButton_Left);
+		Input::SetCursorCaptured(m_IsFlying || m_IsShifting || m_IsOrbiting);
 
 		CameraInput input;
 		input.Flying = m_IsFlying;
@@ -101,12 +126,163 @@ namespace Editor
 		}
 		if (m_IsShifting)
 			input.Shift = Input::GetMouseDelta();
-		if (m_IsHovered || m_IsFlying)
-			input.Wheel = ImGui::GetIO().MouseWheel;
+		if (m_IsHovered || m_IsFlying || m_IsOrbiting)
+			input.Wheel = io.MouseWheel;
+
+		// Chapter 71
+		input.Orbiting = m_IsOrbiting;
+		if (m_IsOrbiting)
+			input.Turn = Input::GetMouseDelta();
+		input.WheelToPivot = !m_IsFlying && io.KeyAlt && input.Wheel != 0.0f;
+		if (input.Orbiting || input.WheelToPivot)
+		{
+			if (const auto box = GetWorldBox(scene, selection.GetEntities(scene)))
+				input.Pivot = box->Center;
+		}
 		return input;
 	}
 
-	void ViewportPanel::Draw(bool& isOpen)
+	// ----- Selecting (Chapter 71) -----
+
+	void ViewportPanel::Focus(const VizEngine::Scene& scene, const std::vector<entt::entity>& entities)
+	{
+		if (const auto box = GetWorldBox(scene, entities); box && m_View->Height > 0)
+			m_Camera.Focus(*box, static_cast<float>(m_View->Width) / m_View->Height);
+	}
+
+	void ViewportPanel::ForgetEntities()
+	{
+		m_View->ForgetQuestion();
+		m_View->Selected.clear();
+		m_Reason = Reason::None;
+		m_List.clear();
+		m_Pointed = entt::null;
+	}
+
+	void ViewportPanel::Ask(Reason reason, const VizEngine::PickArea& area, glm::ivec2 pixel)
+	{
+		m_Reason = reason;
+		m_Pixel = pixel;
+		m_View->ForgetQuestion();  // Only the last click counts
+		m_View->Question = area;
+		const ImGuiIO& io = ImGui::GetIO();
+		m_Mode = io.KeyCtrl ? PickMode::Toggle : io.KeyShift ? PickMode::Add : PickMode::Replace;
+	}
+
+	bool ViewportPanel::ApplyAnswer(VizEngine::Scene& scene, Selection& selection)
+	{
+		const auto answer = m_View->TakeAnswer();
+		if (!answer) return false;
+
+		const Reason reason = std::exchange(m_Reason, Reason::None);
+		entt::entity hit = reason == Reason::Rectangle || reason == Reason::List ? entt::null : FindNearest(*answer, m_Pixel.x, m_Pixel.y);
+		if (!scene.GetRegistry().valid(hit))
+			hit = entt::null;
+		switch (reason)
+		{
+			case Reason::Click:
+				Click(scene, hit, m_Mode, Selecting.PartsAtOnce, selection);
+				return true;
+			case Reason::Rectangle:
+				SelectAll(scene, answer->Entities, m_Mode, Selecting.PartsAtOnce, selection);
+				return true;
+			case Reason::List:
+				m_List = answer->Entities;
+				m_OpenList = !m_List.empty();
+				return false;
+			case Reason::Pointed:
+				m_Pointed = hit == entt::null || Selecting.PartsAtOnce ? hit : FindClickTarget(scene, hit, selection);
+				return false;
+			case Reason::None:
+				return false;
+		}
+		return false;
+	}
+
+	void ViewportPanel::HandleMouse(const ImVec2& corner, const ImVec2& size)
+	{
+		// ImGui counts from the top, OpenGL from the bottom. And the picture can have fewer pixels than the panel
+		const auto toPixel = [&](ImVec2 point)
+		{
+			return glm::ivec2(std::floor((point.x - corner.x) / size.x * m_View->Width),
+				std::floor((1.0f - (point.y - corner.y) / size.y) * m_View->Height));
+		};
+		const auto around = [&](glm::ivec2 pixel)
+		{
+			const int reach = Selecting.Reach;
+			return VizEngine::PickArea{ pixel.x - reach, pixel.y - reach, 2 * reach + 1, 2 * reach + 1 };
+		};
+		const ImGuiIO& io = ImGui::GetIO();
+		const glm::ivec2 pixel = toPixel(io.MousePos);
+
+		// A button keeps the mouse until it is let go, also outside of the panel. The keyboard does not reach it
+		ImGui::SetCursorScreenPos(corner);
+		ImGui::PushItemFlag(ImGuiItemFlags_NoNav, true);
+		ImGui::InvisibleButton("Picture", size);
+		ImGui::PopItemFlag();
+		m_IsHovered = ImGui::IsItemHovered();
+
+		const ImVec2 start = io.MouseClickedPos[ImGuiMouseButton_Left];
+		const bool isRectangle = !m_IsOrbiting && ImGui::IsMouseDragPastThreshold(ImGuiMouseButton_Left, 4.0f);
+		if (ImGui::IsItemActive() && isRectangle)
+		{
+			const ImVec2 end = ImClamp(io.MousePos, corner, corner + size);
+			ImDrawList* list = ImGui::GetWindowDrawList();
+			list->AddRectFilled(ImMin(start, end), ImMax(start, end), ImGui::GetColorU32(ImGuiCol_TextSelectedBg, 0.4f));
+			list->AddRect(ImMin(start, end), ImMax(start, end), ImGui::GetColorU32(ImGuiCol_CheckMark));
+		}
+		if (ImGui::IsItemActivated())
+			m_WasOrbiting = m_IsOrbiting || io.KeyAlt;
+		if (ImGui::IsItemDeactivated() && !m_WasOrbiting)
+		{
+			if (ImGui::IsMouseDragPastThreshold(ImGuiMouseButton_Left, 4.0f))
+			{
+				const glm::ivec2 a = toPixel(start), b = toPixel(io.MousePos);
+				const glm::ivec2 from = glm::min(a, b), to = glm::max(a, b);
+				Ask(Reason::Rectangle, { from.x, from.y, to.x - from.x + 1, to.y - from.y + 1 }, pixel);
+			}
+			else
+				Ask(Reason::Click, around(pixel), pixel);
+		}
+		else if (m_IsHovered && io.KeyCtrl && ImGui::IsMouseClicked(ImGuiMouseButton_Right))
+			Ask(Reason::List, { pixel.x, pixel.y, 1, 1, true }, pixel);
+
+		// While the mouse moves, and nobody waits for something else
+		const bool isPointing = Selecting.ShowPointed && m_IsHovered && !ImGui::IsAnyMouseDown() && !Input::IsCursorCaptured();
+		if (!isPointing)
+			m_Pointed = entt::null;
+		else if (!m_View->IsWaiting() && (io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f || pixel != m_Pixel))
+			Ask(Reason::Pointed, around(pixel), pixel);
+	}
+
+	void ViewportPanel::DrawList(VizEngine::Scene& scene, Selection& selection)
+	{
+		if (std::exchange(m_OpenList, false))
+			ImGui::OpenPopup("Objects");
+		if (!ImGui::BeginPopup("Objects")) return;
+		m_Pointed = entt::null;
+		ImGui::TextDisabled("From front to back");
+		for (entt::entity entity : m_List)
+		{
+			if (!scene.GetRegistry().valid(entity)) continue;
+			const entt::entity copy = FindClickTarget(scene, entity, {});
+			ImGui::PushID(static_cast<int>(entt::to_integral(entity)));
+			std::string name = fmt::format("{}  {}", GetIcon(GetKind(scene, entity)), GetName(scene, entity));
+			if (ImGui::MenuItem(name.c_str(), copy != entity ? GetName(scene, copy).c_str() : nullptr, selection.Contains(scene.GetID(entity))))
+			{
+				if (!ImGui::GetIO().KeyShift)
+					selection.Clear();
+				selection.Add(scene.GetID(entity));
+				m_WasListUsed = true;
+			}
+			if (ImGui::IsItemHovered())
+				m_Pointed = entity;  // So that everybody sees what the name means
+			ImGui::PopID();
+		}
+		ImGui::EndPopup();
+	}
+
+	void ViewportPanel::Draw(bool& isOpen, VizEngine::Scene& scene, Selection& selection)
 	{
 		m_IsVisible = m_IsHovered = false;
 		if (!isOpen) return;
@@ -126,11 +302,15 @@ namespace Editor
 			// It was made for the size of the last frame, and there is none in the first one
 			if (m_IsVisible && m_View->Picture)
 			{
+				const ImVec2 corner = ImGui::GetCursorScreenPos();
 				Engine::Get().GetUIManager().Image(
 					reinterpret_cast<void*>(static_cast<uintptr_t>(m_View->Picture->GetID())), size.x, size.y);
-				m_IsHovered = ImGui::IsItemHovered();
+				HandleMouse(corner, size);  // Chapter 71
 			}
 			DrawOverlay();
+			ImGui::PopStyleVar();  // Not for the popup
+			DrawList(scene, selection);
+			ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
 		}
 		ImGui::End();
 		ImGui::PopStyleVar();
@@ -173,5 +353,11 @@ namespace Editor
 			.Field("Overlay: GPU Time", &ViewportOptions::ShowGPUTime).Help("Of the picture of the scene, without the panels")
 			.Field("Overlay: Size", &ViewportOptions::ShowSize).Help("Pixels of the picture")
 			.Field("Overlay: Camera", &ViewportOptions::ShowCamera).Help("Its place in the scene");
+		file.AddGroup("Selecting", Selecting)
+			.Field("Parts at Once", &SelectingOptions::PartsAtOnce).Help("A click selects the part of a prefab copy. Otherwise the whole copy first, and the part with the next click")
+			.Field("Highlight below the Mouse", &SelectingOptions::ShowPointed).Help("Show what a click would select")
+			.Field("Outline Width", &SelectingOptions::OutlineWidth, { 1.0f, 8.0f }).Help("Pixels")
+			.Field("Outline behind Objects", &SelectingOptions::HiddenOpacity, { 0.0f, 1.0f }).Help("How strong the outline is where something hides the object. 0: not visible")
+			.Field("Reach", &SelectingOptions::Reach, { 0.0f, 20.0f }).Help("Pixels. A click finds thin objects at this distance too");
 	}
 }

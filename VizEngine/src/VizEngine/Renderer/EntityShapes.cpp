@@ -35,6 +35,14 @@ namespace VizEngine
 			DebugDraw::Frustum(shadow.LightSpaceMatrix, color);
 	}
 
+	// Then it has an outline (Chapter 71)
+	static bool HasMesh(const Scene& scene, entt::entity entity)
+	{
+		const std::vector<entt::entity> children = scene.GetChildren(entity);
+		return scene.GetRegistry().all_of<MeshRenderer>(entity)
+			|| std::any_of(children.begin(), children.end(), [&](entt::entity child) { return HasMesh(scene, child); });
+	}
+
 	void DrawEntityShapes(const Scene& scene, entt::entity selected, bool all,
 		float aspectRatio, const SceneRenderer* renderer, bool activeCameraToo)
 	{
@@ -61,9 +69,9 @@ namespace VizEngine
 		if (renderer && suns.begin() != suns.end() && (all || *suns.begin() == selected))
 			DrawSun(*renderer);
 
-		// The selected entity can be gone. With a mesh, it has an outline already
+		// The selected entity can be gone. With a mesh, also in one of its children, it has an outline already
 		if (registry.valid(selected) && selected != hidden
-			&& registry.all_of<WorldTransform>(selected) && !registry.all_of<MeshRenderer>(selected))
+			&& registry.all_of<WorldTransform>(selected) && !HasMesh(scene, selected))
 		{
 			DebugDraw::Axes(registry.get<WorldTransform>(selected).Matrix);
 		}

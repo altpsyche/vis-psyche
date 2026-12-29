@@ -12,6 +12,7 @@
 #include "DepthNormalPrepass.h"
 #include "SSAOEffect.h"
 #include "SSREffect.h"
+#include "SelectionPass.h"
 #include "PostProcessPipeline.h"
 #include "PBRMaterial.h"
 #include "LightManager.h"
@@ -78,6 +79,9 @@ namespace VizEngine
 		// Create the pass for debug lines (Chapter 61)
 		m_DebugLines = std::make_unique<DebugLinePass>();
 
+		// Create the outline of the selected entities (Chapter 71)
+		m_Selection = std::make_unique<SelectionPass>();
+
 		// Create light manager (Chapter 44)
 		m_LightManager = std::make_unique<LightManager>();
 
@@ -102,7 +106,6 @@ namespace VizEngine
 		if (auto shader = LoadShader("resources/shaders/defaultlit.shader"))
 			m_PBRMaterial = std::make_shared<PBRMaterial>(shader, "Scene PBR Material");
 		m_InstancedShader = LoadShader("resources/shaders/instanced.shader");
-		m_OutlineShader = LoadShader("resources/shaders/outline.shader");
 
 		// Create the default render path
 		const RenderPath& path = GetPath(m_CurrentPathType);
@@ -369,7 +372,7 @@ namespace VizEngine
 			path.Execute(passData);
 		}
 
-		// Re-bind HDR framebuffer to ensure skybox, transparents and outlines render to correct target
+		// Re-bind HDR framebuffer to ensure skybox and transparents render to correct target
 		// (in case Execute() unbound it or the main pass was skipped)
 		view.HDRTarget->Bind();
 
@@ -385,8 +388,8 @@ namespace VizEngine
 				m_Skybox->Render(camera, *environment.SkyPtr->GetCubemap());
 		}
 
-		// Keep this picture for the reflections of the next frame (Chapter 49). Glass and outlines are not
-		// in the depth buffer, so their color would stick to the surfaces behind them
+		// Keep this picture for the reflections of the next frame (Chapter 49). Glass is not
+		// in the depth buffer, so its color would stick to the surfaces behind it
 		if (useSSR && pathReady)
 		{
 			GPUTimer::Scope scope(&view.Timer, "SSR");
@@ -406,19 +409,11 @@ namespace VizEngine
 			path.ExecuteTransparent(passData);
 		}
 
-		// =====================================================================
-		// 6. Stencil Outlines (rendered into HDR framebuffer)
-		// =====================================================================
-		{
-			GPUTimer::Scope scope(&view.Timer, "Outline");
-			RenderStencilOutline(view, scene, renderer);
-		}
-
 		// Unbind HDR framebuffer
 		view.HDRTarget->Unbind();
 
 		// =====================================================================
-		// 7. Post-Processing (Bloom -> Tone Mapping -> to the window or a texture)
+		// 6. Post-Processing (Bloom -> Tone Mapping -> to the window or a texture)
 		// =====================================================================
 		if (m_PostProcess && m_PostProcess->IsValid())
 		{
@@ -427,6 +422,23 @@ namespace VizEngine
 
 		// Re-enable depth test (post-processing disables it)
 		renderer.EnableDepthTest();
+
+		// =====================================================================
+		// 7. What is at a pixel, and the outline of the selected entities (Chapter 71).
+		//    After the tone mapping, so its color arrives as it is
+		// =====================================================================
+		{
+			GPUTimer::Scope scope(&view.Timer, "Outline");
+			m_Selection->Pick(view, scene, camera, renderer);
+			if (m_EnableOutlines && m_Selection->Mark(view, scene, camera, renderer))
+			{
+				if (view.PictureTarget)
+					view.PictureTarget->Bind();
+				m_Selection->DrawOutline(view, renderer, *m_FullscreenQuad);
+			}
+			else if (view.PictureTarget)
+				view.PictureTarget->Bind();
+		}
 
 		// =====================================================================
 		// 8. Debug lines, into the same target (Chapter 61)
@@ -519,83 +531,5 @@ namespace VizEngine
 	void SceneRenderer::OnImGuiDebug(const RenderView& view)
 	{
 		GetPath(view).OnImGuiDebug(view);
-	}
-
-	void SceneRenderer::RenderStencilOutline(const RenderView& view, Scene& scene, Renderer& renderer)
-	{
-		if (!m_EnableOutlines || !m_OutlineShader) return;
-
-		// The object may be gone since it was selected (Chapter 51)
-		auto& registry = scene.GetRegistry();
-		if (!registry.valid(view.SelectedObject)) return;
-
-		// Lights and cameras have no mesh to outline (Chapter 52).
-		// Instanced objects get no outline: both passes place the mesh with u_Model, but an instanced
-		// object's transforms live in its instance buffer, so we would outline a mesh that is not there
-		if (!registry.all_of<WorldTransform, MeshRenderer>(view.SelectedObject)) return;
-		if (registry.any_of<Instances, Inactive>(view.SelectedObject)) return;
-
-		const glm::mat4 model = registry.get<WorldTransform>(view.SelectedObject).Matrix;
-		const auto& mesh = registry.get<MeshRenderer>(view.SelectedObject).MeshPtr;
-		const Material& surface = registry.get<MeshRenderer>(view.SelectedObject).GetSurface();
-		if (!mesh) return;
-
-		const Camera& camera = *view.ActiveCamera;
-
-		// The same faces and fragments as in the main pass (Chapter 42c)
-		surface.DoubleSided ? renderer.DisableFaceCulling() : renderer.EnableFaceCulling();
-
-		// Pass 1: Fill stencil buffer only. The object is already on screen, so color and depth stay untouched
-		renderer.ClearStencil();
-		renderer.EnableStencilTest();
-		renderer.SetStencilFunc(GL_ALWAYS, 1, 0xFF);
-		renderer.SetStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
-		renderer.SetStencilMask(0xFF);
-		renderer.SetDepthFunc(GL_LEQUAL);
-		renderer.SetColorMask(false);
-		renderer.SetDepthMask(false);
-
-		// Same shader as the main pass, so the depth values match exactly and GL_LEQUAL passes.
-		// Only the matrices and the alpha matter: the color it computes is masked out
-		if (m_PBRMaterial)
-		{
-			auto shader = m_PBRMaterial->GetShader();
-			shader->Bind();
-			shader->SetMatrix4fv("u_View", camera.GetViewMatrix());
-			shader->SetMatrix4fv("u_Projection", camera.GetProjectionMatrix());
-			shader->SetMatrix4fv("u_Model", model);
-			surface.BindAlpha(*shader);
-
-			mesh->Bind();
-			renderer.Draw(mesh->GetVertexArray(), mesh->GetIndexBuffer(), *shader);
-		}
-
-		renderer.SetColorMask(true);
-		renderer.SetDepthFunc(GL_LESS);
-
-		// Pass 2: Render scaled-up outline where stencil != 1 (blended, the outline color has an alpha)
-		renderer.SetStencilFunc(GL_NOTEQUAL, 1, 0xFF);
-		renderer.SetStencilMask(0x00);
-		renderer.EnableBlending();
-		renderer.SetBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
-		m_OutlineShader->Bind();
-		m_OutlineShader->SetMatrix4fv("u_View", camera.GetViewMatrix());
-		m_OutlineShader->SetMatrix4fv("u_Projection", camera.GetProjectionMatrix());
-		m_OutlineShader->SetVec4("u_OutlineColor", m_OutlineColor);
-		surface.BindAlpha(*m_OutlineShader);
-
-		glm::mat4 scaledModel = glm::scale(model, glm::vec3(m_OutlineScale));
-		m_OutlineShader->SetMatrix4fv("u_Model", scaledModel);
-
-		mesh->Bind();
-		renderer.Draw(mesh->GetVertexArray(), mesh->GetIndexBuffer(), *m_OutlineShader);
-
-		// Restore state
-		renderer.DisableFaceCulling();
-		renderer.DisableBlending();
-		renderer.SetDepthMask(true);
-		renderer.SetStencilMask(0xFF);
-		renderer.DisableStencilTest();
 	}
 }

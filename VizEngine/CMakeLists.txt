@@ -79,6 +79,7 @@ src/VizEngine/Engine.cpp
     src/VizEngine/Renderer/LightManager.cpp
     src/VizEngine/Renderer/DebugDraw.cpp
     src/VizEngine/Renderer/DebugLinePass.cpp
+    src/VizEngine/Renderer/SelectionPass.cpp
     src/VizEngine/Renderer/EntityShapes.cpp
 )
 
@@ -176,6 +177,7 @@ src/VizEngine/Engine.h
     src/VizEngine/Renderer/LightManager.h
     src/VizEngine/Renderer/DebugDraw.h
     src/VizEngine/Renderer/DebugLinePass.h
+    src/VizEngine/Renderer/SelectionPass.h
     src/VizEngine/Renderer/EntityShapes.h
 )
 

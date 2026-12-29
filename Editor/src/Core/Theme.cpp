@@ -22,7 +22,9 @@ namespace Editor
 			.Color("Dim Text", &Theme::DimText)
 			.Color("Accent", &Theme::Accent).Help("What is selected, switched on or moved. The shades of it are calculated")
 			.Color("Warning", &Theme::Warning)
-			.Color("Error", &Theme::Error);
+			.Color("Error", &Theme::Error)
+			.Color("Outline", &Theme::Outline).Help("Around what is selected in the viewport")
+			.Color("Pointed", &Theme::Pointed).Help("Around what is below the mouse in the viewport");
 	}
 
 	bool ReadTheme(const std::filesystem::path& file, Theme& theme)

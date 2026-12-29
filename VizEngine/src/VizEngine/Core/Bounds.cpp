@@ -20,6 +20,21 @@ namespace VizEngine
 		return { (min + max) * 0.5f, (max - min) * 0.5f };
 	}
 
+	Bounds Bounds::GetWorldBox(const glm::mat4& world) const
+	{
+		// How far the three sides of the turned box reach along each axis of the world
+		const glm::mat3 sides(world);
+		return { glm::vec3(world * glm::vec4(Center, 1.0f)),
+			glm::abs(sides[0]) * HalfSize.x + glm::abs(sides[1]) * HalfSize.y + glm::abs(sides[2]) * HalfSize.z };
+	}
+
+	Bounds Bounds::Join(const Bounds& a, const Bounds& b)
+	{
+		const glm::vec3 min = glm::min(a.Center - a.HalfSize, b.Center - b.HalfSize);
+		const glm::vec3 max = glm::max(a.Center + a.HalfSize, b.Center + b.HalfSize);
+		return { (min + max) * 0.5f, (max - min) * 0.5f };
+	}
+
 	glm::mat4 Bounds::GetMatrix(const glm::mat4& world) const
 	{
 		return glm::scale(glm::translate(world, Center), HalfSize * 2.0f);

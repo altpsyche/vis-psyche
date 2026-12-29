@@ -1,6 +1,7 @@
 // VizEngine/src/VizEngine/OpenGL/Framebuffer.cpp
 
 #include "Framebuffer.h"
+#include "ShaderStorageBuffer.h"
 #include "Texture.h"
 #include "ErrorHandling.h"
 #include "VizEngine/Log.h"
@@ -240,5 +241,15 @@ namespace VizEngine
 		}
 
 		return true;
+	}
+
+	void Framebuffer::CopyNumbers(int x, int y, int width, int height, ShaderStorageBuffer& buffer) const
+	{
+		buffer.Reserve(static_cast<size_t>(width) * height * sizeof(GLuint));
+		glBindFramebuffer(GL_READ_FRAMEBUFFER, m_fbo);
+		// With a buffer here, glReadPixels() writes into it, and the program does not wait
+		glBindBuffer(GL_PIXEL_PACK_BUFFER, buffer.GetID());
+		glReadPixels(x, y, width, height, GL_RED_INTEGER, GL_UNSIGNED_INT, nullptr);
+		glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
 	}
 }

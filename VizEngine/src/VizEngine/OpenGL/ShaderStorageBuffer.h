@@ -2,6 +2,7 @@
 // Chapter 44: Light Management & SSBOs — RAII wrapper for GL_SHADER_STORAGE_BUFFER.
 // Mirrors VertexBuffer (Chapter 9): construct, SetData, Bind to a binding point, destroy.
 // Chapter 46: Forward+ Rendering — Reserve added for buffers that a shader fills.
+// Chapter 71: Selecting in the Viewport — Read added.
 
 #pragma once
 
@@ -49,6 +50,11 @@ namespace VizEngine
          * For buffers that a compute shader fills. The contents are undefined after growing.
          */
         void Reserve(size_t size);
+
+        /**
+         * Copy the contents back into the program (Chapter 71). Waits until the GPU has written them.
+         */
+        void Read(void* data, size_t size, size_t offset = 0) const;
 
         /**
          * Bind this SSBO to a numbered binding point.

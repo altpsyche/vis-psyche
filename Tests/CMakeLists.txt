@@ -37,6 +37,7 @@ add_executable(VizEngineTests
     src/MaterialEditingTests.cpp
     src/ListFieldTests.cpp
     src/HistoryTests.cpp
+    src/PickingTests.cpp
 )
 
 target_link_libraries(VizEngineTests PRIVATE VizEngine EditorCore)

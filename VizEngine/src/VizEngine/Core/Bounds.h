@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Core/Bounds.h
 // Chapter 62: Bounds and Frustum Culling — the box around a mesh, and the volume that a camera sees.
+// Chapter 71: Selecting in the Viewport — a box around several objects.
 
 #pragma once
 
@@ -20,6 +21,12 @@ namespace VizEngine
 		glm::vec3 HalfSize = glm::vec3(0.0f);
 
 		static Bounds FromVertices(const std::vector<Vertex>& vertices);
+
+		/** A box along the axes of the world, around the one of an object (Chapter 71). */
+		Bounds GetWorldBox(const glm::mat4& world) const;
+
+		/** The smallest box around both (Chapter 71). */
+		static Bounds Join(const Bounds& a, const Bounds& b);
 
 		/** Moves the cube of DebugDraw::Box() onto the box of an object. */
 		glm::mat4 GetMatrix(const glm::mat4& world) const;

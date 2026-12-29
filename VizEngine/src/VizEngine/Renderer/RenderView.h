@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Renderer/RenderView.h
 // Chapter 67: Views — everything that belongs to one picture: its camera, its size, its textures, its last frame.
+// Chapter 71: Selecting in the Viewport — a list of selected entities, and questions about pixels.
 
 #pragma once
 
@@ -13,6 +14,7 @@
 #include "RenderPassData.h"
 #include "SSAOEffect.h"
 #include "SSREffect.h"
+#include "SelectionPass.h"
 #include <entt/entity/entity.hpp>
 #include <memory>
 #include <optional>
@@ -50,7 +52,19 @@ namespace VizEngine
 		std::optional<Camera> ActiveCamera;
 
 		std::optional<RenderPathType> Path;           // Instead of the one from the settings
-		entt::entity SelectedObject = entt::null;     // Gets the outline (Chapter 51)
+
+		// These get an outline, together with everything below them (Chapter 71)
+		std::vector<entt::entity> Selected;           // The last one is the main one
+		entt::entity Pointed = entt::null;            // Below the mouse
+
+		// Which entities are at these pixels? The next picture takes the question, and after it
+		// TakeAnswer() has the answer, once (Chapter 71)
+		std::optional<PickArea> Question;
+		std::optional<PickAnswer> TakeAnswer();
+		bool IsWaiting() const { return Question || Picking.Waiting; }
+
+		/** The entities of the last question belong to another scene now. */
+		void ForgetQuestion() { Question.reset(); Picking.Waiting.reset(); }
 
 		// Keep testing against the view of this moment, while the camera moves on (Chapter 62)
 		bool FreezeCulling = false;
@@ -82,6 +96,7 @@ namespace VizEngine
 		LightTiles Tiles;
 		GBuffer Geometry;
 		BloomTargets Glow;
+		PickTargets Picking;  // Chapter 71
 
 		// Must survive until the next frame
 		SSRHistory LastFrame;

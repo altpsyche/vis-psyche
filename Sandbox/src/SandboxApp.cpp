@@ -526,8 +526,9 @@ public:
 
 		uiManager.Text("Outline of the selected object (F5)");
 		uiManager.Checkbox("Enable Outlines", &m_EnableOutlines);
-		uiManager.ColorEdit4("Outline Color", &m_OutlineColor.x);
-		uiManager.SliderFloat("Outline Scale", &m_OutlineScale, 1.01f, 1.3f);
+		uiManager.ColorEdit4("Outline Color", &m_Outline.Main.x);
+		uiManager.SliderFloat("Outline Width", &m_Outline.Width, 1.0f, 8.0f);
+		uiManager.SliderFloat("Outline Behind Objects", &m_Outline.HiddenOpacity, 0.0f, 1.0f);
 	}
 
 	// The scenes of the project as files (Chapters 59, 65)
@@ -1301,9 +1302,8 @@ private:
 		m_SceneRenderer->SetUseIBL(m_UseIBL);
 		m_SceneRenderer->SetShowSkybox(m_ShowSkybox);
 		m_SceneRenderer->SetEnableOutlines(m_EnableOutlines);
-		m_SceneRenderer->SetOutlineColor(m_OutlineColor);
-		m_SceneRenderer->SetOutlineScale(m_OutlineScale);
-		VizEngine::Engine::Get().GetWindowView().SelectedObject = m_SelectedObject;  // Chapter 67
+		m_SceneRenderer->GetSelection()->Look = m_Outline;
+		VizEngine::Engine::Get().GetWindowView().Selected = { m_SelectedObject };  // Chapter 71
 	}
 
 	// The camera of the second view, and its size (Chapter 67)
@@ -1718,10 +1718,9 @@ private:
 	bool m_ShowSkybox = true;
 	bool m_UseIBL = true;
 
-	// Stencil outlines
+	// Outlines
 	bool m_EnableOutlines = true;
-	glm::vec4 m_OutlineColor = glm::vec4(1.0f, 0.6f, 0.0f, 1.0f);  // Orange
-	float m_OutlineScale = 1.05f;
+	VizEngine::OutlineLook m_Outline;  // Chapter 71
 
 	// Runtime state
 	float m_LongFrame = 0.0f;          // Seconds, for the panel Time (Chapter 63)
