@@ -1,0 +1,77 @@
+// Editor/src/Core/AssetList.h
+// Chapter 72: Asset Browser — all files of the project, what they are, and a list of those that somebody wants to see.
+
+#pragma once
+
+#include <future>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace Editor
+{
+	enum class AssetKind { Folder, Scene, Prefab, Model, Material, Texture, Sky, Mesh, Other };
+
+	/** Only from the text of the ID. A mesh is a part of a model or a shape of the engine. */
+	AssetKind GetAssetKind(const std::string& id);
+	const char* GetKindName(AssetKind kind);
+
+	/** "assets/models" for "assets/models/Duck.glb", and also for a part of it. Empty for "assets". */
+	std::string GetFolder(const std::string& id);
+	/** The file with the part. For a file, the ID itself. */
+	std::string GetFile(const std::string& id);
+
+	struct ProjectFiles
+	{
+		std::vector<std::string> Files;    // In the order of the alphabet
+		std::vector<std::string> Folders;  // With "assets"
+
+		bool operator==(const ProjectFiles&) const = default;
+	};
+
+	/** Looks at the whole folder of the project: about 1 ms for 300 files, 45 ms for 36,000. */
+	ProjectFiles ListProject();
+
+	/** Reads the folder again and again, in a thread of its own. */
+	class ProjectWatch
+	{
+	public:
+		/** Once per frame while somebody is interested. @return True if there are other files now */
+		bool Update(double time);
+		void Refresh() { m_NextScan = 0.0; }
+
+		const ProjectFiles& Get() const { return m_Files; }
+
+	private:
+		ProjectFiles m_Files;
+		std::future<ProjectFiles> m_Scan;  // Its destructor waits for the thread
+		double m_NextScan = 0.0;
+	};
+
+	struct AssetItem
+	{
+		std::string ID;
+		AssetKind Kind = AssetKind::Other;
+		std::string Name;
+		bool IsPart = false;
+	};
+
+	struct AssetQuery
+	{
+		std::string Folder = "assets";
+		std::string Search;             // Words that the name has to contain. Not empty: in all folders
+		std::set<AssetKind> Kinds;      // Empty: all
+		bool ShowOthers = false;        // Files that the engine does not know
+		std::set<std::string> Open;     // Models whose parts are in the list too. This loads them
+	};
+
+	/** First the folders, then the files. */
+	std::vector<AssetItem> ListItems(const ProjectFiles& files, const AssetQuery& query);
+
+	/** The meshes, materials and textures of a model. */
+	std::vector<AssetItem> ListParts(const std::string& model);
+
+	/** For the tree: the folders in each folder. */
+	std::map<std::string, std::vector<std::string>> GetSubfolders(const ProjectFiles& files);
+}

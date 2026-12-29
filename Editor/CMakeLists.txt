@@ -2,6 +2,12 @@ project(Editor)
 
 # What the editor knows, without any UI (Chapter 67b). The tests use it too, and they have no window
 add_library(EditorCore STATIC
+    src/Core/AssetList.cpp
+    src/Core/AssetList.h
+    src/Core/AssetPlacing.cpp
+    src/Core/AssetPlacing.h
+    src/Core/BrowserPlaces.cpp
+    src/Core/BrowserPlaces.h
     src/Core/Calculation.cpp
     src/Core/Calculation.h
     src/Core/ComponentEditing.cpp
@@ -77,6 +83,10 @@ add_executable(Editor
     src/Commands.cpp
     src/Commands.h
     src/Icons.h
+    src/Panels/AssetDrag.cpp
+    src/Panels/AssetDrag.h
+    src/Panels/AssetPanel.cpp
+    src/Panels/AssetPanel.h
     src/Panels/FieldWidgets.cpp
     src/Panels/FieldWidgets.h
     src/Panels/FilePlace.cpp

@@ -560,34 +560,40 @@ namespace Editor
 		return glm::mat3(glm::rotate(glm::mat4(1.0f), std::atan2(sine, cosine), axis));
 	}
 
-	void Gizmo::DragOnSurface(Scene& scene, const Surface& surface, bool useSteps)
+	Placement GetPlacement(const GizmoOptions& options, const Surface& surface, const std::vector<glm::vec3>& corners, const glm::vec3& middle,
+		const glm::mat3& axes, const std::optional<glm::vec3>& grid)
 	{
 		const glm::vec3 normal = surface.Normal;
 		glm::vec3 point = surface.Point;
-		if (useSteps)
+		if (grid)
 		{
 			// Steps along the two axes that fit the surface best. The third one follows, so the point stays on a slope
 			const glm::vec3 size = glm::abs(normal);
 			const int up = size.y >= size.x && size.y >= size.z ? 1 : size.x >= size.z ? 0 : 2;
-			const glm::vec3 start = Options.OnGrid ? glm::vec3(0.0f) : m_Start.Middle;
 			for (int i = 0; i < 3; i++)
 			{
 				if (i == up) continue;
-				point[i] = start[i] + Round(surface.Point[i] - start[i], Options.MoveStep);
+				point[i] = (*grid)[i] + Round(surface.Point[i] - (*grid)[i], options.MoveStep);
 				point[up] -= normal[i] * (point[i] - surface.Point[i]) / normal[up];
 			}
 		}
 
-		// Always from the start, so the way of the mouse over other surfaces does not count
-		const glm::mat3 turn = Options.TurnToSurface ? GetTurn(m_Start.OwnAxes[1], normal, m_Start.OwnAxes[0]) : glm::mat3(1.0f);
+		const glm::mat3 turn = options.TurnToSurface ? GetTurn(axes[1], normal, axes[0]) : glm::mat3(1.0f);
 		float lowest = 0.0f;
-		if (Options.Touching == GizmoOptions::Box && !m_Corners.empty())
+		if (options.Touching == GizmoOptions::Box && !corners.empty())
 		{
 			lowest = std::numeric_limits<float>::max();
-			for (const glm::vec3& corner : m_Corners)
-				lowest = std::min(lowest, glm::dot(normal, turn * (corner - m_Start.Middle)));
+			for (const glm::vec3& corner : corners)
+				lowest = std::min(lowest, glm::dot(normal, turn * (corner - middle)));
 		}
-		const glm::vec3 way = point + (Options.Distance - lowest) * normal - m_Start.Middle;
+		return { point + (options.Distance - lowest) * normal - middle, turn };
+	}
+
+	void Gizmo::DragOnSurface(Scene& scene, const Surface& surface, bool useSteps)
+	{
+		// Always from the start, so the way of the mouse over other surfaces does not count
+		const std::optional<glm::vec3> grid = useSteps ? std::optional(Options.OnGrid ? glm::vec3(0.0f) : m_Start.Middle) : std::nullopt;
+		const auto [way, turn] = GetPlacement(Options, surface, m_Corners, m_Start.Middle, m_Start.OwnAxes, grid);
 		m_Numbers = fmt::format("X {}  Y {}  Z {} m", ToText(way.x), ToText(way.y), ToText(way.z));
 
 		for (const Target& target : m_Targets)

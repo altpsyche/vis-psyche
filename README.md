@@ -69,9 +69,10 @@ git clone --recursive https://github.com/altpsyche/vis-psyche-docs.git
 - Move, turn and scale with handles, in steps or by typing a number. Objects stand on what is below the mouse, drop to the ground with a key, and leave copies with Shift
 - Play the game in the editor: hold it, go on step by step, and stop. Then the scene is as before, except for the changes that you keep
 - A panel with the picture that the players see, in the shape of their screen. The game gets keys and mouse there until you take them back
+- Find the files of the project in a browser, and drag them into the scene, onto objects and into fields. A model stands on what is below the mouse while you drag it
 - Panels that dock, layouts with names, themes, preferences, and keys that you can change
 
-**Not there yet**: physics, audio, text and user interface for games, animation, and export. In the editor, an asset browser is the next chapter.
+**Not there yet**: physics, audio, text and user interface for games, animation, and export. In the editor, the asset browser has no small pictures yet, and cannot rename or import files.
 
 **Tested on**: Linux. A Windows build made with Clang passes all tests in Wine. The current version has not been tried with Visual Studio or on a real Windows.
 

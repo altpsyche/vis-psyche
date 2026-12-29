@@ -1,5 +1,6 @@
 // Editor/src/Core/Surfaces.h
 // Chapter 71e: Placing — what is below the mouse, and what is below an object.
+// Chapter 72: Asset Browser — whose surface it is.
 
 #pragma once
 
@@ -27,7 +28,7 @@ namespace Editor
 		 */
 		SurfaceFinder(const VizEngine::Scene& scene, const std::vector<entt::entity>& ignored, const entt::sparse_set& hidden);
 
-		void Add(const VizEngine::Triangles& triangles, const VizEngine::Bounds& bounds, const glm::mat4& world);
+		void Add(const VizEngine::Triangles& triangles, const VizEngine::Bounds& bounds, const glm::mat4& world, entt::entity entity = entt::null);
 
 		/** The first surface on the way. Its direction points to the side from which the ray comes. */
 		std::optional<Surface> Find(const Ray& ray) const;
@@ -38,6 +39,7 @@ namespace Editor
 			const VizEngine::Triangles* Shape;
 			VizEngine::Bounds Box;
 			glm::mat4 ToMesh;  // From the world
+			entt::entity Entity;  // Chapter 72
 		};
 		std::vector<Object> m_Objects;
 	};

@@ -57,6 +57,7 @@ namespace Editor
 		commands.push_back({ "Prefab", "Revert Part", "", [this] { RevertParts(); }, {}, isPart });
 		commands.push_back({ "Prefab", "Revert Whole Copy", "", [this] { VizEngine::RevertPrefab(GetScene(), GetOuterCopy()); }, {}, isCopy });
 		commands.push_back({ "Prefab", "Unpack", "", [this] { VizEngine::UnpackPrefab(GetScene(), GetOuterCopy()); }, {}, isCopy });
+		commands.push_back({ "Prefab", "Show in the Asset Browser", "", [this] { ShowAsset(VizEngine::GetPrefabPath(GetScene(), GetOuterCopy())); }, {}, isCopy });  // Chapter 72
 		AddVisibilityCommands(commands);
 	}
 
@@ -182,6 +183,22 @@ namespace Editor
 		Select(isVisible ? std::vector{ next } : std::vector<entt::entity>());
 		if (isVisible)
 			m_Hierarchy.ShowMain(GetScene(), m_Selection);
+	}
+
+	// Chapter 72
+	void EntityCommands::Add(const std::vector<std::string>& assets, entt::entity parent, entt::entity before)
+	{
+		EditResult all;
+		for (const std::string& asset : assets)
+		{
+			const EditResult result = CreateFromAsset(GetScene(), asset, parent, GetNewPlace(m_Viewport.GetCameraPlace(), Options), Options);
+			if (!result.Fault.empty())
+				all.Fault = result.Fault;
+			if (before != entt::null)
+				MoveEntities(GetScene(), result.Entities, parent, before, false);
+			all.Entities.insert(all.Entities.end(), result.Entities.begin(), result.Entities.end());
+		}
+		Show(all);
 	}
 
 	void EntityCommands::Show(const EditResult& result)

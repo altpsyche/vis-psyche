@@ -6,6 +6,7 @@
 // Chapter 70e: Undo System — tells the history which file it is going to write.
 // Chapter 71c: Hiding and Locking — the menu Visibility.
 // Chapter 71f: Play Mode — writes no files while the game plays.
+// Chapter 72: Asset Browser — entities from assets, at any place in the tree.
 
 #pragma once
 
@@ -33,6 +34,9 @@ namespace Editor
 	public:
 		EditingOptions Options;
 
+		/** Shows the file of a copy in the browser (Chapter 72). */
+		std::function<void(const std::string& id)> ShowAsset;
+
 		bool CanWriteFiles = true;  // Not while the game plays (Chapter 71f)
 
 		/** @param showFault Tells the user why something is impossible */
@@ -54,6 +58,15 @@ namespace Editor
 		 */
 		void Apply(const ChangeLine& change, entt::entity copy);
 
+		/**
+		 * Entities from models, prefabs and meshes (Chapter 72).
+		 * @param before As in CheckMove()
+		 */
+		void Add(const std::vector<std::string>& assets, entt::entity parent = entt::null, entt::entity before = entt::null);
+
+		/** Select what a command has made, or tell why it has made nothing. */
+		void Show(const EditResult& result);
+
 	private:
 		void Create(NewEntity kind);
 		void DrawPrefabs();
@@ -62,9 +75,6 @@ namespace Editor
 		void Delete(bool isCut);
 		void DeleteNow();
 		void DrawDeleteQuestion(const Theme& theme);
-
-		/** Select what a command has made, or tell why it has made nothing. */
-		void Show(const EditResult& result);
 		void Select(const std::vector<entt::entity>& entities);
 
 		// Chapter 69c

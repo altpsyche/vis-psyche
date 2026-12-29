@@ -6,6 +6,7 @@
 #pragma once
 
 #include "VizEngine/Core.h"
+#include "DebugDraw.h"
 #include "VizEngine/OpenGL/IndexBuffer.h"
 #include "VizEngine/OpenGL/ShaderStorageBuffer.h"
 #include "VizEngine/OpenGL/VertexArray.h"
@@ -18,7 +19,6 @@ namespace VizEngine
 	class Camera;
 	class Renderer;
 	class Shader;
-	struct DebugLine;
 	struct RenderView;
 
 	/**

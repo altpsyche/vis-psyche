@@ -1,6 +1,7 @@
 // Editor/src/Core/SceneDocument.cpp
 
 #include "SceneDocument.h"
+#include "AssetList.h"
 
 #include <VizEngine/Core/Assets.h>
 #include <VizEngine/Core/Components.h>
@@ -134,33 +135,11 @@ namespace Editor
 		scene.SetActiveCamera(camera);
 	}
 
-	// Calls the function with each file and folder of the project, as a path that begins with "assets"
-	template <typename Function>
-	static void ForEachEntry(Function function)
-	{
-		const fs::path root = Paths::Resolve("assets");
-		std::error_code error;
-		for (fs::recursive_directory_iterator i(root, fs::directory_options::skip_permission_denied, error), end; !error && i != end; i.increment(error))
-			function(*i, "assets/" + Paths::ToUtf8(i->path().lexically_relative(root)));
-	}
-
-	static std::vector<std::string> Sort(std::vector<std::string> paths)
-	{
-		for (std::string& path : paths)
-			path = Paths::Clean(path);  // With / on every system
-		std::sort(paths.begin(), paths.end());
-		return paths;
-	}
-
 	std::vector<std::string> ListFiles(const std::string& ending)
 	{
-		std::vector<std::string> files;
-		ForEachEntry([&](const fs::directory_entry& entry, const std::string& path)
-		{
-			std::error_code error;
-			if (path.ends_with(ending) && entry.is_regular_file(error)) files.push_back(path);
-		});
-		return Sort(std::move(files));
+		std::vector<std::string> files = ListProject().Files;  // Chapter 72
+		std::erase_if(files, [&](const std::string& file) { return !file.ends_with(ending); });
+		return files;
 	}
 
 	std::vector<std::string> ListScenes() { return ListFiles(".scene"); }
@@ -168,12 +147,10 @@ namespace Editor
 
 	std::vector<std::string> ListFolders()
 	{
-		std::vector<std::string> folders = { "assets", "assets/scenes" };
-		ForEachEntry([&](const fs::directory_entry& entry, const std::string& path)
-		{
-			std::error_code error;
-			if (entry.is_directory(error) && path != "assets/scenes") folders.push_back(path);
-		});
-		return Sort(std::move(folders));
+		std::vector<std::string> folders = ListProject().Folders;
+		const auto place = std::lower_bound(folders.begin(), folders.end(), "assets/scenes");
+		if (place == folders.end() || *place != "assets/scenes")
+			folders.insert(place, "assets/scenes");
+		return folders;
 	}
 }

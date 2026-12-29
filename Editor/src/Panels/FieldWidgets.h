@@ -2,6 +2,7 @@
 // Chapter 70: Inspector — a widget for each type of field, for one or several entities.
 // Chapter 70c: Values of Materials — colors with alpha, alpha modes and textures.
 // Chapter 70d: Lists and Prefab References — lists, prefabs and scenes.
+// Chapter 72: Asset Browser — fields and lists take assets that somebody drags.
 
 #pragma once
 
@@ -22,6 +23,9 @@ namespace Editor
 		bool ColorAxes = true;
 		int Digits = 3;
 	};
+
+	/** The end of a text that is too long, after three dots. Not wider than this. */
+	std::string FitEnd(const std::string& text, float width);
 
 	class FieldWidgets
 	{

@@ -142,4 +142,14 @@ namespace Editor
 			addFiles(".scene");
 		return { ids.begin(), ids.end() };
 	}
+
+	// Chapter 72
+	static std::string FindValueID(const VizEngine::SceneLink* value) { return value->Path; }
+	template <typename Asset> static std::string FindValueID(const std::shared_ptr<Asset>* value) { return *value ? VizEngine::Assets::FindID(*value) : ""; }
+	template <typename Value> static std::string FindValueID(const Value*) { return ""; }
+
+	std::string GetAssetID(const VizEngine::FieldValue& value)
+	{
+		return std::visit([](const auto* pointer) { return FindValueID(pointer); }, value);
+	}
 }

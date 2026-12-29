@@ -4,6 +4,7 @@
 // Chapter 69c: Changes in Copies — parts of a prefab can change, but not move to another parent.
 // Chapter 70b: Values of Copies — AskBeforeApply.
 // Chapter 70e: Undo System — nobody has to ask before deleting any more.
+// Chapter 72: Asset Browser — entities from models and meshes.
 
 #pragma once
 
@@ -73,6 +74,16 @@ namespace Editor
 
 	/** A copy of a prefab, such as "assets/prefabs/lamp.prefab". */
 	EditResult CreateFromPrefab(VizEngine::Scene& scene, const std::string& path, entt::entity parent, const glm::vec3& place, const EditingOptions& options);
+
+	// Chapter 72
+	/** Models, prefabs and single meshes. Everything else belongs into a field, or to an object. */
+	bool CanCreateFrom(const std::string& id);
+
+	/**
+	 * New entities. A prefab becomes a copy that stays linked to its file. A model becomes plain entities, one for each node.
+	 * The other parameters are those of CreateEntity().
+	 */
+	EditResult CreateFromAsset(VizEngine::Scene& scene, const std::string& id, entt::entity parent, const glm::vec3& place, const EditingOptions& options);
 
 	/** The entities go below a new one in the middle of them. They stay where they are in the world. */
 	EditResult GroupEntities(VizEngine::Scene& scene, const std::vector<entt::entity>& entities, const EditingOptions& options);

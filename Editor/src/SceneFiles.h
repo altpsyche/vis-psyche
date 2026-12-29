@@ -4,6 +4,7 @@
 // Chapter 70b: Values of Copies — FilePlace, which Save as Prefab uses too.
 // Chapter 70e: Undo System — looks for changes after each action, and goes back and forward.
 // Chapter 71f: Play Mode — stands still while the game plays.
+// Chapter 72: Asset Browser — opens a scene that somebody has chosen in another panel.
 
 #pragma once
 
@@ -28,6 +29,9 @@ namespace Editor
 
 		void AddCommands(std::vector<Command>& commands);
 		void OnSceneLoaded();
+
+		/** After the question about unsaved changes, if there are any (Chapter 72). */
+		void OpenWhenSaved(const std::string& path) { m_Wanted = path; }
 
 		/**
 		 * The name of the scene in the menu bar, and the popup that is open.
@@ -106,6 +110,7 @@ namespace Editor
 
 		std::function<void()> m_Next;  // What the user wanted to do, before the question came
 		std::string m_Opening;         // Empty as soon as the scene is there
+		std::string m_Wanted;          // From another panel. Draw() asks and opens it (Chapter 72)
 		bool m_CanQuit = false;
 
 		// Chapter 67f

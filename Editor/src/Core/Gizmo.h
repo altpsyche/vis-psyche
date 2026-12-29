@@ -1,6 +1,7 @@
 // Editor/src/Core/Gizmo.h
 // Chapter 71d: Gizmos — handles that move, turn and scale the selected entities with the mouse.
 // Chapter 71e: Placing — objects stand on surfaces, and typed numbers take the place of the mouse.
+// Chapter 72: Asset Browser — the place on a surface as a function, for objects without handles too.
 
 #pragma once
 
@@ -34,6 +35,7 @@ namespace Editor
 	{
 		glm::vec3 Point = glm::vec3(0.0f);
 		glm::vec3 Normal = glm::vec3(0.0f, 1.0f, 0.0f);
+		entt::entity Entity = entt::null;  // Chapter 72
 	};
 
 	/** Between points of the world and points of the screen. */
@@ -95,6 +97,21 @@ namespace Editor
 	};
 
 	void DescribeGizmoOptions(VizEngine::FieldFile& file, GizmoOptions& options);
+
+	/** How something has to move and turn to stand on a surface (Chapter 72). */
+	struct Placement
+	{
+		glm::vec3 Way = glm::vec3(0.0f);
+		glm::mat3 Turn = glm::mat3(1.0f);
+	};
+
+	/**
+	 * @param corners Of the boxes around it, at its old place
+	 * @param middle What stands at the point of the surface, with its axes
+	 * @param grid Where the steps begin. Empty: no steps
+	 */
+	Placement GetPlacement(const GizmoOptions& options, const Surface& surface, const std::vector<glm::vec3>& corners, const glm::vec3& middle,
+		const glm::mat3& axes, const std::optional<glm::vec3>& grid);
 
 	struct GizmoHandle
 	{

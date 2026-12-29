@@ -1,6 +1,7 @@
 // Editor/src/Panels/FieldWidgets.cpp
 
 #include "FieldWidgets.h"
+#include "AssetDrag.h"
 #include "Core/ComponentEditing.h"
 #include "HierarchyPanel.h"
 #include "Icons.h"
@@ -316,7 +317,7 @@ namespace Editor
 	}
 
 	// Files of one set often differ only at the end, such as brick_diff.jpg and brick_rough.jpg (Chapter 70c)
-	static std::string FitEnd(const std::string& text, float width)
+	std::string FitEnd(const std::string& text, float width)
 	{
 		if (ImGui::CalcTextSize(text.c_str()).x <= width) return text;
 		size_t start = 0;
@@ -352,11 +353,43 @@ namespace Editor
 		return prefabs;
 	}
 
+	// ----- Assets for fields (Chapter 72) -----
+
+	template <typename Value> constexpr AssetKind KindOf = AssetKind::Other;  // A field that takes no asset
+	template <> constexpr AssetKind KindOf<std::shared_ptr<VizEngine::Mesh>> = AssetKind::Mesh;
+	template <> constexpr AssetKind KindOf<std::shared_ptr<VizEngine::Material>> = AssetKind::Material;
+	template <> constexpr AssetKind KindOf<std::shared_ptr<VizEngine::Texture>> = AssetKind::Texture;
+	template <> constexpr AssetKind KindOf<std::shared_ptr<VizEngine::Sky>> = AssetKind::Sky;
+	template <> constexpr AssetKind KindOf<std::shared_ptr<const VizEngine::Prefab>> = AssetKind::Prefab;
+	template <> constexpr AssetKind KindOf<VizEngine::SceneLink> = AssetKind::Scene;
+
+	// nullptr after a typing error or for a broken file. Then the old value stays, and the console says why
+	template <typename Asset>
+	static std::shared_ptr<Asset> LoadAsset(const std::string& id, VizEngine::TextureUse use)
+	{
+		using VizEngine::Assets;
+		if constexpr (std::is_same_v<Asset, VizEngine::Mesh>)
+		{
+			const auto mesh = Assets::GetMesh(id);
+			return mesh->IsMissing() ? nullptr : mesh;
+		}
+		else if constexpr (std::is_same_v<Asset, const VizEngine::Prefab>)
+		{
+			const auto prefab = Assets::GetPrefab(id);
+			return VizEngine::IsPrefabMissing(prefab) ? nullptr : prefab;
+		}
+		else if constexpr (std::is_same_v<Asset, VizEngine::Material>)
+			return Assets::GetMaterial(id);
+		else if constexpr (std::is_same_v<Asset, VizEngine::Texture>)
+			return Assets::GetTexture(id, use);
+		else
+			return Assets::GetSky(id);
+	}
+
 	template <typename Asset>
 	void FieldWidgets::DrawValue(std::shared_ptr<Asset>* value)
 	{
 		constexpr bool isPrefab = std::is_same_v<Asset, const VizEngine::Prefab>;
-		constexpr bool isMesh = std::is_same_v<Asset, VizEngine::Mesh>;
 		constexpr bool isMaterial = std::is_same_v<Asset, VizEngine::Material>;
 		constexpr bool isTexture = std::is_same_v<Asset, VizEngine::Texture>;
 		const std::string id = *value ? VizEngine::Assets::FindID(*value) : "";
@@ -405,26 +438,17 @@ namespace Editor
 		{
 			if (const auto dropped = FindPrefabs(*m_Scene, TakeDropped(m_Scene->GetRegistry())); !dropped.empty()) SetAll(dropped.front());
 		}
+		if (const auto dropped = TakeAssets(KindOf<std::shared_ptr<Asset>>); !dropped.empty())  // Chapter 72
+		{
+			if (const auto asset = LoadAsset<Asset>(dropped.front(), m_Place.Field->Use)) SetAll(asset);
+		}
 		if (!isChosen) return;
 
 		const std::string name = m_Picker.GetChosen().Folder + m_Picker.GetChosen().Name;
 		if (name == "None" && !isMaterial)
 			SetAll(std::shared_ptr<Asset>());
-		else if constexpr (isMesh)
-		{
-			// After a typing error, the old one stays. The console says why
-			if (const auto mesh = VizEngine::Assets::GetMesh(name); !mesh->IsMissing()) SetAll(mesh);
-		}
-		else if constexpr (isMaterial)
-			SetAll(VizEngine::Assets::GetMaterial(name));
-		else if constexpr (isTexture)
-			SetAll(VizEngine::Assets::GetTexture(name, m_Place.Field->Use));
-		else if constexpr (isPrefab)
-		{
-			if (const auto prefab = VizEngine::Assets::GetPrefab(name); !VizEngine::IsPrefabMissing(prefab)) SetAll(prefab);
-		}
-		else
-			SetAll(VizEngine::Assets::GetSky(name));
+		else if (const auto asset = LoadAsset<Asset>(name, m_Place.Field->Use))
+			SetAll(asset);
 	}
 
 	// Chapter 70d
@@ -441,6 +465,7 @@ namespace Editor
 			return items;
 		});
 		if (!value->Path.empty() && !m_IsMixed) ImGui::SetItemTooltip("%s", value->Path.c_str());
+		if (const auto dropped = TakeAssets(AssetKind::Scene); !dropped.empty()) SetAll(VizEngine::SceneLink{ dropped.front() });  // Chapter 72
 		if (!isChosen) return;
 		const std::string path = m_Picker.GetChosen().Folder + m_Picker.GetChosen().Name;
 		SetAll(VizEngine::SceneLink{ path == "None" ? "" : path });
@@ -474,6 +499,16 @@ namespace Editor
 			added = TakeDropped(registry);
 		else if constexpr (std::is_same_v<Element, std::shared_ptr<const VizEngine::Prefab>>)
 			added = FindPrefabs(*m_Scene, TakeDropped(registry));
+		// Chapter 72
+		if constexpr (KindOf<Element> == AssetKind::Scene)
+		{
+			for (const std::string& path : TakeAssets(KindOf<Element>)) added.push_back({ path });
+		}
+		else if constexpr (KindOf<Element> != AssetKind::Other)
+		{
+			for (const std::string& asset : TakeAssets(KindOf<Element>))
+				if (const auto loaded = LoadAsset<typename Element::element_type>(asset, m_Place.Field->Use)) added.push_back(loaded);
+		}
 
 		if (isPressed && !isSameCount)
 			SetAll(std::vector<Element>(*list));

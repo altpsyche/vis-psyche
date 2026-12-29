@@ -1,0 +1,550 @@
+// Editor/src/Panels/AssetPanel.cpp
+
+#define IMGUI_DEFINE_MATH_OPERATORS  // For + with ImVec2
+#include "AssetPanel.h"
+#include "AssetDrag.h"
+#include "Core/SceneEditing.h"
+#include "FieldWidgets.h"
+#include "Icons.h"
+
+#include <VizEngine/Engine.h>
+#include <VizEngine/GUI/Inspector.h>
+#include <VizEngine/GUI/UIManager.h>
+
+#include <imgui.h>
+#include <imgui_internal.h>  // Rectangles
+
+#include <algorithm>
+#include <utility>
+
+namespace Editor
+{
+	static constexpr AssetKind s_Kinds[] = { AssetKind::Scene, AssetKind::Prefab, AssetKind::Model, AssetKind::Material, AssetKind::Texture, AssetKind::Sky };
+
+	// The same in all themes, so that one learns them
+	static ImU32 GetColor(AssetKind kind, const Theme& theme)
+	{
+		switch (kind)
+		{
+			case AssetKind::Scene: return IM_COL32(222, 122, 98, 255);
+			case AssetKind::Prefab: return IM_COL32(110, 160, 230, 255);
+			case AssetKind::Model: return IM_COL32(90, 180, 170, 255);
+			case AssetKind::Mesh: return IM_COL32(90, 180, 170, 255);
+			case AssetKind::Material: return IM_COL32(205, 125, 190, 255);
+			case AssetKind::Texture: return IM_COL32(130, 180, 90, 255);
+			case AssetKind::Sky: return IM_COL32(215, 170, 80, 255);
+			default: return ImGui::ColorConvertFloat4ToU32(ImVec4(theme.DimText.r, theme.DimText.g, theme.DimText.b, 1.0f));
+		}
+	}
+
+	// =========================================================================
+	// The Panel
+	// =========================================================================
+
+	void AssetPanel::Draw(bool& isOpen, bool canAdd, const Theme& theme)
+	{
+		if (!isOpen) return;
+		if (!ImGui::Begin(Name, &isOpen))
+		{
+			ImGui::End();
+			return;
+		}
+		m_CanAdd = canAdd;
+		if (m_Watch.Update(ImGui::GetTime()))
+		{
+			m_Subfolders = GetSubfolders(m_Watch.Get());
+			m_IsListOld = true;
+		}
+		if (!m_Watch.Get().Folders.empty())
+			m_Places.Check(m_Watch.Get());
+
+		// The two additional buttons of many mice, as in a web browser
+		if (ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows))
+		{
+			if (ImGui::IsMouseClicked(3)) m_Next = [this] { m_Places.GoStep(-1); m_ShowsFolder = true; };
+			if (ImGui::IsMouseClicked(4)) m_Next = [this] { m_Places.GoStep(1); m_ShowsFolder = true; };
+		}
+
+		DrawTop();
+		const float bottom = ImGui::GetFrameHeightWithSpacing();
+		if (Options.ShowFolders)
+		{
+			if (ImGui::BeginChild("Folders", ImVec2(13.0f * ImGui::GetFontSize(), -bottom), ImGuiChildFlags_ResizeX | ImGuiChildFlags_Borders))
+				DrawFolders();
+			ImGui::EndChild();
+			ImGui::SameLine();
+		}
+		if (ImGui::BeginChild("Items", ImVec2(0.0f, -bottom), ImGuiChildFlags_Borders, ImGuiWindowFlags_NoMove))
+			DrawItems(theme);
+		ImGui::EndChild();
+		DrawBottom();
+		ImGui::End();
+
+		if (const auto next = std::exchange(m_Next, {})) next();
+	}
+
+	void AssetPanel::Go(const std::string& folder)
+	{
+		m_Places.Go(folder);
+		m_Search[0] = '\0';
+		m_ShowsFolder = true;
+	}
+
+	void AssetPanel::Open(const AssetItem& item)
+	{
+		if (item.Kind == AssetKind::Folder)
+			Go(item.ID);
+		else if (item.Kind == AssetKind::Scene && m_CanAdd)
+			OpenScene(item.ID);
+		else if (CanCreateFrom(item.ID) && m_CanAdd)
+			AddToScene({ item.ID });
+	}
+
+	void AssetPanel::Show(const std::string& id)
+	{
+		const std::string file = GetFile(id);
+		Go(GetFolder(id));
+		m_Query.Kinds.clear();
+		if (file != id)
+			m_Query.Open.insert(file);
+		if (GetAssetKind(id) == AssetKind::Other)
+			Options.ShowOthers = true;
+		m_IsListOld = true;
+		m_Selected = { id };
+		m_Main = m_ScrollTo = id;
+		ImGui::SetWindowFocus(Name);
+	}
+
+	// ----- The row on top -----
+
+	void AssetPanel::DrawTop()
+	{
+		for (const int step : { -1, 1 })
+		{
+			ImGui::BeginDisabled(!m_Places.CanGo(step));
+			if (ImGui::Button(step < 0 ? Icons::Back : Icons::Forward))
+				m_Next = [this, step] { m_Places.GoStep(step); m_ShowsFolder = true; };
+			ImGui::EndDisabled();
+			ImGui::SetItemTooltip(step < 0 ? "Back" : "Forward");
+			ImGui::SameLine();
+		}
+		DrawWay();
+
+		const ImGuiStyle& style = ImGui::GetStyle();
+		const float search = 13.0f * ImGui::GetFontSize();
+		const float button = ImGui::GetFrameHeight();
+		const float right = ImGui::GetWindowWidth() - style.WindowPadding.x - search - 3.0f * (button + style.ItemSpacing.x);
+		ImGui::SameLine(std::max(right, ImGui::GetCursorPosX()));
+		ImGui::SetNextItemWidth(search);
+		ImGui::InputTextWithHint("##Search", "Search in all folders", m_Search, sizeof(m_Search), ImGuiInputTextFlags_EscapeClearsAll);
+
+		ImGui::SameLine();
+		ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(m_Query.Kinds.empty() ? ImGuiCol_Button : ImGuiCol_ButtonActive));
+		if (ImGui::Button(Icons::Filter, ImVec2(button, 0.0f)))
+			ImGui::OpenPopup("Filter");
+		ImGui::PopStyleColor();
+		ImGui::SetItemTooltip("Only some kinds");
+		DrawFilter();
+
+		ImGui::SameLine();
+		if (ImGui::Button(Options.Tiles ? Icons::List : Icons::Tiles, ImVec2(button, 0.0f)))
+			Options.Tiles = !Options.Tiles;
+		ImGui::SetItemTooltip(Options.Tiles ? "Show a list" : "Show tiles");
+
+		ImGui::SameLine();
+		if (ImGui::Button(Icons::Options, ImVec2(button, 0.0f)))
+			ImGui::OpenPopup("Options");
+		ImGui::SetItemTooltip("Options, also in the preferences");
+		if (ImGui::BeginPopup("Options"))
+		{
+			VizEngine::FieldFile fields{ std::filesystem::path() };  // Only for the names, as in the hierarchy
+			DescribeOptions(fields);
+			for (const VizEngine::ComponentField& field : fields.GetGroups()[0].Type.Fields)
+			{
+				ImGui::SetNextItemWidth(8.0f * ImGui::GetFontSize());
+				VizEngine::DrawField(VizEngine::Engine::Get().GetUIManager(), field, field.Get(&Options));
+			}
+			ImGui::EndPopup();
+		}
+	}
+
+	// assets > models > Duck. Each part is a button
+	void AssetPanel::DrawWay()
+	{
+		const std::string folder = m_Places.GetFolder();
+		const bool isFavorite = m_Places.IsFavorite(folder);
+		ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+		ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(isFavorite ? ImGuiCol_CheckMark : ImGuiCol_TextDisabled));
+		if (ImGui::Button(Icons::Star))
+			m_Places.SwitchFavorite(folder);
+		ImGui::PopStyleColor();
+		ImGui::SetItemTooltip(isFavorite ? "Remove this folder from the favorites" : "Add this folder to the favorites");
+
+		for (size_t end = folder.find('/');; end = folder.find('/', end + 1))
+		{
+			const std::string path = folder.substr(0, end);
+			ImGui::SameLine(0.0f, 0.0f);
+			if (ImGui::Button((path.substr(path.rfind('/') + 1) + "##" + path).c_str()))
+				m_Next = [this, path] { Go(path); };
+			if (end == std::string::npos) break;
+			ImGui::SameLine(0.0f, 0.0f);
+			ImGui::TextUnformatted(">");
+		}
+		ImGui::PopStyleColor();
+	}
+
+	void AssetPanel::DrawFilter()
+	{
+		if (!ImGui::BeginPopup("Filter")) return;
+		ImGui::PushItemFlag(ImGuiItemFlags_AutoClosePopups, false);
+		if (ImGui::MenuItem("All", nullptr, m_Query.Kinds.empty()))
+		{
+			m_Query.Kinds.clear();
+			m_IsListOld = true;
+		}
+		ImGui::Separator();
+		for (const AssetKind kind : s_Kinds)
+		{
+			const std::string label = std::string(GetIcon(kind)) + "  " + GetKindName(kind);
+			if (!ImGui::MenuItem(label.c_str(), nullptr, m_Query.Kinds.contains(kind))) continue;
+			if (m_Query.Kinds.erase(kind) == 0)
+				m_Query.Kinds.insert(kind);
+			m_IsListOld = true;
+		}
+		ImGui::PopItemFlag();
+		ImGui::EndPopup();
+	}
+
+	// ----- The tree on the left -----
+
+	void AssetPanel::DrawFolders()
+	{
+		if (!m_Places.GetFavorites().empty())
+		{
+			ImGui::TextDisabled("%s  Favorites", Icons::Star);
+			for (const std::string& folder : m_Places.GetFavorites())
+			{
+				if (ImGui::Selectable((std::string(Icons::Folder) + "  " + folder.substr(folder.rfind('/') + 1) + "##Favorite " + folder).c_str(), folder == m_Places.GetFolder()))
+					m_Next = [this, folder] { Go(folder); };
+				ImGui::SetItemTooltip("%s", folder.c_str());
+			}
+			ImGui::Separator();
+		}
+		DrawFolder("assets");
+		m_ShowsFolder = false;
+	}
+
+	void AssetPanel::DrawFolder(const std::string& folder)
+	{
+		const std::string& current = m_Places.GetFolder();
+		const auto below = m_Subfolders.find(folder);
+		ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_OpenOnDoubleClick | ImGuiTreeNodeFlags_SpanAvailWidth;
+		if (below == m_Subfolders.end()) flags |= ImGuiTreeNodeFlags_Leaf;
+		if (folder == current) flags |= ImGuiTreeNodeFlags_Selected;
+		if (folder == "assets") flags |= ImGuiTreeNodeFlags_DefaultOpen;
+		if (m_ShowsFolder && current.starts_with(folder + "/"))
+			ImGui::SetNextItemOpen(true);
+		const bool isOpen = ImGui::TreeNodeEx(folder.c_str(), flags, "%s  %s", Icons::Folder, folder.substr(folder.rfind('/') + 1).c_str());
+		if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen())
+			m_Next = [this, folder] { Go(folder); };
+		if (m_ShowsFolder && folder == current)
+			ImGui::SetScrollHereY();
+		if (ImGui::BeginPopupContextItem())
+		{
+			if (ImGui::MenuItem(m_Places.IsFavorite(folder) ? "Remove from the Favorites" : "Add to the Favorites"))
+				m_Next = [this, folder] { m_Places.SwitchFavorite(folder); };
+			ImGui::EndPopup();
+		}
+		if (!isOpen) return;
+		if (below != m_Subfolders.end())
+			for (const std::string& each : below->second) DrawFolder(each);
+		ImGui::TreePop();
+	}
+
+	void AssetPanel::DrawBottom()
+	{
+		ImGui::AlignTextToFramePadding();
+		const std::string count = std::to_string(m_Items.size()) + (m_Items.size() == 1 ? " item" : " items");
+		if (m_Selected.size() > 1)
+			ImGui::TextDisabled("%s, %zu selected", count.c_str(), m_Selected.size());
+		else
+			ImGui::TextDisabled("%s%s%s", count.c_str(), m_Selected.empty() ? "" : "   ", m_Selected.empty() ? "" : m_Selected.begin()->c_str());
+		if (!Options.Tiles) return;
+		const float width = 8.0f * ImGui::GetFontSize();
+		ImGui::SameLine(ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x - width);
+		ImGui::SetNextItemWidth(width);
+		ImGui::SliderFloat("##Size", &Options.TileSize, 4.0f, 14.0f, "", ImGuiSliderFlags_AlwaysClamp);
+		ImGui::SetItemTooltip("Size of the tiles");
+	}
+
+	// =========================================================================
+	// The Files
+	// =========================================================================
+
+	void AssetPanel::DrawItems(const Theme& theme)
+	{
+		if (m_IsListOld || m_Query.Folder != m_Places.GetFolder() || m_Query.Search != m_Search || m_Query.ShowOthers != Options.ShowOthers)
+		{
+			const bool isOther = m_Query.Folder != m_Places.GetFolder() || m_Query.Search != m_Search;
+			m_Query.Folder = m_Places.GetFolder();
+			m_Query.Search = m_Search;
+			m_Query.ShowOthers = Options.ShowOthers;
+			m_Items = ListItems(m_Watch.Get(), m_Query);
+			m_IsListOld = false;
+			if (isOther)
+				ImGui::SetScrollY(0.0f);
+			// Nothing that nobody sees stays selected
+			std::set<std::string> visible;
+			for (const AssetItem& item : m_Items)
+				if (m_Selected.contains(item.ID)) visible.insert(item.ID);
+			m_Selected = std::move(visible);
+		}
+
+		// A press on a file can be the begin of a drag, so the click counts when the button is up. The rectangle begins between the files
+		ImGuiMultiSelectFlags flags = ImGuiMultiSelectFlags_ClearOnEscape | ImGuiMultiSelectFlags_ClearOnClickVoid | ImGuiMultiSelectFlags_SelectOnClickRelease;
+		flags |= Options.Tiles ? ImGuiMultiSelectFlags_BoxSelect2d | ImGuiMultiSelectFlags_NavWrapX : ImGuiMultiSelectFlags_BoxSelect1d;
+		if (ImGui::IsDragDropActive())
+			flags &= ~ImGuiMultiSelectFlags_ClearOnEscape;  // It only ends the drag
+		const ImGuiMultiSelectIO* io = ImGui::BeginMultiSelect(flags, static_cast<int>(m_Selected.size()), static_cast<int>(m_Items.size()));
+		ApplyRequests(*io);
+		if (Options.Tiles)
+			DrawTiles(theme, *io);
+		else
+			DrawList(theme, *io);
+		ApplyRequests(*ImGui::EndMultiSelect());
+		if (!ImGui::IsDragDropActive())
+			m_Dragged.clear();
+		m_ScrollTo.clear();
+
+		if (m_Items.empty())
+			ImGui::TextDisabled(m_Search[0] != '\0' || !m_Query.Kinds.empty() ? "Nothing found" : "This folder is empty");
+		if (ImGui::IsWindowHovered() && ImGui::IsMouseReleased(ImGuiMouseButton_Right))
+			ImGui::OpenPopup("Menu");
+		DrawMenu();
+	}
+
+	void AssetPanel::ApplyRequests(const ImGuiMultiSelectIO& io)
+	{
+		for (const ImGuiSelectionRequest& request : io.Requests)
+		{
+			if (request.Type == ImGuiSelectionRequestType_SetAll)
+			{
+				m_Selected.clear();
+				for (size_t i = 0; request.Selected && i < m_Items.size(); i++)
+					m_Selected.insert(m_Items[i].ID);
+				continue;
+			}
+			const int last = std::min(static_cast<int>(request.RangeLastItem), static_cast<int>(m_Items.size()) - 1);
+			for (int i = static_cast<int>(request.RangeFirstItem); i <= last; i++)
+			{
+				if (request.Selected)
+					m_Selected.insert(m_Items[i].ID);
+				else
+					m_Selected.erase(m_Items[i].ID);
+			}
+			if (request.Selected && last >= 0)
+				m_Main = m_Items[request.RangeDirection < 0 ? static_cast<int>(request.RangeFirstItem) : last].ID;
+		}
+	}
+
+	// Without folders and files that the engine does not know, because nobody can use them
+	std::vector<std::string> AssetPanel::GetSelected(const std::string& first) const
+	{
+		const auto isAsset = [](const AssetItem& item) { return item.Kind != AssetKind::Folder && item.Kind != AssetKind::Other; };
+		std::vector<std::string> ids;
+		for (const AssetItem& item : m_Items)
+		{
+			if (!isAsset(item) || (item.ID != first && !(m_Selected.contains(first) && m_Selected.contains(item.ID)))) continue;
+			ids.insert(item.ID == first ? ids.begin() : ids.end(), item.ID);
+		}
+		return ids;
+	}
+
+	// Lines that ImGui has to see, also if they are not visible
+	static void Include(ImGuiListClipper& clipper, const std::vector<AssetItem>& items, const std::string& id, int columns)
+	{
+		if (id.empty()) return;
+		const auto item = std::find_if(items.begin(), items.end(), [&](const AssetItem& each) { return each.ID == id; });
+		if (item != items.end())
+			clipper.IncludeItemByIndex(static_cast<int>(item - items.begin()) / columns);
+	}
+
+	// What mouse and keyboard do with the item that was drawn last
+	void AssetPanel::UseItem(const AssetItem& item)
+	{
+		const bool isDouble = ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left);
+		const bool isEntered = ImGui::IsItemFocused() && ImGui::IsKeyPressed(ImGuiKey_Enter, false);
+		if (isDouble || isEntered)
+			OpenLater(item);
+		if (item.ID == m_ScrollTo)
+			ImGui::SetScrollHereY();
+		DragAssets(GetSelected(item.ID));
+		if (ImGui::IsItemActive() && ImGui::IsDragDropActive())
+			m_Dragged = item.ID;
+	}
+
+	// Shows the parts of a model
+	void AssetPanel::DrawArrow(const AssetItem& item, float x, float y)
+	{
+		if (item.Kind != AssetKind::Model) return;
+		const bool isOpen = m_Query.Open.contains(item.ID);
+		ImGui::SetCursorScreenPos(ImVec2(x, y));
+		ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, 0.0f));
+		ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+		if (ImGui::ArrowButtonEx("##Parts", isOpen ? ImGuiDir_Down : ImGuiDir_Right, ImVec2(ImGui::GetFontSize(), ImGui::GetFontSize())))
+		{
+			m_Next = [this, id = item.ID]
+			{
+				if (m_Query.Open.erase(id) == 0)
+					m_Query.Open.insert(id);
+				m_IsListOld = true;
+			};
+		}
+		ImGui::PopStyleColor();
+		ImGui::PopStyleVar();
+		ImGui::SetItemTooltip(isOpen ? "Hide its parts" : "Show its meshes, materials and textures");
+	}
+
+	void AssetPanel::DrawList(const Theme& theme, const ImGuiMultiSelectIO& io)
+	{
+		const bool isSearch = m_Search[0] != '\0';
+		if (!ImGui::BeginTable("List", 3, ImGuiTableFlags_Resizable | ImGuiTableFlags_NoBordersInBody)) return;
+		ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 2.0f);
+		ImGui::TableSetupColumn("Kind", ImGuiTableColumnFlags_WidthFixed | (Options.ShowKind ? 0 : ImGuiTableColumnFlags_Disabled), 5.0f * ImGui::GetFontSize());
+		ImGui::TableSetupColumn("Folder", ImGuiTableColumnFlags_WidthStretch | (isSearch ? 0 : ImGuiTableColumnFlags_Disabled), 2.0f);
+		ImGuiListClipper clipper;
+		clipper.Begin(static_cast<int>(m_Items.size()));
+		if (io.RangeSrcItem >= 0)
+			clipper.IncludeItemByIndex(std::min(static_cast<int>(io.RangeSrcItem), static_cast<int>(m_Items.size()) - 1));
+		Include(clipper, m_Items, m_Dragged, 1);
+		Include(clipper, m_Items, m_ScrollTo, 1);
+		const float letter = ImGui::GetFontSize();
+		while (clipper.Step())
+		{
+			for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
+			{
+				const AssetItem& item = m_Items[i];
+				ImGui::PushID(item.ID.c_str());
+				ImGui::TableNextRow();
+				ImGui::TableNextColumn();
+				const ImVec2 corner = ImGui::GetCursorScreenPos();
+				ImGui::SetNextItemSelectionUserData(i);
+				ImGui::SetNextItemAllowOverlap();
+				ImGui::Selectable("##Item", m_Selected.contains(item.ID), ImGuiSelectableFlags_SpanAllColumns);
+				UseItem(item);
+				ImGui::SetItemTooltip("%s", item.ID.c_str());
+				ImGui::SameLine(0.0f, 0.0f);
+				DrawArrow(item, corner.x, corner.y);
+				const float left = corner.x + (item.IsPart ? 2.4f : 1.2f) * letter;
+				ImDrawList* list = ImGui::GetWindowDrawList();
+				list->AddText(ImVec2(left, corner.y), GetColor(item.Kind, theme), GetIcon(item.Kind));
+				ImGui::SetCursorScreenPos(ImVec2(left + 1.6f * letter, corner.y));
+				ImGui::TextUnformatted(FitEnd(item.Name, ImGui::GetContentRegionAvail().x).c_str());
+				if (ImGui::TableNextColumn())
+					ImGui::TextDisabled("%s", GetKindName(item.Kind));
+				if (ImGui::TableNextColumn())
+					ImGui::TextDisabled("%s", FitEnd(GetFolder(item.ID), ImGui::GetContentRegionAvail().x).c_str());
+				ImGui::PopID();
+			}
+		}
+		ImGui::EndTable();
+	}
+
+	void AssetPanel::DrawTiles(const Theme& theme, const ImGuiMultiSelectIO& io)
+	{
+		const ImGuiStyle& style = ImGui::GetStyle();
+		const float letter = ImGui::GetFontSize(), line = ImGui::GetTextLineHeight();
+		const float padding = 0.3f * letter;
+		const float width = Options.TileSize * letter;
+		const float picture = 0.75f * width;
+		const ImVec2 size(width, picture + (Options.ShowKind ? 3.0f : 2.0f) * line + 2.0f * padding);
+		const float gap = style.ItemSpacing.x;
+		const int columns = std::max(1, static_cast<int>((ImGui::GetContentRegionAvail().x + gap) / (width + gap)));
+		const int rows = (static_cast<int>(m_Items.size()) + columns - 1) / columns;
+
+		ImGuiListClipper clipper;
+		clipper.Begin(rows, size.y + gap);
+		if (io.RangeSrcItem >= 0 && !m_Items.empty())
+			clipper.IncludeItemByIndex(std::min(static_cast<int>(io.RangeSrcItem) / columns, rows - 1));
+		Include(clipper, m_Items, m_Dragged, columns);
+		Include(clipper, m_Items, m_ScrollTo, columns);
+		const ImVec2 start = ImGui::GetCursorScreenPos();
+		while (clipper.Step())
+		{
+			for (int i = clipper.DisplayStart * columns; i < std::min(clipper.DisplayEnd * columns, static_cast<int>(m_Items.size())); i++)
+			{
+				const AssetItem& item = m_Items[i];
+				const ImVec2 corner = start + ImVec2(static_cast<float>(i % columns) * (width + gap), static_cast<float>(i / columns) * (size.y + gap));
+				const ImVec2 end = corner + size;
+				ImGui::PushID(item.ID.c_str());
+				ImGui::SetCursorScreenPos(corner);
+
+				ImDrawList* list = ImGui::GetWindowDrawList();
+				list->AddRectFilled(corner, end, ImGui::GetColorU32(ImGuiCol_FrameBg, item.IsPart ? 0.5f : 1.0f), style.FrameRounding);
+				ImGui::SetNextItemSelectionUserData(i);
+				ImGui::SetNextItemAllowOverlap();
+				ImGui::Selectable("##Item", m_Selected.contains(item.ID), ImGuiSelectableFlags_None, size);
+				UseItem(item);
+				ImGui::SetItemTooltip("%s", item.ID.c_str());
+
+				const float big = 0.45f * width;
+				const char* icon = GetIcon(item.Kind);
+				const ImVec2 iconSize = ImGui::GetFont()->CalcTextSizeA(big, FLT_MAX, 0.0f, icon);
+				list->AddText(ImGui::GetFont(), big, corner + ImVec2(0.5f * (width - iconSize.x), 0.5f * (picture - iconSize.y)), GetColor(item.Kind, theme), icon);
+
+				// Two lines. The end of a name says more than the middle, such as brick_wall_diff.jpg
+				const float space = width - 2.0f * padding;
+				const char* text = item.Name.c_str();
+				const char* rest = text;
+				ImGui::GetFont()->CalcTextSizeA(letter, space, 0.0f, text, nullptr, &rest);
+				const ImVec2 place = corner + ImVec2(padding, picture + padding);
+				list->AddText(place, ImGui::GetColorU32(ImGuiCol_Text), text, rest);
+				if (*rest)
+					list->AddText(place + ImVec2(0.0f, line), ImGui::GetColorU32(ImGuiCol_Text), FitEnd(rest, space).c_str());
+				if (Options.ShowKind)
+					list->AddText(place + ImVec2(0.0f, 2.0f * line), ImGui::GetColorU32(ImGuiCol_TextDisabled), GetKindName(item.Kind));
+				DrawArrow(item, end.x - letter - padding, corner.y + padding);
+				ImGui::PopID();
+			}
+		}
+	}
+
+	void AssetPanel::DrawMenu()
+	{
+		if (!ImGui::BeginPopup("Menu")) return;
+		const auto item = std::find_if(m_Items.begin(), m_Items.end(), [this](const AssetItem& each) { return each.ID == m_Main; });
+		if (item == m_Items.end() || !m_Selected.contains(m_Main))
+		{
+			ImGui::MenuItem("Nothing is selected", nullptr, false, false);
+			ImGui::EndPopup();
+			return;
+		}
+
+		if (item->Kind == AssetKind::Folder || item->Kind == AssetKind::Scene)
+		{
+			if (ImGui::MenuItem("Open", nullptr, false, item->Kind == AssetKind::Folder || m_CanAdd))
+				OpenLater(*item);
+		}
+		std::vector<std::string> objects = GetSelected(item->ID);
+		std::erase_if(objects, [](const std::string& id) { return !CanCreateFrom(id); });
+		if (!objects.empty() && ImGui::MenuItem("Add to the Scene", nullptr, false, m_CanAdd))
+			m_Next = [this, objects] { AddToScene(objects); };
+		if (item->Kind == AssetKind::Folder && ImGui::MenuItem(m_Places.IsFavorite(item->ID) ? "Remove from the Favorites" : "Add to the Favorites"))
+			m_Places.SwitchFavorite(item->ID);
+		if (m_Search[0] != '\0' && ImGui::MenuItem("Show in Its Folder"))
+			m_Next = [this, id = item->ID] { Show(id); };
+		if (ImGui::MenuItem("Copy the Path"))
+			ImGui::SetClipboardText(item->ID.c_str());
+		ImGui::EndPopup();
+	}
+
+	void AssetPanel::DescribeOptions(VizEngine::FieldFile& file)
+	{
+		file.AddGroup("Assets", Options)
+			.Field("Tiles", &AssetOptions::Tiles).Help("Otherwise, the files are a list")
+			.Field("Tile Size", &AssetOptions::TileSize, { 4.0f, 14.0f })
+			.Field("Folder Tree", &AssetOptions::ShowFolders)
+			.Field("Kind", &AssetOptions::ShowKind).Help("Say what each file is")
+			.Field("Other Files", &AssetOptions::ShowOthers).Help("Also files that the engine does not know");
+	}
+}

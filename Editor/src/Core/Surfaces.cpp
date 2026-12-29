@@ -42,14 +42,14 @@ namespace Editor
 		for (entt::entity entity : scene.GetRegistry().view<const VizEngine::MeshRenderer>())
 		{
 			if (const VizEngine::Mesh* mesh = GetMesh(scene, entity); mesh && !air.contains(entity) && !hidden.contains(entity))
-				Add(mesh->GetTriangles(), mesh->GetBounds(), scene.ComputeWorldMatrix(entity));
+				Add(mesh->GetTriangles(), mesh->GetBounds(), scene.ComputeWorldMatrix(entity), entity);
 		}
 	}
 
-	void SurfaceFinder::Add(const VizEngine::Triangles& triangles, const Bounds& bounds, const glm::mat4& world)
+	void SurfaceFinder::Add(const VizEngine::Triangles& triangles, const Bounds& bounds, const glm::mat4& world, entt::entity entity)
 	{
 		if (std::abs(glm::determinant(glm::mat3(world))) < 1e-20f) return;  // A scale of 0. There is no way back
-		m_Objects.push_back({ &triangles, bounds, glm::inverse(world) });
+		m_Objects.push_back({ &triangles, bounds, glm::inverse(world), entity });
 	}
 
 	// Where the ray enters the box. 0 if it starts inside
@@ -98,7 +98,7 @@ namespace Editor
 			glm::vec3 normal = glm::normalize(glm::transpose(glm::mat3(candidate.Target->ToMesh)) * hit->Normal);
 			if (glm::dot(normal, ray.Direction) > 0.0f)
 				normal = -normal;
-			best = Surface{ ray.Origin + hit->Distance * ray.Direction, normal };
+			best = Surface{ ray.Origin + hit->Distance * ray.Direction, normal, candidate.Target->Entity };
 		}
 		return best;
 	}

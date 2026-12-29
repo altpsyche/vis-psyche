@@ -1,6 +1,7 @@
 // Editor/src/Panels/HierarchyPanel.cpp
 
 #include "HierarchyPanel.h"
+#include "AssetDrag.h"
 #include "Core/SceneEditing.h"
 #include "Icons.h"
 
@@ -78,6 +79,7 @@ namespace Editor
 		m_Visibility = &visibility;
 		CountChanges(scene, changes);
 		DrawLines(scene, selection, theme);
+		if (const auto next = std::exchange(m_Next, {})) next();
 
 		// Not inside the list, because a command can delete the entity whose line is drawn right now (Chapter 69b)
 		if (ImGui::IsItemHovered() && ImGui::IsMouseReleased(ImGuiMouseButton_Right))
@@ -186,7 +188,7 @@ namespace Editor
 
 		// Near an edge, a dragged entity moves the list
 		const ImGuiPayload* payload = ImGui::GetDragDropPayload();
-		if (payload && payload->IsDataType(EntityPayload))
+		if (payload && (payload->IsDataType(EntityPayload) || payload->IsDataType(AssetPayload)))
 		{
 			const float edge = 2.0f * ImGui::GetFontSize();
 			const float top = ImGui::GetMousePos().y - ImGui::GetWindowPos().y;
@@ -594,7 +596,7 @@ namespace Editor
 	{
 		const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EntityPayload,
 			ImGuiDragDropFlags_AcceptBeforeDelivery | ImGuiDragDropFlags_AcceptNoDrawDefaultRect);
-		if (!payload) return false;
+		if (!payload) return DropAssets(scene, parent, before);  // Chapter 72
 
 		// The scene can come again while somebody drags
 		const auto* first = static_cast<const entt::entity*>(payload->Data);
@@ -607,6 +609,24 @@ namespace Editor
 			if (parent != entt::null && Options.Follow)
 				m_Open.insert(scene.GetID(parent));
 		}
+		return true;
+	}
+
+	// Chapter 72
+	bool HierarchyPanel::DropAssets(Scene& scene, entt::entity parent, entt::entity before)
+	{
+		std::vector<std::string> assets = GetDraggedAssets();
+		std::erase_if(assets, [](const std::string& id) { return !CanCreateFrom(id); });
+		if (assets.empty()) return false;
+		const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(AssetPayload,
+			ImGuiDragDropFlags_AcceptBeforeDelivery | ImGuiDragDropFlags_AcceptNoDrawDefaultRect);
+		if (!payload) return false;
+
+		m_NextDropFault = CanAddAssets ? CheckMove(scene, {}, parent, before) : NoAssetsInGame;
+		if (!m_NextDropFault.empty())
+			ShowDropFault(m_NextDropFault);
+		else if (payload->IsDelivery())
+			m_Next = [this, assets, parent, before] { AddAssets(assets, parent, before); };  // The lines are still being drawn
 		return true;
 	}
 

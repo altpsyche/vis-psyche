@@ -1,6 +1,7 @@
 // Editor/src/Core/SceneEditing.cpp
 
 #include "SceneEditing.h"
+#include "AssetList.h"
 #include "HierarchyLines.h"
 #include "SceneDocument.h"
 
@@ -184,6 +185,38 @@ namespace Editor
 		const entt::entity copy = VizEngine::AddPrefab(scene, path);
 		if (copy == entt::null) return { path + " cannot be loaded. The console says why.", {} };
 		return Finish(scene, copy, parent, place, options);
+	}
+
+	// Chapter 72
+	bool CanCreateFrom(const std::string& id)
+	{
+		const AssetKind kind = GetAssetKind(id);
+		return kind == AssetKind::Model || kind == AssetKind::Prefab || kind == AssetKind::Mesh;
+	}
+
+	EditResult CreateFromAsset(Scene& scene, const std::string& id, entt::entity parent, const glm::vec3& place, const EditingOptions& options)
+	{
+		if (GetAssetKind(id) == AssetKind::Prefab) return CreateFromPrefab(scene, id, parent, place, options);
+		if (const std::string fault = CheckMove(scene, {}, parent, entt::null); !fault.empty()) return { fault, {} };
+
+		const std::string file = GetFile(id);
+		std::string name = file.substr(file.rfind('/') + 1);
+		name = name.substr(0, name.rfind('.'));
+		if (id.starts_with("builtin/"))
+			return Finish(scene, scene.Add(VizEngine::Assets::GetMesh(id), "Mesh"), parent, place, options);
+		const auto model = VizEngine::Assets::GetModel(file);
+		if (!model) return { file + " cannot be loaded. The console says why.", {} };
+		if (file == id)
+			return Finish(scene, scene.Add(*model, name), parent, place, options);
+
+		for (size_t i = 0; i < model->GetMeshCount(); i++)
+		{
+			if (id != file + "#" + model->GetMeshPart(i)) continue;
+			const entt::entity entity = scene.Add(model->GetMeshes()[i], name);
+			scene.GetRegistry().get<VizEngine::MeshRenderer>(entity).Surface = model->GetMaterialForMesh(i);
+			return Finish(scene, entity, parent, place, options);
+		}
+		return { "There is no mesh " + id + ".", {} };
 	}
 
 	EditResult GroupEntities(Scene& scene, const std::vector<entt::entity>& entities, const EditingOptions& options)

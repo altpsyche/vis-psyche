@@ -10,9 +10,11 @@
 // Chapter 71e: Placing — surfaces for the handles, copies, and typed numbers.
 // Chapter 71f: Play Mode — a frame around the picture while the game plays.
 // Chapter 71g: Game View — a small picture of the selected camera, and it can fill the window.
+// Chapter 72: Asset Browser — takes models, prefabs, materials and skies that somebody drops.
 
 #pragma once
 
+#include "Core/AssetPlacing.h"
 #include "Core/EditorCamera.h"
 #include "Core/Gizmo.h"
 #include "Core/Picking.h"
@@ -90,6 +92,8 @@ namespace Editor
 		Gizmo Handles;               // Chapter 71d
 		std::optional<glm::vec3> FrameColor;  // Chapter 71f
 		float PreviewRatio = 16.0f / 9.0f;    // Chapter 71g
+		std::function<void(const EditResult&)> OnDropped;  // Chapter 72
+		bool CanAddAssets = true;             // Not while the game plays
 
 		static constexpr const char* Name = "Viewport";
 
@@ -190,5 +194,11 @@ namespace Editor
 		std::function<void(const std::string&)> m_ShowFault;
 		bool m_WantsCopy = false;                   // Shift was down, and the mouse has not moved yet
 		std::vector<VizEngine::UUID> m_Originals;   // What was selected before the copies
+
+		// Chapter 72
+		void TakeAsset(VizEngine::Scene& scene);
+		void TakeMaterial(VizEngine::Scene& scene, const std::string& id, bool isDropped);
+		DraggedObject m_Object;
+		bool m_IsAssetHere = false;  // Over the picture, in this frame
 	};
 }

@@ -411,6 +411,7 @@ namespace Editor
 				SetValue(registry, m_Shown, place, *standard);
 			if (field.IsList && ImGui::MenuItem("Remove All Elements"))
 				ArrangeLater(scene, place, {});
+			DrawShowAsset(scene, place);  // Chapter 72
 			if (!place.Link)
 				DrawChangeMenu(scene, name);
 			ImGui::EndPopup();
@@ -418,6 +419,14 @@ namespace Editor
 		if (isOpen)
 			DrawElements(scene, place, theme);
 		ImGui::PopID();
+	}
+
+	// Chapter 72
+	void InspectorPanel::DrawShowAsset(Scene& scene, const FieldPlace& place)
+	{
+		const std::string id = place.Exists(scene.GetRegistry(), m_Shown.front()) ? GetAssetID(place.Get(scene.GetRegistry(), m_Shown.front())) : "";
+		if (id.starts_with("assets/") && ImGui::MenuItem("Show in the Asset Browser"))
+			m_Next = [this, id] { ShowAsset(id); };
 	}
 
 	// =========================================================================
@@ -497,6 +506,7 @@ namespace Editor
 				ArrangeLater(scene, whole, MoveInOrder(order, number, 0));
 			if (ImGui::MenuItem("Move to the Bottom", nullptr, false, number < count - 1))
 				ArrangeLater(scene, whole, MoveInOrder(order, number, count));
+			DrawShowAsset(scene, place);  // Chapter 72
 			ImGui::EndPopup();
 		}
 

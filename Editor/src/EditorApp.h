@@ -13,6 +13,7 @@
 // Chapter 71e: Placing — the command that drops what is selected.
 // Chapter 71f: Play Mode — the menu Game, its buttons, and what happens after an exception.
 // Chapter 71g: Game View — who has keys, mouse and cursor, and a panel that fills the window.
+// Chapter 72: Asset Browser — another panel, and what it can do to the scene.
 
 #pragma once
 
@@ -27,6 +28,7 @@
 #include "Core/Visibility.h"
 #include "EntityCommands.h"
 #include "Layouts.h"
+#include "Panels/AssetPanel.h"
 #include "Panels/ConsolePanel.h"
 #include "Panels/GamePanel.h"
 #include "Panels/HierarchyPanel.h"
@@ -140,6 +142,11 @@ namespace Editor
 		HistoryPanel m_History;  // Chapter 70e
 		StatisticsPanel m_Statistics;  // Chapter 71c
 		unsigned int m_TypedField = 0;
+
+		// Chapter 72
+		void ConnectAssets();
+		void ShowAsset(const std::string& id);
+		AssetPanel m_Assets;
 
 		OpenPanels m_Open;
 		bool m_ShowPreferences = false;

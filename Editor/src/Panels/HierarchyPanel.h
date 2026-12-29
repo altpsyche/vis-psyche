@@ -5,6 +5,7 @@
 // Chapter 70: Inspector — an entity can be dragged to a field, and dragging does not select it.
 // Chapter 71b: Viewport Helpers — components of the game can have their own icon.
 // Chapter 71c: Hiding and Locking — an eye and a lock in each line, only for the editor.
+// Chapter 72: Asset Browser — models and prefabs can be dropped into the tree.
 
 #pragma once
 
@@ -66,6 +67,10 @@ namespace Editor
 		/** What is in the menu of a right click. isOnLine is false in the empty space. */
 		std::function<void(bool isOnLine)> DrawMenu;
 
+		// Chapter 72
+		std::function<void(const std::vector<std::string>& assets, entt::entity parent, entt::entity before)> AddAssets;
+		bool CanAddAssets = true;  // Not while the game plays
+
 	private:
 		void DrawTop(VizEngine::Scene& scene, const Selection& selection);
 		void DrawLines(VizEngine::Scene& scene, Selection& selection, const Theme& theme);
@@ -78,6 +83,8 @@ namespace Editor
 		void DropOnLine(VizEngine::Scene& scene, const Theme& theme, const HierarchyLine& line);
 		void DropBelowAll(VizEngine::Scene& scene, const Theme& theme, float top);
 		bool Drop(VizEngine::Scene& scene, entt::entity parent, entt::entity before);
+		bool DropAssets(VizEngine::Scene& scene, entt::entity parent, entt::entity before);  // Chapter 72
+		std::function<void()> m_Next;
 
 		std::vector<HierarchyLine> m_Lines;  // New in each frame
 		std::set<VizEngine::UUID> m_Open;    // The branches

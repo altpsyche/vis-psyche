@@ -3,6 +3,7 @@
 // Chapter 70b: Values of Copies — marks at values that are different from the prefab, and a list of all changes.
 // Chapter 70c: Values of Materials — a section for the material of a component.
 // Chapter 70d: Lists and Prefab References — a line for each element of a list.
+// Chapter 72: Asset Browser — shows the file of a field in the browser.
 
 #pragma once
 
@@ -45,6 +46,9 @@ namespace Editor
 		void Draw(bool& isOpen, VizEngine::Scene& scene, const Selection& selection, const Theme& theme, const PartChangeMap& changes, const std::vector<std::string>& changedMaterials, EditingOptions& editing);
 		void DescribeOptions(VizEngine::FieldFile& file);
 
+		/** Shows an asset in the browser (Chapter 72). */
+		std::function<void(const std::string& id)> ShowAsset;
+
 		/** The entities are new. */
 		void OnSceneLoaded() { m_Widgets.Forget(); }
 
@@ -57,6 +61,7 @@ namespace Editor
 		void DrawField(VizEngine::Scene& scene, const FieldPlace& place, const Theme& theme);
 		void DrawElements(VizEngine::Scene& scene, const FieldPlace& list, const Theme& theme);  // Chapter 70d
 		void DrawElement(VizEngine::Scene& scene, const FieldPlace& place, int count, unsigned int list, const Theme& theme);
+		void DrawShowAsset(VizEngine::Scene& scene, const FieldPlace& place);  // Chapter 72
 		void ArrangeLater(VizEngine::Scene& scene, const FieldPlace& list, const std::vector<int>& order);
 		bool IsClosed(const std::string& name) const { return ("," + Options.Closed).find("," + name + ",") != std::string::npos; }
 		void Toggle(const std::string& name);

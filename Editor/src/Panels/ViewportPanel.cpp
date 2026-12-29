@@ -2,6 +2,7 @@
 
 #define IMGUI_DEFINE_MATH_OPERATORS  // For + with ImVec2
 #include "ViewportPanel.h"
+#include "AssetDrag.h"
 #include "Commands.h"
 #include "Core/IconImage.h"
 #include "Core/SceneStatistics.h"
@@ -10,6 +11,7 @@
 #include "Icons.h"
 #include "PanelWindow.h"
 
+#include <VizEngine/Core/Assets.h>
 #include <VizEngine/Core/Components.h>
 #include <VizEngine/Core/Input.h>
 #include <VizEngine/Core/Paths.h>
@@ -87,6 +89,10 @@ namespace Editor
 
 	bool ViewportPanel::Update(VizEngine::Scene& scene, Selection& selection, const Theme& theme)
 	{
+		// The mouse has left the picture, or the drag is over (Chapter 72)
+		if (!std::exchange(m_IsAssetHere, false))
+			m_Object.Remove(scene);
+
 		// Chapter 71
 		const bool isChanged = std::exchange(m_WasListUsed, false) | ApplyAnswer(scene, selection) | UpdateCopy(scene, selection);
 		if (isChanged)
@@ -261,6 +267,56 @@ namespace Editor
 		Handles.Update(scene, selection, m_View->Hidden, GetGizmoView());
 		Handles.Begin(handle, ToGlm(ImGui::GetIO().MouseClickedPos[ImGuiMouseButton_Left]), GetCorners(scene, selection.GetOutermost(scene)));
 		return false;
+	}
+
+	// ----- Assets (Chapter 72) -----
+
+	// Right after HandleMouse(), whose button is still the last item
+	void ViewportPanel::TakeAsset(VizEngine::Scene& scene)
+	{
+		const std::vector<std::string> ids = GetDraggedAssets();
+		if (ids.empty() || !ImGui::BeginDragDropTarget()) return;
+		const std::string& id = ids.front();
+		const AssetKind kind = GetAssetKind(id);
+		const ImGuiPayload* payload = nullptr;
+		if (CanCreateFrom(id) || kind == AssetKind::Material || kind == AssetKind::Sky)
+			payload = ImGui::AcceptDragDropPayload(AssetPayload, ImGuiDragDropFlags_AcceptBeforeDelivery | ImGuiDragDropFlags_AcceptNoDrawDefaultRect);
+		if (payload && !CanAddAssets)
+			ShowDropFault(NoAssetsInGame);
+		else if (payload && kind == AssetKind::Material)
+			TakeMaterial(scene, id, payload->IsDelivery());
+		else if (payload && kind == AssetKind::Sky)
+		{
+			if (const std::string fault = payload->IsDelivery() ? UseSky(scene, id) : ""; !fault.empty())
+				m_ShowFault(fault);
+		}
+		else if (payload)
+		{
+			m_IsAssetHere = true;
+			const std::string fault = m_Object.Move(scene, id, GetGizmoView().GetRay(ToGlm(ImGui::GetMousePos())), Grid.Height, m_View->Hidden,
+				Handles.Options, Handles.Options.Steps != ImGui::GetIO().KeyCtrl, *m_Editing);
+			if (payload->IsDelivery())
+				OnDropped(m_Object.Drop(scene));
+			else if (!fault.empty())
+				ShowDropFault(fault);
+			else if (ids.size() > 1)
+				ShowDropFault("Only this one. The hierarchy takes several.");
+		}
+		ImGui::EndDragDropTarget();
+	}
+
+	// The object below the mouse gets it. A locked one lets it through, like a click
+	void ViewportPanel::TakeMaterial(VizEngine::Scene& scene, const std::string& id, bool isDropped)
+	{
+		entt::sparse_set ignored;
+		for (const entt::sparse_set* entities : { &m_View->Hidden, &m_View->Locked })
+			for (entt::entity entity : *entities)
+				if (!ignored.contains(entity)) ignored.push(entity);
+		const auto surface = SurfaceFinder(scene, {}, ignored).Find(GetGizmoView().GetRay(ToGlm(ImGui::GetMousePos())));
+		if (!surface) return;
+		m_Pointed = surface->Entity;
+		if (isDropped)
+			scene.GetRegistry().get<VizEngine::MeshRenderer>(surface->Entity).Surface = VizEngine::Assets::GetMaterial(id);
 	}
 
 	// ----- Helpers (Chapter 71b) -----
@@ -540,6 +596,7 @@ namespace Editor
 				m_Size = ToGlm(size);
 				Handles.Update(scene, selection, m_View->Hidden, GetGizmoView());  // Chapter 71d
 				HandleMouse(scene, selection, corner, size);  // Chapter 71
+				TakeAsset(scene);  // Chapter 72
 				DrawPreview(corner, size);  // Chapter 71g
 				DrawHandles(theme);
 				DrawIsolation(corner, size, visibility);

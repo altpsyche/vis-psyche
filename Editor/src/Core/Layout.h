@@ -5,6 +5,7 @@
 // Chapter 70e: Undo System — and the history.
 // Chapter 71c: Hiding and Locking — and the statistics.
 // Chapter 71g: Game View — and the game.
+// Chapter 72: Asset Browser — and the assets.
 
 #pragma once
 
@@ -29,6 +30,7 @@ namespace Editor
 		bool History = true;    // Chapter 70e
 		bool Statistics = false;  // Chapter 71c
 		bool Game = true;         // Chapter 71g
+		bool Assets = true;       // Chapter 72
 	};
 
 	struct Layout

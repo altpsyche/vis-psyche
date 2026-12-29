@@ -1,5 +1,6 @@
 // Editor/src/Core/ComponentEditing.h
 // Chapter 70: Inspector — the components of several entities.
+// Chapter 72: Asset Browser — GetAssetID.
 
 #pragma once
 
@@ -39,4 +40,7 @@ namespace Editor
 	 * and the files of the project. The use is only for textures (Chapter 70c). Other parts of a glTF file appear when the file is loaded.
 	 */
 	std::vector<std::string> ListAssets(const VizEngine::FieldValue& value, VizEngine::TextureUse use = VizEngine::TextureUse::Data);
+
+	/** The asset or the scene that a field points to. Empty if there is none, or if it is in no file (Chapter 72). */
+	std::string GetAssetID(const VizEngine::FieldValue& value);
 }

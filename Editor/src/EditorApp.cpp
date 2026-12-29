@@ -47,6 +47,7 @@ namespace Editor
 
 		m_Viewport.Create(m_Entities.Options, [this](const std::string& fault) { m_SceneFiles.ShowMessage(fault); });
 		m_Game.Create();  // Chapter 71g
+		ConnectAssets();  // Chapter 72
 		m_Appearance.LoadFonts();
 		AddCommands();
 		LoadPreferences();
@@ -57,6 +58,23 @@ namespace Editor
 		hook.UserData = this;
 		hook.Callback = [](ImGuiContext*, ImGuiContextHook* self) { static_cast<EditorApp*>(self->UserData)->BetweenFrames(); };
 		m_Hook = ImGui::AddContextHook(ImGui::GetCurrentContext(), &hook);
+	}
+
+	// Chapter 72
+	void EditorApp::ConnectAssets()
+	{
+		m_Assets.Load();
+		m_Assets.OpenScene = [this](const std::string& path) { m_SceneFiles.OpenWhenSaved(path); };
+		m_Assets.AddToScene = [this](const std::vector<std::string>& ids) { m_Entities.Add(ids); };
+		m_Hierarchy.AddAssets = [this](const std::vector<std::string>& ids, entt::entity parent, entt::entity before) { m_Entities.Add(ids, parent, before); };
+		m_Viewport.OnDropped = [this](const EditResult& result) { m_Entities.Show(result); };
+		m_Entities.ShowAsset = m_Inspector.ShowAsset = [this](const std::string& id) { ShowAsset(id); };
+	}
+
+	void EditorApp::ShowAsset(const std::string& id)
+	{
+		m_Open.Assets = true;
+		m_Assets.Show(id);
 	}
 
 	void EditorApp::BetweenFrames()
@@ -106,6 +124,7 @@ namespace Editor
 		addSwitch("Window", InspectorPanel::Name, "", m_Open.Inspector);
 		addSwitch("Window", ViewportPanel::Name, "", m_Open.Viewport);
 		addSwitch("Window", GamePanel::Name, "", m_Open.Game);  // Chapter 71g
+		addSwitch("Window", AssetPanel::Name, "", m_Open.Assets);  // Chapter 72
 		addSwitch("Window", ConsolePanel::Name, "", m_Open.Console);
 		addSwitch("Window", HistoryPanel::Name, "", m_Open.History);
 		addSwitch("Window", StatisticsPanel::Name, "", m_Open.Statistics);  // Chapter 71c
@@ -332,6 +351,7 @@ namespace Editor
 		m_Game.DescribeOptions(m_File);  // Chapter 71g
 		m_Rendering.Read({});  // The values before Load() are the defaults
 		m_Rendering.Describe(m_File);
+		m_Assets.DescribeOptions(m_File);  // Chapter 72
 		m_Console.DescribeOptions(m_File);
 		m_Idle.DescribeOptions(m_File);
 		m_Preferences.AddKeys(m_File, m_Commands);
@@ -415,7 +435,7 @@ namespace Editor
 		if (wasStarting && !m_Play.IsPlaying())
 			m_SceneFiles.ShowMessage("The first scene cannot be loaded. The console says why.");
 		ReturnFromGame();  // Chapter 71g
-		m_Entities.CanWriteFiles = !m_Play.IsActive();
+		m_Entities.CanWriteFiles = m_Hierarchy.CanAddAssets = m_Viewport.CanAddAssets = !m_Play.IsActive();
 		m_Viewport.FrameColor = m_Play.IsActive() && m_Play.Options.ShowFrame ? std::optional(GetPlayColor()) : std::nullopt;
 		m_Game.FrameColor = m_Viewport.FrameColor;  // Chapter 71g
 
@@ -435,7 +455,7 @@ namespace Editor
 		// ImGui would also run it behind a popup that waits for an answer (Chapter 67e)
 		const bool gameHasInput = m_Game.HasInput();  // Chapter 71g
 		if (!m_Preferences.IsWaitingForKey() && (gameHasInput || !Input::IsCursorCaptured()) && !ImGui::GetTopMostPopupModal()
-			&& !m_Viewport.Handles.GetDragged())  // Chapter 71d
+			&& !m_Viewport.Handles.GetDragged() && !ImGui::IsDragDropActive())  // Chapters 71d and 72
 			RunShortcuts(m_Commands, gameHasInput);
 		PlacePanels();
 		if ((m_Whole == ViewportPanel::Name && !m_Open.Viewport) || (m_Whole == GamePanel::Name && !m_Open.Game))
@@ -450,6 +470,7 @@ namespace Editor
 		m_Viewport.PreviewRatio = m_Game.GetScreen().GetRatio();
 		m_Viewport.Draw(show(ViewportPanel::Name, m_Open.Viewport), m_Whole == ViewportPanel::Name, scene, m_Selection, m_Visibility, m_Commands, theme);
 		m_Game.Draw(show(GamePanel::Name, m_Open.Game), m_Play.IsPlaying(), m_Whole == GamePanel::Name, GetKeys("Free the Mouse"), m_Viewport.Options);
+		m_Assets.Draw(show(AssetPanel::Name, m_Open.Assets), !m_Play.IsActive(), theme);  // Chapter 72
 		m_Console.Draw(show(ConsolePanel::Name, m_Open.Console), m_Appearance);
 		m_History.Draw(show(HistoryPanel::Name, m_Open.History), m_SceneFiles);
 		m_Statistics.Draw(show(StatisticsPanel::Name, m_Open.Statistics), scene, m_Viewport.GetView(), m_Visibility, m_Selection.GetEntities(scene));  // Chapter 71c
@@ -556,6 +577,7 @@ namespace Editor
 			ImGui::DockBuilderDockWindow(InspectorPanel::Name, right);
 			ImGui::DockBuilderDockWindow(ViewportPanel::Name, rest);
 			ImGui::DockBuilderDockWindow(GamePanel::Name, rest);  // Chapter 71g
+			ImGui::DockBuilderDockWindow(AssetPanel::Name, bottom);  // Chapter 72
 			ImGui::DockBuilderDockWindow(ConsolePanel::Name, bottom);
 			ImGui::DockBuilderDockWindow(HistoryPanel::Name, history);
 			ImGui::DockBuilderDockWindow(StatisticsPanel::Name, bottom);  // A tab next to the console (Chapter 71c)
@@ -568,6 +590,7 @@ namespace Editor
 			PlaceNewPanel(space, HistoryPanel::Name, ConsolePanel::Name, ImGuiDir_Right);
 			PlaceNewPanel(space, StatisticsPanel::Name, ConsolePanel::Name, ImGuiDir_None);
 			PlaceNewPanel(space, GamePanel::Name, ViewportPanel::Name, ImGuiDir_None);  // Chapter 71g
+			PlaceNewPanel(space, AssetPanel::Name, ConsolePanel::Name, ImGuiDir_None);  // Chapter 72
 		}
 		// Only kept alive while one panel fills the window: the others know their places, and nothing is drawn (Chapter 71g)
 		ImGui::DockSpaceOverViewport(space, nullptr, m_Whole.empty() ? ImGuiDockNodeFlags_None

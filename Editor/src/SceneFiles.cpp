@@ -262,6 +262,8 @@ namespace Editor
 		if (!m_Opening.empty())
 			ShowMessage(std::exchange(m_Opening, "") + " cannot be loaded. The console says why.");
 		m_IsUnsaved = m_IsSame = false;
+		if (const std::string wanted = std::exchange(m_Wanted, ""); !wanted.empty())  // Chapter 72
+			WhenSaved([this, wanted] { Open(wanted); });
 
 		// Questions that nobody has asked for wait until the user is done with the others (Chapter 67f)
 		if (!m_IsPlaying)
