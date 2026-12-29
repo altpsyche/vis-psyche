@@ -76,7 +76,12 @@ namespace Editor
 		}
 		if (ImGui::BeginChild("Items", ImVec2(0.0f, -bottom), ImGuiChildFlags_Borders, ImGuiWindowFlags_NoMove))
 			DrawItems(theme);
+		const bool wantsMenu = ImGui::IsWindowHovered() && ImGui::IsMouseReleased(ImGuiMouseButton_Right);
 		ImGui::EndChild();
+		// Not inside the files, or a click in the menu would begin a new selection there, which closes it
+		if (wantsMenu)
+			ImGui::OpenPopup("Menu");
+		DrawMenu();
 		DrawBottom();
 		ImGui::End();
 
@@ -159,10 +164,13 @@ namespace Editor
 		{
 			VizEngine::FieldFile fields{ std::filesystem::path() };  // Only for the names, as in the hierarchy
 			DescribeOptions(fields);
-			for (const VizEngine::ComponentField& field : fields.GetGroups()[0].Type.Fields)
+			for (const VizEngine::FieldGroup& group : fields.GetGroups())
 			{
-				ImGui::SetNextItemWidth(8.0f * ImGui::GetFontSize());
-				VizEngine::DrawField(VizEngine::Engine::Get().GetUIManager(), field, field.Get(&Options));
+				for (const VizEngine::ComponentField& field : group.Type.Fields)
+				{
+					ImGui::SetNextItemWidth(8.0f * ImGui::GetFontSize());
+					VizEngine::DrawField(VizEngine::Engine::Get().GetUIManager(), field, field.Get(group.Object));
+				}
 			}
 			ImGui::EndPopup();
 		}
@@ -267,6 +275,8 @@ namespace Editor
 		const std::string count = std::to_string(m_Items.size()) + (m_Items.size() == 1 ? " item" : " items");
 		if (m_Selected.size() > 1)
 			ImGui::TextDisabled("%s, %zu selected", count.c_str(), m_Selected.size());
+		else if (Pictures.IsWorking())
+			ImGui::TextDisabled("%s   %zu pictures to make", count.c_str(), Pictures.CountWaiting());
 		else
 			ImGui::TextDisabled("%s%s%s", count.c_str(), m_Selected.empty() ? "" : "   ", m_Selected.empty() ? "" : m_Selected.begin()->c_str());
 		if (!Options.Tiles) return;
@@ -318,9 +328,6 @@ namespace Editor
 
 		if (m_Items.empty())
 			ImGui::TextDisabled(m_Search[0] != '\0' || !m_Query.Kinds.empty() ? "Nothing found" : "This folder is empty");
-		if (ImGui::IsWindowHovered() && ImGui::IsMouseReleased(ImGuiMouseButton_Right))
-			ImGui::OpenPopup("Menu");
-		DrawMenu();
 	}
 
 	void AssetPanel::ApplyRequests(const ImGuiMultiSelectIO& io)
@@ -405,6 +412,43 @@ namespace Editor
 		ImGui::SetItemTooltip(isOpen ? "Hide its parts" : "Show its meshes, materials and textures");
 	}
 
+	// The picture of the asset, or the icon of its kind (Chapter 72b)
+	void AssetPanel::DrawPicture(const AssetItem& item, const Theme& theme, const ImVec2& corner, const ImVec2& size)
+	{
+		ImDrawList* list = ImGui::GetWindowDrawList();
+		const bool canShow = Previews::CanShow(item.Kind);
+		if (const VizEngine::Texture* picture = canShow ? Pictures.Get(item.ID, ImGui::GetTime()) : nullptr)
+		{
+			const float side = std::min(size.x, size.y);
+			const ImVec2 place = corner + 0.5f * (size - ImVec2(side, side));
+			// OpenGL has the lowest row first
+			list->AddImageRounded(static_cast<ImTextureID>(picture->GetID()), place, place + ImVec2(side, side), ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f),
+				IM_COL32_WHITE, ImGui::GetStyle().FrameRounding);
+			return;
+		}
+		const float iconSize = 0.45f * size.x;
+		const char* icon = GetIcon(item.Kind);
+		const ImVec2 text = ImGui::GetFont()->CalcTextSizeA(iconSize, FLT_MAX, 0.0f, icon);
+		const bool isFaulty = canShow && Pictures.IsFaulty(item.ID, ImGui::GetTime());
+		list->AddText(ImGui::GetFont(), iconSize, corner + 0.5f * (size - text), isFaulty ? ImGui::GetColorU32(ImGuiCol_TextDisabled) : GetColor(item.Kind, theme), icon);
+	}
+
+	// Lies on the tile, so a drag here does not take the file along
+	void AssetPanel::TurnPicture(const AssetItem& item, const ImVec2& corner, const ImVec2& size)
+	{
+		if (Pictures.GetTurned() != item.ID) return;
+		ImGui::SetCursorScreenPos(corner);
+		ImGui::InvisibleButton("##Turn", size);
+		if (ImGui::IsItemActive())
+			Pictures.Turn(-0.7f * ImGui::GetIO().MouseDelta.x, 0.7f * ImGui::GetIO().MouseDelta.y);
+		if (ImGui::IsItemHovered())
+			ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
+		ImGui::GetWindowDrawList()->AddRect(corner, corner + size, ImGui::GetColorU32(ImGuiCol_CheckMark), ImGui::GetStyle().FrameRounding, 0, 2.0f);
+		const bool isElsewhere = ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !ImGui::IsItemHovered();
+		if (isElsewhere || ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+			m_Next = [this, time = ImGui::GetTime()] { Pictures.StopTurning(time); };
+	}
+
 	void AssetPanel::DrawList(const Theme& theme, const ImGuiMultiSelectIO& io)
 	{
 		const bool isSearch = m_Search[0] != '\0';
@@ -436,8 +480,7 @@ namespace Editor
 				ImGui::SameLine(0.0f, 0.0f);
 				DrawArrow(item, corner.x, corner.y);
 				const float left = corner.x + (item.IsPart ? 2.4f : 1.2f) * letter;
-				ImDrawList* list = ImGui::GetWindowDrawList();
-				list->AddText(ImVec2(left, corner.y), GetColor(item.Kind, theme), GetIcon(item.Kind));
+				ImGui::GetWindowDrawList()->AddText(ImVec2(left, corner.y), GetColor(item.Kind, theme), GetIcon(item.Kind));
 				ImGui::SetCursorScreenPos(ImVec2(left + 1.6f * letter, corner.y));
 				ImGui::TextUnformatted(FitEnd(item.Name, ImGui::GetContentRegionAvail().x).c_str());
 				if (ImGui::TableNextColumn())
@@ -456,7 +499,7 @@ namespace Editor
 		const float letter = ImGui::GetFontSize(), line = ImGui::GetTextLineHeight();
 		const float padding = 0.3f * letter;
 		const float width = Options.TileSize * letter;
-		const float picture = 0.75f * width;
+		const float picture = 0.9f * width;
 		const ImVec2 size(width, picture + (Options.ShowKind ? 3.0f : 2.0f) * line + 2.0f * padding);
 		const float gap = style.ItemSpacing.x;
 		const int columns = std::max(1, static_cast<int>((ImGui::GetContentRegionAvail().x + gap) / (width + gap)));
@@ -487,10 +530,8 @@ namespace Editor
 				UseItem(item);
 				ImGui::SetItemTooltip("%s", item.ID.c_str());
 
-				const float big = 0.45f * width;
-				const char* icon = GetIcon(item.Kind);
-				const ImVec2 iconSize = ImGui::GetFont()->CalcTextSizeA(big, FLT_MAX, 0.0f, icon);
-				list->AddText(ImGui::GetFont(), big, corner + ImVec2(0.5f * (width - iconSize.x), 0.5f * (picture - iconSize.y)), GetColor(item.Kind, theme), icon);
+				DrawPicture(item, theme, corner, ImVec2(width, picture));
+				TurnPicture(item, corner, ImVec2(width, picture));
 
 				// Two lines. The end of a name says more than the middle, such as brick_wall_diff.jpg
 				const float space = width - 2.0f * padding;
@@ -531,6 +572,14 @@ namespace Editor
 			m_Next = [this, objects] { AddToScene(objects); };
 		if (item->Kind == AssetKind::Folder && ImGui::MenuItem(m_Places.IsFavorite(item->ID) ? "Remove from the Favorites" : "Add to the Favorites"))
 			m_Places.SwitchFavorite(item->ID);
+		// Chapter 72b
+		if (Options.Tiles && Pictures.Options.Show && Previews::CanShow(item->Kind))
+		{
+			if (ImGui::MenuItem("Turn the Picture"))
+				m_Next = [this, id = item->ID, time = ImGui::GetTime()] { Pictures.StartTurning(id, time); };
+			if (ImGui::MenuItem("Reset the Picture", nullptr, false, Pictures.Angles.IsChanged(item->ID)))
+				Pictures.Angles.Reset(item->ID);
+		}
 		if (m_Search[0] != '\0' && ImGui::MenuItem("Show in Its Folder"))
 			m_Next = [this, id = item->ID] { Show(id); };
 		if (ImGui::MenuItem("Copy the Path"))
@@ -546,5 +595,9 @@ namespace Editor
 			.Field("Folder Tree", &AssetOptions::ShowFolders)
 			.Field("Kind", &AssetOptions::ShowKind).Help("Say what each file is")
 			.Field("Other Files", &AssetOptions::ShowOthers).Help("Also files that the engine does not know");
+		// Chapter 72b
+		file.AddGroup("Previews", Pictures.Options)
+			.Field("Pictures", &PreviewOptions::Show).Help("Pictures of models, prefabs and materials. Making them loads the files")
+			.Color("Background of the Pictures", &PreviewOptions::Background);
 	}
 }

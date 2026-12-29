@@ -18,9 +18,6 @@ namespace VizEngine
 	ShadowPass::ShadowPass(int resolution)
 		: m_Resolution(resolution)
 	{
-		if (!CreateShadowMap())
-			return;
-
 		// Load shadow depth shader. The Shader constructor throws on failure, so catch it here:
 		// without it the scene still renders, just without shadows.
 		try
@@ -48,10 +45,10 @@ namespace VizEngine
 		VP_CORE_INFO("ShadowPass created: {}x{}", resolution, resolution);
 	}
 
-	bool ShadowPass::CreateShadowMap()
+	bool ShadowPass::CreateShadowMap(ShadowTargets& targets) const
 	{
 		// Create depth texture for shadow map
-		m_ShadowMapDepth = std::make_shared<Texture>(
+		targets.Map = std::make_shared<Texture>(
 			m_Resolution, m_Resolution,
 			GL_DEPTH_COMPONENT24,
 			GL_DEPTH_COMPONENT,
@@ -59,17 +56,17 @@ namespace VizEngine
 		);
 
 		// Configure for shadow sampling
-		m_ShadowMapDepth->SetWrap(GL_CLAMP_TO_BORDER, GL_CLAMP_TO_BORDER);
+		targets.Map->SetWrap(GL_CLAMP_TO_BORDER, GL_CLAMP_TO_BORDER);
 		float borderColor[] = { 1.0f, 1.0f, 1.0f, 1.0f };
-		m_ShadowMapDepth->SetBorderColor(borderColor);
+		targets.Map->SetBorderColor(borderColor);
 
 		// Create depth-only framebuffer
-		m_ShadowMapFramebuffer = std::make_shared<Framebuffer>(m_Resolution, m_Resolution);
-		m_ShadowMapFramebuffer->AttachDepthTexture(m_ShadowMapDepth);
-		m_ShadowMapDepth->SetName("Shadow map");
-		m_ShadowMapFramebuffer->SetName("Shadow");
+		targets.Target = std::make_shared<Framebuffer>(m_Resolution, m_Resolution);
+		targets.Target->AttachDepthTexture(targets.Map);
+		targets.Map->SetName("Shadow map");
+		targets.Target->SetName("Shadow");
 
-		if (!m_ShadowMapFramebuffer->IsComplete())
+		if (!targets.Target->IsComplete())
 		{
 			VP_CORE_ERROR("ShadowPass: Framebuffer not complete!");
 			return false;
@@ -77,7 +74,7 @@ namespace VizEngine
 		return true;
 	}
 
-	ShadowData ShadowPass::Process(Scene& scene, const std::vector<entt::entity>& casters,
+	ShadowData ShadowPass::Process(ShadowTargets& targets, Scene& scene, const std::vector<entt::entity>& casters,
 	                               const DirectionalLight& light, Renderer& renderer, bool drawInstanced)
 	{
 		ShadowData result;
@@ -89,7 +86,7 @@ namespace VizEngine
 		}
 
 		// Here and not in SetResolution(), so that no pass and no debug view sees an empty map (Chapter 55b)
-		if (m_ShadowMapDepth->GetWidth() != m_Resolution && !CreateShadowMap())
+		if ((!targets.Map || targets.Map->GetWidth() != m_Resolution) && !CreateShadowMap(targets))
 		{
 			m_IsValid = false;
 			return result;
@@ -99,7 +96,7 @@ namespace VizEngine
 
 		renderer.PushViewport();
 
-		m_ShadowMapFramebuffer->Bind();
+		targets.Target->Bind();
 		renderer.SetViewport(0, 0, m_Resolution, m_Resolution);
 		renderer.ClearDepth();
 
@@ -154,13 +151,13 @@ namespace VizEngine
 
 		renderer.DisableDepthClamp();
 		renderer.DisablePolygonOffset();
-		m_ShadowMapFramebuffer->Unbind();
+		targets.Target->Unbind();
 		renderer.PopViewport();
 
-		result.ShadowMap = m_ShadowMapDepth;
+		result.ShadowMap = targets.Map;
 		result.LightSpaceMatrix = lightSpaceMatrix;
 		result.Valid = true;
-		m_LastResult = result;
+		targets.Last = result;
 		return result;
 	}
 

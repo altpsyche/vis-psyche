@@ -18,16 +18,15 @@
 #include "PostProcessPipeline.h"
 #include "PBRMaterial.h"
 #include "LightManager.h"
+#include "SceneState.h"
 #include "Sky.h"
 #include "Skybox.h"
-#include "SkyAtmosphere.h"
 #include "VizEngine/OpenGL/CubemapUtils.h"
 #include "VizEngine/OpenGL/Renderer.h"
 #include "VizEngine/OpenGL/Shader.h"
 #include "VizEngine/OpenGL/Texture.h"
 #include "VizEngine/OpenGL/Framebuffer.h"
 #include "VizEngine/OpenGL/FullscreenQuad.h"
-#include "VizEngine/OpenGL/GPUTimer.h"
 #include "VizEngine/Core/Scene.h"
 #include "VizEngine/Core/Bounds.h"
 #include "VizEngine/Core/Camera.h"
@@ -88,11 +87,8 @@ namespace VizEngine
 		// Create the outline of the selected entities (Chapter 71)
 		m_Selection = std::make_unique<SelectionPass>();
 
-		// Create light manager (Chapter 44)
-		m_LightManager = std::make_unique<LightManager>();
-
-		// Create GPU timer (Chapter 50)
-		m_Timer = std::make_unique<GPUTimer>();
+		// Create what belongs to the active scene, such as its lights (Chapter 72b)
+		m_ActiveState = std::make_unique<SceneState>();
 
 		// Create the skybox and the table for IBL (Chapter 58b)
 		m_BRDFLut = CubemapUtils::GenerateBRDFLUT(512);
@@ -104,9 +100,6 @@ namespace VizEngine
 		{
 			VP_CORE_ERROR("SceneRenderer: The sky stays invisible: {}", e.what());
 		}
-
-		// Create the computed sky (Chapter 58c)
-		m_SkyAtmosphere = std::make_unique<SkyAtmosphere>();
 
 		// Load the shaders for objects (Chapter 65b)
 		if (auto shader = LoadShader("resources/shaders/defaultlit.shader"))
@@ -132,7 +125,17 @@ namespace VizEngine
 	SceneRenderer::SceneRenderer(SceneRenderer&&) noexcept = default;
 	SceneRenderer& SceneRenderer::operator=(SceneRenderer&&) noexcept = default;
 
-	void SceneRenderer::Render(Scene& scene, const std::vector<RenderView*>& views, Renderer& renderer)
+	// These answer for the active scene (Chapter 72b)
+	bool SceneRenderer::IsUsingIBL() const { return m_ActiveState->IsUsingIBL; }
+	LightManager* SceneRenderer::GetLightManager() { return &m_ActiveState->Lights; }
+	const LightManager* SceneRenderer::GetLightManager() const { return &m_ActiveState->Lights; }
+	const ShadowData& SceneRenderer::GetShadow() const { return m_ActiveState->Shadow.Last; }
+	size_t SceneRenderer::GetObjectCount() const { return m_ActiveState->ObjectCount; }
+	size_t SceneRenderer::GetShadowCasterCount() const { return m_ActiveState->ShadowCasters.size(); }
+	const DrawCount& SceneRenderer::GetShadowDrawn() const { return m_ActiveState->ShadowDrawn; }
+	const GPUTimer* SceneRenderer::GetTimer() const { return &m_ActiveState->Timer; }
+
+	void SceneRenderer::Render(Scene& scene, const std::vector<RenderView*>& views, Renderer& renderer, SceneState* other)
 	{
 		// Without a camera or an area there is no picture in this frame. The last one is too old then (Chapter 67)
 		std::vector<RenderView*> pictures;
@@ -144,35 +147,36 @@ namespace VizEngine
 				view->ForgetLastFrame();
 		}
 		if (pictures.empty()) return;
+		SceneState& state = other ? *other : *m_ActiveState;  // Chapter 72b
 
 		// =====================================================================
 		// 0. Collect the lights of the scene (Chapter 52), upload them before any pass (Chapter 44)
 		// =====================================================================
-		m_LightManager->Collect(scene);
-		m_LightManager->Upload();
-		m_LightManager->Bind(0);
+		state.Lights.Collect(scene);
+		state.Lights.Upload();
+		state.Lights.Bind(0);
 
 		// Without an environment: black, no light from a sky, and the default values (Chapter 58b)
 		Environment environment;
 		environment.Background = glm::vec3(0.0f);
 		PostProcessing look;
 		const auto& registry = scene.GetRegistry();
-		if (const entt::entity entity = FindEnvironment(scene); entity != entt::null)
+		if (const entt::entity entity = FindEnvironment(scene, state); entity != entt::null)
 		{
 			environment = registry.get<Environment>(entity);
 			if (const auto* found = registry.try_get<PostProcessing>(entity))
 				look = *found;
-			if (const auto* atmosphere = registry.try_get<Atmosphere>(entity); atmosphere && m_SkyAtmosphere->IsValid())
-				ApplyAtmosphere(*atmosphere, environment, renderer);
+			if (const auto* atmosphere = registry.try_get<Atmosphere>(entity))
+				ApplyAtmosphere(*atmosphere, environment, state, renderer);
 		}
 		const Sky* sky = environment.SkyPtr.get();
-		m_IsUsingIBL = m_UseIBL && m_BRDFLut && sky && sky->GetIrradianceMap() && sky->GetPrefilteredMap();
+		state.IsUsingIBL = m_UseIBL && m_BRDFLut && sky && sky->GetIrradianceMap() && sky->GetPrefilteredMap();
 
 		// =====================================================================
 		// Find the objects that the cameras and the sun can see (Chapter 62). This comes before the first
 		// picture, because the debug lines are the same for all of them (Chapter 67)
 		// =====================================================================
-		const bool drawShadows = m_ShadowPass && m_ShadowPass->IsValid() && m_LightManager->HasDirectionalLight();
+		const bool drawShadows = m_ShadowPass && m_ShadowPass->IsValid() && state.Lights.HasDirectionalLight();
 		{
 			CPUTimer::Scope scope(m_CPUTimer, "Object culling");
 
@@ -181,14 +185,14 @@ namespace VizEngine
 				if (!view->FreezeCulling)
 					view->CullingView = view->ActiveCamera->GetProjectionMatrix() * view->ActiveCamera->GetViewMatrix();
 				const Frustum cameraView(view->CullingView);
-				CollectObjects(*view, scene, cameraView);
+				CollectObjects(*view, scene, state, cameraView);
 				DrawCullingShapes(*view, scene, cameraView);
 			}
 
 			// An object between the sun and the box still throws a shadow into it (Chapter 35), so no near plane
-			m_ShadowCasters.clear();
+			state.ShadowCasters.clear();
 			if (drawShadows)
-				m_ShadowCasters = CollectVisible(scene, Frustum(m_ShadowPass->ComputeLightSpaceMatrix(m_LightManager->GetDirectionalLight()), false));
+				state.ShadowCasters = CollectVisible(scene, state, Frustum(m_ShadowPass->ComputeLightSpaceMatrix(state.Lights.GetDirectionalLight()), false));
 		}
 
 		// =====================================================================
@@ -201,49 +205,49 @@ namespace VizEngine
 		const DrawCount before = renderer.GetDrawn();
 		if (drawShadows)
 		{
-			GPUTimer::Scope scope(m_Timer.get(), "Shadow");
-			shadowData = m_ShadowPass->Process(scene, m_ShadowCasters, m_LightManager->GetDirectionalLight(), renderer, drawInstanced);
+			GPUTimer::Scope scope(&state.Timer, "Shadow");
+			shadowData = m_ShadowPass->Process(state.Shadow, scene, state.ShadowCasters, state.Lights.GetDirectionalLight(), renderer, drawInstanced);
 		}
-		m_ShadowDrawn = renderer.GetDrawn() - before;
+		state.ShadowDrawn = renderer.GetDrawn() - before;
 
 		// =====================================================================
 		// The rest of the frame, once per view (Chapter 67)
 		// =====================================================================
-		m_DebugLines->Upload(pictures);
+		m_DebugLines->Upload(pictures, other == nullptr);
 		m_Icons->Upload(pictures);
 		for (RenderView* view : pictures)
 		{
 			// Around all passes of the view, so that a tool shows which picture they belong to
 			renderer.PushDebugGroup(view->Name);
 			const DrawCount start = renderer.GetDrawn();
-			RenderPicture(*view, scene, renderer, shadowData, environment, look);
+			RenderPicture(*view, scene, state, renderer, shadowData, environment, look);
 			view->Drawn = renderer.GetDrawn() - start;
 			renderer.PopDebugGroup();
 
 			view->Timer.EndFrame();
 			view->ActiveCamera.reset();
 		}
-		m_Timer->EndFrame();
+		state.Timer.EndFrame();
 	}
 
-	std::vector<entt::entity> SceneRenderer::CollectVisible(const Scene& scene, const Frustum& frustum)
+	std::vector<entt::entity> SceneRenderer::CollectVisible(const Scene& scene, SceneState& state, const Frustum& frustum)
 	{
 		std::vector<entt::entity> visible;
-		m_ObjectCount = 0;
+		state.ObjectCount = 0;
 		for (auto [entity, world, object] :
 			scene.GetRegistry().view<const WorldTransform, const MeshRenderer>(entt::exclude<Instances, Inactive>).each())
 		{
 			if (!object.MeshPtr) continue;
-			m_ObjectCount++;
+			state.ObjectCount++;
 			if (!m_EnableCulling || frustum.Intersects(object.MeshPtr->GetBounds(), world.Matrix))
 				visible.push_back(entity);
 		}
 		return visible;
 	}
 
-	void SceneRenderer::CollectObjects(RenderView& view, const Scene& scene, const Frustum& frustum)
+	void SceneRenderer::CollectObjects(RenderView& view, const Scene& scene, SceneState& state, const Frustum& frustum)
 	{
-		view.VisibleObjects = CollectVisible(scene, frustum);
+		view.VisibleObjects = CollectVisible(scene, state, frustum);
 		std::erase_if(view.VisibleObjects, [&view](entt::entity entity) { return view.Hidden.contains(entity); });
 
 		// Without a shader for them, no pass may draw them, or they would leave depth without a color
@@ -275,15 +279,20 @@ namespace VizEngine
 		}
 	}
 
-	void SceneRenderer::ApplyAtmosphere(const Atmosphere& atmosphere, Environment& environment, Renderer& renderer)
+	void SceneRenderer::ApplyAtmosphere(const Atmosphere& atmosphere, Environment& environment, SceneState& state, Renderer& renderer)
 	{
+		// Most scenes that are not the active one never need it (Chapter 72b)
+		if (!state.Atmosphere)
+			state.Atmosphere = std::make_unique<SkyAtmosphere>();
+		if (!state.Atmosphere->IsValid()) return;
+
 		// Without a sun it is night, as if the sun were straight below us
 		glm::vec3 toSun(0.0f, -1.0f, 0.0f);
 		glm::vec3 color(0.0f);
 		DirectionalLight light;  // A copy. The light in the scene keeps its values
-		if (m_LightManager->HasDirectionalLight())
+		if (state.Lights.HasDirectionalLight())
 		{
-			light = m_LightManager->GetDirectionalLight();
+			light = state.Lights.GetDirectionalLight();
 			if (atmosphere.UseTime)  // Chapter 58d
 				light.Direction = -SkyAtmosphere::GetSunDirection(atmosphere);
 			if (glm::length(light.Direction) > 0.0f)
@@ -304,35 +313,35 @@ namespace VizEngine
 
 		// No light needs no shadows either
 		if (light.Diffuse == glm::vec3(0.0f))
-			m_LightManager->ClearDirectionalLight();
+			state.Lights.ClearDirectionalLight();
 		else
-			m_LightManager->SetDirectionalLight(light);
+			state.Lights.SetDirectionalLight(light);
 
 		{
-			GPUTimer::Scope scope(m_Timer.get(), "Atmosphere");
-			m_SkyAtmosphere->Update(atmosphere, toSun, color, renderer, *m_FullscreenQuad);
+			GPUTimer::Scope scope(&state.Timer, "Atmosphere");
+			state.Atmosphere->Update(atmosphere, toSun, color, renderer, *m_FullscreenQuad);
 		}
-		environment.SkyPtr = m_SkyAtmosphere->GetSky();
+		environment.SkyPtr = state.Atmosphere->GetSky();
 		environment.GroundIntensity = 0.0f;  // The computed sky has a ground of its own
 	}
 
-	entt::entity SceneRenderer::FindEnvironment(const Scene& scene)
+	entt::entity SceneRenderer::FindEnvironment(const Scene& scene, SceneState& state)
 	{
 		// EnTT visits the newest first, so a copy replaces its original
 		const auto environments = scene.GetRegistry().view<const Environment>(entt::exclude<Inactive>);
 		const auto count = static_cast<size_t>(std::distance(environments.begin(), environments.end()));
 		const entt::entity entity = count > 0 ? *environments.begin() : entt::null;
 
-		if (count > 1 && count != m_EnvironmentCount)
+		if (count > 1 && count != state.EnvironmentCount)
 		{
 			const auto* name = scene.GetRegistry().try_get<Name>(entity);
 			VP_CORE_WARN("{} environments are active, the picture uses only \"{}\"", count, name ? name->Value : "");
 		}
-		m_EnvironmentCount = count;
+		state.EnvironmentCount = count;
 		return entity;
 	}
 
-	void SceneRenderer::RenderPicture(RenderView& view, Scene& scene, Renderer& renderer, const ShadowData& shadowData,
+	void SceneRenderer::RenderPicture(RenderView& view, Scene& scene, SceneState& state, Renderer& renderer, const ShadowData& shadowData,
 		const Environment& environment, const PostProcessing& look)
 	{
 		Camera& camera = *view.ActiveCamera;
@@ -348,7 +357,7 @@ namespace VizEngine
 		// A path with a G-buffer writes its own depth and normals (Chapter 47)
 		// SSAO and SSR need depth and normals from one of the two (Chapters 48, 49)
 		const bool useSSAO = m_EnableSSAO && m_SSAO && m_SSAO->IsValid();
-		const bool useSSR = m_EnableSSR && m_IsUsingIBL && m_SSR && m_SSR->IsValid();
+		const bool useSSR = m_EnableSSR && state.IsUsingIBL && m_SSR && m_SSR->IsValid();
 		const bool wantsPrepass = pathReady && (path.NeedsDepthPrepass()
 			|| ((m_EnableDepthPrepass || useSSAO || useSSR) && !path.ProvidesGBufferDepth()));
 		if (wantsPrepass
@@ -383,17 +392,18 @@ namespace VizEngine
 				passData.PrefilteredMap = environment.SkyPtr->GetPrefilteredMap();
 			}
 			passData.BRDFLut = m_BRDFLut;
-			passData.UseIBL = m_IsUsingIBL;
+			passData.UseIBL = state.IsUsingIBL;
 			passData.IBLIntensity = environment.IBLIntensity;
-			passData.Lights = m_LightManager.get();
+			passData.Lights = &state.Lights;
 			passData.SSAO = useSSAO ? m_SSAO.get() : nullptr;
 			passData.SSR = useSSR ? m_SSR.get() : nullptr;
 			passData.UseNormalMaps = m_EnableNormalMaps;
 			passData.Timer = &view.Timer;
 			passData.LowerHemisphereColor = environment.GroundColor;
 			passData.LowerHemisphereIntensity = environment.GroundIntensity;
+			const glm::vec3 background = view.Backdrop.value_or(environment.Background);  // Chapter 72b
 			for (int i = 0; i < 3; i++)
-				passData.ClearColor[i] = environment.Background[i];
+				passData.ClearColor[i] = background[i];
 
 			path.Execute(passData);
 		}
@@ -405,11 +415,11 @@ namespace VizEngine
 		// =====================================================================
 		// 4. Skybox (after opaque so hidden sky is skipped, before transparent so glass blends over it)
 		// =====================================================================
-		if (m_ShowSkybox && environment.SkyPtr)
+		if (m_ShowSkybox && environment.SkyPtr && !view.Backdrop)
 		{
 			GPUTimer::Scope scope(&view.Timer, "Sky");
-			if (environment.SkyPtr == m_SkyAtmosphere->GetSky())  // Chapter 58c
-				m_SkyAtmosphere->Render(camera, renderer, *m_FullscreenQuad, m_Time);
+			if (state.Atmosphere && environment.SkyPtr == state.Atmosphere->GetSky())  // Chapter 58c
+				state.Atmosphere->Render(camera, renderer, *m_FullscreenQuad, m_Time);
 			else if (m_Skybox)
 				m_Skybox->Render(camera, *environment.SkyPtr->GetCubemap());
 		}

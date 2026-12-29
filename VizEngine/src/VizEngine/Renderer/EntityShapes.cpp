@@ -46,7 +46,7 @@ namespace VizEngine
 		const glm::vec4 color = GetLightColor(sun.Diffuse);
 		input.Lines.Arrow(-5.0f * sun.GetDirection(), glm::vec3(0.0f), color);
 
-		const ShadowData& shadow = input.Renderer->GetShadowPass()->GetLastResult();
+		const ShadowData& shadow = input.Renderer->GetShadow();
 		if (shadow.Valid)
 			input.Lines.Frustum(shadow.LightSpaceMatrix, color);
 	}

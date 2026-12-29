@@ -18,6 +18,7 @@
 // Chapter 67c: Preferences — waits between two frames on request.
 // Chapter 67e: Scene Documents — the application can refuse to quit, and change the title of the window.
 // Chapter 71f: Play Mode — an exception of the game goes to the application, which can also ask for the game to be loaded again.
+// Chapter 72b: Previews — draws more scenes than the active one.
 
 #pragma once
 
@@ -42,6 +43,7 @@ namespace VizEngine
 	class Renderer;
 	class SceneRenderer;
 	struct RenderView;
+	struct ExtraScene;
 	class UIManager;
 	class Event;
 
@@ -144,13 +146,23 @@ namespace VizEngine
 		/**
 		 * One more picture of the active scene, which ends in a texture (Chapter 67).
 		 * It belongs to the engine. Give it a camera in each frame, from OnUpdate() or a system.
+		 * @param source Another scene than the active one (Chapter 72b)
 		 */
-		RenderView& AddView(const std::string& name, int width, int height);
+		RenderView& AddView(const std::string& name, int width, int height, ExtraScene* source = nullptr);
 
 		/**
 		 * The reference is invalid after this. A game that has added a view removes it at its end.
 		 */
 		void RemoveView(RenderView& view);
+
+		/**
+		 * An empty scene besides the active one, for a picture of something that is not in the game (Chapter 72b).
+		 * It belongs to the engine. Only views show it, see AddView().
+		 */
+		ExtraScene& AddScene(const std::string& name);
+
+		/** Its views go too. */
+		void RemoveScene(ExtraScene& scene);
 
 		/**
 		 * Get the measured time (seconds) since the last frame. It ignores pause, scale and limit.
@@ -220,7 +232,7 @@ namespace VizEngine
 		// What the views remember belongs to a scene that is gone (Chapter 67)
 		void ForgetLastFrames();
 
-		// A new renderer at the same address, because somebody can have a pointer to it (Chapter 66e)
+		// Nothing from the game may be left when its library goes. A new renderer at the same address, because somebody can have a pointer to it (Chapter 66e)
 		void RenewSceneRenderer();
 
 		// Settings (Chapter 55b)
@@ -237,6 +249,7 @@ namespace VizEngine
 		std::unique_ptr<RenderView> m_WindowView;
 		std::vector<std::unique_ptr<RenderView>> m_Views;
 		std::vector<std::unique_ptr<RenderView>> m_RemovedViews;  // Until the UI has drawn their pictures
+		std::vector<std::unique_ptr<ExtraScene>> m_ExtraScenes;   // Chapter 72b
 
 		CPUTimer m_CPUTimer;  // Chapter 62
 		GameClock m_Clock;    // Chapter 63

@@ -8,11 +8,13 @@
 // Chapter 55: Projects and Paths — paths begin with resources/ or assets/.
 // Chapter 56b: Shared Materials — TextureUse and LoadFile added.
 // Chapter 70c: Values of Materials — GetPictureID added.
+// Chapter 72b: Previews — ReadPixels added.
 
 #pragma once
 
 #include <memory>
 #include <string>
+#include <vector>
 #include <glad/glad.h>
 #include "VizEngine/Core.h"
 
@@ -112,6 +114,12 @@ namespace VizEngine
          * but the GPU does not turn sRGB into linear values. Made at the first call.
          */
         unsigned int GetPictureID() const;
+
+        /**
+         * Four bytes for each pixel, from the lowest row of a finished picture to the highest one (Chapter 72b).
+         * Waits until the GPU has drawn everything before it, so ask for the picture of the last frame.
+         */
+        std::vector<unsigned char> ReadPixels() const;
 
         inline bool IsCubemap() const { return m_IsCubemap; }
         inline bool IsHDR() const { return m_IsHDR; }

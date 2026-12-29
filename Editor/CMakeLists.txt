@@ -41,6 +41,8 @@ add_library(EditorCore STATIC
     src/Core/Picking.h
     src/Core/PlayMode.cpp
     src/Core/PlayMode.h
+    src/Core/Previews.cpp
+    src/Core/Previews.h
     src/Core/Recovery.cpp
     src/Core/Recovery.h
     src/Core/RenderingOptions.cpp
@@ -53,6 +55,8 @@ add_library(EditorCore STATIC
     src/Core/SceneStatistics.h
     src/Core/Selection.cpp
     src/Core/Selection.h
+    src/Core/Studio.cpp
+    src/Core/Studio.h
     src/Core/Style.cpp
     src/Core/Style.h
     src/Core/Surfaces.cpp

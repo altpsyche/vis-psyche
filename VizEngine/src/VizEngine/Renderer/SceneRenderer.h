@@ -22,6 +22,7 @@
 // Chapter 71: SelectionPass replaces the outline from the stencil buffer, and answers what is at a pixel.
 // Chapter 71b: Draws the grid and the icons of a view.
 // Chapter 71c: Leaves out what a view hides, and counts what it draws.
+// Chapter 72b: Draws several scenes in one frame. What belongs to one scene is in its SceneState.
 
 #pragma once
 
@@ -58,12 +59,12 @@ namespace VizEngine
 	class FullscreenQuad;
 	class PBRMaterial;
 	class Skybox;
-	class SkyAtmosphere;
 	struct GraphicsSettings;
 	struct Environment;
 	struct Atmosphere;
 	struct PostProcessing;
 	struct RenderView;
+	struct SceneState;
 
 	/**
 	 * SceneRenderer orchestrates the full rendering pipeline:
@@ -93,8 +94,9 @@ namespace VizEngine
 		 * Execute the full rendering pipeline for one frame.
 		 * @param views The pictures to draw. One without a camera is left out. The last one leaves its target
 		 *              bound, so the window belongs at the end (Chapter 67)
+		 * @param state Of this scene. Null for the active one, whose state is here (Chapter 72b)
 		 */
-		void Render(Scene& scene, const std::vector<RenderView*>& views, Renderer& renderer);
+		void Render(Scene& scene, const std::vector<RenderView*>& views, Renderer& renderer, SceneState* state = nullptr);
 
 		/**
 		 * Switch the active rendering path at runtime.
@@ -137,14 +139,15 @@ namespace VizEngine
 		bool GetEnableNormalMaps() const { return m_EnableNormalMaps; }
 
 		// In the last frame. The switch alone is not enough, the scene also needs a sky (Chapter 58b)
-		bool IsUsingIBL() const { return m_IsUsingIBL; }
+		bool IsUsingIBL() const;
 
 		// Game time in seconds. Without it, the stars do not twinkle (Chapter 63)
 		void SetTime(double seconds) { m_Time = seconds; }
 
-		// Lights of the last frame. To change a light, change its components in the scene (Chapter 52)
-		LightManager* GetLightManager() { return m_LightManager.get(); }
-		const LightManager* GetLightManager() const { return m_LightManager.get(); }  // Chapter 61
+		// Lights of the active scene in the last frame. To change a light, change its components in the scene (Chapter 52)
+		LightManager* GetLightManager();
+		const LightManager* GetLightManager() const;  // Chapter 61
+		const ShadowData& GetShadow() const;          // Chapter 72b
 
 		// Outlines (Chapter 71). Colors and width are in SelectionPass::Look
 		void SetEnableOutlines(bool enable) { m_EnableOutlines = enable; }
@@ -159,7 +162,6 @@ namespace VizEngine
 
 		// Shadow pass access
 		ShadowPass* GetShadowPass() { return m_ShadowPass.get(); }
-		const ShadowPass* GetShadowPass() const { return m_ShadowPass.get(); }  // Chapter 61
 
 		// Debug lines (Chapter 61). What they show comes from DebugDraw
 		DebugLinePass* GetDebugLines() { return m_DebugLines.get(); }
@@ -171,10 +173,10 @@ namespace VizEngine
 		void SetEnableCulling(bool enable) { m_EnableCulling = enable; }
 		bool GetEnableCulling() const { return m_EnableCulling; }
 
-		// In the last frame, without instanced objects
-		size_t GetObjectCount() const { return m_ObjectCount; }
-		size_t GetShadowCasterCount() const { return m_ShadowCasters.size(); }
-		const DrawCount& GetShadowDrawn() const { return m_ShadowDrawn; }  // For all views together (Chapter 71c)
+		// Of the active scene in the last frame, without instanced objects
+		size_t GetObjectCount() const;
+		size_t GetShadowCasterCount() const;
+		const DrawCount& GetShadowDrawn() const;  // For all views together (Chapter 71c)
 
 		// The timer of the engine. May be null
 		void SetCPUTimer(CPUTimer* timer) { m_CPUTimer = timer; }
@@ -196,38 +198,38 @@ namespace VizEngine
 		bool GetEnableSSR() const { return m_EnableSSR; }
 		SSREffect* GetSSR() { return m_SSR.get(); }
 
-		// GPU times of what all views share: shadows and the computed sky. The rest is in RenderView::Timer (Chapter 67)
-		const GPUTimer* GetTimer() const { return m_Timer.get(); }
+		// GPU times of what all views of the active scene share: shadows and the computed sky. The rest is in RenderView::Timer (Chapter 67)
+		const GPUTimer* GetTimer() const;
 
 	private:
 		/**
 		 * Everything after the shadow pass, for one view (Chapter 67).
 		 */
-		void RenderPicture(RenderView& view, Scene& scene, Renderer& renderer, const ShadowData& shadowData,
+		void RenderPicture(RenderView& view, Scene& scene, SceneState& state, Renderer& renderer, const ShadowData& shadowData,
 			const Environment& environment, const PostProcessing& look);
 
 		/**
 		 * All objects with a mesh whose box is at least partly inside (Chapter 62).
 		 */
-		std::vector<entt::entity> CollectVisible(const Scene& scene, const Frustum& frustum);
+		std::vector<entt::entity> CollectVisible(const Scene& scene, SceneState& state, const Frustum& frustum);
 
 		/**
 		 * The lists of a view, without what it hides (Chapter 71c).
 		 */
-		void CollectObjects(RenderView& view, const Scene& scene, const Frustum& frustum);
+		void CollectObjects(RenderView& view, const Scene& scene, SceneState& state, const Frustum& frustum);
 
 		void DrawCullingShapes(const RenderView& view, const Scene& scene, const Frustum& frustum) const;
 
 		/**
 		 * The entity that decides how the picture looks, or entt::null (Chapter 58b).
 		 */
-		entt::entity FindEnvironment(const Scene& scene);
+		entt::entity FindEnvironment(const Scene& scene, SceneState& state);
 
 		/**
 		 * Replace the sky of the environment by a computed one, and change the light of the sun
 		 * to what arrives at the ground (Chapter 58c).
 		 */
-		void ApplyAtmosphere(const Atmosphere& atmosphere, Environment& environment, Renderer& renderer);
+		void ApplyAtmosphere(const Atmosphere& atmosphere, Environment& environment, SceneState& state, Renderer& renderer);
 
 		/**
 		 * Get a path that works, and create it the first time. Changes the type to Forward if the
@@ -250,15 +252,12 @@ namespace VizEngine
 		std::unique_ptr<GridPass> m_Grid;                    // Chapter 71b
 		std::unique_ptr<IconPass> m_Icons;
 
-		// Culling (Chapter 62). The list is made again in each frame
-		std::vector<entt::entity> m_ShadowCasters;   // In the box of the sun
-		size_t m_ObjectCount = 0;
-		DrawCount m_ShadowDrawn;                     // Chapter 71c
-		bool m_EnableCulling = true;
+		std::unique_ptr<SceneState> m_ActiveState;           // Chapter 72b
+
+		bool m_EnableCulling = true;                         // Chapter 62
 		CPUTimer* m_CPUTimer = nullptr;
 
 		RenderPathType m_CurrentPathType = RenderPathType::ForwardPlus;  // Chapter 50
-		std::unique_ptr<GPUTimer> m_Timer;                             // Chapter 50
 
 		// Shared rendering resources
 		std::shared_ptr<PBRMaterial> m_PBRMaterial;
@@ -268,16 +267,10 @@ namespace VizEngine
 		std::shared_ptr<Texture> m_BRDFLut;
 		bool m_UseIBL = true;
 		bool m_EnableNormalMaps = true;
-		bool m_IsUsingIBL = false;
-
-		// Lights (Chapter 44: owned by LightManager)
-		std::unique_ptr<LightManager> m_LightManager;
 
 		std::unique_ptr<Skybox> m_Skybox;  // Chapter 58b
-		std::unique_ptr<SkyAtmosphere> m_SkyAtmosphere;  // Chapter 58c
 		bool m_ShowSkybox = true;
 		double m_Time = 0.0;               // Chapter 63
-		size_t m_EnvironmentCount = 0;     // Active ones in the last frame
 
 		// Outlines and clicks (Chapter 71)
 		std::unique_ptr<SelectionPass> m_Selection;

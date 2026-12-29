@@ -20,6 +20,7 @@
 #include "Renderer/MaterialFactory.h"
 #include "Renderer/RenderView.h"
 #include "Renderer/SceneRenderer.h"
+#include "Renderer/SceneState.h"
 
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
@@ -318,10 +319,12 @@ namespace VizEngine
 		return *m_WindowView;
 	}
 
-	RenderView& Engine::AddView(const std::string& name, int width, int height)
+	RenderView& Engine::AddView(const std::string& name, int width, int height, ExtraScene* source)
 	{
 		VP_CORE_ASSERT(m_Window, "Engine not initialized or already shut down!");
-		return *m_Views.emplace_back(std::make_unique<RenderView>(name, width, height, false));
+		RenderView& view = *m_Views.emplace_back(std::make_unique<RenderView>(name, width, height, false));
+		view.Source = source;
+		return view;
 	}
 
 	void Engine::RemoveView(RenderView& view)
@@ -332,6 +335,22 @@ namespace VizEngine
 		// Not at once: a panel of this frame can still show the picture, and ImGui draws it at the end
 		m_RemovedViews.push_back(std::move(*found));
 		m_Views.erase(found);
+	}
+
+	ExtraScene& Engine::AddScene(const std::string& name)
+	{
+		VP_CORE_ASSERT(m_Window, "Engine not initialized or already shut down!");
+		return *m_ExtraScenes.emplace_back(std::make_unique<ExtraScene>(name));
+	}
+
+	void Engine::RemoveScene(ExtraScene& scene)
+	{
+		std::vector<RenderView*> views;
+		for (const auto& view : m_Views)
+			if (view->Source == &scene) views.push_back(view.get());
+		for (RenderView* view : views)
+			RemoveView(*view);
+		std::erase_if(m_ExtraScenes, [&](const auto& other) { return other.get() == &scene; });
 	}
 
 	void Engine::ForgetLastFrames()
@@ -351,6 +370,11 @@ namespace VizEngine
 	void Engine::RenewSceneRenderer()
 	{
 		ForgetLastFrames();  // They show the old game (Chapter 67)
+		for (const auto& extra : m_ExtraScenes)  // Also the lists for components of the game (Chapter 72b)
+		{
+			extra->Contents.Clear();
+			extra->Contents.Renew();
+		}
 		if (!m_SceneRenderer) return;
 
 		// Only mistakes: more than 50 lines on textures and framebuffers would hide what happens to the game
@@ -385,13 +409,32 @@ namespace VizEngine
 			window.ActiveCamera = scene.GetCamera(camera, static_cast<float>(window.Width) / static_cast<float>(window.Height));
 
 		// The window last, so that OnRender() finds its framebuffer and its viewport (Chapter 67)
-		std::vector<RenderView*> views;
-		for (const auto& view : m_Views)
-			views.push_back(view.get());
+		const auto getViews = [this](const ExtraScene* source)
+		{
+			std::vector<RenderView*> views;
+			for (const auto& view : m_Views)
+				if (view->Source == source) views.push_back(view.get());
+			return views;
+		};
+		const auto hasCameras = [](const std::vector<RenderView*>& views)
+		{
+			return std::any_of(views.begin(), views.end(), [](const RenderView* view) { return view->ActiveCamera.has_value(); });
+		};
+
+		// The other scenes before the active one (Chapter 72b)
+		for (const auto& extra : m_ExtraScenes)
+		{
+			const std::vector<RenderView*> views = getViews(extra.get());
+			if (!hasCameras(views)) continue;
+			extra->Contents.UpdateWorldTransforms();
+			GetSceneRenderer().Render(extra->Contents, views, *m_Renderer, &extra->State);
+		}
+
+		std::vector<RenderView*> views = getViews(nullptr);
 		views.push_back(&window);
 
 		// An application that draws everything itself needs no renderer from us
-		if (m_SceneRenderer || std::any_of(views.begin(), views.end(), [](const RenderView* view) { return view->ActiveCamera.has_value(); }))
+		if (m_SceneRenderer || hasCameras(views))
 		{
 			SceneRenderer& sceneRenderer = GetSceneRenderer();
 			sceneRenderer.SetTime(m_Clock.GetTime());
@@ -581,6 +624,7 @@ namespace VizEngine
 		m_WindowView.reset();
 		m_Views.clear();
 		m_RemovedViews.clear();
+		m_ExtraScenes.clear();
 		m_SceneRenderer.reset();
 		m_Renderer.reset();
 		m_UIManager.reset();

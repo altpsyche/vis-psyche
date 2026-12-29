@@ -33,8 +33,9 @@ namespace VizEngine
 		/**
 		 * Take the lines of this frame, the shared ones and those of the views (Chapter 71b).
 		 * Call it once, before the first picture (Chapter 67).
+		 * @param withShared False for a scene that is not the active one (Chapter 72b)
 		 */
-		void Upload(const std::vector<RenderView*>& views);
+		void Upload(const std::vector<RenderView*>& views, bool withShared);
 
 		/**
 		 * Draw the lines into the framebuffer that is bound. It must have the size of the view.

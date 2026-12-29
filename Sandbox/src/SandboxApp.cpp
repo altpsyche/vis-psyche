@@ -420,7 +420,7 @@ public:
 		const auto& window = VizEngine::Engine::Get().GetWindowView();
 		// Without a sun, the shadow map is the one of an earlier frame
 		if (m_SceneRenderer->GetLightManager()->HasDirectionalLight())
-			show("Shadow map", m_SceneRenderer->GetShadowPass()->GetShadowMap());
+			show("Shadow map", m_SceneRenderer->GetShadow().ShadowMap);
 		// Negative components show black. Deferred has its own normals, see below
 		if (m_SceneRenderer->GetRenderPathType() != VizEngine::RenderPathType::Deferred)
 			show("World normals", window.Prepass.Normals);

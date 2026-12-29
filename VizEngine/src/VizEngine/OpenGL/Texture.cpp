@@ -125,6 +125,13 @@ namespace VizEngine
         return m_Picture;
     }
 
+    std::vector<unsigned char> Texture::ReadPixels() const
+    {
+        std::vector<unsigned char> pixels(static_cast<size_t>(m_Width) * m_Height * 4);
+        glGetTextureImage(m_texture, 0, GL_RGBA, GL_UNSIGNED_BYTE, static_cast<GLsizei>(pixels.size()), pixels.data());
+        return pixels;
+    }
+
     Texture::Texture(int width, int height, unsigned int internalFormat, unsigned int format, unsigned int dataType)
         : m_texture(0), m_FilePath("framebuffer"),
           m_Width(width), m_Height(height), m_BPP(4)

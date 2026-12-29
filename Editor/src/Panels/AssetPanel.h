@@ -1,10 +1,12 @@
 // Editor/src/Panels/AssetPanel.h
 // Chapter 72: Asset Browser — the files of the project, to find them and to drag them to where they are needed.
+// Chapter 72b: Previews — pictures instead of icons, and a mode to turn what is on them.
 
 #pragma once
 
 #include "Core/AssetList.h"
 #include "Core/BrowserPlaces.h"
+#include "Core/Previews.h"
 #include "Core/Theme.h"
 
 #include <VizEngine/Core/FieldFile.h>
@@ -17,6 +19,7 @@
 #include <vector>
 
 struct ImGuiMultiSelectIO;
+struct ImVec2;
 
 namespace Editor
 {
@@ -33,6 +36,7 @@ namespace Editor
 	{
 	public:
 		AssetOptions Options;
+		Previews Pictures{ VizEngine::Paths::GetUserFile(".angles.json") };  // Chapter 72b
 
 		static constexpr const char* Name = "Assets";
 
@@ -40,7 +44,7 @@ namespace Editor
 		std::function<void(const std::string& path)> OpenScene;
 		std::function<void(const std::vector<std::string>& ids)> AddToScene;
 
-		void Load() { m_Places.Load(); }
+		void Load() { m_Places.Load(); Pictures.Angles.Load(); }
 
 		/** @param canAdd False while the game plays */
 		void Draw(bool& isOpen, bool canAdd, const Theme& theme);
@@ -63,6 +67,8 @@ namespace Editor
 		void DrawTiles(const Theme& theme, const ImGuiMultiSelectIO& io);
 		void UseItem(const AssetItem& item);
 		void DrawArrow(const AssetItem& item, float x, float y);
+		void DrawPicture(const AssetItem& item, const Theme& theme, const ImVec2& corner, const ImVec2& size);
+		void TurnPicture(const AssetItem& item, const ImVec2& corner, const ImVec2& size);
 		void DrawMenu();
 		void ApplyRequests(const ImGuiMultiSelectIO& io);
 		std::vector<std::string> GetSelected(const std::string& first) const;

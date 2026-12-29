@@ -178,6 +178,7 @@ src/VizEngine/Engine.h
     src/VizEngine/Renderer/ForwardPlusRenderPath.h
     src/VizEngine/Renderer/DeferredRenderPath.h
     src/VizEngine/Renderer/RenderView.h
+    src/VizEngine/Renderer/SceneState.h
     src/VizEngine/Renderer/SceneRenderer.h
     src/VizEngine/Renderer/LightManager.h
     src/VizEngine/Renderer/DebugDraw.h

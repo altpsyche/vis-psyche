@@ -31,11 +31,13 @@ namespace VizEngine
 		}
 	}
 
-	void DebugLinePass::Upload(const std::vector<RenderView*>& views)
+	void DebugLinePass::Upload(const std::vector<RenderView*>& views, bool withShared)
 	{
 		// One buffer for all of them. It must not change between two pictures, because the GPU
 		// may not have drawn the first one yet
-		m_AllLines = DebugDraw::GetLines();
+		m_AllLines.clear();
+		if (withShared)
+			m_AllLines = DebugDraw::GetLines();
 		m_SharedCount = static_cast<int>(m_AllLines.size());
 		for (RenderView* view : views)
 		{

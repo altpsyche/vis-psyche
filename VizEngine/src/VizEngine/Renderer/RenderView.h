@@ -3,6 +3,7 @@
 // Chapter 71: Selecting in the Viewport — a list of selected entities, and questions about pixels.
 // Chapter 71b: Viewport Helpers — lines, icons and a grid that only this picture shows.
 // Chapter 71c: Hiding and Locking — entities that only this picture leaves out, and what it has drawn.
+// Chapter 72b: Previews — can show another scene, in front of a plain color.
 
 #pragma once
 
@@ -30,6 +31,8 @@
 
 namespace VizEngine
 {
+	struct ExtraScene;
+
 	/**
 	 * One picture of a scene. SceneRenderer has the shaders and the settings, which are the same for
 	 * all pictures. Here is what each of them needs for itself.
@@ -55,10 +58,16 @@ namespace VizEngine
 		int Width;
 		int Height;
 
+		// Null: the active scene (Chapter 72b)
+		ExtraScene* Source = nullptr;
+
 		// Where we look from, in this frame only. Set it in each frame, or there is no new picture
 		std::optional<Camera> ActiveCamera;
 
 		std::optional<RenderPathType> Path;           // Instead of the one from the settings
+
+		// Instead of the sky, which still gives its light (Chapter 72b)
+		std::optional<glm::vec3> Backdrop;
 
 		// These get an outline, together with everything below them (Chapter 71)
 		std::vector<entt::entity> Selected;           // The last one is the main one
