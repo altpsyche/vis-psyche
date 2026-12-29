@@ -2,6 +2,7 @@
 // Chapter 67d: Themes and Layouts — the colors of the editor, by what they mean.
 // Chapter 71: Selecting in the Viewport — the outlines.
 // Chapter 71b: Viewport Helpers — the grid.
+// Chapter 71d: Gizmos — the axes.
 
 #pragma once
 
@@ -30,6 +31,9 @@ namespace Editor
 		glm::vec3 Outline{ 1.0f, 0.6f, 0.0f };           // Around what is selected in the viewport (Chapter 71)
 		glm::vec3 Pointed{ 1.0f, 1.0f, 1.0f };           // Around what is below the mouse
 		glm::vec3 Grid{ 0.75f, 0.75f, 0.75f };             // On the ground (Chapter 71b)
+		glm::vec3 AxisX{ 0.93f, 0.27f, 0.32f };          // Handles (Chapter 71d)
+		glm::vec3 AxisY{ 0.47f, 0.78f, 0.25f };
+		glm::vec3 AxisZ{ 0.27f, 0.53f, 0.96f };
 
 		bool operator==(const Theme&) const = default;
 	};

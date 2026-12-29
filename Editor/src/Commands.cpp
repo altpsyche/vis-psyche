@@ -62,6 +62,22 @@ namespace Editor
 		ImGui::EndMainMenuBar();
 	}
 
+	void DrawToolbar(const std::vector<Command>& commands, const std::string& menu)
+	{
+		for (const Command& command : commands)
+		{
+			if (command.Menu != menu || !command.Icon) continue;
+			const bool isOn = command.IsOn && command.IsOn();
+			ImGui::PushStyleColor(ImGuiCol_Button, isOn ? ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive) : ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+			if (ImGui::Button((command.Icon() + "###" + command.Name).c_str()))
+				command.Run();
+			ImGui::PopStyleColor();
+			const std::string name = command.Label ? command.Label() : command.Name;
+			ImGui::SetItemTooltip("%s", (command.Keys.empty() ? name : name + " (" + command.Keys + ")").c_str());
+			ImGui::SameLine(0.0f, 0.25f * ImGui::GetStyle().ItemSpacing.x);
+		}
+	}
+
 	void RunShortcuts(const std::vector<Command>& commands)
 	{
 		for (const Command& command : commands)

@@ -12,6 +12,8 @@ add_library(EditorCore STATIC
     src/Core/EditorCamera.h
     src/Core/FieldEditing.cpp
     src/Core/FieldEditing.h
+    src/Core/Gizmo.cpp
+    src/Core/Gizmo.h
     src/Core/HierarchyLines.cpp
     src/Core/HierarchyLines.h
     src/Core/History.cpp

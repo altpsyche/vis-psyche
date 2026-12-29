@@ -1,6 +1,7 @@
 // Editor/src/EditorApp.cpp
 
 #include "EditorApp.h"
+#include "Icons.h"
 
 #include <VizEngine/Core/Input.h>
 #include <VizEngine/Core/SceneRuntime.h>
@@ -69,6 +70,7 @@ namespace Editor
 		m_Commands.push_back({ "File", "Quit", "Ctrl+Q", [] { Engine::Get().Quit(); } });
 		m_Entities.AddCommands(m_Commands);
 		m_Hierarchy.DrawMenu = [this](bool isOnLine) { m_Entities.DrawMenu(m_Commands, isOnLine); };
+		AddTools();  // Chapter 71d
 		addSwitch("View", "Grid", "G", m_Viewport.Grid.Show);  // Chapter 71b
 		addSwitch("View", "Icons", "", m_Viewport.Icons.Show);
 		addSwitch("View", "All Shapes", "Ctrl+L", m_Viewport.Options.ShowShapes);
@@ -95,6 +97,35 @@ namespace Editor
 		addSwitch("Window", HistoryPanel::Name, "", m_Open.History);
 		addSwitch("Window", StatisticsPanel::Name, "", m_Open.Statistics);  // Chapter 71c
 		m_Commands.push_back({ "Window", "Reset Layout", "", [this] { m_ResetLayout = true; } });
+	}
+
+	// Chapter 71d
+	void EditorApp::AddTools()
+	{
+		GizmoOptions& options = m_Viewport.Handles.Options;
+		const auto addTool = [&](const char* name, const char* keys, const char* icon, int tool)
+		{
+			m_Commands.push_back({ "Tool", name, keys, [&options, tool] { options.Tool = tool; }, [&options, tool] { return options.Tool == tool; } });
+			m_Commands.back().Icon = [icon] { return icon; };
+		};
+		addTool("Select", "Q", Icons::Select, GizmoOptions::Select);
+		addTool("Move", "W", Icons::Move, GizmoOptions::Move);
+		addTool("Turn", "E", Icons::Turn, GizmoOptions::Turn);
+		addTool("Scale", "R", Icons::Scale, GizmoOptions::Scale);
+		addTool("All at Once", "Y", Icons::Cubes, GizmoOptions::All);
+
+		// Each time, the next one. The button says which one it is
+		const auto addChoice = [&](const char* name, const char* keys, int& value, std::vector<std::pair<const char*, const char*>> choices)
+		{
+			Command command{ "Tool", name, keys, [&value, count = static_cast<int>(choices.size())] { value = (value + 1) % count; } };
+			command.Label = [&value, name, choices] { return std::string(name) + ": " + choices[value].second; };
+			command.Icon = [&value, choices] { return std::string(choices[value].first) + " " + choices[value].second; };
+			m_Commands.push_back(std::move(command));
+		};
+		addChoice("Axes", "X", options.Axes, { { Icons::Globe, "World" }, { Icons::Cube, "Own" } });
+		addChoice("Middle", "C", options.Middle, { { Icons::Common, "Common" }, { Icons::Component, "Each" }, { Icons::Circle, "Main" } });
+		m_Commands.push_back({ "Tool", "Steps", "", [&options] { options.Steps = !options.Steps; }, [&options] { return options.Steps; } });
+		m_Commands.back().Icon = [] { return Icons::Magnet; };
 	}
 
 	// Chapter 67c
@@ -172,12 +203,13 @@ namespace Editor
 		m_ResetLayout |= m_Layouts.DrawMenu(m_Open);
 		// A key without Ctrl may be a command now, but not while it moves the camera (Chapter 67c).
 		// ImGui would also run it behind a popup that waits for an answer (Chapter 67e)
-		if (!m_Preferences.IsWaitingForKey() && !VizEngine::Input::IsCursorCaptured() && !ImGui::GetTopMostPopupModal())
+		if (!m_Preferences.IsWaitingForKey() && !VizEngine::Input::IsCursorCaptured() && !ImGui::GetTopMostPopupModal()
+			&& !m_Viewport.Handles.GetDragged())  // Chapter 71d
 			RunShortcuts(m_Commands);
 		PlacePanels();
 		m_Hierarchy.Draw(m_Open.Hierarchy, Engine::Get().GetSceneRuntime().GetScene(), m_Selection, m_Visibility, m_Appearance.GetTheme(), m_SceneFiles.GetPartChanges());
 		m_Inspector.Draw(m_Open.Inspector, Engine::Get().GetSceneRuntime().GetScene(), m_Selection, m_Appearance.GetTheme(), m_SceneFiles.GetPartChanges(), m_SceneFiles.GetChangedMaterials(), m_Entities.Options);
-		m_Viewport.Draw(m_Open.Viewport, Engine::Get().GetSceneRuntime().GetScene(), m_Selection, m_Visibility);
+		m_Viewport.Draw(m_Open.Viewport, Engine::Get().GetSceneRuntime().GetScene(), m_Selection, m_Visibility, m_Commands, m_Appearance.GetTheme());
 		m_Console.Draw(m_Open.Console, m_Appearance);
 		m_History.Draw(m_Open.History, m_SceneFiles);
 		const VizEngine::Scene& scene = Engine::Get().GetSceneRuntime().GetScene();

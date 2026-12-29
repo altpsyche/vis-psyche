@@ -41,6 +41,7 @@ add_executable(VizEngineTests
     src/ViewportIconTests.cpp
     src/VisibilityTests.cpp
     src/StatisticsTests.cpp
+    src/GizmoTests.cpp
 )
 
 target_link_libraries(VizEngineTests PRIVATE VizEngine EditorCore)

@@ -6,10 +6,12 @@
 // Chapter 71: Selecting in the Viewport — clicks, a rectangle, a list, focus, and turning around the selection.
 // Chapter 71b: Viewport Helpers — shapes, icons and a grid.
 // Chapter 71c: Hiding and Locking — leaves out what is hidden, and has more numbers.
+// Chapter 71d: Gizmos — a toolbar, and handles that move, turn and scale what is selected.
 
 #pragma once
 
 #include "Core/EditorCamera.h"
+#include "Core/Gizmo.h"
 #include "Core/Picking.h"
 #include "Core/Theme.h"
 #include "Core/ViewportIcons.h"
@@ -19,6 +21,7 @@
 #include <VizEngine/Renderer/RenderView.h>
 
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -27,6 +30,8 @@ struct ImVec2;
 
 namespace Editor
 {
+	struct Command;
+
 	// Chapter 67c
 	struct ViewportOptions
 	{
@@ -70,6 +75,7 @@ namespace Editor
 		SelectingOptions Selecting;  // Chapter 71
 		IconOptions Icons;           // Chapter 71b
 		GridOptions Grid;
+		Gizmo Handles;               // Chapter 71d
 
 		static constexpr const char* Name = "Viewport";
 
@@ -86,7 +92,8 @@ namespace Editor
 		void AddHelpers(const VizEngine::Scene& scene, const Visibility& visibility, const Theme& theme);
 
 		/** The panel itself. It also notes how large the next picture has to be. */
-		void Draw(bool& isOpen, VizEngine::Scene& scene, Selection& selection, Visibility& visibility);
+		void Draw(bool& isOpen, VizEngine::Scene& scene, Selection& selection, Visibility& visibility,
+			const std::vector<Command>& commands, const Theme& theme);
 
 		/** nullptr if nobody sees it (Chapter 71c). */
 		const VizEngine::RenderView* GetView() const { return m_IsVisible ? m_View : nullptr; }
@@ -107,7 +114,7 @@ namespace Editor
 
 	private:
 		CameraInput ReadInput(const VizEngine::Scene& scene, const Selection& selection);
-		void DrawOverlay(const VizEngine::Scene& scene) const;
+		void DrawOverlay(const VizEngine::Scene& scene, const ImVec2& place) const;
 		void DrawIsolation(const ImVec2& corner, const ImVec2& size, Visibility& visibility);  // Chapter 71c
 		void UpdateIcons(const VizEngine::Scene& scene, const Theme& theme);  // Chapter 71b
 
@@ -140,5 +147,14 @@ namespace Editor
 		// Chapter 71b
 		std::set<std::string> m_Letters;  // In the image of the icons
 		std::map<std::string, glm::vec4> m_IconAreas;
+
+		// Chapter 71d
+		GizmoView GetGizmoView() const;
+		void DrawTools(const std::vector<Command>& commands);
+		void DrawHandles(const Theme& theme) const;
+		glm::vec2 m_Corner = glm::vec2(0.0f);  // Of the picture, in the last frame
+		glm::vec2 m_Size = glm::vec2(1.0f);
+		std::optional<GizmoHandle> m_PointedHandle;
+		bool m_WasDragging = false;  // Then letting go of the button is no click
 	};
 }

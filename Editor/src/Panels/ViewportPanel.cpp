@@ -1,6 +1,8 @@
 // Editor/src/Panels/ViewportPanel.cpp
 
+#define IMGUI_DEFINE_MATH_OPERATORS  // For + with ImVec2
 #include "ViewportPanel.h"
+#include "Commands.h"
 #include "Core/IconImage.h"
 #include "Core/SceneStatistics.h"
 #include "HierarchyPanel.h"
@@ -10,12 +12,12 @@
 #include <VizEngine/Core/Input.h>
 #include <VizEngine/Core/Paths.h>
 #include <VizEngine/Engine.h>
+#include <VizEngine/GUI/Inspector.h>
 #include <VizEngine/GUI/UIManager.h>
 #include <VizEngine/OpenGL/Texture.h>
 #include <VizEngine/Renderer/EntityShapes.h>
 #include <VizEngine/Renderer/SceneRenderer.h>
 
-#define IMGUI_DEFINE_MATH_OPERATORS  // For + with ImVec2
 #include <imgui.h>
 #include <imgui_internal.h>  // Items without keyboard
 #include <spdlog/fmt/fmt.h>
@@ -33,6 +35,12 @@ namespace Editor
 	static std::string GetPlaceName(const std::string& scene)
 	{
 		return VizEngine::Paths::ToUtf8(VizEngine::Paths::Resolve(scene));
+	}
+
+	// Chapter 71d
+	static glm::vec2 ToGlm(const ImVec2& point)
+	{
+		return { point.x, point.y };
 	}
 
 	void ViewportPanel::Create()
@@ -92,6 +100,14 @@ namespace Editor
 		// Not the time of the game, which can stand still (Chapter 63)
 		m_Camera.Update(ReadInput(scene, selection), Engine::Get().GetClock().GetUnscaledDelta());
 
+		// Before the picture, or the object would be one frame behind its handles (Chapter 71d)
+		if (!m_IsVisible)
+			Handles.End();
+		else if (Handles.GetDragged() && (ImGui::IsKeyPressed(ImGuiKey_Escape) || ImGui::IsMouseClicked(ImGuiMouseButton_Right)))
+			Handles.Cancel(scene);
+		else
+			Handles.Drag(scene, GetGizmoView(), ToGlm(ImGui::GetMousePos()), Handles.Options.Steps != ImGui::GetIO().KeyCtrl);
+
 		// Without a camera, the engine draws no picture for this view (Chapter 67)
 		if (m_IsVisible)
 			m_View->ActiveCamera = m_Camera.GetCamera(static_cast<float>(m_View->Width) / m_View->Height);
@@ -102,14 +118,15 @@ namespace Editor
 	{
 		// It begins with a press on the picture, and ends when the button is up, wherever the cursor is
 		const ImGuiIO& io = ImGui::GetIO();
-		if (m_IsHovered && !m_IsShifting && !m_IsOrbiting && !io.KeyCtrl && ImGui::IsMouseClicked(ImGuiMouseButton_Right))
+		const bool canBegin = m_IsHovered && !Handles.GetDragged();  // Chapter 71d
+		if (canBegin && !m_IsShifting && !m_IsOrbiting && !io.KeyCtrl && ImGui::IsMouseClicked(ImGuiMouseButton_Right))
 		{
 			m_IsFlying = true;
 			ImGui::SetWindowFocus(Name);  // Or a text field would get the keys too
 		}
-		if (m_IsHovered && !m_IsFlying && !m_IsOrbiting && ImGui::IsMouseClicked(ImGuiMouseButton_Middle))
+		if (canBegin && !m_IsFlying && !m_IsOrbiting && ImGui::IsMouseClicked(ImGuiMouseButton_Middle))
 			m_IsShifting = true;
-		if (m_IsHovered && !m_IsFlying && !m_IsShifting && io.KeyAlt && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+		if (canBegin && !m_IsFlying && !m_IsShifting && io.KeyAlt && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
 			m_IsOrbiting = true;  // Chapter 71
 		m_IsFlying = m_IsFlying && ImGui::IsMouseDown(ImGuiMouseButton_Right);
 		m_IsShifting = m_IsShifting && ImGui::IsMouseDown(ImGuiMouseButton_Middle);
@@ -211,6 +228,7 @@ namespace Editor
 		m_Reason = Reason::None;
 		m_List.clear();
 		m_Pointed = entt::null;
+		Handles.End();  // Chapter 71d
 	}
 
 	void ViewportPanel::Ask(Reason reason, const VizEngine::PickArea& area, glm::ivec2 pixel)
@@ -277,8 +295,19 @@ namespace Editor
 		ImGui::PopItemFlag();
 		m_IsHovered = ImGui::IsItemHovered();
 
+		// A handle comes before the object behind it (Chapter 71d)
+		m_PointedHandle = Handles.GetDragged();
+		if (!m_PointedHandle && m_IsHovered && !io.KeyAlt && !ImGui::IsMouseDown(ImGuiMouseButton_Right) && !Input::IsCursorCaptured())
+			m_PointedHandle = Handles.Find(ToGlm(io.MousePos));
+		if (ImGui::IsItemActivated())
+		{
+			if (m_PointedHandle)
+				Handles.Begin(*m_PointedHandle, ToGlm(io.MousePos));
+			m_WasDragging = Handles.GetDragged().has_value();
+		}
+
 		const ImVec2 start = io.MouseClickedPos[ImGuiMouseButton_Left];
-		const bool isRectangle = !m_IsOrbiting && ImGui::IsMouseDragPastThreshold(ImGuiMouseButton_Left, 4.0f);
+		const bool isRectangle = !m_IsOrbiting && !m_WasDragging && ImGui::IsMouseDragPastThreshold(ImGuiMouseButton_Left, 4.0f);
 		if (ImGui::IsItemActive() && isRectangle)
 		{
 			const ImVec2 end = ImClamp(io.MousePos, corner, corner + size);
@@ -288,7 +317,9 @@ namespace Editor
 		}
 		if (ImGui::IsItemActivated())
 			m_WasOrbiting = m_IsOrbiting || io.KeyAlt;
-		if (ImGui::IsItemDeactivated() && !m_WasOrbiting)
+		if (ImGui::IsItemDeactivated() && m_WasDragging)
+			Handles.End();
+		else if (ImGui::IsItemDeactivated() && !m_WasOrbiting)
 		{
 			if (ImGui::IsMouseDragPastThreshold(ImGuiMouseButton_Left, 4.0f))
 			{
@@ -299,11 +330,11 @@ namespace Editor
 			else
 				Ask(Reason::Click, around(pixel), pixel);
 		}
-		else if (m_IsHovered && io.KeyCtrl && ImGui::IsMouseClicked(ImGuiMouseButton_Right))
+		else if (m_IsHovered && io.KeyCtrl && ImGui::IsMouseClicked(ImGuiMouseButton_Right) && !ImGui::IsItemActive())
 			Ask(Reason::List, { pixel.x, pixel.y, 1, 1, true }, pixel);
 
 		// While the mouse moves, and nobody waits for something else
-		const bool isPointing = Selecting.ShowPointed && m_IsHovered && !ImGui::IsAnyMouseDown() && !Input::IsCursorCaptured();
+		const bool isPointing = Selecting.ShowPointed && m_IsHovered && !m_PointedHandle && !ImGui::IsAnyMouseDown() && !Input::IsCursorCaptured();
 		if (!isPointing)
 			m_Pointed = entt::null;
 		else if (!m_View->IsWaiting() && (io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f || pixel != m_Pixel))
@@ -337,15 +368,22 @@ namespace Editor
 		ImGui::EndPopup();
 	}
 
-	void ViewportPanel::Draw(bool& isOpen, VizEngine::Scene& scene, Selection& selection, Visibility& visibility)
+	void ViewportPanel::Draw(bool& isOpen, VizEngine::Scene& scene, Selection& selection, Visibility& visibility,
+		const std::vector<Command>& commands, const Theme& theme)
 	{
 		m_IsVisible = m_IsHovered = false;
 		if (!isOpen) return;
 
 		// The picture goes up to the edge
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-		if (ImGui::Begin(Name, &isOpen, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse))
+		const bool isShown = ImGui::Begin(Name, &isOpen, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+		ImGui::PopStyleVar();  // Not for popups and help
+		if (isShown)
 		{
+			if (Handles.Options.ShowToolbar)
+				DrawTools(commands);  // Chapter 71d
+			const ImVec2 corner = ImGui::GetCursorScreenPos();
+
 			// ImGui has its own unit of length. On some systems, it is several pixels
 			const ImVec2 size = ImGui::GetContentRegionAvail();
 			const ImVec2 pixels = ImGui::GetIO().DisplayFramebufferScale;
@@ -357,19 +395,98 @@ namespace Editor
 			// It was made for the size of the last frame, and there is none in the first one
 			if (m_IsVisible && m_View->Picture)
 			{
-				const ImVec2 corner = ImGui::GetCursorScreenPos();
 				Engine::Get().GetUIManager().Image(
 					reinterpret_cast<void*>(static_cast<uintptr_t>(m_View->Picture->GetID())), size.x, size.y);
+				m_Corner = ToGlm(corner);
+				m_Size = ToGlm(size);
+				Handles.Update(scene, selection, m_View->Hidden, GetGizmoView());  // Chapter 71d
 				HandleMouse(corner, size);  // Chapter 71
+				DrawHandles(theme);
 				DrawIsolation(corner, size, visibility);
 			}
-			DrawOverlay(scene);
-			ImGui::PopStyleVar();  // Not for the popup
+			DrawOverlay(scene, corner);
 			DrawList(scene, selection);
-			ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
 		}
 		ImGui::End();
+	}
+
+	// ----- Handles (Chapter 71d) -----
+
+	GizmoView ViewportPanel::GetGizmoView() const
+	{
+		return { m_Camera.GetCamera(m_Size.x / m_Size.y), m_Corner, m_Size };
+	}
+
+	void ViewportPanel::DrawTools(const std::vector<Command>& commands)
+	{
+		// The panel has no padding, and the picture begins right below the row
+		const ImVec2 padding = 0.5f * ImGui::GetStyle().FramePadding;
+		ImGui::SetCursorPos(ImGui::GetCursorPos() + padding);
+		ImGui::PushStyleVarY(ImGuiStyleVar_ItemSpacing, padding.y);
+		DrawToolbar(commands, "Tool");
+		const bool isClicked = ImGui::Button(Editor::Icons::Options);
 		ImGui::PopStyleVar();
+		if (isClicked)
+			ImGui::OpenPopup("Handles");
+		ImGui::SetItemTooltip("Options, also in the preferences");
+		if (ImGui::BeginPopup("Handles"))
+		{
+			VizEngine::FieldFile fields{ std::filesystem::path() };  // Only for the names, as in the hierarchy
+			DescribeGizmoOptions(fields, Handles.Options);
+			for (const VizEngine::ComponentField& field : fields.GetGroups()[0].Type.Fields)
+			{
+				ImGui::SetNextItemWidth(8.0f * ImGui::GetFontSize());
+				VizEngine::DrawField(Engine::Get().GetUIManager(), field, field.Get(&Handles.Options));
+			}
+			ImGui::EndPopup();
+		}
+	}
+
+	// Into the list of ImGui, over the picture. So nothing hides them, and they are sharp at each resolution
+	void ViewportPanel::DrawHandles(const Theme& theme) const
+	{
+		const auto toColor = [](const glm::vec3& color, float opacity)
+		{
+			return ImGui::ColorConvertFloat4ToU32(ImVec4(color.r, color.g, color.b, opacity));
+		};
+		const std::vector<GizmoShape>& shapes = Handles.GetShapes();
+		ImDrawList* list = ImGui::GetWindowDrawList();
+		const ImVec2 corner(m_Corner.x, m_Corner.y), end(m_Corner.x + m_Size.x, m_Corner.y + m_Size.y);
+		list->PushClipRect(corner, end, true);
+		for (auto shape = shapes.rbegin(); shape != shapes.rend(); ++shape)
+		{
+			using Kind = GizmoHandle::Kind;
+			const Kind kind = shape->Handle.What;
+			const bool hasAxis = kind != Kind::MoveView && kind != Kind::TurnView && kind != Kind::ScaleAll;
+			const bool isPointed = m_PointedHandle == shape->Handle;
+			const glm::vec3 axes[] = { theme.AxisX, theme.AxisY, theme.AxisZ };
+			const glm::vec3 color = isPointed ? theme.Pointed : hasAxis ? axes[shape->Handle.Axis] : glm::vec3(0.7f);
+			float opacity = shape->Opacity;
+			if (Handles.GetDragged() && !isPointed)
+				opacity *= 0.25f;
+
+			list->AddPolyline(reinterpret_cast<const ImVec2*>(shape->Line.data()), static_cast<int>(shape->Line.size()),
+				toColor(color, opacity), ImDrawFlags_None, Handles.Options.Thickness);
+			list->AddConvexPolyFilled(reinterpret_cast<const ImVec2*>(shape->Area.data()), static_cast<int>(shape->Area.size()),
+				toColor(color, kind == Kind::MovePlane ? 0.5f * opacity : opacity));
+		}
+
+		if (Handles.GetDragged() && !Handles.GetNumbers().empty())
+		{
+			const std::vector<glm::vec2> trace = Handles.GetTrace();
+			list->AddPolyline(reinterpret_cast<const ImVec2*>(trace.data()), static_cast<int>(trace.size()), IM_COL32(255, 255, 255, 180), ImDrawFlags_None, 1.0f);
+			if (Handles.Options.ShowNumbers)
+			{
+				const std::string& text = Handles.GetNumbers();
+				const ImVec2 padding = ImGui::GetStyle().FramePadding;
+				const ImVec2 size = ImGui::CalcTextSize(text.c_str()) + 2.0f * padding;
+				const float em = ImGui::GetFontSize();
+				const ImVec2 place = ImClamp(ImGui::GetMousePos() + ImVec2(em, em), corner, ImMax(corner, end - size));
+				list->AddRectFilled(place, place + size, IM_COL32(0, 0, 0, 170), 4.0f);
+				list->AddText(place + padding, IM_COL32_WHITE, text.c_str());
+			}
+		}
+		list->PopClipRect();
 	}
 
 	// Nobody should look for objects that are gone only because of a key (Chapter 71c)
@@ -383,17 +500,17 @@ namespace Editor
 			visibility.StopIsolating();
 	}
 
-	void ViewportPanel::DrawOverlay(const VizEngine::Scene& scene) const
+	void ViewportPanel::DrawOverlay(const VizEngine::Scene& scene, const ImVec2& place) const
 	{
 		std::string text;
 		if (Options.ShowOverlay)
 		{
 			const float rate = ImGui::GetIO().Framerate;
-			const glm::vec3& place = m_Camera.Place.Position;
+			const glm::vec3& camera = m_Camera.Place.Position;
 			if (Options.ShowFrameTime) text += fmt::format("Frame {:.1f} ms, {:.0f} per second\n", 1000.0f / rate, rate);
 			if (Options.ShowGPUTime) text += fmt::format("GPU {:.2f} ms\n", m_View->Timer.GetTotalMilliseconds());
 			if (Options.ShowSize) text += fmt::format("Picture {} x {}\n", m_View->Width, m_View->Height);
-			if (Options.ShowCamera) text += fmt::format("Camera {:.1f}, {:.1f}, {:.1f}\n", place.x, place.y, place.z);
+			if (Options.ShowCamera) text += fmt::format("Camera {:.1f}, {:.1f}, {:.1f}\n", camera.x, camera.y, camera.z);
 			// Chapter 71c
 			if (Options.ShowDrawn) text += fmt::format("{} draw calls, {} triangles\n", FormatCount(m_View->Drawn.Calls), FormatCount(m_View->Drawn.Triangles));
 			if (Options.ShowObjects) text += fmt::format("{} of {} objects\n", FormatCount(m_View->VisibleObjects.size()), FormatCount(Engine::Get().GetSceneRenderer().GetObjectCount()));
@@ -405,9 +522,9 @@ namespace Editor
 		if (text.empty()) return;
 		text.pop_back();  // The last end of a line
 
-		// Below the title of the panel, on a dark ground, because the scene can have any color
+		// At the corner of the picture, on a dark ground, because the scene can have any color
 		const float padding = 0.5f * ImGui::GetFontSize();
-		const ImVec2 corner = ImGui::GetWindowPos() + ImVec2(padding, ImGui::GetFrameHeight() + padding);
+		const ImVec2 corner = place + ImVec2(padding, padding);
 		const ImVec2 size = ImGui::CalcTextSize(text.c_str());
 		ImDrawList* list = ImGui::GetWindowDrawList();
 		list->AddRectFilled(corner, corner + size + ImVec2(2.0f * padding, 2.0f * padding), IM_COL32(0, 0, 0, 150), 4.0f);
@@ -449,5 +566,6 @@ namespace Editor
 			.Field("Height", &GridOptions::Height, { -10.0f, 10.0f })
 			.Field("Opacity", &GridOptions::Opacity, { 0.05f, 1.0f })
 			.Field("Distance", &GridOptions::Distance, { 10.0f, 1000.0f }).Help("Meters from the camera to the end of the grid");
+		DescribeGizmoOptions(file, Handles.Options);  // Chapter 71d
 	}
 }

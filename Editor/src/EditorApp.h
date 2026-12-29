@@ -9,6 +9,7 @@
 // Chapter 70: Inspector — the components of what is selected.
 // Chapter 70e: Undo System — the history of the scene, and its panel.
 // Chapter 71c: Hiding and Locking — what the viewport leaves out, and the statistics.
+// Chapter 71d: Gizmos — the tools of the viewport.
 
 #pragma once
 
@@ -56,6 +57,7 @@ namespace Editor
 
 	private:
 		void AddCommands();
+		void AddTools();  // Chapter 71d
 		void LoadPreferences();
 		void ApplyRendering();
 		void UpdateIdle();

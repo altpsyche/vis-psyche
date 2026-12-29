@@ -3,6 +3,7 @@
 // Chapter 67c: Preferences — keys as text, so that they can be changed and saved.
 // Chapter 69b: Editing Entities — commands that are not always possible, and menus outside of the menu bar.
 // Chapter 70e: Undo System — names that change, and commands that go on while the key is held.
+// Chapter 71d: Gizmos — a menu can be a toolbar too.
 
 #pragma once
 
@@ -26,6 +27,8 @@ namespace Editor
 		// Chapter 70e
 		std::function<std::string()> Label = {};  // For the menu, instead of the name
 		bool Repeats = false;             // While the keys are held. Never while the user holds something else
+
+		std::function<std::string()> Icon = {};  // For the toolbar (Chapter 71d)
 	};
 
 	/** The keys for a text such as "Ctrl+Shift+S", or 0 if it makes no sense (Chapter 67c). */
@@ -36,6 +39,9 @@ namespace Editor
 
 	/** All commands of one menu, inside of a menu or popup that is open (Chapter 69b). */
 	void DrawMenuItems(const std::vector<Command>& commands, const std::string& menu);
+
+	/** The commands of one menu that have an icon, as buttons in a row (Chapter 71d). */
+	void DrawToolbar(const std::vector<Command>& commands, const std::string& menu);
 
 	/** Run the commands whose keys were pressed, whichever panel has the focus. */
 	void RunShortcuts(const std::vector<Command>& commands);

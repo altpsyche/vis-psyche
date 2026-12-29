@@ -25,7 +25,10 @@ namespace Editor
 			.Color("Error", &Theme::Error)
 			.Color("Outline", &Theme::Outline).Help("Around what is selected in the viewport")
 			.Color("Pointed", &Theme::Pointed).Help("Around what is below the mouse in the viewport")
-			.Color("Grid", &Theme::Grid).Help("On the ground in the viewport");
+			.Color("Grid", &Theme::Grid).Help("On the ground in the viewport")
+			.Color("X Axis", &Theme::AxisX).Help("Of the handles in the viewport")
+			.Color("Y Axis", &Theme::AxisY)
+			.Color("Z Axis", &Theme::AxisZ);
 	}
 
 	bool ReadTheme(const std::filesystem::path& file, Theme& theme)
