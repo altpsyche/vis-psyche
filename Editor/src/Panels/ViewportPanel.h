@@ -7,12 +7,14 @@
 // Chapter 71b: Viewport Helpers — shapes, icons and a grid.
 // Chapter 71c: Hiding and Locking — leaves out what is hidden, and has more numbers.
 // Chapter 71d: Gizmos — a toolbar, and handles that move, turn and scale what is selected.
+// Chapter 71e: Placing — surfaces for the handles, copies, and typed numbers.
 
 #pragma once
 
 #include "Core/EditorCamera.h"
 #include "Core/Gizmo.h"
 #include "Core/Picking.h"
+#include "Core/SceneEditing.h"
 #include "Core/Theme.h"
 #include "Core/ViewportIcons.h"
 #include "Core/Visibility.h"
@@ -20,6 +22,7 @@
 #include <VizEngine/Core/Scene.h>
 #include <VizEngine/Renderer/RenderView.h>
 
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -79,7 +82,11 @@ namespace Editor
 
 		static constexpr const char* Name = "Viewport";
 
-		void Create();
+		/**
+		 * @param editing For copies while dragging (Chapter 71e)
+		 * @param showFault Tells the user why something is impossible
+		 */
+		void Create(const EditingOptions& editing, std::function<void(const std::string&)> showFault);
 		void OnSceneLoaded(VizEngine::Scene& scene, const std::string& path);
 
 		/**
@@ -129,7 +136,7 @@ namespace Editor
 
 		// Chapter 71
 		enum class Reason { None, Click, Rectangle, List, Pointed };
-		void HandleMouse(const ImVec2& corner, const ImVec2& size);
+		void HandleMouse(const VizEngine::Scene& scene, const Selection& selection, const ImVec2& corner, const ImVec2& size);
 		void DrawList(VizEngine::Scene& scene, Selection& selection);
 		void Ask(Reason reason, const VizEngine::PickArea& area, glm::ivec2 pixel);
 		bool ApplyAnswer(VizEngine::Scene& scene, Selection& selection);
@@ -156,5 +163,14 @@ namespace Editor
 		glm::vec2 m_Size = glm::vec2(1.0f);
 		std::optional<GizmoHandle> m_PointedHandle;
 		bool m_WasDragging = false;  // Then letting go of the button is no click
+
+		// Chapter 71e
+		bool UpdateCopy(VizEngine::Scene& scene, Selection& selection);
+		void UpdateDrag(VizEngine::Scene& scene, const Selection& selection);
+		void ReadTyping();
+		const EditingOptions* m_Editing = nullptr;
+		std::function<void(const std::string&)> m_ShowFault;
+		bool m_WantsCopy = false;                   // Shift was down, and the mouse has not moved yet
+		std::vector<VizEngine::UUID> m_Originals;   // What was selected before the copies
 	};
 }

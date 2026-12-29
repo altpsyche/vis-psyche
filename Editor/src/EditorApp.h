@@ -10,6 +10,7 @@
 // Chapter 70e: Undo System — the history of the scene, and its panel.
 // Chapter 71c: Hiding and Locking — what the viewport leaves out, and the statistics.
 // Chapter 71d: Gizmos — the tools of the viewport.
+// Chapter 71e: Placing — the command that drops what is selected.
 
 #pragma once
 
@@ -58,6 +59,7 @@ namespace Editor
 	private:
 		void AddCommands();
 		void AddTools();  // Chapter 71d
+		void DropSelection();  // Chapter 71e
 		void LoadPreferences();
 		void ApplyRendering();
 		void UpdateIdle();

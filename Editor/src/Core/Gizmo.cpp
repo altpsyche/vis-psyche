@@ -1,6 +1,7 @@
 // Editor/src/Core/Gizmo.cpp
 
 #include "Gizmo.h"
+#include "Calculation.h"
 
 #include <VizEngine/Core/FieldFile.h>
 
@@ -11,6 +12,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
+#include <utility>
 
 namespace Editor
 {
@@ -93,6 +96,12 @@ namespace Editor
 	static float Round(float value, float step)
 	{
 		return step > 0.0f ? std::round(value / step) * step : value;
+	}
+
+	// Nobody wants to read "-0.00" (Chapter 71e)
+	static std::string ToText(float meters)
+	{
+		return fmt::format("{:.2f}", std::round(100.0f * meters) / 100.0f + 0.0f);
 	}
 
 	// The same way for the parent. Along its axes, a rounded 0 stays a 0, so the other two numbers do not change
@@ -236,7 +245,9 @@ namespace Editor
 		// Gone at 10 degrees, where one pixel is many meters. Whole at 20 degrees
 		const auto getOpacity = [](float sine) { return glm::smoothstep(0.17f, 0.34f, sine); };
 
-		if (isScaling)
+		if (isMoving && Options.Surfaces)
+			AddShape({ Kind::MoveView }, {}, getSquare(middle, 0.08f));  // Also with all tools (Chapter 71e)
+		else if (isScaling)
 			AddShape({ Kind::ScaleAll }, {}, getSquare(middle, 0.08f));
 		else if (isMoving)
 			AddShape({ Kind::MoveView }, {}, getSquare(middle, 0.08f));
@@ -313,13 +324,15 @@ namespace Editor
 
 	// ----- Dragging -----
 
-	void Gizmo::Begin(const GizmoHandle& handle, const glm::vec2& mouse)
+	void Gizmo::Begin(const GizmoHandle& handle, const glm::vec2& mouse, std::vector<glm::vec3> corners)
 	{
 		const Ray ray = m_View.GetRay(mouse);
 		const glm::vec3 toEye = glm::normalize(m_View.Camera.GetPosition() - m_Start.Middle);
 		m_StartMouse = mouse;
 		m_Numbers.clear();
-		m_LastAngle = m_Angle = 0.0f;
+		m_LastAngle = m_Angle = m_ShownAngle = 0.0f;
+		m_Typed = {};  // Chapter 71e
+		m_Corners = std::move(corners);
 		m_PixelsPerRadian = glm::vec2(0.0f);
 
 		std::optional<glm::vec3> point;
@@ -371,6 +384,8 @@ namespace Editor
 		if (!point) return;
 		m_StartPoint = *point;
 		m_Dragged = handle;
+		const std::array<bool, 3> isFree = GetFreeAxes();
+		m_TypedAxis = static_cast<int>(std::find(isFree.begin(), isFree.end(), true) - isFree.begin());  // Chapter 71e
 	}
 
 	void Gizmo::Write(Scene& scene, const Target& target, const Transform& value) const
@@ -387,11 +402,17 @@ namespace Editor
 		End();
 	}
 
-	void Gizmo::Drag(Scene& scene, const GizmoView& view, const glm::vec2& mouse, bool useSteps)
+	void Gizmo::Drag(Scene& scene, const GizmoView& view, const glm::vec2& mouse, bool useSteps, const std::optional<Surface>& surface)
 	{
-		if (!m_Dragged || (mouse == m_StartMouse && m_Numbers.empty())) return;  // A click alone changes nothing
+		if (!m_Dragged || (mouse == m_StartMouse && m_Numbers.empty() && !IsTyping())) return;  // A click alone changes nothing
 		m_View = view;
 		const Ray ray = view.GetRay(mouse);
+		if (NeedsSurface())  // Chapter 71e
+		{
+			if (surface)
+				DragOnSurface(scene, *surface, useSteps);
+			return;
+		}
 		switch (m_Dragged->What)
 		{
 			case Kind::MoveAxis:
@@ -412,11 +433,15 @@ namespace Editor
 		// Along each axis of the handles. If the ray does not meet them, the last good place stays
 		const glm::mat3 toAxes = glm::transpose(m_Start.Axes);
 		const int axis = m_Dragged->Axis;
-		std::array<bool, 3> isFree = { true, true, true };
+		const std::array<bool, 3> isFree = GetFreeAxes();
 		glm::vec3 way(0.0f);
-		if (m_Dragged->What == Kind::MoveAxis)
+		if (IsTyping())  // Chapter 71e
 		{
-			isFree = { axis == 0, axis == 1, axis == 2 };
+			for (int i = 0; i < 3; i++)
+				way[i] = m_Typed[i].Value;
+		}
+		else if (m_Dragged->What == Kind::MoveAxis)
+		{
 			const auto place = MeetLine(ray, m_Start.Middle, m_Start.Axes[axis]);
 			if (!place) return;
 			way[axis] = *place - glm::dot(m_StartPoint - m_Start.Middle, m_Start.Axes[axis]);
@@ -427,10 +452,7 @@ namespace Editor
 			if (!place) return;
 			way = toAxes * (*place - m_StartPoint);
 			if (m_Dragged->What == Kind::MovePlane)
-			{
-				isFree[axis] = false;
 				way[axis] = 0.0f;
-			}
 		}
 
 		const glm::vec3 start = Options.OnGrid ? toAxes * m_Start.Middle : glm::vec3(0.0f);
@@ -438,9 +460,9 @@ namespace Editor
 		for (int i = 0; i < 3; i++)
 		{
 			if (!isFree[i]) continue;
-			if (useSteps)
+			if (useSteps && !IsTyping())
 				way[i] = Round(start[i] + way[i], Options.MoveStep) - start[i];
-			m_Numbers += fmt::format("{} {:.2f}  ", "XYZ"[i], way[i]);
+			m_Numbers += fmt::format("{} {}  ", "XYZ"[i], IsTyping() ? GetTypedText(i) : ToText(way[i]));
 		}
 		m_Numbers.back() = 'm';
 
@@ -459,14 +481,16 @@ namespace Editor
 		else
 		{
 			const auto place = MeetPlane(ray, m_Start.Middle, m_Normal);
-			if (!place) return;
-			const glm::vec3 from = m_StartPoint - m_Start.Middle, to = *place - m_Start.Middle;
-			const float angle = std::atan2(glm::dot(m_Normal, glm::cross(from, to)), glm::dot(from, to));
+			if (!place && !IsTyping()) return;
+			const glm::vec3 from = m_StartPoint - m_Start.Middle, to = place ? *place - m_Start.Middle : from;
+			const float angle = place ? std::atan2(glm::dot(m_Normal, glm::cross(from, to)), glm::dot(from, to)) : m_LastAngle;
 			m_Angle += std::remainder(angle - m_LastAngle, glm::two_pi<float>());  // From 179 to -179 degrees are only 2
 			m_LastAngle = angle;
 		}
-		const float angle = useSteps ? Round(m_Angle, glm::radians(Options.TurnStep)) : m_Angle;
-		m_Numbers = fmt::format("{:.1f}\xC2\xB0", glm::degrees(angle));
+		// Chapter 71e: a typed number is exact, without steps
+		const float angle = IsTyping() ? glm::radians(m_Typed[0].Value) : useSteps ? Round(m_Angle, glm::radians(Options.TurnStep)) : m_Angle;
+		m_ShownAngle = angle;
+		m_Numbers = (IsTyping() ? GetTypedText(0) : fmt::format("{:.1f}", glm::degrees(angle))) + "\xC2\xB0";
 
 		const bool isEach = Options.Middle == GizmoOptions::Each;
 		const bool isOwn = isEach && Options.Axes == GizmoOptions::Own && m_Dragged->What == Kind::TurnAxis;
@@ -491,7 +515,9 @@ namespace Editor
 		const int axis = m_Dragged->Axis;
 		const bool isAll = m_Dragged->What == Kind::ScaleAll;
 		float factor = 1.0f;
-		if (isAll)
+		if (IsTyping())
+			factor = m_Typed[0].Value > 0.0f ? m_Typed[0].Value : 1.0f;  // Chapter 71e. 0 is the beginning of 0.5
+		else if (isAll)
 			factor += (mouse.x - m_StartMouse.x - (mouse.y - m_StartMouse.y)) / Options.Size;  // To the right or up
 		else
 		{
@@ -500,8 +526,8 @@ namespace Editor
 			factor = *place / std::max(glm::dot(m_StartPoint - m_Start.Middle, m_Start.OwnAxes[axis]), 0.1f * m_Start.Size);
 		}
 		// At 0, the object is flat, and nothing brings it back
-		factor = useSteps ? std::max(Round(factor, Options.ScaleStep), Options.ScaleStep) : std::max(factor, 0.001f);
-		m_Numbers = fmt::format("{:.0f} %", 100.0f * factor);
+		factor = useSteps && !IsTyping() ? std::max(Round(factor, Options.ScaleStep), Options.ScaleStep) : std::max(factor, 0.001f);
+		m_Numbers = (IsTyping() ? GetTypedText(0) + " = " : "") + fmt::format("{:.0f} %", 100.0f * factor);
 
 		glm::vec3 factors(factor);
 		for (int i = 0; i < 3 && !isAll; i++)
@@ -515,6 +541,122 @@ namespace Editor
 				value.Position += ToParent(target.ToParent, m_Start.OwnAxes * (arm * (factors - 1.0f)));
 			Write(scene, target, value);
 		}
+	}
+
+	// ----- Placing (Chapter 71e) -----
+
+	bool Gizmo::NeedsSurface() const
+	{
+		return Options.Surfaces && m_Dragged && m_Dragged->What == Kind::MoveView && !IsTyping();
+	}
+
+	// The shortest one. Several are possible only if the directions are opposite, then around the axis that we get
+	static glm::mat3 GetTurn(const glm::vec3& from, const glm::vec3& to, const glm::vec3& spare)
+	{
+		glm::vec3 axis = glm::cross(from, to);
+		const float sine = glm::length(axis), cosine = glm::dot(from, to);
+		if (sine < 1e-5f && cosine > 0.0f) return glm::mat3(1.0f);
+		axis = sine < 1e-5f ? spare : axis / sine;
+		return glm::mat3(glm::rotate(glm::mat4(1.0f), std::atan2(sine, cosine), axis));
+	}
+
+	void Gizmo::DragOnSurface(Scene& scene, const Surface& surface, bool useSteps)
+	{
+		const glm::vec3 normal = surface.Normal;
+		glm::vec3 point = surface.Point;
+		if (useSteps)
+		{
+			// Steps along the two axes that fit the surface best. The third one follows, so the point stays on a slope
+			const glm::vec3 size = glm::abs(normal);
+			const int up = size.y >= size.x && size.y >= size.z ? 1 : size.x >= size.z ? 0 : 2;
+			const glm::vec3 start = Options.OnGrid ? glm::vec3(0.0f) : m_Start.Middle;
+			for (int i = 0; i < 3; i++)
+			{
+				if (i == up) continue;
+				point[i] = start[i] + Round(surface.Point[i] - start[i], Options.MoveStep);
+				point[up] -= normal[i] * (point[i] - surface.Point[i]) / normal[up];
+			}
+		}
+
+		// Always from the start, so the way of the mouse over other surfaces does not count
+		const glm::mat3 turn = Options.TurnToSurface ? GetTurn(m_Start.OwnAxes[1], normal, m_Start.OwnAxes[0]) : glm::mat3(1.0f);
+		float lowest = 0.0f;
+		if (Options.Touching == GizmoOptions::Box && !m_Corners.empty())
+		{
+			lowest = std::numeric_limits<float>::max();
+			for (const glm::vec3& corner : m_Corners)
+				lowest = std::min(lowest, glm::dot(normal, turn * (corner - m_Start.Middle)));
+		}
+		const glm::vec3 way = point + (Options.Distance - lowest) * normal - m_Start.Middle;
+		m_Numbers = fmt::format("X {}  Y {}  Z {} m", ToText(way.x), ToText(way.y), ToText(way.z));
+
+		for (const Target& target : m_Targets)
+		{
+			Transform value = target.Start;
+			const glm::vec3 arm = target.Place - m_Start.Middle;
+			if (Options.TurnToSurface)
+				value.Rotation = GetClosestAngles(glm::transpose(target.ParentAxes) * turn * target.Axes, target.Start.Rotation);
+			value.Position += ToParent(target.ToParent, way + (turn * arm - arm));
+			Write(scene, target, value);
+		}
+	}
+
+	std::array<bool, 3> Gizmo::GetFreeAxes() const
+	{
+		std::array<bool, 3> isFree = { true, false, false };  // An angle or a factor
+		for (int i = 0; i < 3 && m_Dragged; i++)
+		{
+			switch (m_Dragged->What)
+			{
+				case Kind::MoveAxis: isFree[i] = i == m_Dragged->Axis; break;
+				case Kind::MovePlane: isFree[i] = i != m_Dragged->Axis; break;
+				case Kind::MoveView: isFree[i] = true; break;
+				default: break;
+			}
+		}
+		return isFree;
+	}
+
+	void Gizmo::Type(char letter)
+	{
+		if (!m_Dragged || std::string("0123456789.+-*/()").find(letter) == std::string::npos) return;
+		m_Typed[m_TypedAxis].Text += letter;
+		ReadTyped();
+	}
+
+	void Gizmo::EraseLetter()
+	{
+		if (std::string& text = m_Typed[m_TypedAxis].Text; !text.empty())
+			text.pop_back();
+		ReadTyped();
+	}
+
+	void Gizmo::TypeNextAxis()
+	{
+		const std::array<bool, 3> isFree = GetFreeAxes();
+		do
+			m_TypedAxis = (m_TypedAxis + 1) % 3;
+		while (!isFree[m_TypedAxis]);
+	}
+
+	bool Gizmo::IsTyping() const
+	{
+		return std::any_of(m_Typed.begin(), m_Typed.end(), [](const TypedNumber& number) { return !number.Text.empty(); });
+	}
+
+	void Gizmo::ReadTyped()
+	{
+		TypedNumber& number = m_Typed[m_TypedAxis];
+		if (number.Text.empty())
+			number.Value = 0.0f;
+		else if (const auto result = ReadCalculation(number.Text))
+			number.Value = static_cast<float>(result->Number);  // "3*" makes no sense yet. Then the 3 stays
+	}
+
+	std::string Gizmo::GetTypedText(int axis) const
+	{
+		const TypedNumber& number = m_Typed[axis];
+		return axis == m_TypedAxis ? number.Text + "|" : ToText(number.Value);
 	}
 
 	std::vector<glm::vec2> Gizmo::GetTrace() const
@@ -532,7 +674,7 @@ namespace Editor
 			case Kind::TurnView:
 			{
 				const glm::vec3 arm = m_Start.Size * glm::normalize(m_StartPoint - m_Start.Middle);
-				const glm::mat3 turn(glm::rotate(glm::mat4(1.0f), m_Angle, m_Normal));
+				const glm::mat3 turn(glm::rotate(glm::mat4(1.0f), m_ShownAngle, m_Normal));
 				points = { m_Start.Middle + arm, m_Start.Middle, m_Start.Middle + turn * arm };
 				break;
 			}
@@ -559,6 +701,10 @@ namespace Editor
 			.Field("Step for Turning", &GizmoOptions::TurnStep, { 1.0f, 90.0f }).Help("Degrees")
 			.Field("Step for Scaling", &GizmoOptions::ScaleStep, { 0.01f, 1.0f }).Help("0.1 is 10 percent of the size at the start")
 			.Field("Steps on a Grid", &GizmoOptions::OnGrid).Help("Move to places that are multiples of the step. Otherwise the steps count from where the drag starts")
+			.Field("On Surfaces", &GizmoOptions::Surfaces).Help("The square in the middle puts the object on what is below the mouse")
+			.Choice("Touching", &GizmoOptions::Touching, { "Box", "Pivot" }).Help("What touches the surface: the box around the object, or its place, which can be in its middle")
+			.Field("Distance", &GizmoOptions::Distance, { -10.0f, 10.0f }).Help("Meters between the surface and the object. Less than 0: inside of it")
+			.Field("Turn to the Surface", &GizmoOptions::TurnToSurface).Help("The Y axis of the object points away from the surface, such as on a slope or a wall")
 			.Field("Size", &GizmoOptions::Size, { 40.0f, 250.0f }).Help("Pixels")
 			.Field("Thickness", &GizmoOptions::Thickness, { 1.0f, 8.0f }).Help("Pixels")
 			.Field("Numbers", &GizmoOptions::ShowNumbers).Help("Next to the mouse during a drag: way, angle or size")

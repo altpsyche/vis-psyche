@@ -5,6 +5,7 @@
 #include "Commands.h"
 #include "Core/IconImage.h"
 #include "Core/SceneStatistics.h"
+#include "Core/Surfaces.h"
 #include "HierarchyPanel.h"
 #include "Icons.h"
 
@@ -43,8 +44,10 @@ namespace Editor
 		return { point.x, point.y };
 	}
 
-	void ViewportPanel::Create()
+	void ViewportPanel::Create(const EditingOptions& editing, std::function<void(const std::string&)> showFault)
 	{
+		m_Editing = &editing;  // Chapter 71e
+		m_ShowFault = std::move(showFault);
 		m_View = &Engine::Get().AddView(Name, 0, 0);  // Draw() knows the size
 	}
 
@@ -83,7 +86,7 @@ namespace Editor
 	bool ViewportPanel::Update(VizEngine::Scene& scene, Selection& selection, const Theme& theme)
 	{
 		// Chapter 71
-		const bool isChanged = std::exchange(m_WasListUsed, false) | ApplyAnswer(scene, selection);
+		const bool isChanged = std::exchange(m_WasListUsed, false) | ApplyAnswer(scene, selection) | UpdateCopy(scene, selection);
 		if (isChanged)
 			selection.Update(scene);
 		m_View->Selected = selection.GetEntities(scene);
@@ -101,12 +104,7 @@ namespace Editor
 		m_Camera.Update(ReadInput(scene, selection), Engine::Get().GetClock().GetUnscaledDelta());
 
 		// Before the picture, or the object would be one frame behind its handles (Chapter 71d)
-		if (!m_IsVisible)
-			Handles.End();
-		else if (Handles.GetDragged() && (ImGui::IsKeyPressed(ImGuiKey_Escape) || ImGui::IsMouseClicked(ImGuiMouseButton_Right)))
-			Handles.Cancel(scene);
-		else
-			Handles.Drag(scene, GetGizmoView(), ToGlm(ImGui::GetMousePos()), Handles.Options.Steps != ImGui::GetIO().KeyCtrl);
+		UpdateDrag(scene, selection);
 
 		// Without a camera, the engine draws no picture for this view (Chapter 67)
 		if (m_IsVisible)
@@ -161,6 +159,107 @@ namespace Editor
 				input.Pivot = box->Center;
 		}
 		return input;
+	}
+
+	// ----- Dragging (Chapter 71e) -----
+
+	static bool IsCancelled()
+	{
+		return ImGui::IsKeyPressed(ImGuiKey_Escape) || ImGui::IsMouseClicked(ImGuiMouseButton_Right);
+	}
+
+	void ViewportPanel::UpdateDrag(VizEngine::Scene& scene, const Selection& selection)
+	{
+		if (!m_IsVisible)
+			Handles.End();
+		if (!Handles.GetDragged()) return;
+		if (IsCancelled())
+			return Handles.Cancel(scene);
+		if (m_WantsCopy) return;  // Or the original would move
+
+		ReadTyping();
+		const GizmoView view = GetGizmoView();
+		const glm::vec2 mouse = ToGlm(ImGui::GetMousePos());
+		std::optional<Surface> surface;
+		if (Handles.NeedsSurface())
+			surface = SurfaceFinder(scene, selection.GetOutermost(scene), m_View->Hidden).Find(view.GetRay(mouse));
+		Handles.Drag(scene, view, mouse, Handles.Options.Steps != ImGui::GetIO().KeyCtrl, surface);
+		if (ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false))
+			Handles.End();  // Whatever the mouse does until the button is up
+	}
+
+	void ViewportPanel::ReadTyping()
+	{
+		for (const ImWchar letter : ImGui::GetIO().InputQueueCharacters)
+		{
+			if (letter < 128)
+				Handles.Type(static_cast<char>(letter));
+		}
+		if (ImGui::IsKeyPressed(ImGuiKey_Backspace))
+			Handles.EraseLetter();
+		if (ImGui::IsKeyPressed(ImGuiKey_Tab, false))
+			Handles.TypeNextAxis();
+	}
+
+	// Copies stand where the originals are, so the same drag goes on with them. Returns true after the drag, because the
+	// hierarchy takes the keyboard when it shows the selection, and ImGui would let go of the handle
+	bool ViewportPanel::UpdateCopy(VizEngine::Scene& scene, Selection& selection)
+	{
+		const auto select = [&](const std::vector<VizEngine::UUID>& ids)
+		{
+			selection.Clear();
+			for (const VizEngine::UUID& id : ids)
+				selection.Add(id);
+			selection.Update(scene);
+		};
+		if (!Handles.GetDragged())
+		{
+			m_WantsCopy = false;
+			return !std::exchange(m_Originals, {}).empty();
+		}
+		if (IsCancelled())
+		{
+			if (m_Originals.empty()) return false;
+			DeleteEntities(scene, selection.GetOutermost(scene));
+			Handles.End();
+			select(std::exchange(m_Originals, {}));
+			return true;
+		}
+
+		// Not after a click that has moved nothing. Nobody would see that there are two now
+		if (!m_WantsCopy || (!ImGui::IsMouseDragPastThreshold(ImGuiMouseButton_Left, 4.0f) && ImGui::GetIO().InputQueueCharacters.empty()))
+			return false;
+		m_WantsCopy = false;
+		const GizmoHandle handle = *Handles.GetDragged();
+		Handles.End();
+		const std::vector<entt::entity> entities = selection.GetOutermost(scene);
+		const entt::entity main = selection.GetMain();
+		const EditResult result = DuplicateEntities(scene, entities, *m_Editing);
+		if (!result.Fault.empty())
+		{
+			m_ShowFault(result.Fault);
+			return false;
+		}
+
+		// The copy of the main entity becomes the main one. The last one counts
+		std::vector<VizEngine::UUID> copies;
+		for (entt::entity copy : result.Entities)
+			copies.push_back(scene.GetID(copy));
+		const auto place = std::find(entities.begin(), entities.end(), main) - entities.begin();
+		if (place < static_cast<std::ptrdiff_t>(copies.size()))
+			std::swap(copies[place], copies.back());
+		m_Originals.clear();
+		for (entt::entity entity : selection.GetEntities(scene))
+		{
+			if (entity != main)
+				m_Originals.push_back(scene.GetID(entity));
+		}
+		m_Originals.push_back(scene.GetID(main));
+
+		select(copies);
+		Handles.Update(scene, selection, m_View->Hidden, GetGizmoView());
+		Handles.Begin(handle, ToGlm(ImGui::GetIO().MouseClickedPos[ImGuiMouseButton_Left]), GetCorners(scene, selection.GetOutermost(scene)));
+		return false;
 	}
 
 	// ----- Helpers (Chapter 71b) -----
@@ -229,6 +328,7 @@ namespace Editor
 		m_List.clear();
 		m_Pointed = entt::null;
 		Handles.End();  // Chapter 71d
+		m_Originals.clear();  // Chapter 71e
 	}
 
 	void ViewportPanel::Ask(Reason reason, const VizEngine::PickArea& area, glm::ivec2 pixel)
@@ -271,7 +371,7 @@ namespace Editor
 		return false;
 	}
 
-	void ViewportPanel::HandleMouse(const ImVec2& corner, const ImVec2& size)
+	void ViewportPanel::HandleMouse(const VizEngine::Scene& scene, const Selection& selection, const ImVec2& corner, const ImVec2& size)
 	{
 		// ImGui counts from the top, OpenGL from the bottom. And the picture can have fewer pixels than the panel
 		const auto toPixel = [&](ImVec2 point)
@@ -302,8 +402,15 @@ namespace Editor
 		if (ImGui::IsItemActivated())
 		{
 			if (m_PointedHandle)
-				Handles.Begin(*m_PointedHandle, ToGlm(io.MousePos));
+				Handles.Begin(*m_PointedHandle, ToGlm(io.MousePos), GetCorners(scene, selection.GetOutermost(scene)));
 			m_WasDragging = Handles.GetDragged().has_value();
+			m_WantsCopy = m_WasDragging && io.KeyShift;  // Chapter 71e
+		}
+		if (Handles.GetDragged())
+		{
+			// They belong to the number that somebody types, not to the way through the panels (Chapter 71e)
+			for (const ImGuiKey key : { ImGuiKey_Tab, ImGuiKey_Enter, ImGuiKey_KeypadEnter })
+				ImGui::SetKeyOwner(key, ImGui::GetItemID());
 		}
 
 		const ImVec2 start = io.MouseClickedPos[ImGuiMouseButton_Left];
@@ -400,7 +507,7 @@ namespace Editor
 				m_Corner = ToGlm(corner);
 				m_Size = ToGlm(size);
 				Handles.Update(scene, selection, m_View->Hidden, GetGizmoView());  // Chapter 71d
-				HandleMouse(corner, size);  // Chapter 71
+				HandleMouse(scene, selection, corner, size);  // Chapter 71
 				DrawHandles(theme);
 				DrawIsolation(corner, size, visibility);
 			}

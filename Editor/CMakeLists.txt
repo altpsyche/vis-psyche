@@ -45,6 +45,8 @@ add_library(EditorCore STATIC
     src/Core/Selection.h
     src/Core/Style.cpp
     src/Core/Style.h
+    src/Core/Surfaces.cpp
+    src/Core/Surfaces.h
     src/Core/Theme.cpp
     src/Core/Theme.h
     src/Core/ViewportIcons.cpp

@@ -3,12 +3,14 @@
 // Chapter 34: Normal Mapping — Tangent and Bitangent added to Vertex for TBN matrix, CreateSphere added.
 // Chapter 59: Scene Files — a mesh can stand for one that is missing.
 // Chapter 62: Bounds and Frustum Culling — a mesh knows the box around it.
+// Chapter 71e: Placing — it keeps its triangles in main memory, for rays.
 
 #pragma once
 
 #include "VizEngine/Core.h"
 #include "glm.hpp"
 #include "Bounds.h"
+#include "Triangles.h"
 #include "VizEngine/OpenGL/VertexArray.h"
 #include "VizEngine/OpenGL/VertexBuffer.h"
 #include "VizEngine/OpenGL/IndexBuffer.h"
@@ -62,6 +64,9 @@ namespace VizEngine
         // The box around all vertices, in the space of the mesh (Chapter 62)
         const Bounds& GetBounds() const { return m_Bounds; }
 
+        // For rays (Chapter 71e)
+        const Triangles& GetTriangles() const { return m_Triangles; }
+
         // It is a cube in the place of a mesh that could not be loaded (Chapter 59)
         bool IsMissing() const { return m_IsMissing; }
         void MarkAsMissing() { m_IsMissing = true; }
@@ -77,6 +82,7 @@ namespace VizEngine
         std::unique_ptr<VertexBuffer> m_VertexBuffer;
         std::unique_ptr<IndexBuffer> m_IndexBuffer;
         Bounds m_Bounds;  // Chapter 62
+        Triangles m_Triangles;  // Chapter 71e
         bool m_IsMissing = false;
     };
 

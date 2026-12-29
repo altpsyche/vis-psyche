@@ -11,6 +11,7 @@ set(VIZENGINE_SOURCES
     src/VizEngine/Log.cpp
     src/VizEngine/Core/Mesh.cpp
     src/VizEngine/Core/Bounds.cpp
+    src/VizEngine/Core/Triangles.cpp
     src/VizEngine/Core/CPUTimer.cpp
     src/VizEngine/Core/GameClock.cpp
     src/VizEngine/Core/TimeAverages.cpp
@@ -96,6 +97,7 @@ set(VIZENGINE_HEADERS
     src/VizEngine/Log.h
     src/VizEngine/Core/Mesh.h
     src/VizEngine/Core/Bounds.h
+    src/VizEngine/Core/Triangles.h
     src/VizEngine/Core/CPUTimer.h
     src/VizEngine/Core/TimeAverages.h
     src/VizEngine/Core/Transform.h
@@ -354,6 +356,7 @@ set(GAME_HEADERS
     VizEngine/Core/Task.h
     VizEngine/Core/TimeAverages.h
     VizEngine/Core/Transform.h
+    VizEngine/Core/Triangles.h
     VizEngine/Core/UUID.h
     VizEngine/Engine.h
     VizEngine/GUI/UIManager.h

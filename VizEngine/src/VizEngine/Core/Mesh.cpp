@@ -90,7 +90,7 @@ namespace VizEngine
     }
 
     Mesh::Mesh(const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices)
-        : m_Bounds(Bounds::FromVertices(vertices))
+        : m_Bounds(Bounds::FromVertices(vertices)), m_Triangles(Triangles::FromVertices(vertices, indices))
     {
         // Create the VAO and the vertex buffer
         m_VertexArray = std::make_unique<VertexArray>();

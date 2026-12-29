@@ -3,6 +3,7 @@
 // Chapter 70: Inspector — more of them.
 // Chapter 70d: Lists and Prefab References — Add, Grip and Remove.
 // Chapter 71d: Gizmos — Common, Globe, Magnet, Move, Scale, Select and Turn.
+// Chapter 71e: Placing — Drop and Surface.
 
 #pragma once
 
@@ -18,6 +19,7 @@ namespace Editor::Icons
 	inline constexpr const char* Component = "\xEF\x84\xAE";   // f12e puzzle-piece
 	inline constexpr const char* Cube = "\xEF\x86\xB2";        // f1b2 cube
 	inline constexpr const char* Cubes = "\xEF\x86\xB3";       // f1b3 cubes
+	inline constexpr const char* Drop = "\xEE\x92\xB8";        // e4b8 arrows-down-to-line
 	inline constexpr const char* Eye = "\xEF\x81\xAE";         // f06e eye
 	inline constexpr const char* EyeOff = "\xEF\x81\xB0";      // f070 eye-slash
 	inline constexpr const char* Globe = "\xEF\x82\xAC";       // f0ac globe
@@ -35,6 +37,7 @@ namespace Editor::Icons
 	inline constexpr const char* Select = "\xEF\x89\x85";      // f245 arrow-pointer
 	inline constexpr const char* Sky = "\xEF\x9B\x84";         // f6c4 cloud-sun
 	inline constexpr const char* Sun = "\xEF\x86\x85";         // f185 sun
+	inline constexpr const char* Surface = "\xEF\x97\xBD";     // f5fd layer-group
 	inline constexpr const char* Target = "\xEF\x81\x9B";      // f05b crosshairs
 	inline constexpr const char* Turn = "\xEF\x8B\xB1";        // f2f1 rotate
 }

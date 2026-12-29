@@ -1,5 +1,6 @@
 // Editor/src/Core/Gizmo.h
 // Chapter 71d: Gizmos — handles that move, turn and scale the selected entities with the mouse.
+// Chapter 71e: Placing — objects stand on surfaces, and typed numbers take the place of the mouse.
 
 #pragma once
 
@@ -9,6 +10,7 @@
 #include <VizEngine/Core/Scene.h>
 #include <VizEngine/Core/Transform.h>
 
+#include <array>
 #include <optional>
 #include <string>
 #include <vector>
@@ -25,6 +27,13 @@ namespace Editor
 	{
 		glm::vec3 Origin = glm::vec3(0.0f);
 		glm::vec3 Direction = glm::vec3(0.0f, 0.0f, 1.0f);  // Length 1
+	};
+
+	/** A place on an object, and the direction away from it, of length 1 (Chapter 71e). */
+	struct Surface
+	{
+		glm::vec3 Point = glm::vec3(0.0f);
+		glm::vec3 Normal = glm::vec3(0.0f, 1.0f, 0.0f);
 	};
 
 	/** Between points of the world and points of the screen. */
@@ -61,6 +70,7 @@ namespace Editor
 		enum { Select, Move, Turn, Scale, All };
 		enum { World, Own };
 		enum { Common, Each, Main };
+		enum { Box, Pivot };
 
 		int Tool = Move;
 		int Axes = World;
@@ -71,6 +81,12 @@ namespace Editor
 		float TurnStep = 15.0f;   // Degrees
 		float ScaleStep = 0.1f;
 		bool OnGrid = false;      // To multiples of the step, instead of steps from the start
+
+		// Chapter 71e
+		bool Surfaces = false;    // The square in the middle follows what is below the mouse
+		int Touching = Box;
+		float Distance = 0.0f;    // Meters between the surface and the object
+		bool TurnToSurface = false;
 
 		float Size = 90.0f;       // Pixels
 		float Thickness = 3.0f;
@@ -110,14 +126,29 @@ namespace Editor
 		const std::vector<GizmoShape>& GetShapes() const { return m_Shapes; }
 		std::optional<GizmoHandle> Find(const glm::vec2& mouse) const;
 
-		/** From here on, the mouse moves this handle. */
-		void Begin(const GizmoHandle& handle, const glm::vec2& mouse);
+		/**
+		 * From here on, the mouse moves this handle.
+		 * @param corners Of the boxes of what is dragged, in the world. They stay outside of a surface (Chapter 71e)
+		 */
+		void Begin(const GizmoHandle& handle, const glm::vec2& mouse, std::vector<glm::vec3> corners = {});
 
 		/** Everything is calculated from the start, so no error adds up. */
-		void Drag(VizEngine::Scene& scene, const GizmoView& view, const glm::vec2& mouse, bool useSteps);
+		void Drag(VizEngine::Scene& scene, const GizmoView& view, const glm::vec2& mouse, bool useSteps,
+			const std::optional<Surface>& surface = {});
 		void Cancel(VizEngine::Scene& scene);  // Everything goes back
 		void End() { m_Dragged.reset(); }
 		const std::optional<GizmoHandle>& GetDragged() const { return m_Dragged; }
+
+		// Chapter 71e
+
+		/** Then Drag() needs the surface below the mouse. Without one, the last good place stays. */
+		bool NeedsSurface() const;
+
+		/** A digit, a dot, + - * / or a bracket. From then on, the text counts and not the mouse (Chapter 70). */
+		void Type(char letter);
+		void EraseLetter();  // After the last one, the mouse counts again
+		void TypeNextAxis();
+		bool IsTyping() const;
 
 		/** What the drag has done so far, such as "X 1.50 m". */
 		const std::string& GetNumbers() const { return m_Numbers; }
@@ -155,6 +186,12 @@ namespace Editor
 		void DragAngle(VizEngine::Scene& scene, const Ray& ray, const glm::vec2& mouse, bool useSteps);
 		void DragFactor(VizEngine::Scene& scene, const Ray& ray, const glm::vec2& mouse, bool useSteps);
 
+		// Chapter 71e
+		void DragOnSurface(VizEngine::Scene& scene, const Surface& surface, bool useSteps);
+		std::array<bool, 3> GetFreeAxes() const;
+		void ReadTyped();
+		std::string GetTypedText(int axis) const;
+
 		std::vector<Target> m_Targets;
 		Placement m_Start;
 		Placement m_Now;
@@ -168,6 +205,17 @@ namespace Editor
 		glm::vec2 m_PixelsPerRadian = glm::vec2(0.0f);   // Only of a ring that we see from the side
 		float m_LastAngle = 0.0f;
 		float m_Angle = 0.0f;                            // Added up, because it can be more than half a turn
+		float m_ShownAngle = 0.0f;                       // After steps or typing (Chapter 71e)
 		std::string m_Numbers;
+
+		// Chapter 71e
+		struct TypedNumber
+		{
+			std::string Text;
+			float Value = 0.0f;  // Of the last text that made sense
+		};
+		std::array<TypedNumber, 3> m_Typed;  // x, y and z of a way. An angle and a factor are the first one
+		int m_TypedAxis = 0;
+		std::vector<glm::vec3> m_Corners;    // At the start
 	};
 }

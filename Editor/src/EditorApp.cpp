@@ -1,6 +1,7 @@
 // Editor/src/EditorApp.cpp
 
 #include "EditorApp.h"
+#include "Core/Surfaces.h"
 #include "Icons.h"
 
 #include <VizEngine/Core/Input.h>
@@ -39,7 +40,7 @@ namespace Editor
 			m_Viewport.AddHelpers(scene, m_Visibility, m_Appearance.GetTheme());  // Chapter 71b
 		}, VizEngine::RunWhenStopped);
 
-		m_Viewport.Create();
+		m_Viewport.Create(m_Entities.Options, [this](const std::string& fault) { m_SceneFiles.ShowMessage(fault); });
 		m_Appearance.LoadFonts();
 		AddCommands();
 		LoadPreferences();
@@ -126,6 +127,23 @@ namespace Editor
 		addChoice("Middle", "C", options.Middle, { { Icons::Common, "Common" }, { Icons::Component, "Each" }, { Icons::Circle, "Main" } });
 		m_Commands.push_back({ "Tool", "Steps", "", [&options] { options.Steps = !options.Steps; }, [&options] { return options.Steps; } });
 		m_Commands.back().Icon = [] { return Icons::Magnet; };
+
+		// Chapter 71e
+		m_Commands.push_back({ "Tool", "On Surfaces", "V", [&options] { options.Surfaces = !options.Surfaces; }, [&options] { return options.Surfaces; } });
+		m_Commands.back().Icon = [] { return Icons::Surface; };
+		m_Commands.push_back({ "Tool", "Drop", "End", [this] { DropSelection(); }, {}, [this] { return m_Selection.GetCount() > 0; } });
+		m_Commands.back().Icon = [] { return Icons::Drop; };
+	}
+
+	// Chapter 71e
+	void EditorApp::DropSelection()
+	{
+		VizEngine::Scene& scene = Engine::Get().GetSceneRuntime().GetScene();
+		std::string names;
+		for (const std::string& name : DropEntities(scene, m_Selection.GetOutermost(scene), m_Visibility.GetEntities(Mark::Hidden)))
+			names += "\n" + name;
+		if (!names.empty())
+			m_SceneFiles.ShowMessage("There is nothing below:" + names);
 	}
 
 	// Chapter 67c
