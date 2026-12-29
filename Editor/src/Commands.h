@@ -5,6 +5,7 @@
 // Chapter 70e: Undo System — names that change, and commands that go on while the key is held.
 // Chapter 71d: Gizmos — a menu can be a toolbar too.
 // Chapter 71f: Play Mode — buttons that are not always possible.
+// Chapter 71g: Game View — while the game has the keys, only a few commands listen.
 
 #pragma once
 
@@ -30,6 +31,7 @@ namespace Editor
 		bool Repeats = false;             // While the keys are held. Never while the user holds something else
 
 		std::function<std::string()> Icon = {};  // For the toolbar (Chapter 71d)
+		bool WhileGameHasInput = false;   // All other keys belong to the game then (Chapter 71g)
 	};
 
 	/** The keys for a text such as "Ctrl+Shift+S", or 0 if it makes no sense (Chapter 67c). */
@@ -44,6 +46,9 @@ namespace Editor
 	/** The commands of one menu that have an icon, as buttons in a row (Chapter 71d). */
 	void DrawToolbar(const std::vector<Command>& commands, const std::string& menu);
 
-	/** Run the commands whose keys were pressed, whichever panel has the focus. */
-	void RunShortcuts(const std::vector<Command>& commands);
+	/**
+	 * Run the commands whose keys were pressed, whichever panel has the focus.
+	 * @param gameHasInput Only those with WhileGameHasInput (Chapter 71g)
+	 */
+	void RunShortcuts(const std::vector<Command>& commands, bool gameHasInput);
 }

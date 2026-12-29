@@ -9,6 +9,7 @@
 // Chapter 71d: Gizmos — a toolbar, and handles that move, turn and scale what is selected.
 // Chapter 71e: Placing — surfaces for the handles, copies, and typed numbers.
 // Chapter 71f: Play Mode — a frame around the picture while the game plays.
+// Chapter 71g: Game View — a small picture of the selected camera, and it can fill the window.
 
 #pragma once
 
@@ -50,7 +51,13 @@ namespace Editor
 		bool ShowDrawn = true;      // Chapter 71c
 		bool ShowObjects = true;
 		bool ShowSelection = true;
+		bool ShowPreview = true;    // Chapter 71g
+		int PreviewSize = 30;       // Percent of the width
 	};
+
+	/** The lines of the overlay that every view has, and a dark ground for them (Chapter 71g). */
+	std::string DescribePicture(const VizEngine::RenderView& view, const ViewportOptions& lines);
+	void DrawPictureText(std::string text, const ImVec2& place);
 
 	// Chapter 71
 	struct SelectingOptions
@@ -82,6 +89,7 @@ namespace Editor
 		GridOptions Grid;
 		Gizmo Handles;               // Chapter 71d
 		std::optional<glm::vec3> FrameColor;  // Chapter 71f
+		float PreviewRatio = 16.0f / 9.0f;    // Chapter 71g
 
 		static constexpr const char* Name = "Viewport";
 
@@ -102,7 +110,7 @@ namespace Editor
 		void AddHelpers(const VizEngine::Scene& scene, const Visibility& visibility, const Theme& theme);
 
 		/** The panel itself. It also notes how large the next picture has to be. */
-		void Draw(bool& isOpen, VizEngine::Scene& scene, Selection& selection, Visibility& visibility,
+		void Draw(bool& isOpen, bool isWhole, VizEngine::Scene& scene, Selection& selection, Visibility& visibility,
 			const std::vector<Command>& commands, const Theme& theme);
 
 		/** nullptr if nobody sees it (Chapter 71c). */
@@ -117,6 +125,8 @@ namespace Editor
 		void SavePlace();  // Of the camera, in the scene that is open
 		void GoToSceneCamera(VizEngine::Scene& scene);
 		bool IsMoving() const { return m_Camera.IsMoving() || m_View->IsWaiting(); }
+		bool NeedsCursor() const { return m_IsFlying || m_IsShifting || m_IsOrbiting; }  // Chapter 71g
+		bool IsVisible() const { return m_IsVisible; }
 
 		// Chapter 67e
 		const CameraPlace& GetCameraPlace() const { return m_Camera.Place; }
@@ -127,10 +137,15 @@ namespace Editor
 		void DrawOverlay(const VizEngine::Scene& scene, const ImVec2& place) const;
 		void DrawIsolation(const ImVec2& corner, const ImVec2& size, Visibility& visibility);  // Chapter 71c
 		void UpdateIcons(const VizEngine::Scene& scene, const Theme& theme);  // Chapter 71b
+		void UpdatePreview(const VizEngine::Scene& scene);  // Chapter 71g
+		void DrawPreview(const ImVec2& corner, const ImVec2& size) const;
 
 		VizEngine::RenderView* m_View = nullptr;  // Belongs to the engine
 		EditorCamera m_Camera;
 		std::string m_ScenePath;
+		bool m_IsWhole = false;  // Chapter 71g
+		VizEngine::RenderView* m_Preview = nullptr;
+		std::string m_PreviewName;  // Of the camera. Empty: nothing to show
 
 		bool m_IsVisible = false;  // Not closed, and not behind another tab
 		bool m_IsHovered = false;

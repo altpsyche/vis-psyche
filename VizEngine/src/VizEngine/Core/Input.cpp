@@ -24,6 +24,8 @@ namespace VizEngine
     bool Input::s_NewKeys[MAX_KEYS] = { false };
     bool Input::s_NewMouseButtons[MAX_MOUSE_BUTTONS] = { false };
     bool Input::s_CursorCaptured = false;
+    bool Input::s_WantsCursor = false;
+    std::optional<bool> Input::s_OverruledCursor;
     bool Input::s_GamepadConnected = false;
     bool Input::s_GamepadButtons[15] = { false };
     float Input::s_GamepadAxes[6] = { 0.0f };
@@ -164,6 +166,20 @@ namespace VizEngine
 
     void Input::SetCursorCaptured(bool captured)
     {
+        s_WantsCursor = captured;
+        ApplyCursor();
+    }
+
+    // Chapter 71g
+    void Input::OverruleCursor(std::optional<bool> captured)
+    {
+        s_OverruledCursor = captured;
+        ApplyCursor();
+    }
+
+    void Input::ApplyCursor()
+    {
+        const bool captured = s_OverruledCursor.value_or(s_WantsCursor);
         if (captured == s_CursorCaptured) return;
         s_CursorCaptured = captured;
         glfwSetInputMode(s_Window, GLFW_CURSOR, captured ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);

@@ -9,9 +9,11 @@
 // Chapter 58: Component Registry — DragFloat, DragInt, InputText and InputID added.
 // Chapter 67b: The Editor Program — panels ignore the mouse while the cursor is captured.
 // Chapter 67c: Preferences — Tooltip added.
+// Chapter 71g: Game View — the game can have a part of the window, and an editor decides about its input.
 
 #pragma once
 
+#include <optional>
 #include <string>
 #include "VizEngine/Core.h"
 
@@ -22,6 +24,17 @@ namespace VizEngine
 {
 	// Forward declaration for event handling
 	class Event;
+
+	/** Where the picture of the game is, in the units of ImGui. Without a size, nobody sees it (Chapter 71g). */
+	struct GameArea
+	{
+		float X = 0.0f;
+		float Y = 0.0f;
+		float Width = 0.0f;
+		float Height = 0.0f;
+		bool HasKeyboard = false;
+		bool HasMouse = false;
+	};
 
 	/**
 	 * Manages ImGui integration with the engine.
@@ -41,9 +54,13 @@ namespace VizEngine
 		// Event handling - marks events as Handled if ImGui wants them
 		void OnEvent(Event& e);
 
-		// For code that polls Input: true while ImGui uses the keyboard or the mouse
+		// For code that polls Input: true while ImGui uses the keyboard or the mouse.
+		// Inside of an editor, the game area says it (Chapter 71g)
 		bool WantsKeyboard() const;
 		bool WantsMouse() const;
+
+		/** For an editor. None: the game has the whole window. */
+		void SetGameArea(const std::optional<GameArea>& area) { m_GameArea = area; }
 
 		// Frame lifecycle
 		void BeginFrame();
@@ -57,7 +74,7 @@ namespace VizEngine
 		// Chapter 50
 		// Place and size of the next window at its first start. After that, the .imgui.ini file remembers them
 		void SetNextWindowPlace(float x, float y, float width, float height);
-		// Text over the scene, in the top right corner. Ignores the mouse. Close it with EndWindow()
+		// Text over the picture of the game, in the top right corner. Ignores the mouse. Close it with EndWindow()
 		void StartOverlay(const std::string& windowName);
 		// A collapsible part of a window. Call EndSection() only if this returns true.
 		// Widgets in different sections may have the same label
@@ -109,7 +126,9 @@ namespace VizEngine
 	private:
 		void Init(GLFWwindow* window);
 		void Shutdown();
+		std::string GetWindowName(const std::string& name) const;  // Chapter 71g
 
 		std::string m_IniFile;  // ImGui keeps only a pointer to it (Chapter 55)
+		std::optional<GameArea> m_GameArea;  // Chapter 71g
 	};
 }

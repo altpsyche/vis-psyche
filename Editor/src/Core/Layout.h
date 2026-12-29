@@ -4,6 +4,7 @@
 // Chapter 70: Inspector — another one.
 // Chapter 70e: Undo System — and the history.
 // Chapter 71c: Hiding and Locking — and the statistics.
+// Chapter 71g: Game View — and the game.
 
 #pragma once
 
@@ -27,6 +28,7 @@ namespace Editor
 		bool Inspector = true;  // Chapter 70
 		bool History = true;    // Chapter 70e
 		bool Statistics = false;  // Chapter 71c
+		bool Game = true;         // Chapter 71g
 	};
 
 	struct Layout

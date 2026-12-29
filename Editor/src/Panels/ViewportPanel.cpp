@@ -8,6 +8,7 @@
 #include "Core/Surfaces.h"
 #include "HierarchyPanel.h"
 #include "Icons.h"
+#include "PanelWindow.h"
 
 #include <VizEngine/Core/Components.h>
 #include <VizEngine/Core/Input.h>
@@ -49,6 +50,7 @@ namespace Editor
 		m_Editing = &editing;  // Chapter 71e
 		m_ShowFault = std::move(showFault);
 		m_View = &Engine::Get().AddView(Name, 0, 0);  // Draw() knows the size
+		m_Preview = &Engine::Get().AddView("Preview", 0, 0);  // Chapter 71g
 	}
 
 	void ViewportPanel::OnSceneLoaded(VizEngine::Scene& scene, const std::string& path)
@@ -120,7 +122,7 @@ namespace Editor
 		if (canBegin && !m_IsShifting && !m_IsOrbiting && !io.KeyCtrl && ImGui::IsMouseClicked(ImGuiMouseButton_Right))
 		{
 			m_IsFlying = true;
-			ImGui::SetWindowFocus(Name);  // Or a text field would get the keys too
+			ImGui::SetWindowFocus(GetWindowName(Name, m_IsWhole).c_str());  // Or a text field would get the keys too
 		}
 		if (canBegin && !m_IsFlying && !m_IsOrbiting && ImGui::IsMouseClicked(ImGuiMouseButton_Middle))
 			m_IsShifting = true;
@@ -129,7 +131,6 @@ namespace Editor
 		m_IsFlying = m_IsFlying && ImGui::IsMouseDown(ImGuiMouseButton_Right);
 		m_IsShifting = m_IsShifting && ImGui::IsMouseDown(ImGuiMouseButton_Middle);
 		m_IsOrbiting = m_IsOrbiting && ImGui::IsMouseDown(ImGuiMouseButton_Left);
-		Input::SetCursorCaptured(m_IsFlying || m_IsShifting || m_IsOrbiting);
 
 		CameraInput input;
 		input.Flying = m_IsFlying;
@@ -276,6 +277,7 @@ namespace Editor
 		VizEngine::DrawEntityShapes(*m_View, scene, m_View->Selected, Options.ShowShapes, 16.0f / 9.0f,
 			&Engine::Get().GetSceneRenderer(), true);
 		UpdateIcons(scene, theme);
+		UpdatePreview(scene);  // Chapter 71g
 		m_View->Grid.reset();
 		if (Grid.Show)
 			m_View->Grid = VizEngine::GridLook{ theme.Grid, Grid.Opacity, Grid.Step, Grid.LinesPerStep, Grid.Height, Grid.Distance };
@@ -311,6 +313,34 @@ namespace Editor
 			if (area != m_IconAreas.end())
 				m_View->Icons.push_back({ icon.Position, icon.Entity, glm::vec4(icon.Color, 1.0f), area->second });
 		}
+	}
+
+	// ----- The selected camera (Chapter 71g) -----
+
+	void ViewportPanel::UpdatePreview(const VizEngine::Scene& scene)
+	{
+		m_PreviewName.clear();
+		const entt::entity main = m_View->Selected.empty() ? entt::null : m_View->Selected.back();
+		if (!Options.ShowPreview || !m_IsVisible || !scene.GetRegistry().valid(main)
+			|| !scene.GetRegistry().all_of<VizEngine::WorldTransform, VizEngine::CameraLens>(main)) return;
+
+		m_Preview->Width = std::max(m_View->Width * Options.PreviewSize / 100, 1);
+		m_Preview->Height = std::max(static_cast<int>(m_Preview->Width / PreviewRatio), 1);
+		m_Preview->ActiveCamera = scene.GetCamera(main, PreviewRatio);
+		m_PreviewName = GetName(scene, main);
+	}
+
+	void ViewportPanel::DrawPreview(const ImVec2& corner, const ImVec2& size) const
+	{
+		if (m_PreviewName.empty() || !m_Preview->Picture) return;
+		const float space = 0.5f * ImGui::GetFontSize();
+		const ImVec2 picture = ImVec2(size.x, size.x / PreviewRatio) * (Options.PreviewSize / 100.0f);
+		const ImVec2 end = corner + size - ImVec2(space, space);
+		ImDrawList* list = ImGui::GetWindowDrawList();
+		// OpenGL counts from the bottom. Only drawn, so a click goes to the scene behind it
+		list->AddImage(static_cast<ImTextureID>(m_Preview->Picture->GetID()), end - picture, end, ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f));
+		list->AddRect(end - picture, end, ImGui::GetColorU32(ImGuiCol_Border));
+		DrawPictureText(m_PreviewName + "\n", end - picture);
 	}
 
 	// ----- Selecting (Chapter 71) -----
@@ -476,15 +506,16 @@ namespace Editor
 		ImGui::EndPopup();
 	}
 
-	void ViewportPanel::Draw(bool& isOpen, VizEngine::Scene& scene, Selection& selection, Visibility& visibility,
+	void ViewportPanel::Draw(bool& isOpen, bool isWhole, VizEngine::Scene& scene, Selection& selection, Visibility& visibility,
 		const std::vector<Command>& commands, const Theme& theme)
 	{
 		m_IsVisible = m_IsHovered = false;
+		m_IsWhole = isWhole;  // Chapter 71g
 		if (!isOpen) return;
 
 		// The picture goes up to the edge
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-		const bool isShown = ImGui::Begin(Name, &isOpen, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+		const bool isShown = BeginPanel(Name, isOpen, isWhole, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
 		ImGui::PopStyleVar();  // Not for popups and help
 		if (isShown)
 		{
@@ -509,6 +540,7 @@ namespace Editor
 				m_Size = ToGlm(size);
 				Handles.Update(scene, selection, m_View->Hidden, GetGizmoView());  // Chapter 71d
 				HandleMouse(scene, selection, corner, size);  // Chapter 71
+				DrawPreview(corner, size);  // Chapter 71g
 				DrawHandles(theme);
 				DrawIsolation(corner, size, visibility);
 			}
@@ -616,20 +648,33 @@ namespace Editor
 		std::string text;
 		if (Options.ShowOverlay)
 		{
-			const float rate = ImGui::GetIO().Framerate;
 			const glm::vec3& camera = m_Camera.Place.Position;
-			if (Options.ShowFrameTime) text += fmt::format("Frame {:.1f} ms, {:.0f} per second\n", 1000.0f / rate, rate);
-			if (Options.ShowGPUTime) text += fmt::format("GPU {:.2f} ms\n", m_View->Timer.GetTotalMilliseconds());
-			if (Options.ShowSize) text += fmt::format("Picture {} x {}\n", m_View->Width, m_View->Height);
+			text = DescribePicture(*m_View, Options);  // Chapter 71g
 			if (Options.ShowCamera) text += fmt::format("Camera {:.1f}, {:.1f}, {:.1f}\n", camera.x, camera.y, camera.z);
-			// Chapter 71c
-			if (Options.ShowDrawn) text += fmt::format("{} draw calls, {} triangles\n", FormatCount(m_View->Drawn.Calls), FormatCount(m_View->Drawn.Triangles));
-			if (Options.ShowObjects) text += fmt::format("{} of {} objects\n", FormatCount(m_View->VisibleObjects.size()), FormatCount(Engine::Get().GetSceneRenderer().GetObjectCount()));
 			if (Options.ShowSelection && !m_View->Selected.empty())
 				text += fmt::format("{} selected, {} triangles\n", m_View->Selected.size(), FormatCount(CountTriangles(scene, m_View->Selected)));
 		}
 		if (m_IsFlying)
 			text += fmt::format("{:.1f} m/s\n", m_Camera.GetSpeed());
+		DrawPictureText(text, place);
+	}
+
+	// Chapter 71g
+	std::string DescribePicture(const VizEngine::RenderView& view, const ViewportOptions& lines)
+	{
+		std::string text;
+		const float rate = ImGui::GetIO().Framerate;
+		if (lines.ShowFrameTime) text += fmt::format("Frame {:.1f} ms, {:.0f} per second\n", 1000.0f / rate, rate);
+		if (lines.ShowGPUTime) text += fmt::format("GPU {:.2f} ms\n", view.Timer.GetTotalMilliseconds());
+		if (lines.ShowSize) text += fmt::format("Picture {} x {}\n", view.Width, view.Height);
+		// Chapter 71c
+		if (lines.ShowDrawn) text += fmt::format("{} draw calls, {} triangles\n", FormatCount(view.Drawn.Calls), FormatCount(view.Drawn.Triangles));
+		if (lines.ShowObjects) text += fmt::format("{} of {} objects\n", FormatCount(view.VisibleObjects.size()), FormatCount(Engine::Get().GetSceneRenderer().GetObjectCount()));
+		return text;
+	}
+
+	void DrawPictureText(std::string text, const ImVec2& place)
+	{
 		if (text.empty()) return;
 		text.pop_back();  // The last end of a line
 
@@ -655,7 +700,9 @@ namespace Editor
 			.Field("Overlay: Camera", &ViewportOptions::ShowCamera).Help("Its place in the scene")
 			.Field("Overlay: Draw Calls", &ViewportOptions::ShowDrawn).Help("How often the graphics card gets an object to draw, and how many triangles they have. Without the shadow map")
 			.Field("Overlay: Objects", &ViewportOptions::ShowObjects).Help("In the view of the camera, and in the whole scene")
-			.Field("Overlay: Selection", &ViewportOptions::ShowSelection);
+			.Field("Overlay: Selection", &ViewportOptions::ShowSelection)
+			.Field("Camera Preview", &ViewportOptions::ShowPreview).Help("What the selected camera sees, in the corner of the viewport")
+			.Field("Preview Size", &ViewportOptions::PreviewSize, { 10.0f, 60.0f }).Help("Percent of the viewport");
 		file.AddGroup("Selecting", Selecting)
 			.Field("Parts at Once", &SelectingOptions::PartsAtOnce).Help("A click selects the part of a prefab copy. Otherwise the whole copy first, and the part with the next click")
 			.Field("Highlight below the Mouse", &SelectingOptions::ShowPointed).Help("Show what a click would select")

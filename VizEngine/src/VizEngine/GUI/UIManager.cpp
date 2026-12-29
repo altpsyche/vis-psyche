@@ -11,6 +11,7 @@
 #include <utility>
 #include <GLFW/glfw3.h>
 #include "imgui.h"
+#include "imgui_internal.h"  // The order of windows (Chapter 71g)
 #include "misc/cpp/imgui_stdlib.h"
 #include "imgui_impl_glfw.h"
 #include "imgui_impl_opengl3.h"
@@ -41,16 +42,14 @@ namespace VizEngine
 
 	void UIManager::OnEvent(Event& e)
 	{
-		ImGuiIO& io = ImGui::GetIO();
-
 		// If ImGui wants keyboard, consume keyboard events
-		if (io.WantCaptureKeyboard && e.IsInCategory(EventCategoryKeyboard))
+		if (WantsKeyboard() && e.IsInCategory(EventCategoryKeyboard))
 		{
 			e.Handled = true;
 		}
 
 		// If ImGui wants mouse, consume mouse events
-		if (io.WantCaptureMouse && e.IsInCategory(EventCategoryMouse))
+		if (WantsMouse() && e.IsInCategory(EventCategoryMouse))
 		{
 			e.Handled = true;
 		}
@@ -58,12 +57,12 @@ namespace VizEngine
 
 	bool UIManager::WantsKeyboard() const
 	{
-		return ImGui::GetIO().WantCaptureKeyboard;
+		return m_GameArea ? !m_GameArea->HasKeyboard : ImGui::GetIO().WantCaptureKeyboard;
 	}
 
 	bool UIManager::WantsMouse() const
 	{
-		return ImGui::GetIO().WantCaptureMouse;
+		return m_GameArea ? !m_GameArea->HasMouse : ImGui::GetIO().WantCaptureMouse;
 	}
 
 	void UIManager::BeginFrame()
@@ -86,15 +85,21 @@ namespace VizEngine
 		ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 	}
 
+	// A game can have a window "Console", and so can the editor around it. For ImGui, they would be the same one (Chapter 71g)
+	std::string UIManager::GetWindowName(const std::string& name) const
+	{
+		return m_GameArea ? name + "###Of the game: " + name : name;
+	}
+
 	void UIManager::StartWindow(const std::string& windowName)
 	{
-		ImGui::Begin(windowName.c_str());
+		ImGui::Begin(GetWindowName(windowName).c_str());
 	}
 
 	void UIManager::StartFixedWindow(const std::string& windowName, float width, float height)
 	{
 		ImGui::SetNextWindowSize(ImVec2(width, height), ImGuiCond_FirstUseEver);
-		ImGui::Begin(windowName.c_str(), nullptr, ImGuiWindowFlags_NoResize);
+		ImGui::Begin(GetWindowName(windowName).c_str(), nullptr, ImGuiWindowFlags_NoResize);
 	}
 
 	void UIManager::EndWindow()
@@ -111,11 +116,15 @@ namespace VizEngine
 	void UIManager::StartOverlay(const std::string& windowName)
 	{
 		// The last argument says which point of the window is at this position: its top right corner
-		const float right = ImGui::GetIO().DisplaySize.x;
-		ImGui::SetNextWindowPos(ImVec2(right - 10.0f, 10.0f), ImGuiCond_Always, ImVec2(1.0f, 0.0f));
+		// An area without a size puts it to the left of the window, where nobody sees it (Chapter 71g)
+		const GameArea area = m_GameArea.value_or(GameArea{ 0.0f, 0.0f, ImGui::GetIO().DisplaySize.x, 0.0f });
+		ImGui::SetNextWindowPos(ImVec2(area.X + area.Width - 10.0f, area.Y + 10.0f), ImGuiCond_Always, ImVec2(1.0f, 0.0f));
 		ImGui::SetNextWindowBgAlpha(0.6f);
-		ImGui::Begin(windowName.c_str(), nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs
-			| ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings);
+		ImGui::Begin(GetWindowName(windowName).c_str(), nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs
+			| ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings);
+		// The click that gives the input to the game also brings its panel to the front of this text (Chapter 71g)
+		if (m_GameArea && m_GameArea->HasKeyboard)
+			ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
 	}
 
 	bool UIManager::StartSection(const char* label, bool openAtFirst)

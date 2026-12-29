@@ -12,6 +12,8 @@ add_library(EditorCore STATIC
     src/Core/EditorCamera.h
     src/Core/FieldEditing.cpp
     src/Core/FieldEditing.h
+    src/Core/GameScreen.cpp
+    src/Core/GameScreen.h
     src/Core/Gizmo.cpp
     src/Core/Gizmo.h
     src/Core/HierarchyLines.cpp
@@ -79,12 +81,15 @@ add_executable(Editor
     src/Panels/FieldWidgets.h
     src/Panels/FilePlace.cpp
     src/Panels/FilePlace.h
+    src/Panels/GamePanel.cpp
+    src/Panels/GamePanel.h
     src/Panels/HierarchyPanel.cpp
     src/Panels/HierarchyPanel.h
     src/Panels/HistoryPanel.cpp
     src/Panels/HistoryPanel.h
     src/Panels/InspectorPanel.cpp
     src/Panels/InspectorPanel.h
+    src/Panels/PanelWindow.h
     src/Panels/Picker.cpp
     src/Panels/Picker.h
     src/Panels/StatisticsPanel.cpp

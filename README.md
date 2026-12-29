@@ -67,9 +67,11 @@ git clone --recursive https://github.com/altpsyche/vis-psyche-docs.git
 - Lights, cameras and components of a game have icons in the viewport, and can draw their own shapes. A grid lies on the ground
 - Hide and lock entities in the viewport, and see how many objects, triangles and milliseconds a picture takes
 - Move, turn and scale with handles, in steps or by typing a number. Objects stand on what is below the mouse, drop to the ground with a key, and leave copies with Shift
+- Play the game in the editor: hold it, go on step by step, and stop. Then the scene is as before, except for the changes that you keep
+- A panel with the picture that the players see, in the shape of their screen. The game gets keys and mouse there until you take them back
 - Panels that dock, layouts with names, themes, preferences, and keys that you can change
 
-**Not there yet**: physics, audio, text and user interface for games, animation, and export. In the editor, play mode is the next chapter.
+**Not there yet**: physics, audio, text and user interface for games, animation, and export. In the editor, an asset browser is the next chapter.
 
 **Tested on**: Linux. A Windows build made with Clang passes all tests in Wine. The current version has not been tried with Visual Studio or on a real Windows.
 

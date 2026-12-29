@@ -22,6 +22,7 @@
 namespace Editor
 {
 	using VizEngine::Engine;
+	using VizEngine::Input;
 
 	void EditorApp::OnCreate()
 	{
@@ -41,9 +42,11 @@ namespace Editor
 		{
 			m_Visibility.Update(scene);  // Chapter 71c
 			m_Viewport.AddHelpers(scene, m_Visibility, m_Appearance.GetTheme());  // Chapter 71b
+			m_Game.Update(scene);  // Chapter 71g
 		}, VizEngine::RunWhenStopped);
 
 		m_Viewport.Create(m_Entities.Options, [this](const std::string& fault) { m_SceneFiles.ShowMessage(fault); });
+		m_Game.Create();  // Chapter 71g
 		m_Appearance.LoadFonts();
 		AddCommands();
 		LoadPreferences();
@@ -60,6 +63,7 @@ namespace Editor
 	{
 		m_Layouts.ApplyNext(m_Open);
 		m_Appearance.ApplyStyle();
+		UpdateInput();  // Chapter 71g
 	}
 
 	void EditorApp::AddCommands()
@@ -101,9 +105,13 @@ namespace Editor
 		addSwitch("Window", HierarchyPanel::Name, "", m_Open.Hierarchy);
 		addSwitch("Window", InspectorPanel::Name, "", m_Open.Inspector);
 		addSwitch("Window", ViewportPanel::Name, "", m_Open.Viewport);
+		addSwitch("Window", GamePanel::Name, "", m_Open.Game);  // Chapter 71g
 		addSwitch("Window", ConsolePanel::Name, "", m_Open.Console);
 		addSwitch("Window", HistoryPanel::Name, "", m_Open.History);
 		addSwitch("Window", StatisticsPanel::Name, "", m_Open.Statistics);  // Chapter 71c
+		// Chapter 71g
+		m_Commands.push_back({ "Window", "Whole Window", "F11", [this] { ToggleWhole(); }, [this] { return !m_Whole.empty(); }, [this] { return !m_Whole.empty() || m_Viewport.IsVisible() || m_Game.IsVisible(); } });
+		m_Commands.back().WhileGameHasInput = true;
 		m_Commands.push_back({ "Window", "Reset Layout", "", [this] { m_ResetLayout = true; } });
 	}
 
@@ -164,6 +172,7 @@ namespace Editor
 			m_Commands.push_back({ "Game", name, keys, std::move(run), std::move(isOn), std::move(isPossible) });
 			if (icon)
 				m_Commands.back().Icon = [icon] { return icon; };
+			m_Commands.back().WhileGameHasInput = true;  // Chapter 71g
 		};
 		add("Play", "F5", Icons::Play, [this] { Play(); }, isEditing);
 		add("Play the First Scene", "Shift+F5", nullptr, [this] { Play(VizEngine::Paths::GetStartScene()); },
@@ -174,7 +183,62 @@ namespace Editor
 		add("Stop", "F8", Icons::Stop, [this] { m_Play.Stop(); }, [this] { return m_Play.IsActive(); });
 		add("Keep Changes", "K", Icons::Keep, [this] { m_Play.Keep(m_Selection.GetEntities(Engine::Get().GetSceneRuntime().GetScene())); },
 			[this] { return m_Play.IsActive() && m_Selection.GetCount() > 0; });
+		m_Commands.back().WhileGameHasInput = false;  // K is a key of games
 		m_Commands.back().Label = [this] { return m_Play.GetKeptCount() > 0 ? fmt::format("Keep Changes ({} kept)", m_Play.GetKeptCount()) : std::string("Keep Changes"); };
+		add("Free the Mouse", "Shift+F1", nullptr, [this] { m_Game.ReleaseInput(); }, [this] { return m_Game.HasInput(); });  // Chapter 71g
+	}
+
+	// ----- The panel of the game (Chapter 71g) -----
+
+	void EditorApp::ShowPanelsForGame()
+	{
+		m_IsPlayOver = false;
+		if (!m_PanelsBefore)  // Otherwise a new build of the game starts it again
+			m_PanelsBefore = { m_Open.Game, m_Viewport.IsVisible(), m_Whole };
+		if (m_Game.Options.AtStart == GameViewOptions::Stay) return;
+		m_Open.Game = true;
+		m_Game.TakeInput();
+		if (m_Game.Options.WholeAtStart || !m_Whole.empty())
+			m_Whole = GamePanel::Name;
+	}
+
+	void EditorApp::ReturnFromGame()
+	{
+		if (!std::exchange(m_IsPlayOver, false) || !m_PanelsBefore) return;
+		const PanelsBefore before = *std::exchange(m_PanelsBefore, std::nullopt);
+		m_Whole = before.Whole;
+		m_Open.Game = m_Open.Game && before.HasGame;
+		if (before.ShowsViewport && !m_Viewport.IsVisible())
+			ImGui::SetWindowFocus(ViewportPanel::Name);
+	}
+
+	// Before the frame of ImGui and the input of the game
+	void EditorApp::UpdateInput()
+	{
+		const bool gameHasInput = m_Game.HasInput();
+		Engine::Get().GetUIManager().SetGameArea(m_Game.GetArea());
+
+		// Otherwise the arrow keys would also walk through the buttons of the panel, and Alt would open the menu
+		ImGuiConfigFlags& flags = ImGui::GetIO().ConfigFlags;
+		flags = gameHasInput ? flags & ~ImGuiConfigFlags_NavEnableKeyboard : flags | ImGuiConfigFlags_NavEnableKeyboard;
+	}
+
+	void EditorApp::ToggleWhole()
+	{
+		if (!m_Whole.empty())
+			m_Whole.clear();
+		else if (m_Game.HasInput() || !m_Viewport.IsVisible())
+			m_Whole = GamePanel::Name;
+		else
+			m_Whole = ViewportPanel::Name;
+		if (m_Game.HasInput())
+			m_Game.TakeInput();  // Its new window needs the focus too
+	}
+
+	std::string EditorApp::GetKeys(const std::string& name) const
+	{
+		const auto command = std::find_if(m_Commands.begin(), m_Commands.end(), [&](const Command& each) { return each.Name == name; });
+		return command != m_Commands.end() ? command->Keys : "";
 	}
 
 	void EditorApp::Play(const std::string& scene)
@@ -182,6 +246,8 @@ namespace Editor
 		m_WantsQuit = false;  // An earlier wish, which the user has taken back
 		if (m_Play.Options.ClearConsole)
 			m_Console.Clear();
+		VizEngine::Input::SetCursorCaptured(false);  // Nobody has asked for it yet (Chapter 71g)
+		ShowPanelsForGame();
 		m_Play.Start(m_SceneFiles.StartPlaying(), scene);
 	}
 
@@ -191,6 +257,8 @@ namespace Editor
 		m_Selection = m_Play.GetBefore().Selected;
 		m_Selection.Update(scene);
 		m_SceneFiles.EndPlaying();
+		m_Game.ReleaseInput();  // Chapter 71g
+		m_IsPlayOver = true;
 
 		const size_t kept = m_Play.GetKeptCount();
 		if (const std::vector<entt::entity> entities = m_Play.ApplyKept(); !entities.empty())
@@ -261,6 +329,7 @@ namespace Editor
 		m_Entities.DescribeOptions(m_File);
 		m_Inspector.DescribeOptions(m_File);
 		m_Viewport.DescribeOptions(m_File);
+		m_Game.DescribeOptions(m_File);  // Chapter 71g
 		m_Rendering.Read({});  // The values before Load() are the defaults
 		m_Rendering.Describe(m_File);
 		m_Console.DescribeOptions(m_File);
@@ -322,6 +391,9 @@ namespace Editor
 		m_HasPicked = m_Viewport.Update(scene, m_Selection, m_Appearance.GetTheme());
 		if (m_HasPicked && m_Selection.GetMain() != entt::null)
 			m_Hierarchy.ShowMain(scene, m_Selection);
+
+		// Chapter 71g
+		Input::OverruleCursor(m_Viewport.NeedsCursor() ? std::optional(true) : m_Game.HasInput() ? std::nullopt : std::optional(false));
 	}
 
 	void EditorApp::OnEvent(VizEngine::Event& event)
@@ -342,15 +414,10 @@ namespace Editor
 		m_Play.EndFrame();
 		if (wasStarting && !m_Play.IsPlaying())
 			m_SceneFiles.ShowMessage("The first scene cannot be loaded. The console says why.");
-		if (m_Play.IsActive())
-		{
-			// All keys belong to the editor. ImGui alone would give them to the game while no panel has the focus
-			ImGui::SetNextFrameWantCaptureKeyboard(true);
-			if (!m_Viewport.IsMoving())
-				VizEngine::Input::SetCursorCaptured(false);  // The game must not take the mouse either
-		}
+		ReturnFromGame();  // Chapter 71g
 		m_Entities.CanWriteFiles = !m_Play.IsActive();
 		m_Viewport.FrameColor = m_Play.IsActive() && m_Play.Options.ShowFrame ? std::optional(GetPlayColor()) : std::nullopt;
+		m_Game.FrameColor = m_Viewport.FrameColor;  // Chapter 71g
 
 		m_Appearance.Update();
 		if (m_Viewport.FrameColor)
@@ -366,17 +433,26 @@ namespace Editor
 		m_ResetLayout |= m_Layouts.DrawMenu(m_Open);
 		// A key without Ctrl may be a command now, but not while it moves the camera (Chapter 67c).
 		// ImGui would also run it behind a popup that waits for an answer (Chapter 67e)
-		if (!m_Preferences.IsWaitingForKey() && !VizEngine::Input::IsCursorCaptured() && !ImGui::GetTopMostPopupModal()
+		const bool gameHasInput = m_Game.HasInput();  // Chapter 71g
+		if (!m_Preferences.IsWaitingForKey() && (gameHasInput || !Input::IsCursorCaptured()) && !ImGui::GetTopMostPopupModal()
 			&& !m_Viewport.Handles.GetDragged())  // Chapter 71d
-			RunShortcuts(m_Commands);
+			RunShortcuts(m_Commands, gameHasInput);
 		PlacePanels();
-		m_Hierarchy.Draw(m_Open.Hierarchy, Engine::Get().GetSceneRuntime().GetScene(), m_Selection, m_Visibility, m_Appearance.GetTheme(), m_SceneFiles.GetPartChanges());
-		m_Inspector.Draw(m_Open.Inspector, Engine::Get().GetSceneRuntime().GetScene(), m_Selection, m_Appearance.GetTheme(), m_SceneFiles.GetPartChanges(), m_SceneFiles.GetChangedMaterials(), m_Entities.Options);
-		m_Viewport.Draw(m_Open.Viewport, Engine::Get().GetSceneRuntime().GetScene(), m_Selection, m_Visibility, m_Commands, m_Appearance.GetTheme());
-		m_Console.Draw(m_Open.Console, m_Appearance);
-		m_History.Draw(m_Open.History, m_SceneFiles);
-		const VizEngine::Scene& scene = Engine::Get().GetSceneRuntime().GetScene();
-		m_Statistics.Draw(m_Open.Statistics, scene, m_Viewport.GetView(), m_Visibility, m_Selection.GetEntities(scene));  // Chapter 71c
+		if ((m_Whole == ViewportPanel::Name && !m_Open.Viewport) || (m_Whole == GamePanel::Name && !m_Open.Game))
+			m_Whole.clear();  // Closed in the menu
+		// Next to a panel that fills the window, all others are closed for a while (Chapter 71g)
+		bool isClosed = false;
+		const auto show = [&](const char* name, bool& isOpen) -> bool& { return m_Whole.empty() || m_Whole == name ? isOpen : isClosed; };
+		const Theme& theme = m_Appearance.GetTheme();
+		VizEngine::Scene& scene = Engine::Get().GetSceneRuntime().GetScene();
+		m_Hierarchy.Draw(show(HierarchyPanel::Name, m_Open.Hierarchy), scene, m_Selection, m_Visibility, theme, m_SceneFiles.GetPartChanges());
+		m_Inspector.Draw(show(InspectorPanel::Name, m_Open.Inspector), scene, m_Selection, theme, m_SceneFiles.GetPartChanges(), m_SceneFiles.GetChangedMaterials(), m_Entities.Options);
+		m_Viewport.PreviewRatio = m_Game.GetScreen().GetRatio();
+		m_Viewport.Draw(show(ViewportPanel::Name, m_Open.Viewport), m_Whole == ViewportPanel::Name, scene, m_Selection, m_Visibility, m_Commands, theme);
+		m_Game.Draw(show(GamePanel::Name, m_Open.Game), m_Play.IsPlaying(), m_Whole == GamePanel::Name, GetKeys("Free the Mouse"), m_Viewport.Options);
+		m_Console.Draw(show(ConsolePanel::Name, m_Open.Console), m_Appearance);
+		m_History.Draw(show(HistoryPanel::Name, m_Open.History), m_SceneFiles);
+		m_Statistics.Draw(show(StatisticsPanel::Name, m_Open.Statistics), scene, m_Viewport.GetView(), m_Visibility, m_Selection.GetEntities(scene));  // Chapter 71c
 
 		m_Rendering.Read(Engine::Get().GetSettings());
 		m_Preferences.Draw(m_ShowPreferences, m_File, m_Appearance.GetTheme());
@@ -479,6 +555,7 @@ namespace Editor
 			ImGui::DockBuilderDockWindow(HierarchyPanel::Name, left);
 			ImGui::DockBuilderDockWindow(InspectorPanel::Name, right);
 			ImGui::DockBuilderDockWindow(ViewportPanel::Name, rest);
+			ImGui::DockBuilderDockWindow(GamePanel::Name, rest);  // Chapter 71g
 			ImGui::DockBuilderDockWindow(ConsolePanel::Name, bottom);
 			ImGui::DockBuilderDockWindow(HistoryPanel::Name, history);
 			ImGui::DockBuilderDockWindow(StatisticsPanel::Name, bottom);  // A tab next to the console (Chapter 71c)
@@ -490,7 +567,10 @@ namespace Editor
 			PlaceNewPanel(space, InspectorPanel::Name, ViewportPanel::Name, ImGuiDir_Right);
 			PlaceNewPanel(space, HistoryPanel::Name, ConsolePanel::Name, ImGuiDir_Right);
 			PlaceNewPanel(space, StatisticsPanel::Name, ConsolePanel::Name, ImGuiDir_None);
+			PlaceNewPanel(space, GamePanel::Name, ViewportPanel::Name, ImGuiDir_None);  // Chapter 71g
 		}
-		ImGui::DockSpaceOverViewport(space);
+		// Only kept alive while one panel fills the window: the others know their places, and nothing is drawn (Chapter 71g)
+		ImGui::DockSpaceOverViewport(space, nullptr, m_Whole.empty() ? ImGuiDockNodeFlags_None
+			: ImGuiDockNodeFlags_KeepAliveOnly | ImGuiDockNodeFlags_PassthruCentralNode);
 	}
 }

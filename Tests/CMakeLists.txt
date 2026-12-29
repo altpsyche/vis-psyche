@@ -44,6 +44,7 @@ add_executable(VizEngineTests
     src/GizmoTests.cpp
     src/PlacingTests.cpp
     src/PlayModeTests.cpp
+    src/GameScreenTests.cpp
 )
 
 target_link_libraries(VizEngineTests PRIVATE VizEngine EditorCore)

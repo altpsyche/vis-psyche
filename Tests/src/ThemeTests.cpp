@@ -177,6 +177,7 @@ TEST_CASE("A layout brings back its panels, and closes those that it does not kn
 	REQUIRE(ReadLayout(file, layout));
 	CHECK_FALSE(layout.Open.Viewport);
 	CHECK(layout.Open.Console);
+	CHECK_FALSE(layout.Open.Game);  // Chapter 71g
 
 	test.Write("a.layout.json", R"({ "Panels": { "Viewport": true } })");
 	CHECK_FALSE(ReadLayout(file, layout));

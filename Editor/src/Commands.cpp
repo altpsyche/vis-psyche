@@ -80,10 +80,11 @@ namespace Editor
 		}
 	}
 
-	void RunShortcuts(const std::vector<Command>& commands)
+	void RunShortcuts(const std::vector<Command>& commands, bool gameHasInput)
 	{
 		for (const Command& command : commands)
 		{
+			if (gameHasInput && !command.WhileGameHasInput) continue;  // Chapter 71g
 			const ImGuiKeyChord keys = ToKeys(command.Keys);
 			// In a text field, Delete belongs to the text. ImGui knows that only for keys that write something (Chapter 69b)
 			if (!(keys & ImGuiMod_Mask_) && ImGui::GetIO().WantTextInput) continue;

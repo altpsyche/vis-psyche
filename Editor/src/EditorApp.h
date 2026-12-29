@@ -12,6 +12,7 @@
 // Chapter 71d: Gizmos — the tools of the viewport.
 // Chapter 71e: Placing — the command that drops what is selected.
 // Chapter 71f: Play Mode — the menu Game, its buttons, and what happens after an exception.
+// Chapter 71g: Game View — who has keys, mouse and cursor, and a panel that fills the window.
 
 #pragma once
 
@@ -27,6 +28,7 @@
 #include "EntityCommands.h"
 #include "Layouts.h"
 #include "Panels/ConsolePanel.h"
+#include "Panels/GamePanel.h"
 #include "Panels/HierarchyPanel.h"
 #include "Panels/HistoryPanel.h"
 #include "Panels/InspectorPanel.h"
@@ -41,6 +43,8 @@
 #include <VizEngine/Engine.h>
 
 #include <memory>
+#include <optional>
+#include <string>
 #include <vector>
 
 namespace Editor
@@ -72,6 +76,13 @@ namespace Editor
 		void OnPlayEnd(VizEngine::Scene& scene);
 		void DrawPlayBar();
 		glm::vec3 GetPlayColor() const;
+
+		// Chapter 71g
+		void ShowPanelsForGame();
+		void ReturnFromGame();
+		void UpdateInput();
+		void ToggleWhole();
+		std::string GetKeys(const std::string& command) const;
 
 		void LoadPreferences();
 		void ApplyRendering();
@@ -108,6 +119,18 @@ namespace Editor
 		float m_PlayBarWidth = 0.0f;
 		bool m_IsDrawing = false;    // In OnImGuiRender()
 		bool m_WantsQuit = false;    // The user, and not the game
+
+		// Chapter 71g
+		GamePanel m_Game;
+		std::string m_Whole;         // Name of the panel that fills the window. Empty: none
+		struct PanelsBefore
+		{
+			bool HasGame = false;
+			bool ShowsViewport = false;
+			std::string Whole;
+		};
+		std::optional<PanelsBefore> m_PanelsBefore;  // While the game plays
+		bool m_IsPlayOver = false;                   // The panels go back in the next frame
 
 		HierarchyPanel m_Hierarchy;  // Chapter 69
 		EntityCommands m_Entities{ m_Selection, m_Visibility, m_Hierarchy, m_Viewport, m_SceneFiles.GetHistory(), [this](const std::string& fault) { m_SceneFiles.ShowMessage(fault); } };  // Chapter 69b

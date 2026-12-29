@@ -15,7 +15,8 @@ namespace Editor
 			.Field("Hierarchy", &OpenPanels::Hierarchy)
 			.Field("Inspector", &OpenPanels::Inspector)
 			.Field("History", &OpenPanels::History)
-			.Field("Statistics", &OpenPanels::Statistics);
+			.Field("Statistics", &OpenPanels::Statistics)
+			.Field("Game", &OpenPanels::Game);
 	}
 
 	static void DescribeLayout(VizEngine::FieldFile& file, Layout& layout)
@@ -27,7 +28,7 @@ namespace Editor
 	bool ReadLayout(const std::filesystem::path& file, Layout& layout)
 	{
 		Layout read;
-		read.Open = { false, false, false, false, false, false };
+		read.Open = { false, false, false, false, false, false, false };
 		VizEngine::FieldFile fields(file);
 		DescribeLayout(fields, read);
 		if (!fields.Read() || read.Places.empty()) return false;

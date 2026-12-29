@@ -5,6 +5,7 @@
 // Chapter 71d: Gizmos — Common, Globe, Magnet, Move, Scale, Select and Turn.
 // Chapter 71e: Placing — Drop and Surface.
 // Chapter 71f: Play Mode — Hold, Keep, Play, Step and Stop.
+// Chapter 71g: Game View — Numbers.
 
 #pragma once
 
@@ -33,6 +34,7 @@ namespace Editor::Icons
 	inline constexpr const char* Magnet = "\xEF\x81\xB6";      // f076 magnet
 	inline constexpr const char* Menu = "\xEF\x85\x82";        // f142 ellipsis-vertical
 	inline constexpr const char* Move = "\xEF\x82\xB2";        // f0b2 up-down-left-right
+	inline constexpr const char* Numbers = "\xEF\x82\x80";     // f080 chart-bar
 	inline constexpr const char* Options = "\xEF\x87\x9E";     // f1de sliders
 	inline constexpr const char* Play = "\xEF\x81\x8B";        // f04b play
 	inline constexpr const char* Remove = "\xEF\x80\x8D";      // f00d xmark

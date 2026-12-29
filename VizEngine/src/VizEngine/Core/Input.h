@@ -1,11 +1,14 @@
 // VizEngine/src/VizEngine/Core/Input.h
 // Chapter 21: Input System — static polling for keyboard state, mouse position, and scroll delta.
 // Chapter 64: Input Actions — gamepad, captured cursor, and very short presses are no longer lost.
+// Chapter 71g: Game View — an editor can overrule what the game wants to do with the cursor.
 
 #pragma once
 
 #include "VizEngine/Core.h"
 #include "glm.hpp"
+
+#include <optional>
 
 struct GLFWwindow;
 
@@ -137,6 +140,10 @@ namespace VizEngine
         static void SetCursorCaptured(bool captured);
         static bool IsCursorCaptured() { return s_CursorCaptured; }
 
+        // For an editor around the game: captured or free, whatever the game wants. None: the wish of the
+        // game counts again, also one from long ago (Chapter 71g)
+        static void OverruleCursor(std::optional<bool> captured);
+
         // Gamepad (Chapter 64)
 
         // A stick never rests exactly in the middle. Closer than this counts as the middle
@@ -158,6 +165,7 @@ namespace VizEngine
 
     private:
         static void UpdateGamepad();
+        static void ApplyCursor();
 
         static GLFWwindow* s_Window;
         static bool s_CurrentKeys[512];
@@ -173,6 +181,8 @@ namespace VizEngine
         static bool s_NewKeys[512];
         static bool s_NewMouseButtons[8];
         static bool s_CursorCaptured;
+        static bool s_WantsCursor;  // The game (Chapter 71g)
+        static std::optional<bool> s_OverruledCursor;
 
         static bool s_GamepadConnected;
         static bool s_GamepadButtons[15];
