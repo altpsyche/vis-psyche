@@ -10,6 +10,7 @@
 #include <VizEngine/Core/SceneFile.h>
 #include <VizEngine/Core/SceneRuntime.h>
 #include <VizEngine/Engine.h>
+#include <VizEngine/Log.h>
 
 #include <utility>
 
@@ -17,8 +18,9 @@ namespace Editor
 {
 	static VizEngine::Scene& GetScene() { return VizEngine::Engine::Get().GetSceneRuntime().GetScene(); }
 
-	EntityCommands::EntityCommands(Selection& selection, HierarchyPanel& hierarchy, const ViewportPanel& viewport, std::function<void(const std::string&)> showFault)
-		: m_Selection(selection), m_Hierarchy(hierarchy), m_Viewport(viewport), m_ShowFault(std::move(showFault))
+	EntityCommands::EntityCommands(Selection& selection, HierarchyPanel& hierarchy, const ViewportPanel& viewport, History& history,
+		std::function<void(const std::string&)> showFault)
+		: m_Selection(selection), m_Hierarchy(hierarchy), m_Viewport(viewport), m_History(history), m_ShowFault(std::move(showFault))
 	{
 	}
 
@@ -122,7 +124,11 @@ namespace Editor
 	{
 		if (m_IsCut)
 			Copy();
-		const entt::entity next = DeleteEntities(GetScene(), m_Selection.GetOutermost(GetScene()));
+		const std::vector<entt::entity> entities = m_Selection.GetOutermost(GetScene());
+		if (const Loss loss = CountLoss(GetScene(), entities); !Options.AskBeforeDelete && (loss.References > 0 || loss.HasActiveCamera))
+			VP_WARN("Deleted {} entities. References of others that are empty now: {}{}", loss.Entities, loss.References,
+				loss.HasActiveCamera ? ". The scene has no camera any more" : "");  // Chapter 70e
+		const entt::entity next = DeleteEntities(GetScene(), entities);
 
 		// Nothing that the user cannot see, because the next Delete would hit it
 		const bool isVisible = next != entt::null && m_Hierarchy.HasLine(GetScene(), next);
@@ -279,13 +285,15 @@ namespace Editor
 			for (const std::string& value : values)
 				ImGui::BulletText("%s", value.c_str());
 		}
-		ImGui::TextColored(ImVec4(theme.Warning.x, theme.Warning.y, theme.Warning.z, 1.0f), "This overwrites the file and cannot be undone.");
+		ImGui::TextColored(ImVec4(theme.Warning.x, theme.Warning.y, theme.Warning.z, 1.0f), "This overwrites the file.");
 		ImGui::Spacing();
 
 		const bool isDone = ImGui::Button(isAdding ? "Add" : "Apply") || (ImGui::IsKeyPressed(ImGuiKey_Enter, false) && !ImGui::IsAnyItemFocused());
 		ImGui::SetItemDefaultFocus();
 		ImGui::SameLine();
 		const bool isCancelled = ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+		if (isDone)
+			m_History.WillWrite(path);  // Chapter 70e
 		if (isDone && !(isAdding ? VizEngine::AddToPrefab(scene, added, root) : VizEngine::ApplyToPrefab(scene, root, m_WithRootValues)))
 			m_ShowFault("The prefab was not written. The console says why.");
 		else if (isDone && isAdding)
@@ -314,6 +322,7 @@ namespace Editor
 	{
 		VizEngine::Scene& scene = GetScene();
 		const entt::entity entity = scene.Find(m_ValueEntity), copy = scene.Find(m_ValueCopy);
+		m_History.WillWrite(VizEngine::GetPrefabPath(scene, copy));  // Chapter 70e
 		const bool isDone = !m_Value.empty() ? VizEngine::ApplyValue(scene, entity, copy, m_Value) : VizEngine::ApplyRemoval(scene, copy, m_GonePart);
 		if (!isDone)
 			m_ShowFault("The prefab was not written. The console says why.");
@@ -345,7 +354,7 @@ namespace Editor
 				ImGui::TextColored(warning, "%s has its own value for this, so nothing changes there.", other.c_str());
 		}
 		ImGui::Text("Other copies in this scene that follow: %d", CountOthers(scene, path));
-		ImGui::TextColored(warning, "This changes the file and cannot be undone.");
+		ImGui::TextColored(warning, "This changes the file.");
 		ImGui::Spacing();
 
 		bool isQuiet = !Options.AskBeforeApply;
@@ -391,6 +400,8 @@ namespace Editor
 		ImGui::SameLine();
 		const bool isCancelled = ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
 		const entt::entity entity = GetScene().Find(m_NewPrefab);
+		if (isDone)
+			m_History.WillWrite(m_Place.GetPath());  // Chapter 70e
 		if (isDone && !VizEngine::SaveAsPrefab(GetScene(), entity, m_Place.GetPath()))
 			m_ShowFault("The prefab was not written. The console says why.");
 		if (isDone || isCancelled || entity == entt::null)
@@ -487,8 +498,6 @@ namespace Editor
 			ImGui::TextColored(warning, "Other entities refer to them. %d of these references will be empty.", loss.References);
 		if (loss.HasActiveCamera)
 			ImGui::TextColored(warning, "The camera of the scene is among them. Without one, the game shows nothing.");
-		if (!m_IsCut)
-			ImGui::TextDisabled("This cannot be undone.");
 		ImGui::Spacing();
 
 		bool isQuiet = !Options.AskBeforeDelete;

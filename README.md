@@ -62,9 +62,10 @@ git clone --recursive https://github.com/altpsyche/vis-psyche-docs.git
 - See which values of a prefab copy are different. Bring one back, or write it into the prefab, so that all copies follow
 - Change the values and textures of a material in the inspector, and see who shares it. Save writes it into its material file or prefab
 - Give a component a list of values, or a field that points to a prefab or a scene, and drag the elements into another order
+- Undo and redo every action, also those that write prefab files. A panel lists all steps, and a click goes to one of them
 - Panels that dock, layouts with names, themes, preferences, and keys that you can change
 
-**Not there yet**: physics, audio, text and user interface for games, animation, and export. The editor cannot change the components of entities yet. That, undo, gizmos and play mode are the next chapters.
+**Not there yet**: physics, audio, text and user interface for games, animation, and export. In the editor, selecting in the viewport, gizmos and play mode are the next chapters.
 
 **Tested on**: Linux. A Windows build made with Clang passes all tests in Wine. The current version has not been tried with Visual Studio or on a real Windows.
 

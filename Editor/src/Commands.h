@@ -2,6 +2,7 @@
 // Chapter 67b: The Editor Program — everything that a menu or a key can start.
 // Chapter 67c: Preferences — keys as text, so that they can be changed and saved.
 // Chapter 69b: Editing Entities — commands that are not always possible, and menus outside of the menu bar.
+// Chapter 70e: Undo System — names that change, and commands that go on while the key is held.
 
 #pragma once
 
@@ -21,6 +22,10 @@ namespace Editor
 		std::function<void()> Run;
 		std::function<bool()> IsOn = {};  // For a switch, which gets a check mark
 		std::function<bool()> IsPossible = {};  // Empty: always (Chapter 69b)
+
+		// Chapter 70e
+		std::function<std::string()> Label = {};  // For the menu, instead of the name
+		bool Repeats = false;             // While the keys are held. Never while the user holds something else
 	};
 
 	/** The keys for a text such as "Ctrl+Shift+S", or 0 if it makes no sense (Chapter 67c). */

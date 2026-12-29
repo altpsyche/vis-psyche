@@ -3,6 +3,7 @@
 // Chapter 69b: Editing Entities — new, copied, renamed and deleted entities.
 // Chapter 69c: Changes in Copies — parts of a prefab can change, but not move to another parent.
 // Chapter 70b: Values of Copies — AskBeforeApply.
+// Chapter 70e: Undo System — nobody has to ask before deleting any more.
 
 #pragma once
 
@@ -30,7 +31,7 @@ namespace Editor
 
 	struct EditingOptions
 	{
-		bool AskBeforeDelete = true;
+		bool AskBeforeDelete = false;  // There is a way back (Chapter 70e)
 		bool AskBeforeApply = true;  // Only one value (Chapter 70b). A whole copy always asks
 		bool NumberCopies = true;   // Duck, Duck 2, Duck 3
 		bool CreateInView = true;   // In front of the camera of the editor. Otherwise at the origin

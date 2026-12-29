@@ -12,6 +12,8 @@
 #include <imgui.h>
 #include <imgui_internal.h>  // DockBuilder
 
+#include <utility>
+
 namespace Editor
 {
 	using VizEngine::Engine;
@@ -84,6 +86,7 @@ namespace Editor
 		addSwitch("Window", InspectorPanel::Name, "", m_Open.Inspector);
 		addSwitch("Window", ViewportPanel::Name, "", m_Open.Viewport);
 		addSwitch("Window", ConsolePanel::Name, "", m_Open.Console);
+		addSwitch("Window", HistoryPanel::Name, "", m_Open.History);
 		m_Commands.push_back({ "Window", "Reset Layout", "", [this] { m_ResetLayout = true; } });
 	}
 
@@ -118,7 +121,7 @@ namespace Editor
 
 	void EditorApp::OnSceneLoaded(VizEngine::Scene& scene)
 	{
-		if (!m_IsSameScene)
+		if (!m_IsSameScene && !m_SceneFiles.GetHistory().IsRestoring())  // Chapter 70e
 			m_Viewport.OnSceneLoaded(scene, Engine::Get().GetSceneRuntime().GetScenePath());
 		m_SceneFiles.OnSceneLoaded();
 		m_Selection.Update(scene);  // The entities are new, also if it is the same scene (Chapter 69)
@@ -161,6 +164,7 @@ namespace Editor
 		m_Inspector.Draw(m_Open.Inspector, Engine::Get().GetSceneRuntime().GetScene(), m_Selection, m_Appearance.GetTheme(), m_SceneFiles.GetPartChanges(), m_SceneFiles.GetChangedMaterials(), m_Entities.Options);
 		m_Viewport.Draw(m_Open.Viewport);
 		m_Console.Draw(m_Open.Console, m_Appearance);
+		m_History.Draw(m_Open.History, m_SceneFiles);
 
 		m_Rendering.Read(Engine::Get().GetSettings());
 		m_Preferences.Draw(m_ShowPreferences, m_File, m_Appearance.GetTheme());
@@ -192,6 +196,12 @@ namespace Editor
 		bool hasInput = false;
 		for (const ImGuiInputEvent& event : ImGui::GetCurrentContext()->InputEventsTrail)
 			hasInput |= event.Type == ImGuiInputEventType_MouseButton || event.Type == ImGuiInputEventType_Key;
+
+		// Tab goes to the next text field at once. The value of the last one is there now, and is a step (Chapter 70e)
+		const ImGuiID typed = ImGui::GetActiveID() == ImGui::GetCurrentContext()->InputTextState.ID ? ImGui::GetActiveID() : 0;
+		const ImGuiID last = std::exchange(m_TypedField, typed);
+		if (last && typed && typed != last)
+			isWidgetActive = false;
 		m_SceneFiles.Draw(m_Appearance.GetTheme(), hasInput, isWidgetActive || VizEngine::Input::IsCursorCaptured());
 		m_Viewport.SetScenePath(Engine::Get().GetSceneRuntime().GetScenePath());  // Save As changes it
 	}
@@ -213,16 +223,16 @@ namespace Editor
 		Engine::Get().SetIdleWait(m_Idle.GetWait());
 	}
 
-	// If the layout is older than the panel, it gets a place next to the viewport (Chapter 69)
-	static void PlaceNewPanel(ImGuiID space, const char* name, ImGuiDir side)
+	// If the layout is older than the panel, it gets a place next to the viewport (Chapter 69) or to another panel (Chapter 70e)
+	static void PlaceNewPanel(ImGuiID space, const char* name, const char* neighbor, ImGuiDir side)
 	{
 		if (ImGui::FindWindowSettingsByID(ImHashStr(name))) return;
-		const ImGuiWindowSettings* viewport = ImGui::FindWindowSettingsByID(ImHashStr(ViewportPanel::Name));
-		const ImGuiDockNode* node = viewport ? ImGui::DockBuilderGetNode(viewport->DockId) : nullptr;
+		const ImGuiWindowSettings* settings = ImGui::FindWindowSettingsByID(ImHashStr(neighbor));
+		const ImGuiDockNode* node = settings ? ImGui::DockBuilderGetNode(settings->DockId) : nullptr;
 		if (!node) return;
 		ImGui::DockBuilderSetNodeSize(node->ID, node->SizeRef);  // The one in the file. It has no other before the first frame
 		ImGuiID place = 0, rest = 0;
-		ImGui::DockBuilderSplitNode(viewport->DockId, side, 0.25f, &place, &rest);
+		ImGui::DockBuilderSplitNode(settings->DockId, side, 0.25f, &place, &rest);
 		ImGui::DockBuilderDockWindow(name, place);
 		ImGui::DockBuilderFinish(space);
 	}
@@ -243,20 +253,23 @@ namespace Editor
 			ImGui::DockBuilderRemoveNode(space);
 			ImGui::DockBuilderAddNode(space, ImGuiDockNodeFlags_DockSpace);
 			ImGui::DockBuilderSetNodeSize(space, ImGui::GetMainViewport()->WorkSize);
-			ImGuiID bottom = 0, left = 0, right = 0, rest = 0;
+			ImGuiID bottom = 0, left = 0, right = 0, history = 0, rest = 0;
 			ImGui::DockBuilderSplitNode(space, ImGuiDir_Right, 0.25f, &right, &rest);
 			ImGui::DockBuilderSplitNode(rest, ImGuiDir_Down, 0.25f, &bottom, &rest);
 			ImGui::DockBuilderSplitNode(rest, ImGuiDir_Left, 0.3f, &left, &rest);
+			ImGui::DockBuilderSplitNode(bottom, ImGuiDir_Right, 0.25f, &history, &bottom);
 			ImGui::DockBuilderDockWindow(HierarchyPanel::Name, left);
 			ImGui::DockBuilderDockWindow(InspectorPanel::Name, right);
 			ImGui::DockBuilderDockWindow(ViewportPanel::Name, rest);
 			ImGui::DockBuilderDockWindow(ConsolePanel::Name, bottom);
+			ImGui::DockBuilderDockWindow(HistoryPanel::Name, history);
 			ImGui::DockBuilderFinish(space);
 		}
 		else
 		{
-			PlaceNewPanel(space, HierarchyPanel::Name, ImGuiDir_Left);
-			PlaceNewPanel(space, InspectorPanel::Name, ImGuiDir_Right);
+			PlaceNewPanel(space, HierarchyPanel::Name, ViewportPanel::Name, ImGuiDir_Left);
+			PlaceNewPanel(space, InspectorPanel::Name, ViewportPanel::Name, ImGuiDir_Right);
+			PlaceNewPanel(space, HistoryPanel::Name, ConsolePanel::Name, ImGuiDir_Right);
 		}
 		ImGui::DockSpaceOverViewport(space);
 	}

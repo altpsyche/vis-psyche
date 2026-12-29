@@ -2,10 +2,12 @@
 // Chapter 67e: Scene Documents — New, Open, Save and Save As, with their popups.
 // Chapter 67f: Never Losing Work — asks after a crash, and when somebody else has changed the file.
 // Chapter 70b: Values of Copies — FilePlace, which Save as Prefab uses too.
+// Chapter 70e: Undo System — looks for changes after each action, and goes back and forward.
 
 #pragma once
 
 #include "Commands.h"
+#include "Core/History.h"
 #include "Core/Recovery.h"
 #include "Core/SceneDocument.h"
 #include "Core/Theme.h"
@@ -20,7 +22,7 @@ namespace Editor
 	class SceneFiles
 	{
 	public:
-		SceneFiles();
+		explicit SceneFiles(Selection& selection);
 
 		void AddCommands(std::vector<Command>& commands);
 		void OnSceneLoaded();
@@ -39,11 +41,16 @@ namespace Editor
 		std::string KeepScene();
 
 		void ShowMessage(const std::string& text);
-		void DescribeOptions(VizEngine::FieldFile& file) { m_Recovery.DescribeOptions(file); }
+		void DescribeOptions(VizEngine::FieldFile& file) { m_Recovery.DescribeOptions(file); m_History.DescribeOptions(file); }
 
-		/** What is different at the parts of prefab copies. Up to half a second old (Chapter 69c). */
+		/** What is different at the parts of prefab copies, as of the last action (Chapter 69c). */
 		const PartChangeMap& GetPartChanges() const { return m_Document.GetPartChanges(); }
 		const std::vector<std::string>& GetChangedMaterials() const { return m_Document.GetChangedMaterials(); }  // Chapter 70c
+
+		// Chapter 70e
+		History& GetHistory() { return m_History; }
+		std::string GetSceneName() const { return m_Document.GetName(); }
+		void GoTo(size_t count);  // That many steps are done afterwards
 
 	private:
 		enum class Popup { None, Open, SaveAs, Question, Message, Recovery, FileChange };
@@ -70,10 +77,21 @@ namespace Editor
 		void CheckFile();
 		bool WaitsForAnswer() const { return !m_ChangedPath.empty() && m_ChangedPath == m_Document.GetPath(); }
 
+		// Chapter 70e
+		void LookForChanges(bool hasInput, bool isBusy);
+		bool Look(bool isAction, const std::string& name = "");
+
 		SceneDocument m_Document;
 		std::string m_Title;
 		bool m_MayHaveChanged = false;
 		double m_NextCompare = 0.0;
+
+		// Chapter 70e
+		Selection& m_Selection;
+		History m_History;
+		int m_Looks = 0;           // In this frame and the next ones
+		bool m_HasAction = false;  // Input that no step has come from yet
+		bool m_IsSame = false;     // The game was built again, and the scene comes back as it was
 
 		std::function<void()> m_Next;  // What the user wanted to do, before the question came
 		std::string m_Opening;         // Empty as soon as the scene is there

@@ -251,8 +251,6 @@ namespace VizEngine
 			scene.SetMissingCamera(*id);
 		else
 			VP_CORE_WARN("{}: the scene has no camera", name);
-
-		VP_CORE_INFO("Loaded {} entities from {}", created.size(), name);
 	}
 
 	// Both first look at the text. If something is wrong there, the scene stays as it is
@@ -261,6 +259,7 @@ namespace VizEngine
 		json root;
 		if (!ReadRoot(file, root)) return false;
 		ReadScene(root, Paths::ToUtf8(file), scene);
+		VP_CORE_INFO("Loaded {} entities from {}", root["Entities"].size(), Paths::ToUtf8(file));  // Not for a text: undo reads one each time (Chapter 70e)
 		return true;
 	}
 

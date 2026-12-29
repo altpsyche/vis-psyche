@@ -8,6 +8,8 @@
 #include "VizEngine/Log.h"
 
 #include <algorithm>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <set>
 
@@ -1602,6 +1604,45 @@ namespace VizEngine
 			}
 		}
 		return "";
+	}
+
+	// =========================================================================
+	// Older versions of a file (Chapter 70e)
+	// =========================================================================
+
+	std::string ReadPrefabFile(const std::string& path)
+	{
+		std::ifstream stream(Paths::Resolve(path), std::ios::binary);
+		return std::string(std::istreambuf_iterator<char>(stream), {});
+	}
+
+	bool RestorePrefabFile(const std::string& path, const std::string& expected, const std::string& text)
+	{
+		const json now = json::parse(ReadPrefabFile(path), nullptr, false), known = json::parse(expected, nullptr, false);
+		const auto getEntities = [](const json& file) { return file.is_object() ? file.value("Entities", json()) : json(); };
+		if (getEntities(now) != getEntities(known))
+		{
+			VP_CORE_WARN("Another program has changed {}. The file stays as it is", path);
+			return false;
+		}
+		if (text.empty())
+		{
+			std::error_code error;
+			return fs::remove(Paths::Resolve(path), error);
+		}
+
+		// A material that was saved since then keeps its values of today
+		json file = json::parse(text, nullptr, false);
+		if (!file.is_object()) return false;
+		const auto getMaterials = [](const json& root) { return root.is_object() ? root.value("Materials", json::array()) : json::array(); };
+		const json materials = getMaterials(now), old = getMaterials(known);
+		for (size_t i = 0; i < materials.size() && i < old.size() && i < file["Materials"].size(); i++)
+			if (materials[i] != old[i]) file["Materials"][i] = materials[i];
+		const std::string unsaved = Assets::GetMaterialTexts()[path];
+		if (!WriteJson(Paths::Resolve(path), file)) return false;
+		const auto prefab = Assets::LoadPrefab(path);
+		Assets::ReadChangedMaterials(unsaved);
+		return !prefab->IsMissing;
 	}
 
 	ValueTexts GetValueTexts(Scene& scene, entt::entity entity, entt::entity copy, const std::string& value)

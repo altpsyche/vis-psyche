@@ -2,6 +2,7 @@
 // Chapter 67d: Themes and Layouts — which panels are open, and where.
 // Chapter 69: Scene Hierarchy — one more panel.
 // Chapter 70: Inspector — another one.
+// Chapter 70e: Undo System — and the history.
 
 #pragma once
 
@@ -23,6 +24,7 @@ namespace Editor
 		bool Console = true;
 		bool Hierarchy = true;  // Chapter 69
 		bool Inspector = true;  // Chapter 70
+		bool History = true;    // Chapter 70e
 	};
 
 	struct Layout

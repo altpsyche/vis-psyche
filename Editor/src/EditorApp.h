@@ -7,6 +7,7 @@
 // Chapter 69: Scene Hierarchy — the tree of the scene, and what is selected in it.
 // Chapter 69b: Editing Entities — commands that change what is selected.
 // Chapter 70: Inspector — the components of what is selected.
+// Chapter 70e: Undo System — the history of the scene, and its panel.
 
 #pragma once
 
@@ -21,6 +22,7 @@
 #include "Layouts.h"
 #include "Panels/ConsolePanel.h"
 #include "Panels/HierarchyPanel.h"
+#include "Panels/HistoryPanel.h"
 #include "Panels/InspectorPanel.h"
 #include "Panels/PreferencesPanel.h"
 #include "Panels/ViewportPanel.h"
@@ -75,16 +77,17 @@ namespace Editor
 		Layouts m_Layouts;
 		unsigned int m_Hook = 0;
 
-		SceneFiles m_SceneFiles;  // Chapter 67e
+		Selection m_Selection;  // All panels share it (Chapter 69)
+		SceneFiles m_SceneFiles{ m_Selection };  // Chapter 67e
 		bool m_IsSameScene = false;  // It comes again after a new build of the game (Chapter 67f)
 
-		// Chapter 69. All panels share the selection
-		Selection m_Selection;
-		HierarchyPanel m_Hierarchy;
-		EntityCommands m_Entities{ m_Selection, m_Hierarchy, m_Viewport, [this](const std::string& fault) { m_SceneFiles.ShowMessage(fault); } };  // Chapter 69b
+		HierarchyPanel m_Hierarchy;  // Chapter 69
+		EntityCommands m_Entities{ m_Selection, m_Hierarchy, m_Viewport, m_SceneFiles.GetHistory(), [this](const std::string& fault) { m_SceneFiles.ShowMessage(fault); } };  // Chapter 69b
 		InspectorPanel m_Inspector{ [this](entt::entity entity) { SelectEntity(entity); },  // Chapter 70
 			[this](const ChangeLine& change, entt::entity copy) { m_Entities.Apply(change, copy); } };  // Chapter 70b
 		void SelectEntity(entt::entity entity);
+		HistoryPanel m_History;  // Chapter 70e
+		unsigned int m_TypedField = 0;
 
 		OpenPanels m_Open;
 		bool m_ShowPreferences = false;

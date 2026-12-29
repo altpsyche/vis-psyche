@@ -439,6 +439,13 @@ namespace VizEngine
 		return root.empty() ? "" : root.dump();
 	}
 
+	std::map<std::string, std::string> Assets::GetMaterialTexts()
+	{
+		std::map<std::string, std::string> texts;
+		for (const auto& [path, saved] : s_SavedMaterials) texts[path] = json({ { path, WriteMaterials(path) } }).dump();
+		return texts;
+	}
+
 	void Assets::ReadChangedMaterials(const std::string& text)
 	{
 		const json root = json::parse(text, nullptr, false);

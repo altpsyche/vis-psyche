@@ -3,11 +3,13 @@
 // Chapter 69c: Changes in Copies — the menu Prefab, and the question before a file is written.
 // Chapter 69d: Missing Prefabs — new parts, and another file for copies whose file is missing.
 // Chapter 70b: Values of Copies — the question before one value is written, and Save as Prefab.
+// Chapter 70e: Undo System — tells the history which file it is going to write.
 
 #pragma once
 
 #include "Commands.h"
 #include "Core/CopyChanges.h"
+#include "Core/History.h"
 #include "Core/SceneEditing.h"
 #include "Core/Selection.h"
 #include "Core/Theme.h"
@@ -30,7 +32,8 @@ namespace Editor
 		EditingOptions Options;
 
 		/** @param showFault Tells the user why something is impossible */
-		EntityCommands(Selection& selection, HierarchyPanel& hierarchy, const ViewportPanel& viewport, std::function<void(const std::string&)> showFault);
+		EntityCommands(Selection& selection, HierarchyPanel& hierarchy, const ViewportPanel& viewport, History& history,
+			std::function<void(const std::string&)> showFault);
 
 		void AddCommands(std::vector<Command>& commands);
 		void DescribeOptions(VizEngine::FieldFile& file);
@@ -78,6 +81,7 @@ namespace Editor
 		Selection& m_Selection;
 		HierarchyPanel& m_Hierarchy;
 		const ViewportPanel& m_Viewport;
+		History& m_History;  // Chapter 70e
 		std::function<void(const std::string&)> m_ShowFault;
 
 		bool m_IsBelow = false;        // Create below the main entity

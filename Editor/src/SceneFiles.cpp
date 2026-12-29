@@ -16,9 +16,10 @@ namespace Editor
 
 	static VizEngine::SceneRuntime& GetRuntime() { return Engine::Get().GetSceneRuntime(); }
 
-	SceneFiles::SceneFiles() : m_Document(GetRuntime())
+	SceneFiles::SceneFiles(Selection& selection) : m_Document(GetRuntime()), m_Selection(selection), m_History(GetRuntime())
 	{
 		m_Document.MarkSaved();  // A project without a first scene starts with an empty one
+		m_History.Clear(m_Document.GetText());  // Chapter 70e
 		m_HasRecovery = m_Recovery.Find();  // Chapter 67f
 	}
 
@@ -28,18 +29,79 @@ namespace Editor
 		commands.push_back({ "File", "Open Scene...", "Ctrl+O", [this] { Show(Popup::Open); } });
 		commands.push_back({ "File", "Save Scene", "Ctrl+S", [this] { m_Next = {}; Save(); } });
 		commands.push_back({ "File", "Save Scene As...", "Ctrl+Shift+S", [this] { m_Next = {}; Show(Popup::SaveAs); } });
+
+		// Chapter 70e
+		Command undo{ "Edit", "Undo", "Ctrl+Z", [this] { GoTo(m_History.GetDone() - 1); }, {}, [this] { return m_History.GetDone() > 0; } };
+		undo.Label = [this] { return m_History.GetDone() > 0 ? "Undo " + m_History.GetSteps()[m_History.GetDone() - 1].Name : "Undo"; };
+		undo.Repeats = true;
+		commands.push_back(std::move(undo));
+		const auto canRedo = [this] { return m_History.GetDone() < m_History.GetSteps().size(); };
+		Command redo{ "Edit", "Redo", "Ctrl+Y", [this] { GoTo(m_History.GetDone() + 1); }, {}, canRedo };
+		redo.Label = [this, canRedo] { return canRedo() ? "Redo " + m_History.GetSteps()[m_History.GetDone()].Name : "Redo"; };
+		redo.Repeats = true;
+		commands.push_back(std::move(redo));
 	}
 
 	void SceneFiles::OnSceneLoaded()
 	{
 		m_Opening.clear();
-		if (m_IsUnsaved)
-		{
+		if (m_History.IsRestoring())
+			m_Document.Compare();  // Saved is still what was saved (Chapter 70e)
+		else if (m_IsUnsaved)
 			m_Document.MarkUnsaved();
-			return;
+		else
+		{
+			m_ChangedPath.clear();
+			m_Document.MarkSaved();
 		}
-		m_ChangedPath.clear();
-		m_Document.MarkSaved();
+
+		// Chapter 70e
+		const std::string& path = m_Document.GetPath();
+		if (m_History.IsRestoring() || m_IsSame)
+			m_History.OnSceneRestored(m_Document.GetText(), m_Selection);
+		else if (!path.empty() && path == m_History.GetPath())
+			Look(true, "Loaded " + m_Document.GetName());  // Another program has changed the file, or the user wanted the old state
+		else
+			m_History.Clear(m_Document.GetText());
+		m_HasAction = false;
+		m_Looks = 1;
+	}
+
+	// ----- Undo (Chapter 70e) -----
+
+	bool SceneFiles::Look(bool isAction, const std::string& name)
+	{
+		m_Document.Compare();
+		return m_History.Look(m_Document.GetText(), m_Selection, isAction, name);
+	}
+
+	void SceneFiles::GoTo(size_t count)
+	{
+		if (m_History.IsRestoring()) return;
+		Look(false);
+		m_History.GoTo(count);
+	}
+
+	void SceneFiles::LookForChanges(bool hasInput, bool isBusy)
+	{
+		if (hasInput)
+		{
+			// Some widgets change the scene one frame later
+			m_HasAction = m_MayHaveChanged = true;
+			m_Looks = 2;
+		}
+		const bool isLate = m_MayHaveChanged && ImGui::GetTime() >= m_NextCompare;
+		if (isBusy || m_History.IsRestoring() || (m_Looks == 0 && !isLate)) return;
+
+		if (Look(m_HasAction && m_Looks > 0))
+			m_HasAction = false;  // What comes now belongs to that step
+		if (m_Looks > 0)
+		{
+			m_Looks--;
+			m_NextCompare = ImGui::GetTime() + 0.5;
+		}
+		else
+			m_MayHaveChanged = false;
 	}
 
 	// ----- What the commands do -----
@@ -119,7 +181,8 @@ namespace Editor
 
 	std::string SceneFiles::KeepScene()
 	{
-		m_Document.Compare();
+		Look(m_HasAction);  // The last one before the scene comes again (Chapter 70e)
+		m_IsSame = true;
 		const std::string& path = m_Document.GetPath();
 		const bool isChanged = m_Document.IsSceneChanged();
 		if (!m_HasRecovery)
@@ -175,7 +238,7 @@ namespace Editor
 		// The runtime has tried it before this frame, and OnSceneLoaded() did not come
 		if (!m_Opening.empty())
 			ShowMessage(std::exchange(m_Opening, "") + " cannot be loaded. The console says why.");
-		m_IsUnsaved = false;
+		m_IsUnsaved = m_IsSame = false;
 
 		// Questions that nobody has asked for wait until the user is done with the others (Chapter 67f)
 		CheckFile();
@@ -213,13 +276,7 @@ namespace Editor
 			ImGui::EndPopup();
 		}
 
-		m_MayHaveChanged |= hasInput;
-		if (m_MayHaveChanged && !isBusy && ImGui::GetTime() >= m_NextCompare)
-		{
-			m_Document.Compare();
-			m_MayHaveChanged = false;
-			m_NextCompare = ImGui::GetTime() + 0.5;
-		}
+		LookForChanges(hasInput, isBusy);  // Chapter 70e
 		if (!m_HasRecovery)
 			m_Recovery.Update(ImGui::GetTime(), m_Document);
 		DrawName(theme);

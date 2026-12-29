@@ -8,6 +8,7 @@
 // Chapter 60b: Editing Prefabs — a change reaches the prefabs that contain the changed one.
 // Chapter 70c: Values of Materials — which files have materials with other values, saving and reverting them.
 // Chapter 70d: Lists and Prefab References — FindID for prefabs.
+// Chapter 70e: Undo System — GetMaterialTexts.
 
 #pragma once
 
@@ -17,6 +18,7 @@
 #include "VizEngine/Core/Model.h"
 #include "VizEngine/OpenGL/Texture.h"
 #include "VizEngine/Renderer/Sky.h"
+#include <map>
 #include <memory>
 #include <set>
 #include <string>
@@ -77,6 +79,9 @@ namespace VizEngine
 		/** All changed materials as one text, for a second copy of what is not saved. Empty if there are none. */
 		static std::string WriteChangedMaterials();
 		static void ReadChangedMaterials(const std::string& text);
+
+		/** The values of all files with materials, changed or not, by path (Chapter 70e). ReadChangedMaterials() can read each text. */
+		static std::map<std::string, std::string> GetMaterialTexts();
 
 		/**
 		 * Never nullptr: a pink texture shows where a file is missing.

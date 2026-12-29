@@ -8,6 +8,7 @@
 // Chapter 70b: Values of Copies — one value goes back to the file or into it, and a single deleted part comes back.
 // Chapter 70c: Values of Materials — FindMaterialFile.
 // Chapter 70d: Lists and Prefab References — AddPrefab and IsPrefabMissing for a field.
+// Chapter 70e: Undo System — ReadPrefabFile and RestorePrefabFile.
 
 #pragma once
 
@@ -120,6 +121,19 @@ namespace VizEngine
 
 	/** A file further out that has its own value for this, so that ApplyValue() changes nothing at this entity. Empty if there is none. */
 	VizEngine_API std::string FindOtherValue(Scene& scene, entt::entity entity, entt::entity copy, const std::string& value);
+
+	// ----- Older versions of a file (Chapter 70e) -----
+
+	/** The whole file as it is now. Empty if there is none. */
+	VizEngine_API std::string ReadPrefabFile(const std::string& path);
+
+	/**
+	 * The file gets this text again. Only materials that were saved since then keep their values, because they are saved
+	 * on their own (Chapter 70c), and values that are not saved stay unsaved. Copies follow with the next UpdatePrefabs(), and new ones take the text at once.
+	 * @param expected What the file should contain. If its entities are others, somebody else has changed it, and nothing happens
+	 * @param text From ReadPrefabFile(). Empty: delete the file
+	 */
+	VizEngine_API bool RestorePrefabFile(const std::string& path, const std::string& expected, const std::string& text);
 
 	/** For people. Only for a field, not for a whole component. */
 	struct ValueTexts

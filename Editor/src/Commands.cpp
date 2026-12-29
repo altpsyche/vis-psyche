@@ -34,7 +34,8 @@ namespace Editor
 
 	static void DrawMenuItem(const Command& command)
 	{
-		if (ImGui::MenuItem(command.Name.c_str(), command.Keys.c_str(), command.IsOn && command.IsOn(), !command.IsPossible || command.IsPossible()))
+		const std::string label = (command.Label ? command.Label() : command.Name) + "###" + command.Name;  // One item, whatever its text is
+		if (ImGui::MenuItem(label.c_str(), command.Keys.c_str(), command.IsOn && command.IsOn(), !command.IsPossible || command.IsPossible()))
 			command.Run();
 	}
 
@@ -68,7 +69,9 @@ namespace Editor
 			const ImGuiKeyChord keys = ToKeys(command.Keys);
 			// In a text field, Delete belongs to the text. ImGui knows that only for keys that write something (Chapter 69b)
 			if (!(keys & ImGuiMod_Mask_) && ImGui::GetIO().WantTextInput) continue;
-			if (keys && ImGui::Shortcut(keys, ImGuiInputFlags_RouteGlobal) && (!command.IsPossible || command.IsPossible()))
+			if (command.Repeats && ImGui::IsAnyItemActive()) continue;  // Half of a drag is no step (Chapter 70e)
+			const ImGuiInputFlags flags = ImGuiInputFlags_RouteGlobal | (command.Repeats ? ImGuiInputFlags_Repeat : ImGuiInputFlags_None);
+			if (keys && ImGui::Shortcut(keys, flags) && (!command.IsPossible || command.IsPossible()))
 				command.Run();
 		}
 	}

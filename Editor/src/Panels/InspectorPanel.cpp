@@ -826,7 +826,6 @@ namespace Editor
 			ImGui::Text("Remove %s from \"%s\"?", ToWords(m_Removed).c_str(), GetName(scene, m_Shown.front()).c_str());
 		else
 			ImGui::Text("Remove %s from %zu entities?", ToWords(m_Removed).c_str(), m_Shown.size());
-		ImGui::TextDisabled("This cannot be undone.");
 		ImGui::Spacing();
 		bool isQuiet = !editing.AskBeforeDelete;
 		if (ImGui::Checkbox("Do not ask again", &isQuiet))

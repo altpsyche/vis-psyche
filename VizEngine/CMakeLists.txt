@@ -32,6 +32,7 @@ set(VIZENGINE_SOURCES
     src/VizEngine/Core/FieldFile.cpp
     src/VizEngine/Core/UUID.cpp
     src/VizEngine/Core/SceneFile.cpp
+    src/VizEngine/Core/SceneChanges.cpp
     src/VizEngine/Core/SceneRuntime.cpp
     src/VizEngine/Core/GameLibrary.cpp
     src/VizEngine/Core/Prefab.cpp
@@ -117,6 +118,7 @@ set(VIZENGINE_HEADERS
     src/VizEngine/Core/UUID.h
     src/VizEngine/Core/JsonFiles.h
     src/VizEngine/Core/SceneFile.h
+    src/VizEngine/Core/SceneChanges.h
     src/VizEngine/Core/SceneRuntime.h
     src/VizEngine/Core/GameLibrary.h
     src/VizEngine/Core/Prefab.h

@@ -14,6 +14,8 @@ add_library(EditorCore STATIC
     src/Core/FieldEditing.h
     src/Core/HierarchyLines.cpp
     src/Core/HierarchyLines.h
+    src/Core/History.cpp
+    src/Core/History.h
     src/Core/IdleTimer.h
     src/Core/Layout.cpp
     src/Core/Layout.h
@@ -63,6 +65,8 @@ add_executable(Editor
     src/Panels/FilePlace.h
     src/Panels/HierarchyPanel.cpp
     src/Panels/HierarchyPanel.h
+    src/Panels/HistoryPanel.cpp
+    src/Panels/HistoryPanel.h
     src/Panels/InspectorPanel.cpp
     src/Panels/InspectorPanel.h
     src/Panels/Picker.cpp
