@@ -5,6 +5,7 @@
 // Chapter 73c: Export — Editor --export Release MyGame.vizproject opens no window.
 // Chapter 73d: Pack Files — Editor --pack folder Gems.1.pack
 // Chapter 73e: Versions and Tools — a project of another version is not opened without a question.
+// Chapter 73f: Release 0.1 — an icon.
 // Not with EntryPoint.h, because the editor keeps its files in a folder of its own, and shows the log.
 
 #include "EditorApp.h"
@@ -132,6 +133,7 @@ int main(int argc, char** argv)
 	VizEngine::EngineConfig config;
 	config.Width = 1600;
 	config.Height = 900;
+	config.Icon = "resources/editor/icon.png";  // Chapter 73f
 	config.SceneInWindow = false;  // The viewport shows it
 	config.NeedsGame = false;      // Its code can have a mistake that somebody wants to correct (Chapter 72j)
 

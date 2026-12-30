@@ -1,0 +1,8 @@
+{
+  "Move": { "type": "vector", "bindings": [ { "up": "W", "down": "S", "left": "A", "right": "D" }, "LeftStick" ] },
+  "Run": { "type": "button", "bindings": [ "LeftShift", "LeftStickPress" ] },
+  "Look": { "type": "motion", "bindings": [ "MouseMove", { "control": "RightStick", "speed": 900 } ] },
+  "Interact": { "type": "button", "bindings": [ "F", "GamepadX" ] },
+  "LetGo": { "type": "button", "bindings": [ "Escape" ] },
+  "LookAround": { "type": "button", "bindings": [ "MouseLeft" ] }
+}

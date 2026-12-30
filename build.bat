@@ -52,8 +52,6 @@ if exist %VSWHERE% (
         set CMAKE_GENERATOR=Visual Studio 18 2026
     ) else if "!VS_YEAR!"=="2022" (
         set CMAKE_GENERATOR=Visual Studio 17 2022
-    ) else if "!VS_YEAR!"=="2019" (
-        set CMAKE_GENERATOR=Visual Studio 16 2019
     ) else (
         echo Warning: Could not detect VS version, trying default generator...
         set CMAKE_GENERATOR=

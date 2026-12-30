@@ -14,6 +14,7 @@ VizPsyche is an open-source 3D graphics engine written in modern C++20 using Ope
 - [Building](#building)
 - [Running](#running)
 - [The Editor](#the-editor)
+- [Making a Release](#making-a-release)
 - [Dependencies](#dependencies)
 - [Troubleshooting](#troubleshooting)
 - [License](#license)
@@ -227,7 +228,7 @@ The sky is from Poly Haven, 4.5 MB:
 curl -L --create-dirs -o Sandbox/assets/polyhaven/qwantani_dusk_2_puresky_2k.hdr https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/qwantani_dusk_2_puresky_2k.hdr
 ```
 
-The stones, bricks and houses are from there too. Download each set in the last row of the table under [License](#license) as glTF with 1K textures, and unpack it into a folder with its name, for example `Sandbox/assets/polyhaven/street_lamp_01/`.
+The stones, bricks and houses are from there too. Download each set in the last row of the table under [License](#license) as glTF with 1K textures, and unpack it into a folder with its name, for example `Sandbox/assets/polyhaven/large_grey_tiles/`.
 
 You can also use assets of your own: change the paths in `Sandbox/assets/materials` and `Sandbox/assets/prefabs`.
 
@@ -317,6 +318,24 @@ You can change the Ctrl keys in the preferences, on the page **Keys**. Preferenc
 
 The editor never writes into your scene files on its own. It keeps a copy of what is not saved in the user folder, and asks after a crash whether you want it back.
 
+### Example: The Street
+
+[Examples/Street](Examples/Street) is a small project: a street at night to walk through, with a barrier, switches and lamps. It is not part of the normal build. Open `Examples/Street/Street.vizproject` in the editor, which builds the code. Its [README](Examples/Street/README.md) says where the models come from.
+
+---
+
+## Making a Release
+
+One command builds the engine for Linux and Windows, runs all tests, tries the packages, and writes the downloads into `build/release/out`. It needs a Linux computer with Docker, Git and CMake, about 10 GB on the disk, and the files of the example, see above:
+
+```bash
+cmake -DACCEPT_MICROSOFT_LICENSE=ON -P Packaging/Package.cmake
+```
+
+The option says that you accept the [license of the Visual Studio Build Tools](https://visualstudio.microsoft.com/license-terms/vs2022-ga-diagnosticbuildtools/). The compiler for Windows is downloaded from Microsoft and runs in Wine, in a container. To make only the package for Linux, write `-DSYSTEMS=linux` instead. A release is made from what is committed. To try something before, add `-DDRAFT=ON`.
+
+What cannot be tested in containers is in [Packaging/CHECKLIST.md](Packaging/CHECKLIST.md).
+
 ---
 
 ## Dependencies
@@ -397,6 +416,6 @@ The Sandbox uses these assets:
 | Glass Vase with Flowers | glTF Sample Assets | CC0 1.0 |
 | Gold leaf | glTF Sample Assets, textures of Iridescent Dish with Olives, © 2020 Wayfair, LLC | CC BY 4.0 |
 | Qwantani Dusk 2 Puresky (HDRI) | [Poly Haven](https://polyhaven.com/a/qwantani_dusk_2_puresky) | CC0 |
-| Ground, bricks, houses and street | Poly Haven: [large_grey_tiles](https://polyhaven.com/a/large_grey_tiles), [medieval_red_brick](https://polyhaven.com/a/medieval_red_brick), [white_sandstone_bricks_03](https://polyhaven.com/a/white_sandstone_bricks_03), [modular_factory_facade](https://polyhaven.com/a/modular_factory_facade), [modular_urban_apartments_facade](https://polyhaven.com/a/modular_urban_apartments_facade), [cobblestone_floor_04](https://polyhaven.com/a/cobblestone_floor_04), [concrete_pavement](https://polyhaven.com/a/concrete_pavement), [street_lamp_01](https://polyhaven.com/a/street_lamp_01), [utility_box_01](https://polyhaven.com/a/utility_box_01) | [CC0](https://polyhaven.com/license) |
+| Ground, bricks and houses | Poly Haven: [large_grey_tiles](https://polyhaven.com/a/large_grey_tiles), [medieval_red_brick](https://polyhaven.com/a/medieval_red_brick), [white_sandstone_bricks_03](https://polyhaven.com/a/white_sandstone_bricks_03), [modular_factory_facade](https://polyhaven.com/a/modular_factory_facade), [modular_urban_apartments_facade](https://polyhaven.com/a/modular_urban_apartments_facade) | [CC0](https://polyhaven.com/license) |
 
 None of them is in this repository. **Assets of the Sandbox** above says how to get them.

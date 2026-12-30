@@ -1,0 +1,5 @@
+{
+  "baseColor": [0.0, 0.0, 0.0, 1.0],
+  "emissive": [0.8, 1.5, 2.3],
+  "emissiveTexture": "assets/polyhaven/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_plaster_diff_1k.jpg"
+}

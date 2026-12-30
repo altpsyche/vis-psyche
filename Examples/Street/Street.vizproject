@@ -1,0 +1,9 @@
+{
+  "name": "Street",
+  "engine": "0.1",
+  "assets": "assets",
+  "startScene": "assets/scenes/street.scene",
+  "window": {
+    "title": "The Street - VizPsyche"
+  }
+}

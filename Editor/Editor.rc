@@ -1,0 +1,3 @@
+// Editor/Editor.rc
+// Chapter 73f: Release 0.1 — what Windows shows for the program. GLFW looks for this name too.
+GLFW_ICON ICON "Editor.ico"

@@ -1,0 +1,9 @@
+{
+  "metallic": 0.0,
+  "roughness": 1.0,
+  "baseColorTexture": "assets/polyhaven/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_01_diff_1k.jpg",
+  "metallicRoughnessTexture": "assets/polyhaven/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_01_arm_1k.jpg",
+  "occlusionTexture": "assets/polyhaven/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_01_arm_1k.jpg",
+  "normalTexture": "assets/polyhaven/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_01_nor_gl_1k.jpg",
+  "baseColor": [0.36, 0.58, 0.74, 1.0]
+}

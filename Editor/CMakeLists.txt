@@ -191,6 +191,9 @@ add_executable(Editor
     src/Panels/PreferencesPanel.h
 )
 target_link_libraries(Editor PRIVATE EditorCore)
+if(WIN32)
+    target_sources(Editor PRIVATE Editor.rc)  # The icon of the file (Chapter 73f)
+endif()
 
 foreach(target EditorCore Editor)
     if(MSVC)

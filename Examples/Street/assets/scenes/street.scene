@@ -982,14 +982,14 @@
             0.0
           ],
           "Scale": [
-            0.002,
-            0.002,
-            0.002
+            1.0,
+            1.0,
+            1.0
           ]
         },
         "MeshRenderer": {
-          "Mesh": "assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb#mesh/0",
-          "Material": "assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb#material/0"
+          "Mesh": "assets/polyhaven/rubber_duck_toy/rubber_duck_toy_1k.gltf#mesh/0",
+          "Material": "assets/polyhaven/rubber_duck_toy/rubber_duck_toy_1k.gltf#material/0"
         },
         "Spin": {
           "Speed": 0.5
@@ -1043,7 +1043,8 @@
           "FOV": 50.0,
           "NearPlane": 0.1,
           "FarPlane": 100.0
-        }
+        },
+        "Walker": {}
       }
     }
   ]
