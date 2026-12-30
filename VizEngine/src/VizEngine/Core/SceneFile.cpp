@@ -2,12 +2,12 @@
 #include "Assets.h"
 #include "ComponentRegistry.h"
 #include "Components.h"
+#include "Files.h"
 #include "JsonFiles.h"
 #include "Paths.h"
 #include "Scene.h"
 #include "VizEngine/Log.h"
 
-#include <fstream>
 #include <map>
 #include <set>
 
@@ -159,8 +159,7 @@ namespace VizEngine
 
 	bool ReadRoot(const fs::path& file, json& root)
 	{
-		std::ifstream stream(file);
-		root = json::parse(stream, nullptr, false);  // false: no exception (Chapter 55)
+		root = json::parse(Files::Read(file).value_or(""), nullptr, false);  // false: no exception (Chapter 55)
 		return CheckRoot(root, Paths::ToUtf8(file));
 	}
 

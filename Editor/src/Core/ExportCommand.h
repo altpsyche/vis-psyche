@@ -1,5 +1,6 @@
 // Editor/src/Core/ExportCommand.h
 // Chapter 73c: Export — Editor --export Release MyGame.vizproject, for scripts and servers. Opens no window.
+// Chapter 73d: Pack Files — --loose for a game without a pack.
 
 #pragma once
 
@@ -15,7 +16,7 @@ namespace Editor
 	struct ExportCommand
 	{
 		static constexpr const char* Argument = "--export";
-		static constexpr const char* Usage = "Editor --export Release|Test|Debug MyGame.vizproject [--to folder] [--zip]";
+		static constexpr const char* Usage = "Editor --export Release|Test|Debug MyGame.vizproject [--to folder] [--zip] [--loose]";
 
 		ExportOptions Options;
 		std::string Project;

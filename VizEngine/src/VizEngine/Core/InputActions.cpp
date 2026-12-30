@@ -1,14 +1,13 @@
 // VizEngine/src/VizEngine/Core/InputActions.cpp
 
 #include "InputActions.h"
+#include "Files.h"
 #include "Input.h"
 #include "InputFile.h"
 #include "Paths.h"
 #include "VizEngine/Log.h"
 
 #include <algorithm>
-#include <fstream>
-#include <iterator>
 #include <optional>
 
 namespace fs = std::filesystem;
@@ -174,13 +173,10 @@ namespace VizEngine
 		}
 		m_IsFileBroken = false;
 
-		std::error_code error;
-		if (!fs::is_regular_file(file, error)) return false;
-
-		std::ifstream stream(file);
-		const std::string text(std::istreambuf_iterator<char>(stream), {});
+		const std::optional<std::string> text = Files::Read(file);
+		if (!text) return false;
 		std::vector<ActionEntry> entries;  // Chapter 73b
-		if (!ReadInputFile(text, entries))
+		if (!ReadInputFile(*text, entries))
 		{
 			VP_CORE_ERROR("{} is not a valid JSON object. The actions stay as they are", Paths::ToUtf8(file));
 			m_IsFileBroken = true;

@@ -124,6 +124,7 @@ namespace Editor
 		};
 		m_Export.ShowAsset = [this](const std::string& path) { ShowAsset(path); };
 		m_Export.OnSettings = [this] { m_Project.TakeChange(); };
+		m_Export.ShowPack = [this](const std::filesystem::path& file) { m_Pack.Open(file); };  // Chapter 73d
 		// Chapter 72h
 		m_Assets.CheckPrefabs = [this](const std::vector<entt::entity>& entities) { return m_Entities.CheckPrefabs(entities); };
 		m_Assets.MakePrefabs = [this](const std::vector<entt::entity>& entities, const std::string& folder) { m_Entities.MakePrefabs(entities, folder); };
@@ -177,6 +178,7 @@ namespace Editor
 		m_Commands.push_back({ "File", "Preferences", "Ctrl+Comma", [this] { m_ShowPreferences = true; } });
 		m_Project.AddCommands(m_Commands);  // Chapter 73
 		m_Export.AddCommands(m_Commands);  // Chapter 73c
+		m_Pack.AddCommands(m_Commands);  // Chapter 73d
 		m_Commands.push_back({ "File", "Projects...", "Ctrl+Shift+Q", [this] { Quit(StartScreen::Argument); } });  // Chapter 72i
 		m_Commands.push_back({ "File", "Quit", "Ctrl+Q", [this] { Quit({}); } });
 		m_Entities.AddCommands(m_Commands);
@@ -576,6 +578,7 @@ namespace Editor
 		ApplyRendering();
 		m_Project.Draw(m_Appearance.GetTheme());  // Chapter 73
 		m_Export.Draw(m_Appearance.GetTheme());  // Chapter 73c
+		m_Pack.Draw(m_Appearance.GetTheme());  // Chapter 73d
 
 		// When a slider or a menu is let go, not in each frame in which it moves
 		const bool isWidgetActive = ImGui::IsAnyItemActive();
@@ -632,7 +635,7 @@ namespace Editor
 		// The trail has everything that ImGui got from mouse and keyboard for this frame
 		const bool hasInput = !ImGui::GetCurrentContext()->InputEventsTrail.empty() || ImGui::IsAnyMouseDown() || m_Import.IsBusy();
 		m_Assets.Pictures.Update(ImGui::GetTime(), hasInput || m_Viewport.IsMoving(), !m_Play.IsActive());  // Chapter 72b
-		m_Idle.Update(ImGui::GetTime(), hasInput || m_Viewport.IsMoving() || m_Play.IsPlaying() || m_Assets.Pictures.IsWorking() || m_Code.IsWorking() || m_Export.IsWorking() || m_Project.TakesInput(), m_HasFocus);
+		m_Idle.Update(ImGui::GetTime(), hasInput || m_Viewport.IsMoving() || m_Play.IsPlaying() || m_Assets.Pictures.IsWorking() || m_Code.IsWorking() || m_Export.IsWorking() || m_Pack.IsWorking() || m_Project.TakesInput(), m_HasFocus);
 		Engine::Get().SetIdleWait(m_Idle.GetWait());
 	}
 

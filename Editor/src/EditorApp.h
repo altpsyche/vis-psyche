@@ -22,6 +22,7 @@
 // Chapter 73: Project Settings — another window with options.
 // Chapter 73b: Editing Actions — that window can take all keys.
 // Chapter 73c: Export — one more window.
+// Chapter 73d: Pack Files — and another one.
 
 #pragma once
 
@@ -40,6 +41,7 @@
 #include "FileCommands.h"
 #include "ImportWindow.h"
 #include "Layouts.h"
+#include "PackWindow.h"
 #include "Panels/AssetPanel.h"
 #include "Panels/ConsolePanel.h"
 #include "Panels/GamePanel.h"
@@ -173,6 +175,7 @@ namespace Editor
 		CodeCommands m_Code{ m_SceneFiles, m_Console };  // Chapter 72j
 		ProjectSettingsWindow m_Project;  // Chapter 73
 		ExportWindow m_Export;  // Chapter 73c
+		PackWindow m_Pack;  // Chapter 73d
 
 		OpenPanels m_Open;
 		bool m_ShowPreferences = false;

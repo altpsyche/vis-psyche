@@ -3,6 +3,7 @@
 #include "Texture.h"
 #include "ErrorHandling.h"
 #include "VizEngine/Log.h"
+#include "VizEngine/Core/Files.h"
 #include "VizEngine/Core/Paths.h"
 #include "stb_image.h"
 
@@ -12,24 +13,31 @@
 
 namespace VizEngine
 {
+    // Chapter 73d: stb_image cannot look into a pack, so it gets the bytes of the file
+    static unsigned char* Decode(const std::filesystem::path& file, int& width, int& height, int& channels)
+    {
+        const std::string data = Files::Read(file).value_or("");
+        return stbi_load_from_memory(reinterpret_cast<const unsigned char*>(data.data()), static_cast<int>(data.size()), &width, &height, &channels, 4);
+    }
+
     Texture::Texture(const std::string& path)
         : m_texture(0), m_FilePath(path),
           m_Width(0), m_Height(0), m_BPP(0)
     {
-        const std::string file = Paths::ToUtf8(Paths::Resolve(path));  // Chapter 55
+        const std::filesystem::path file = Paths::Resolve(path);  // Chapter 55
 
         // Flip texture vertically (OpenGL expects bottom-left origin)
         stbi_set_flip_vertically_on_load_thread(1);
         
         // Load image (force 4 channels - RGBA)
-        unsigned char* pixels = stbi_load(file.c_str(), &m_Width, &m_Height, &m_BPP, 4);
+        unsigned char* pixels = Decode(file, m_Width, m_Height, m_BPP);
 
         // Reset it, or later glTF images would be flipped too. Only for this thread: others read images now (Chapter 72c)
         stbi_set_flip_vertically_on_load_thread(0);
 
         if (!pixels)
         {
-            VP_CORE_ERROR("Failed to load texture: {} ({})", path, file);
+            VP_CORE_ERROR("Failed to load texture: {} ({})", path, Paths::ToUtf8(file));
             return;
         }
 
@@ -165,12 +173,12 @@ namespace VizEngine
 
     std::shared_ptr<Texture> Texture::LoadFile(const std::string& path, TextureUse use)
     {
-        const std::string file = Paths::ToUtf8(Paths::Resolve(path));
+        const std::filesystem::path file = Paths::Resolve(path);
         int width = 0, height = 0, channels = 0;
-        unsigned char* pixels = stbi_load(file.c_str(), &width, &height, &channels, 4);
+        unsigned char* pixels = Decode(file, width, height, channels);
         if (!pixels)
         {
-            VP_CORE_ERROR("Failed to load texture: {} ({})", path, file);
+            VP_CORE_ERROR("Failed to load texture: {} ({})", path, Paths::ToUtf8(file));
             return nullptr;
         }
 
@@ -183,16 +191,17 @@ namespace VizEngine
     std::shared_ptr<Texture> Texture::LoadHDR(const std::string& filepath)
     {
         int width = 0, height = 0, channels = 0;
-        const std::string file = Paths::ToUtf8(Paths::Resolve(filepath));  // Chapter 55
+        const std::filesystem::path file = Paths::Resolve(filepath);  // Chapter 55
+        const std::string bytes = Files::Read(file).value_or("");
 
         // stb_image loads the top row first, OpenGL expects the bottom row first
         stbi_set_flip_vertically_on_load_thread(1);
-        float* data = stbi_loadf(file.c_str(), &width, &height, &channels, 3);  // Floating-point data, always RGB
+        float* data = stbi_loadf_from_memory(reinterpret_cast<const unsigned char*>(bytes.data()), static_cast<int>(bytes.size()), &width, &height, &channels, 3);  // Floating-point data, always RGB
         stbi_set_flip_vertically_on_load_thread(0);
 
         if (!data)
         {
-            VP_CORE_ERROR("Failed to load HDR texture: {} ({})", filepath, file);
+            VP_CORE_ERROR("Failed to load HDR texture: {} ({})", filepath, Paths::ToUtf8(file));
             return nullptr;
         }
 

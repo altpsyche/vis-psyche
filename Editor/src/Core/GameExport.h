@@ -1,5 +1,6 @@
 // Editor/src/Core/GameExport.h
 // Chapter 73c: Export — builds the game for players, and makes a folder that runs on other computers.
+// Chapter 73d: Pack Files — all files of the game in one.
 
 #pragma once
 
@@ -26,6 +27,7 @@ namespace Editor
 		int Kind = Release;
 		std::string Folder;  // The folder of the game is made in it. Empty: build/export/<kind> in the project
 		bool Zip = false;
+		bool Pack = true;    // All files in one, instead of the folders "assets" and "engine" (Chapter 73d)
 	};
 	const char* GetExportName(int kind);
 
@@ -45,6 +47,7 @@ namespace Editor
 		std::filesystem::path Folder;
 		std::filesystem::path Program;
 		std::filesystem::path Zip;
+		std::filesystem::path Pack;  // Empty: the files are loose (Chapter 73d)
 		std::uintmax_t Size = 0;
 		std::string Needs;  // See GetNeededLibraries()
 		std::string Fault;

@@ -3,10 +3,12 @@
 // Chapter 72i: Creating and Opening Projects — also Editor MyGame.vizproject, or without an argument a list of projects.
 // Chapter 72j: Building the Code — goes on without the game if its library cannot be loaded.
 // Chapter 73c: Export — Editor --export Release MyGame.vizproject opens no window.
+// Chapter 73d: Pack Files — Editor --pack folder Gems.1.pack
 // Not with EntryPoint.h, because the editor keeps its files in a folder of its own, and shows the log.
 
 #include "EditorApp.h"
 #include "Core/ExportCommand.h"
+#include "Core/PackTools.h"
 #include "Core/Programs.h"
 #include "Core/ProjectList.h"
 #include "StartScreen.h"
@@ -53,6 +55,16 @@ static int ExportGame(const std::vector<std::string>& arguments, const std::file
 	return command->Run() ? 0 : 1;
 }
 
+// Chapter 73d
+static int MakePack(int argc, const std::filesystem::path& folder, const std::filesystem::path& file)
+{
+	VizEngine::Log::Init(Paths::GetUserFile(".export.log"));
+	const std::string fault = argc == 4 ? Editor::PackFolder(folder, file) : "This is how to make a pack: Editor --pack folder Gems.1.pack";
+	if (fault.empty()) VP_INFO("The pack is ready: {}", Paths::ToUtf8(file));
+	else VP_ERROR("{}", fault);
+	return fault.empty() ? 0 : 1;
+}
+
 #ifdef VP_PLATFORM_WINDOWS
 int wmain(int argc, wchar_t** argv)
 #else
@@ -69,6 +81,7 @@ int main(int argc, char** argv)
 		for (int i = 2; i < argc; i++) arguments.push_back(Paths::ToUtf8(argv[i]));
 		return ExportGame(arguments, resources);
 	}
+	if (argument == "--pack") return MakePack(argc, argc == 4 ? argv[2] : argv[1], argc == 4 ? argv[3] : argv[1]);  // Chapter 73d
 	Editor::ProjectList projects{ Editor::GetProjectListFile() };
 	projects.Load();
 

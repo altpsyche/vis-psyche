@@ -1,6 +1,7 @@
 #include "MaterialFile.h"
 #include "Assets.h"
 #include "ComponentRegistry.h"
+#include "Files.h"
 #include "JsonFiles.h"
 #include "Material.h"
 #include "Paths.h"
@@ -114,8 +115,7 @@ namespace VizEngine
 
 	bool LoadMaterial(const fs::path& file, Material& material)
 	{
-		std::ifstream stream(file);
-		const json root = json::parse(stream, nullptr, false);  // false: no exception (Chapter 55)
+		const json root = json::parse(Files::Read(file).value_or(""), nullptr, false);  // false: no exception (Chapter 55)
 		if (!root.is_object())
 		{
 			VP_CORE_ERROR("{} is missing or not a valid JSON object", Paths::ToUtf8(file));

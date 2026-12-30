@@ -1,6 +1,7 @@
 // VizEngine/src/VizEngine/Core/Image.cpp
 
 #include "Image.h"
+#include "VizEngine/Core/Files.h"
 #include "VizEngine/Core/Paths.h"
 
 #include "stb_image.h"
@@ -72,19 +73,21 @@ namespace VizEngine
 
 	Image Image::Read(const std::filesystem::path& file, int maxSize)
 	{
-		const std::string name = Paths::ToUtf8(file);
+		const std::string data = Files::Read(file).value_or("");  // Chapter 73d
+		const auto* bytes = reinterpret_cast<const unsigned char*>(data.data());
+		const int count = static_cast<int>(data.size());
 		glm::ivec2 whole(0);
 		int channels = 0;
-		if (stbi_is_hdr(name.c_str()))
+		if (stbi_is_hdr_from_memory(bytes, count))
 		{
-			const std::unique_ptr<float, void (*)(void*)> pixels(stbi_loadf(name.c_str(), &whole.x, &whole.y, &channels, 4), stbi_image_free);
+			const std::unique_ptr<float, void (*)(void*)> pixels(stbi_loadf_from_memory(bytes, count, &whole.x, &whole.y, &channels, 4), stbi_image_free);
 			if (!pixels) return {};
 			const glm::ivec2 size = FitSize(whole, maxSize);
 			std::vector<float> smaller = Average(pixels.get(), whole, size);
 			ShowHDR(smaller);
 			return { size.x, size.y, ToBytes(smaller) };
 		}
-		const std::unique_ptr<unsigned char, void (*)(void*)> pixels(stbi_load(name.c_str(), &whole.x, &whole.y, &channels, 4), stbi_image_free);
+		const std::unique_ptr<unsigned char, void (*)(void*)> pixels(stbi_load_from_memory(bytes, count, &whole.x, &whole.y, &channels, 4), stbi_image_free);
 		if (!pixels) return {};
 		const glm::ivec2 size = FitSize(whole, maxSize);
 		if (size != whole)

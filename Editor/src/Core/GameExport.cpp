@@ -4,6 +4,7 @@
 #include "FileChanges.h"
 #include "ProgramFile.h"
 
+#include <VizEngine/Core/PackFile.h>
 #include <VizEngine/Core/Paths.h>
 #include <VizEngine/Core/ProjectSettings.h>
 
@@ -124,26 +125,38 @@ namespace Editor
 		Copy(Library, folder / Library.filename());
 
 		// Only what players need, and only names without a folder of this computer
-		Write(fs::path(result.Program).replace_extension(".paths.json"), "{\n  \"engine\": \"engine\",\n  \"project\": \"" + Program + ".vizproject\",\n  \"library\": \""
+		const std::string place = Options.Pack ? Program + ".pack/" : "";  // A pack is like a folder (Chapter 73d)
+		Write(fs::path(result.Program).replace_extension(".paths.json"), "{\n  \"engine\": \"" + place + "engine\",\n  \"project\": \"" + place + Program + ".vizproject\",\n  \"library\": \""
 			+ Paths::ToUtf8(Library.filename()) + "\",\n  \"export\": \"" + GetExportName(Options.Kind) + "\"\n}\n");
 		VizEngine::ProjectSettings project = Project;
 		project.Assets = "assets";
-		Write(folder / ToPath(Program + ".vizproject"), VizEngine::WriteProject("", project));
+		std::vector<VizEngine::PackSource> sources = { { Program + ".vizproject", {}, VizEngine::WriteProject("", project) } };
 
-		fs::create_directories(folder / "engine");
-		fs::copy(Resources / "shaders", folder / "engine/shaders", fs::copy_options::recursive);
-
+		for (const auto& entry : fs::recursive_directory_iterator(Resources / "shaders"))
+			if (entry.is_regular_file()) sources.push_back({ "engine/" + Paths::ToUtf8(entry.path().lexically_relative(Resources).generic_u8string()), entry.path() });
 		const std::vector<ExportFile> files = ListExport(Always);
-		std::uintmax_t size = 1, done = 0;
-		for (const ExportFile& file : files) size += file.Size;
-		fs::create_directories(folder / "assets");
 		for (const ExportFile& file : files)
 		{
-			if (*IsStopped) return;
 			if (file.IsMissing) result.Warnings.push_back(file.Path + " is missing. " + file.Reason + " names it");
-			else Copy(Paths::Resolve(file.Path), folder / ToPath(file.Path));
-			done += file.Size;
-			*Progress = static_cast<float>(static_cast<double>(done) / static_cast<double>(size));
+			else sources.push_back({ file.Path, Paths::Resolve(file.Path) });
+		}
+
+		const auto onProgress = [this](float progress) { *Progress = progress; return !*IsStopped; };
+		if (Options.Pack)
+		{
+			result.Pack = folder / ToPath(Program + ".pack");
+			if (const std::string fault = VizEngine::PackFile::Write(result.Pack, sources, onProgress); !fault.empty()) throw std::runtime_error(fault);
+		}
+		else
+		{
+			fs::create_directories(folder / "assets");
+			for (size_t i = 0; i < sources.size(); i++)
+			{
+				const fs::path target = folder / ToPath(sources[i].Name);
+				if (sources[i].File.empty()) Write(target, sources[i].Text);
+				else Copy(sources[i].File, target);
+				if (!onProgress(static_cast<float>(i + 1) / static_cast<float>(sources.size()))) return;
+			}
 		}
 
 		std::string licenses = ReadText(Resources / "licenses.txt");
@@ -221,6 +234,7 @@ namespace Editor
 			fs::remove_all(old, ignored);
 			result.Folder = Target;
 			result.Program = Target / result.Program.filename();
+			if (!result.Pack.empty()) result.Pack = Target / result.Pack.filename();
 		}
 		catch (const fs::filesystem_error& exception)
 		{

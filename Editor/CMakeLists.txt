@@ -65,6 +65,8 @@ add_library(EditorCore STATIC
     src/Core/Picking.h
     src/Core/PictureFolder.cpp
     src/Core/PictureFolder.h
+    src/Core/PackTools.cpp
+    src/Core/PackTools.h
     src/Core/PlayMode.cpp
     src/Core/PlayMode.h
     src/Core/Previews.cpp
@@ -133,6 +135,8 @@ add_executable(Editor
     src/ImportWindow.h
     src/Layouts.cpp
     src/Layouts.h
+    src/PackWindow.cpp
+    src/PackWindow.h
     src/ProjectSettingsWindow.cpp
     src/ProjectSettingsWindow.h
     src/SceneFiles.cpp

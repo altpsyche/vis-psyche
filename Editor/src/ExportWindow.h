@@ -1,5 +1,6 @@
 // Editor/src/ExportWindow.h
 // Chapter 73c: Export — makes a finished game out of the project, and shows what goes along.
+// Chapter 73d: Pack Files — a choice between a pack and loose files.
 
 #pragma once
 
@@ -27,6 +28,7 @@ namespace Editor
 		std::function<void()> Save;                             // The scene and the materials
 		std::function<void(const std::string& path)> ShowAsset;
 		std::function<void()> OnSettings;                       // We have changed the project file
+		std::function<void(const std::filesystem::path& file)> ShowPack;  // Chapter 73d
 
 		ExportWindow();
 

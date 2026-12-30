@@ -2,6 +2,7 @@
 
 #include "Model.h"
 #include "VizEngine/Log.h"
+#include "VizEngine/Core/Files.h"
 #include "VizEngine/Core/Paths.h"
 
 #define TINYGLTF_NO_INCLUDE_STB_IMAGE
@@ -225,7 +226,7 @@ namespace VizEngine
 
         const std::filesystem::path path = Paths::Resolve(filepath);  // Chapter 55
         const std::string file = Paths::ToUtf8(path);
-        if (!std::filesystem::exists(path))
+        if (!Files::Exists(path))
         {
             VP_CORE_ERROR("Model file not found: {} ({})", filepath, file);
             return nullptr;
@@ -235,6 +236,23 @@ namespace VizEngine
         tinygltf::TinyGLTF loader;
         std::string err, warn;
         bool success = false;
+
+        // Chapter 73d: tinygltf opens the model and the files next to it with these functions
+        const auto toPath = [](const std::string& text) { return std::filesystem::path(std::u8string(text.begin(), text.end())); };
+        tinygltf::FsCallbacks files{};
+        files.FileExists = [toPath](const std::string& name, void*) { return Files::Exists(toPath(name)); };
+        files.ExpandFilePath = [](const std::string& name, void*) { return name; };
+        files.ReadWholeFile = [toPath](std::vector<unsigned char>* out, std::string* error, const std::string& name, void*)
+        {
+            const std::optional<std::string> data = Files::Read(toPath(name));
+            if (data) out->assign(data->begin(), data->end());
+            else if (error) *error += "Cannot read " + name + "\n";
+            return data.has_value();
+        };
+        // It wants all five, also for what we do not need. The size is only there to refuse large files
+        files.WriteWholeFile = [](std::string*, const std::string&, const std::vector<unsigned char>&, void*) { return false; };
+        files.GetFileSizeInBytes = [](size_t* size, std::string*, const std::string&, void*) { *size = 0; return true; };
+        loader.SetFsCallbacks(files);
 
         if (EndsWith(filepath, ".glb"))
             success = loader.LoadBinaryFromFile(&gltfModel, &err, &warn, file);
@@ -382,7 +400,8 @@ namespace VizEngine
 
             // Texture(path) flips the image, but glTF images must not be flipped. So decode it here
             int width = 0, height = 0, channels = 0;
-            unsigned char* pixels = stbi_load(fullPath.c_str(), &width, &height, &channels, 4);
+            const std::string data = Files::Read(std::u8string(fullPath.begin(), fullPath.end())).value_or("");  // Chapter 73d
+            unsigned char* pixels = stbi_load_from_memory(reinterpret_cast<const unsigned char*>(data.data()), static_cast<int>(data.size()), &width, &height, &channels, 4);
             if (pixels)
             {
                 tex = std::make_shared<Texture>(pixels, width, height, 4, use);

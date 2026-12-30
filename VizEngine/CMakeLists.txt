@@ -25,6 +25,8 @@ set(VIZENGINE_SOURCES
     src/VizEngine/Core/Paths.cpp
     src/VizEngine/Core/ProjectSettings.cpp
     src/VizEngine/Core/Image.cpp
+    src/VizEngine/Core/Files.cpp
+    src/VizEngine/Core/PackFile.cpp
     src/VizEngine/Core/Settings.cpp
     src/VizEngine/Core/Assets.cpp
     src/VizEngine/Core/MaterialFile.cpp
@@ -117,6 +119,8 @@ set(VIZENGINE_HEADERS
     src/VizEngine/Core/Paths.h
     src/VizEngine/Core/ProjectSettings.h
     src/VizEngine/Core/Image.h
+    src/VizEngine/Core/Files.h
+    src/VizEngine/Core/PackFile.h
     src/VizEngine/Core/Settings.h
     src/VizEngine/Core/Assets.h
     src/VizEngine/Core/MaterialFile.h
@@ -348,6 +352,7 @@ set(GAME_HEADERS
     VizEngine/Core/ComponentRegistry.h
     VizEngine/Core/Components.h
     VizEngine/Core/FileWatch.h
+    VizEngine/Core/Files.h
     VizEngine/Core/GameClock.h
     VizEngine/Core/GameLibrary.h
     VizEngine/Core/Input.h

@@ -3,6 +3,7 @@
 #include "Shader.h"
 #include "ErrorHandling.h"
 #include "VizEngine/Log.h"
+#include "VizEngine/Core/Files.h"
 #include "VizEngine/Core/Paths.h"
 #include <stdexcept>
 #include <type_traits>
@@ -148,8 +149,8 @@ namespace VizEngine
     {
         const std::filesystem::path filePath = Paths::Resolve(shaderFile);  // Chapter 55
         m_Watch.Add(filePath);
-        std::ifstream file(filePath);
-        if (!file.is_open())
+        const std::optional<std::string> text = Files::Read(filePath);
+        if (!text)
         {
             VP_CORE_ERROR("Failed to open shader: {} ({})", shaderFile, Paths::ToUtf8(filePath));
             return {};
@@ -158,6 +159,7 @@ namespace VizEngine
         enum class ShaderType { None = -1, Vertex = 0, Fragment = 1, Compute = 2 };
         ShaderType type = ShaderType::None;
 
+        std::istringstream file(*text);
         std::stringstream ss[3];
         std::string line;
         int lineNumber = 0;
@@ -188,7 +190,7 @@ namespace VizEngine
 
                 const std::filesystem::path includedPath = Paths::Resolve(path);
                 m_Watch.Add(includedPath);  // Also if it is missing: it can still appear
-                std::ifstream included(includedPath, std::ios::binary);
+                const std::optional<std::string> included = Files::Read(includedPath);
                 if (name.empty() || !included)
                 {
                     VP_CORE_ERROR("Failed to open '{}', included by {}", path, shaderFile);
@@ -198,7 +200,7 @@ namespace VizEngine
                 {
                     // #line tells the compiler the line and the file of what follows (Chapter 57)
                     ss[int(type)] << "#line 1 " << files.size() << '\n';
-                    ss[int(type)] << included.rdbuf() << '\n';
+                    ss[int(type)] << *included << '\n';
                     ss[int(type)] << "#line " << lineNumber + 1 << " 0\n";
                     files.push_back(path);
                 }

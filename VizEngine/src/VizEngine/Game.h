@@ -10,6 +10,7 @@
 #include "VizEngine/Engine.h"
 #include "VizEngine/Log.h"
 #include "VizEngine/Core/Assets.h"
+#include "VizEngine/Core/Files.h"
 #include "VizEngine/Core/GameClock.h"
 #include "VizEngine/Core/Input.h"
 #include "VizEngine/Core/InputActions.h"

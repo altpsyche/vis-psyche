@@ -63,9 +63,11 @@ namespace Editor
 		const auto addFile = [&](const std::string& path, const std::string& reason)
 		{
 			if (!known.insert(path).second) return;
+			// Windows would also find it with another spelling, such as Duck.png for duck.png. A pack does not (Chapter 73d)
+			const bool isMissing = !std::binary_search(project.Files.begin(), project.Files.end(), path);
 			std::error_code error;
-			const std::uintmax_t size = fs::file_size(Paths::Resolve(path), error);
-			files.push_back({ path, reason, error ? 0 : size, static_cast<bool>(error) });
+			const std::uintmax_t size = isMissing ? 0 : fs::file_size(Paths::Resolve(path), error);
+			files.push_back({ path, reason, error ? 0 : size, isMissing });
 		};
 		const auto add = [&](std::string path, const std::string& reason)
 		{

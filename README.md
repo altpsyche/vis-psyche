@@ -280,6 +280,7 @@ The code of the game includes `<VizEngine/Game.h>`. It needs the same kind of co
 build/bin/Editor                             # the list of projects, with the Sandbox
 build/bin/Editor Sandbox/Sandbox.vizproject  # one project
 build/bin/Editor --export Release Gems.vizproject  # a finished game, without a window
+build/bin/Editor --pack update Gems.1.pack   # a pack that replaces files of a finished game
 ```
 
 For a first game, click **New Project...**, choose the template "First Game", and wait until the bar in the menu bar is gone. Then press F5. This needs CMake and a compiler on your computer.

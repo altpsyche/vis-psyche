@@ -1,5 +1,6 @@
 // Tests/src/ExportTests.cpp
 // Chapter 73c: Export — what goes along, what may be deleted, and a finished folder.
+// Chapter 73d: Pack Files — an export with a pack, and names with wrong letters.
 
 #include <doctest.h>
 
@@ -11,6 +12,8 @@
 #include <Core/ProjectDocument.h>
 #include <Core/TextHistory.h>
 
+#include <VizEngine/Core/Files.h>
+#include <VizEngine/Core/PackFile.h>
 #include <VizEngine/Core/Paths.h>
 
 #include <algorithm>
@@ -227,6 +230,7 @@ TEST_CASE_FIXTURE(ExportFixture, "An export contains everything that the game ne
 	REQUIRE(game.CheckProject() == "");
 	Options.Kind = ExportOptions::Test;
 	Options.Zip = true;
+	Options.Pack = false;  // Chapter 73d
 	REQUIRE(Run(game) == ExportState::Done);
 
 	const fs::path folder = Project / "build/export/Test/MyPond";
@@ -253,6 +257,32 @@ TEST_CASE_FIXTURE(ExportFixture, "An export contains everything that the game ne
 	CHECK(fs::exists(Paths::GetGameLibrary()));
 	REQUIRE(Paths::OpenProject(Project / "Pond.vizproject", Folder / "resources") == "");
 	CHECK(Paths::GetExport() == "");
+}
+
+TEST_CASE_FIXTURE(ExportFixture, "All assets and shaders can be in one pack")
+{
+	GameExport game(Folder / "engine");
+	REQUIRE(Run(game) == ExportState::Done);
+	const fs::path folder = game.GetResult().Folder;
+	CHECK(game.GetResult().Pack == folder / "MyPond.pack");
+	for (const char* name : { "assets", "engine", "MyPond.vizproject" }) CHECK_FALSE(fs::exists(folder / name));
+
+	PackFile pack;
+	REQUIRE(pack.Open(folder / "MyPond.pack") == "");
+	CHECK(pack.GetEntries().size() == 11);  // 9 assets, a shader, the project
+	fs::rename(folder, Folder / "moved");
+	REQUIRE(Paths::Init(Folder / "moved/MyPond.paths.json") == "");
+	CHECK(Paths::GetProjectName() == "My Pond");
+	CHECK(Files::Exists(Paths::Resolve(Paths::GetStartScene())));
+	CHECK(Files::Exists(Paths::Resolve("assets/duck/the duck.bin")));
+	CHECK(Files::Read(Paths::Resolve("resources/shaders/a.shader")) == "shader");
+}
+
+TEST_CASE_FIXTURE(ExportFixture, "Capital letters count, as they do in a pack")
+{
+	Write("my pond/art/a.material", R"({ "texture": "assets/A.png" })");
+	const std::vector<std::string> paths = GetPaths(ListExport({}));
+	CHECK(std::find(paths.begin(), paths.end(), "assets/A.png?") != paths.end());
 }
 
 TEST_CASE_FIXTURE(ExportFixture, "A new export replaces the old one, a failed one does not")
@@ -310,6 +340,8 @@ TEST_CASE("The arguments of an export")
 	REQUIRE(command);
 	CHECK(command->Options.Kind == ExportOptions::Debug);
 	CHECK(command->Options.Zip);
+	CHECK(command->Options.Pack);  // Chapter 73d
+	CHECK_FALSE(ExportCommand::Read({ "Debug", "a.vizproject", "--loose" })->Options.Pack);
 	CHECK(fs::path(command->Options.Folder) == fs::absolute("games"));
 	CHECK(command->Project == "a b.vizproject");
 	for (const std::vector<std::string>& wrong : { std::vector<std::string>{}, { "Release" }, { "a.vizproject" }, { "Fast", "a.vizproject" }, { "Test", "a.vizproject", "--to" }, { "Test", "a", "b" } })

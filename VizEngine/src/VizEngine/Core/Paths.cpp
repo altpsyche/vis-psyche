@@ -1,13 +1,14 @@
 // VizEngine/src/VizEngine/Core/Paths.cpp
 
 #include "Paths.h"
+#include "Files.h"
 #include "VizEngine/Log.h"
 
 #include "json.hpp"  // Comes with tinygltf
 
 #include <cstdlib>
-#include <fstream>
-#include <iterator>
+#include <optional>
+#include <utility>
 
 #ifdef _WIN32
 	#include <windows.h>
@@ -70,12 +71,10 @@ namespace VizEngine
 	// Fills the text, or returns what is wrong with the file
 	static std::string ReadFile(const fs::path& file, std::string& text)
 	{
-		std::error_code ignored;
-		if (!fs::is_regular_file(file, ignored))  // Opening a folder can throw later
+		std::optional<std::string> data = Files::Read(file);  // Chapter 73d
+		if (!data)
 			return "There is no file " + Paths::ToUtf8(file);
-
-		std::ifstream stream(file);
-		text.assign(std::istreambuf_iterator<char>(stream), {});
+		text = std::move(*data);
 		return "";
 	}
 
@@ -116,8 +115,10 @@ namespace VizEngine
 		s_Project = {};
 		s_Export.clear();
 
-		std::error_code ignored;
-		if (!fs::is_directory(s_Resources / "shaders", ignored))
+		Files::ForgetPacks();  // Chapter 73d
+		if (const std::string fault = Files::GetFault(s_Resources); !fault.empty())
+			return fault;
+		if (!Files::Exists(s_Resources / "shaders"))
 			return "No shaders of the engine in " + ToUtf8(s_Resources);
 		if (projectFile.empty())
 			return "";

@@ -42,7 +42,8 @@ namespace Editor
 		file.AddGroup(Paths::ToUtf8(Paths::GetProjectFile().generic_u8string()), options)
 			.Choice("Kind", &ExportOptions::Kind, { "Release", "Test", "Debug" })
 			.Field("Folder", &ExportOptions::Folder)
-			.Field("Zip", &ExportOptions::Zip);
+			.Field("Zip", &ExportOptions::Zip)
+			.Field("Pack", &ExportOptions::Pack);  // Chapter 73d
 	}
 
 	void ExportWindow::LoadOptions()
@@ -163,6 +164,9 @@ namespace Editor
 		ImGui::TextUnformatted("Folder");
 		ImGui::PopItemWidth();
 
+		hasChanged |= ImGui::Checkbox("One Pack File", &m_Options.Pack);  // Chapter 73d
+		ImGui::SetItemTooltip("All assets and shaders in one file. Otherwise, they are in folders, and everybody can open them");
+		ImGui::SameLine();
 		hasChanged |= ImGui::Checkbox("Zip File", &m_Options.Zip);
 		ImGui::SetItemTooltip("Next to the folder, ready to be sent");
 		if (hasChanged) SaveOptions();
@@ -312,6 +316,12 @@ namespace Editor
 			ImGui::SameLine();
 			if (ImGui::Button("Show the Folder"))
 				ImGui::GetPlatformIO().Platform_OpenInShellFn(ImGui::GetCurrentContext(), Paths::ToUtf8(result.Folder.parent_path()).c_str());
+			if (!result.Pack.empty())
+			{
+				ImGui::SameLine();
+				if (ImGui::Button("Show the Pack")) ShowPack(result.Pack);
+				ImGui::SetItemTooltip("What is inside, and a way to take files out");
+			}
 			std::string text = fmt::format("Ready: {}, {}", Paths::ToUtf8(result.Folder), FormatSize(result.Size));
 			std::error_code error;
 			if (!result.Zip.empty()) text += ", as a zip file " + FormatSize(std::filesystem::file_size(result.Zip, error));

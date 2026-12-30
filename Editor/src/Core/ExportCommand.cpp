@@ -23,6 +23,7 @@ namespace Editor
 		{
 			const std::string& argument = arguments[i];
 			if (argument == "--zip") command.Options.Zip = true;
+			else if (argument == "--loose") command.Options.Pack = false;  // Chapter 73d
 			else if (argument == "--to" && i + 1 < arguments.size())
 			{
 				// Seen from the working directory, as everybody expects in a terminal

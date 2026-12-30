@@ -1,5 +1,6 @@
 // Editor/src/Core/ExportFiles.h
 // Chapter 73c: Export — which files of the project a finished game needs, and why.
+// Chapter 73d: Pack Files — a name with another spelling counts as missing.
 
 #pragma once
 

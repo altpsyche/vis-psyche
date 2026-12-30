@@ -2,6 +2,7 @@
 #include "Assets.h"
 #include "ComponentRegistry.h"
 #include "Components.h"
+#include "Files.h"
 #include "JsonFiles.h"
 #include "Paths.h"
 #include "VizEngine/Log.h"
@@ -232,7 +233,7 @@ namespace VizEngine
 		void operator()(SceneLink* value) const
 		{
 			(*this)(&value->Path);
-			if (!value->Path.empty() && !std::filesystem::exists(Paths::Resolve(value->Path)))
+			if (!value->Path.empty() && !Files::Exists(Paths::Resolve(value->Path)))
 				VP_CORE_WARN("\"{}\" points to a scene that does not exist: {}", Field.Name, value->Path);
 		}
 
