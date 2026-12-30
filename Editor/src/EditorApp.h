@@ -23,9 +23,11 @@
 // Chapter 73b: Editing Actions — that window can take all keys.
 // Chapter 73c: Export — one more window.
 // Chapter 73d: Pack Files — and another one.
+// Chapter 73e: Versions and Tools — the menu Help.
 
 #pragma once
 
+#include "AboutWindow.h"
 #include "Appearance.h"
 #include "CodeCommands.h"
 #include "Commands.h"
@@ -176,6 +178,7 @@ namespace Editor
 		ProjectSettingsWindow m_Project;  // Chapter 73
 		ExportWindow m_Export;  // Chapter 73c
 		PackWindow m_Pack;  // Chapter 73d
+		AboutWindow m_About;  // Chapter 73e
 
 		OpenPanels m_Open;
 		bool m_ShowPreferences = false;

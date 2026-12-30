@@ -12,6 +12,7 @@
 #include <chrono>
 #include <fstream>
 #include <iterator>
+#include <sstream>
 #include <stdexcept>
 #include <thread>
 #include <utility>
@@ -100,6 +101,7 @@ namespace Editor
 
 		ExportResult Run() const;
 		void Fill(const fs::path& folder, ExportResult& result) const;
+		void CopyRuntime(const fs::path& folder, ExportResult& result) const;  // Chapter 73e
 		void Finish(const fs::path& folder, ExportResult& result) const;
 	};
 
@@ -115,6 +117,29 @@ namespace Editor
 	{
 		if (!WriteText(file, text)) throw std::runtime_error(Paths::ToUtf8(file) + " cannot be written");
 	}
+
+#ifdef _MSC_VER
+	// The build of the game has written down where the files are. They go next to the program, where Windows looks first
+	void GameExport::Job::CopyRuntime(const fs::path& folder, ExportResult& result) const
+	{
+	#ifdef _DEBUG
+		result.Warnings.push_back("This engine was built as Debug, and Microsoft does not allow to pass on what it needs. The game only runs where Visual Studio is installed");
+	#else
+		std::istringstream lines(ReadText(fs::path(Library) += ".runtime.txt"));
+		bool hasRuntime = false;
+		for (std::string line; std::getline(lines, line);)
+		{
+			while (line.ends_with('\r')) line.pop_back();
+			const fs::path file = ToPath(line);
+			if (line.empty() || !fs::exists(file)) continue;
+			Copy(file, folder / file.filename());
+			hasRuntime = true;
+		}
+		if (!hasRuntime)
+			result.Warnings.push_back("The runtime of Visual C++ was not found. Players who do not have it need https://aka.ms/vs/17/release/vc_redist.x64.exe");
+	#endif
+	}
+#endif
 
 	void GameExport::Job::Fill(const fs::path& folder, ExportResult& result) const
 	{
@@ -163,6 +188,9 @@ namespace Editor
 		for (const fs::path& license : FindLicenses(files))
 			licenses += "\n\n========== " + Paths::ToUtf8(license.lexically_relative(Paths::Resolve("assets")).generic_u8string()) + " ==========\n\n" + ReadText(license);
 		Write(folder / "LICENSES.txt", licenses);
+#ifdef _MSC_VER
+		CopyRuntime(folder, result);  // Chapter 73e
+#endif
 	}
 
 #ifndef _WIN32
@@ -350,7 +378,7 @@ namespace Editor
 		m_Result.Zip = fs::path(folder) += ".zip";
 		m_ZipOutput.clear();
 		m_State = ExportState::Zipping;
-		if (!m_Zip.Start({ "cmake", "-E", "chdir", Paths::ToUtf8(folder.parent_path()), "cmake", "-E", "tar", "cf",
+		if (!m_Zip.Start({ FindCMake(), "-E", "chdir", Paths::ToUtf8(folder.parent_path()), FindCMake(), "-E", "tar", "cf",
 			Paths::ToUtf8(m_Result.Zip.filename()), "--format=zip", Paths::ToUtf8(folder.filename()) })) End("CMake cannot be started");
 	}
 

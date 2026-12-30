@@ -54,6 +54,7 @@ namespace VizEngine
 		if (!root.is_object()) return "It is not a valid JSON object";
 
 		Read(root, "name", project.Name);
+		Read(root, "engine", project.Engine);  // Chapter 73e
 		Read(root, "assets", project.Assets);
 		Read(root, "startScene", project.StartScene);
 		Read(root, "icon", project.Icon);
@@ -90,6 +91,7 @@ namespace VizEngine
 		const ProjectSettings usual;
 
 		root["name"] = project.Name;
+		Write(root, "engine", project.Engine, usual.Engine);  // Chapter 73e
 		root["assets"] = project.Assets;
 		Write(root, "startScene", project.StartScene, usual.StartScene);
 		Write(root, "icon", project.Icon, usual.Icon);

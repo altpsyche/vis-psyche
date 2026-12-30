@@ -342,4 +342,33 @@ namespace Editor
 		}
 		return StartProgram(parts);
 	}
+
+	// ----- CMake (Chapter 73e) -----
+
+	std::string FindCMake()
+	{
+#ifdef _WIN32
+		// Visual Studio brings one, but does not write its folder into PATH. A tool that is always at the same place knows it
+		static const std::string s_Found = []() -> std::string
+		{
+			wchar_t programs[MAX_PATH] = L"";
+			if (FindProgram("cmake") || GetEnvironmentVariableW(L"ProgramFiles(x86)", programs, MAX_PATH) == 0) return "cmake";
+			const std::u8string finder = (fs::path(programs) / "Microsoft Visual Studio/Installer/vswhere.exe").make_preferred().u8string();
+			Process process;
+			if (!process.Start({ std::string(finder.begin(), finder.end()), "-latest", "-products", "*", "-utf8",
+				"-find", "Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\CMake\\bin\\cmake.exe" })) return "cmake";
+			std::string text;
+			while (process.IsRunning())
+			{
+				text += process.Read();
+				std::this_thread::sleep_for(std::chrono::milliseconds(5));
+			}
+			text = text.substr(0, text.find_first_of("\r\n"));
+			return text.empty() ? "cmake" : text;
+		}();
+		return s_Found;
+#else
+		return "cmake";
+#endif
+	}
 }

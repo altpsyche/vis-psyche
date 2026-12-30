@@ -32,7 +32,7 @@ namespace Editor
 		void Create(std::function<void()> showConsole);
 
 		void AddCommands(std::vector<Command>& commands);
-		void DescribeOptions(VizEngine::FieldFile& file) { m_Build.DescribeOptions(file); }
+		void DescribeOptions(VizEngine::FieldFile& file) { DescribeBuildOptions(file, m_Build.Options); }
 
 		/** In each frame. Also draws the state into the menu bar. */
 		void Update(const Theme& theme);

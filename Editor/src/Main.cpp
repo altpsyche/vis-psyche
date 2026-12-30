@@ -4,6 +4,7 @@
 // Chapter 72j: Building the Code — goes on without the game if its library cannot be loaded.
 // Chapter 73c: Export — Editor --export Release MyGame.vizproject opens no window.
 // Chapter 73d: Pack Files — Editor --pack folder Gems.1.pack
+// Chapter 73e: Versions and Tools — a project of another version is not opened without a question.
 // Not with EntryPoint.h, because the editor keeps its files in a folder of its own, and shows the log.
 
 #include "EditorApp.h"
@@ -11,6 +12,7 @@
 #include "Core/PackTools.h"
 #include "Core/Programs.h"
 #include "Core/ProjectList.h"
+#include "Core/ProjectVersion.h"
 #include "StartScreen.h"
 
 #include <VizEngine/Core/Paths.h>
@@ -50,6 +52,14 @@ static int ExportGame(const std::vector<std::string>& arguments, const std::file
 	if (!fault.empty())
 	{
 		VP_ERROR("{}", fault);
+		return 1;
+	}
+	// Chapter 73e
+	const Editor::VersionFit fit = Editor::CompareVersions(Editor::ReadProjectVersion(toPath(file)), Editor::GetEngineVersion());
+	if (fit == Editor::VersionFit::Newer) VP_WARN("The project was made for a newer version of the engine");
+	if (fit == Editor::VersionFit::Older)
+	{
+		VP_ERROR("The project was made for an older version of the engine. Open it once in the editor, which updates it");
 		return 1;
 	}
 	return command->Run() ? 0 : 1;
@@ -105,7 +115,8 @@ int main(int argc, char** argv)
 			pathError = Paths::OpenProject(std::filesystem::path(std::u8string(projectFile.begin(), projectFile.end())), resources);
 	}
 	const std::string projectError = pathError;
-	if (!pathError.empty())
+	const std::string question = pathError.empty() && !projectFile.empty() && projects.NeedsAnswer(projectFile) ? projectFile : "";  // Chapter 73e
+	if (!pathError.empty() || !question.empty())
 		pathError = Paths::OpenProject({}, resources);  // The list can still be shown, with a message
 
 	const auto history = std::make_shared<Editor::LogHistory>();
@@ -129,7 +140,7 @@ int main(int argc, char** argv)
 	if (Paths::GetProjectFile().empty())
 	{
 		config.Title = "Projects - VizPsyche Editor";
-		app = std::make_unique<Editor::StartScreen>(next, projectError);
+		app = std::make_unique<Editor::StartScreen>(next, projectError, question);
 	}
 	else
 	{

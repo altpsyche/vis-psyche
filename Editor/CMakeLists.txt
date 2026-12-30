@@ -81,6 +81,8 @@ add_library(EditorCore STATIC
     src/Core/ProjectList.h
     src/Core/ProjectTemplates.cpp
     src/Core/ProjectTemplates.h
+    src/Core/ProjectVersion.cpp
+    src/Core/ProjectVersion.h
     src/Core/Recovery.cpp
     src/Core/Recovery.h
     src/Core/RenderingOptions.cpp
@@ -99,10 +101,14 @@ add_library(EditorCore STATIC
     src/Core/Style.h
     src/Core/Surfaces.cpp
     src/Core/Surfaces.h
+    src/Core/SystemReport.cpp
+    src/Core/SystemReport.h
     src/Core/TextHistory.cpp
     src/Core/TextHistory.h
     src/Core/TextureSets.cpp
     src/Core/TextureSets.h
+    src/Core/ToolCheck.cpp
+    src/Core/ToolCheck.h
     src/Core/Theme.cpp
     src/Core/Theme.h
     src/Core/Trash.cpp
@@ -121,6 +127,8 @@ add_executable(Editor
     src/Main.cpp
     src/EditorApp.cpp
     src/EditorApp.h
+    src/AboutWindow.cpp
+    src/AboutWindow.h
     src/Appearance.cpp
     src/Appearance.h
     src/CodeCommands.cpp

@@ -76,11 +76,13 @@ git clone --recursive https://github.com/altpsyche/vis-psyche-docs.git
 - Click a material file to change it with a preview, or several at once. Make new materials, scenes and prefabs in the browser, and a material from a set of textures with one click
 - Set up the project in a window: name, first scene, icon, and how the window of the game starts. Choose the keys of the actions by pressing them, and test them without the game
 - Export a finished game as a folder or zip file, with only the files that it uses, also from a terminal
+- Projects know the version of the engine. The editor asks before it opens one of another version, and updates older ones
+- See at the start if CMake or a compiler is missing, and the command that installs them
 - Panels that dock, layouts with names, themes, preferences, and keys that you can change
 
 **Not there yet**: physics, audio, text and user interface for games, and animation.
 
-**Tested on**: Linux. A Windows build made with Clang passes all tests in Wine. The current version has not been tried with Visual Studio or on a real Windows.
+**Tested on**: Linux. A build with the compiler of Visual Studio 2022 passes all tests in Wine. The current version has not been tried on a real Windows.
 
 ---
 
@@ -88,7 +90,7 @@ git clone --recursive https://github.com/altpsyche/vis-psyche-docs.git
 
 ### Windows
 
-1. **Visual Studio 2019, 2022, or 2026** with the "Desktop development with C++" workload installed.
+1. **Visual Studio 2022 (17.14 or newer) or 2026** with the "Desktop development with C++" workload installed.
 
 2. **CMake 3.21 or later**. Either use the version bundled with Visual Studio, or download from https://cmake.org/download/.
 
@@ -100,7 +102,7 @@ You need GCC 11 or Clang 14 (or later), CMake 3.21 or later, and Git. GLFW is bu
 
 ```bash
 # Debian, Ubuntu
-sudo apt install build-essential cmake git
+sudo apt install build-essential cmake git pkg-config
 sudo apt install libwayland-dev libxkbcommon-dev xorg-dev
 
 # Fedora
@@ -149,7 +151,6 @@ cmake --build . --config Debug
 ```
 
 Replace "Visual Studio 17 2022" with your installed version:
-- Visual Studio 2019: `"Visual Studio 16 2019"`
 - Visual Studio 2022: `"Visual Studio 17 2022"`
 - Visual Studio 2026: `"Visual Studio 18 2026"`
 
@@ -256,7 +257,7 @@ The folder contains the library, the player, the editor, the shaders and the hea
 cmake_minimum_required(VERSION 3.21)
 project(MyGame LANGUAGES CXX)
 
-find_package(VizPsyche 1.0 REQUIRED)
+find_package(VizPsyche REQUIRED)
 vizpsyche_add_game(MyGame MyGame.vizproject src/MyGame.cpp)
 ```
 
@@ -307,6 +308,7 @@ On Windows, the program is `build\bin\Debug\Editor.exe`. The scenes of the Sandb
 | Ctrl+Shift+Q | Back to the list of projects |
 | Ctrl+Shift+, | Project settings |
 | Ctrl+, | Preferences |
+| F1 | The book |
 | Ctrl+Q | Quit |
 
 In the player, Alt+Enter goes to fullscreen and back.
@@ -349,7 +351,7 @@ The book is a submodule too, in `VizEngine/docs/vis-psyche-docs`. The build does
 
 CMake cannot locate Visual Studio. Verify that:
 - Visual Studio is installed with the "Desktop development with C++" workload
-- You are using a supported version (2019, 2022, or 2026)
+- You are using a supported version (2022 from 17.14 on, or 2026)
 
 ### Submodule directories are empty
 

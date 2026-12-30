@@ -129,6 +129,10 @@ namespace VizEngine
 		GLFWManager& GetWindow();
 		Renderer& GetRenderer();
 		UIManager& GetUIManager();
+
+		/** For reports: the name of the graphics card, and "OpenGL" with the version of its driver (Chapter 73e). */
+		const std::string& GetGraphicsCard() const { return m_GraphicsCard; }
+		const std::string& GetGraphicsDriver() const { return m_GraphicsDriver; }
 		CPUTimer& GetCPUTimer() { return m_CPUTimer; }  // Chapter 62
 		GameClock& GetClock() { return m_Clock; }       // Chapter 63
 		const InputActions& GetActions() const { return m_Actions; }  // Chapter 64, from assets/input.json
@@ -292,6 +296,8 @@ namespace VizEngine
 		bool m_Running = false;
 		bool m_SceneInWindow = true;  // Chapter 67b
 		bool m_HasDebugContext = false;
+		std::string m_GraphicsCard;    // Chapter 73e
+		std::string m_GraphicsDriver;
 		bool m_HasFullscreenKeys = false;  // Chapter 73
 	};
 }

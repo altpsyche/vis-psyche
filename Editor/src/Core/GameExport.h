@@ -1,6 +1,7 @@
 // Editor/src/Core/GameExport.h
 // Chapter 73c: Export — builds the game for players, and makes a folder that runs on other computers.
 // Chapter 73d: Pack Files — all files of the game in one.
+// Chapter 73e: Versions and Tools — on Windows, the runtime of Visual C++ comes along.
 
 #pragma once
 

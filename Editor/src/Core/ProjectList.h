@@ -1,5 +1,6 @@
 // Editor/src/Core/ProjectList.h
 // Chapter 72i: Creating and Opening Projects — the projects that this computer knows.
+// Chapter 73e: Versions and Tools — remembers who was opened although it is newer than the engine.
 
 #pragma once
 
@@ -19,6 +20,7 @@ namespace Editor
 		std::string Opened;  // Such as "2026-12-30 14:05", so the order of the text is the one of the time. Empty: never
 		bool IsStarred = false;
 		bool IsMissing = false;
+		std::string Accepted;  // The user opens it although it was made for this version, which is newer than ours (Chapter 73e)
 	};
 
 	struct ProjectOptions
@@ -46,6 +48,10 @@ namespace Editor
 		void Add(const std::vector<std::string>& files);
 		void NoteOpened(const std::string& file);
 		void SwitchStar(const std::string& file);
+		void Accept(const std::string& file, const std::string& version);  // Chapter 73e
+
+		/** Does the user have to say yes before it can be opened with this engine? (Chapter 73e) */
+		bool NeedsAnswer(const std::string& file) const;
 
 		/** Only from the list. The files stay where they are. */
 		void Remove(const std::string& file);

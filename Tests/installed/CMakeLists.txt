@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.21)
 project(InstalledGame LANGUAGES CXX)
 
-find_package(VizPsyche 1.0 REQUIRED)
+find_package(VizPsyche REQUIRED)
 vizpsyche_add_game(InstalledGame InstalledGame.vizproject src/InstalledGame.cpp)
 
 # Does what the player does, without a window

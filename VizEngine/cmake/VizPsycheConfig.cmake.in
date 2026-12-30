@@ -44,4 +44,5 @@ if(MSVC)
 endif()
 
 set_property(GLOBAL PROPERTY VIZPSYCHE_RESOURCES "@PACKAGE_RESOURCES_FOLDER@")
+set_property(GLOBAL PROPERTY VIZPSYCHE_VERSION @VizPsyche_VERSION@)  # Chapter 73e
 include("${CMAKE_CURRENT_LIST_DIR}/VizPsycheGame.cmake")

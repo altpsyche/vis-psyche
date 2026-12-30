@@ -333,6 +333,7 @@ target_compile_definitions(VizEngineImGui INTERFACE "IMGUI_USER_CONFIG=\"VizEngi
 # Projects (Chapter 55)
 # =============================================================================
 set_property(GLOBAL PROPERTY VIZPSYCHE_RESOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/resources")
+set_property(GLOBAL PROPERTY VIZPSYCHE_VERSION ${VizPsyche_VERSION})  # Chapter 73e
 include(cmake/VizPsycheGame.cmake)
 
 # =============================================================================

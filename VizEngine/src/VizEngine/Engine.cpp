@@ -565,9 +565,10 @@ namespace VizEngine
 		m_HasDebugContext = (contextFlags & GL_CONTEXT_FLAG_DEBUG_BIT) != 0;
 
 		// The first thing to look at in the log of another computer
-		VP_CORE_INFO("OpenGL {}", reinterpret_cast<const char*>(glGetString(GL_VERSION)));
-		VP_CORE_INFO("GPU: {}, debug context: {}", reinterpret_cast<const char*>(glGetString(GL_RENDERER)),
-			m_HasDebugContext ? "yes" : "no");
+		m_GraphicsCard = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
+		m_GraphicsDriver = std::string("OpenGL ") + reinterpret_cast<const char*>(glGetString(GL_VERSION));
+		VP_CORE_INFO("{}", m_GraphicsDriver);
+		VP_CORE_INFO("GPU: {}, debug context: {}", m_GraphicsCard, m_HasDebugContext ? "yes" : "no");
 
 		m_Window->SetFullscreen(m_Settings.Window.Fullscreen);  // Before the VSync, which some drivers keep for each screen (Chapter 73)
 		SetVSync(m_Settings.Window.VSync);

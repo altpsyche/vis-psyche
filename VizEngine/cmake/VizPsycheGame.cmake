@@ -22,6 +22,19 @@ function(vizpsyche_add_project target project_file)
         "${project_file}" "")
 endfunction()
 
+# Warns if the project was made for another version of the engine (Chapter 73e).
+# The editor asks, but nobody asks in a terminal
+function(vizpsyche_check_version project_file)
+    file(READ "${project_file}" text)
+    string(JSON made_for ERROR_VARIABLE missing GET "${text}" engine)
+    get_property(version GLOBAL PROPERTY VIZPSYCHE_VERSION)
+    string(REGEX MATCH "^[0-9]+\\.[0-9]+" version "${version}")
+    if(NOT missing AND NOT made_for VERSION_EQUAL version)
+        message(WARNING "This project was made for version ${made_for} of the engine, and this is ${version}. "
+            "Open it in the editor, which can update an older one")
+    endif()
+endfunction()
+
 # For a game: a library that the player loads, and <game>.paths.json next to the player (Chapter 66d),
 # or next to the game if the engine is installed (Chapter 68).
 # The source files come after the project file
@@ -51,6 +64,18 @@ function(vizpsyche_add_game target project_file)
         set(paths_file "$<TARGET_FILE_DIR:Player>/${target}.paths.json")
     endif()
     vizpsyche_write_paths("${paths_file}" "${project_file}" "$<TARGET_FILE:${target}>")
+    get_filename_component(project_file "${project_file}" ABSOLUTE)
+    vizpsyche_check_version("${project_file}")
+
+    # The runtime of Visual C++, for players who do not have it (Chapter 73e). It has to be at least as new as the
+    # compiler of the game, so it is the one of this Visual Studio. The export reads the list
+    if(MSVC AND CMAKE_HOST_WIN32)
+        set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP TRUE)  # Only tell us where they are
+        set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_NO_WARNINGS TRUE)  # The export has one of its own
+        include(InstallRequiredSystemLibraries)
+        list(JOIN CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS "\n" runtime)
+        file(GENERATE OUTPUT "$<TARGET_FILE:${target}>.runtime.txt" CONTENT "${runtime}\n")
+    endif()
 
     # What Visual Studio starts for this library
     set_target_properties(${target} PROPERTIES

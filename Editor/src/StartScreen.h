@@ -1,12 +1,15 @@
 // Editor/src/StartScreen.h
 // Chapter 72i: Creating and Opening Projects — the list of projects, and the window for a new one.
+// Chapter 73e: Versions and Tools — asks before a project of another version is opened, and says which programs are missing.
 
 #pragma once
 
+#include "AboutWindow.h"
 #include "Appearance.h"
 #include "Core/IdleTimer.h"
 #include "Core/ProjectList.h"
 #include "Core/ProjectTemplates.h"
+#include "Core/ToolCheck.h"
 #include "Panels/FileDialog.h"
 
 #include <VizEngine/Application.h>
@@ -40,8 +43,9 @@ namespace Editor
 		/**
 		 * @param next What the program opens after this window
 		 * @param message Why a project could not be opened. Can be empty
+		 * @param question A project that was made for another version, see ProjectList::NeedsAnswer(). Can be empty (Chapter 73e)
 		 */
-		StartScreen(std::optional<std::string>& next, std::string message) : m_Next(next), m_Message(std::move(message)) {}
+		StartScreen(std::optional<std::string>& next, std::string message, std::string question);
 		~StartScreen() { m_IsStopped = true; }
 
 		void OnCreate() override;
@@ -61,6 +65,10 @@ namespace Editor
 		void DrawBottom();
 		void DrawNewProject();
 		void DrawMessage();
+
+		// Chapter 73e
+		void DrawTools();
+		void DrawVersionQuestion();
 
 		std::optional<std::string>& m_Next;
 		std::string m_Message;
@@ -89,6 +97,14 @@ namespace Editor
 		Appearance m_Appearance;
 		IdleTimer m_Idle;
 		unsigned int m_Hook = 0;
+
+		// Chapter 73e
+		std::string m_Question;      // The project that the user is asked about. Empty: none
+		bool m_IsQuestionNew = true;
+		std::string m_Version;       // Of that project
+		BuildOptions m_BuildOptions;
+		ToolCheck m_Tools;
+		AboutWindow m_About;
 
 		std::atomic<bool> m_IsStopped = false;
 		std::future<std::vector<std::string>> m_Found;  // Its destructor waits for the thread, so it comes last

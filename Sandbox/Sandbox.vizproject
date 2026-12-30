@@ -1,5 +1,6 @@
 {
   "name": "Sandbox",
+  "engine": "0.1",
   "assets": "assets",
   "startScene": "assets/scenes/sandbox.scene",
   "window": {

@@ -84,17 +84,21 @@ namespace Editor
 
 	// ----- The commands -----
 
-	std::string GameBuild::GetType() const { return s_Types[std::clamp(Options.Type, 0, 2)]; }
+	static std::string GetTypeName(int type) { return s_Types[std::clamp(type, 0, 2)]; }
 
-	std::vector<std::string> GameBuild::GetArguments() const
+	std::string GameBuild::GetType() const { return GetTypeName(Options.Type); }
+
+	std::vector<std::string> GetCMakeArguments(const fs::path& project, const fs::path& build, const fs::path& package, const BuildOptions& options)
 	{
-		std::vector<std::string> arguments = { "-S", Paths::ToUtf8(m_Project), "-B", Paths::ToUtf8(m_Folder),
-			"-DCMAKE_PREFIX_PATH=" + Paths::ToUtf8(m_Package.generic_u8string()), "-DCMAKE_BUILD_TYPE=" + GetType(), "-DVIZPSYCHE_ENGINE_TYPE=" EDITOR_BUILD_TYPE };
-		if (const std::string compiler = Options.Compiler.empty() ? GetUsualCompiler() : Options.Compiler; !compiler.empty())
+		std::vector<std::string> arguments = { "-S", Paths::ToUtf8(project), "-B", Paths::ToUtf8(build),
+			"-DCMAKE_PREFIX_PATH=" + Paths::ToUtf8(package.generic_u8string()), "-DCMAKE_BUILD_TYPE=" + GetTypeName(options.Type), "-DVIZPSYCHE_ENGINE_TYPE=" EDITOR_BUILD_TYPE };
+		if (const std::string compiler = options.Compiler.empty() ? GetUsualCompiler() : options.Compiler; !compiler.empty())
 			arguments.push_back("-DCMAKE_CXX_COMPILER=" + compiler);
-		for (std::string& more : SplitCommand(Options.Arguments)) arguments.push_back(std::move(more));
+		for (std::string& more : SplitCommand(options.Arguments)) arguments.push_back(std::move(more));
 		return arguments;
 	}
+
+	std::vector<std::string> GameBuild::GetArguments() const { return GetCMakeArguments(m_Project, m_Folder, m_Package, Options); }
 
 	void GameBuild::Start()
 	{
@@ -113,7 +117,7 @@ namespace Editor
 		m_Built = m_Seen = GetCodeStamp(m_Project);
 
 		std::string notes;
-		std::vector<std::string> command = { "cmake" };
+		std::vector<std::string> command = { FindCMake() };
 		for (const std::string& argument : GetArguments())
 		{
 			notes += argument + "\n";
@@ -162,7 +166,7 @@ namespace Editor
 	{
 		m_IsConfiguring = false;
 		const unsigned int threads = std::max(std::thread::hardware_concurrency(), 2u) - 1;  // One stays for the editor
-		Run({ "cmake", "--build", Paths::ToUtf8(m_Folder), "--config", GetType(), "--parallel", std::to_string(threads) });
+		Run({ FindCMake(), "--build", Paths::ToUtf8(m_Folder), "--config", GetType(), "--parallel", std::to_string(threads) });
 	}
 
 	void GameBuild::End(BuildState state)
@@ -281,9 +285,9 @@ namespace Editor
 		return {};
 	}
 
-	void GameBuild::DescribeOptions(VizEngine::FieldFile& file)
+	void DescribeBuildOptions(VizEngine::FieldFile& file, BuildOptions& options)
 	{
-		file.AddGroup("Code", Options)
+		file.AddGroup("Code", options)
 			.Field("Build at the Start", &BuildOptions::AtOpening).Help("When a project is opened. Only what has changed")
 			.Field("Build After Saving", &BuildOptions::WhenSaved).Help("As soon as another program has written a source file")
 			.Choice("Build Type", &BuildOptions::Type, { std::begin(s_Types), std::end(s_Types) }).Help("Debug: slow, but the debugger shows everything. Another type builds everything again")

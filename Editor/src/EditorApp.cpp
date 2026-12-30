@@ -219,6 +219,7 @@ namespace Editor
 		m_Commands.push_back({ "Window", "Whole Window", "F11", [this] { ToggleWhole(); }, [this] { return !m_Whole.empty(); }, [this] { return !m_Whole.empty() || m_Viewport.IsVisible() || m_Game.IsVisible(); } });
 		m_Commands.back().WhileGameHasInput = true;
 		m_Commands.push_back({ "Window", "Reset Layout", "", [this] { m_ResetLayout = true; } });
+		m_About.AddCommands(m_Commands);  // Chapter 73e
 	}
 
 	// Chapter 71d
@@ -579,6 +580,7 @@ namespace Editor
 		m_Project.Draw(m_Appearance.GetTheme());  // Chapter 73
 		m_Export.Draw(m_Appearance.GetTheme());  // Chapter 73c
 		m_Pack.Draw(m_Appearance.GetTheme());  // Chapter 73d
+		m_About.Draw();  // Chapter 73e
 
 		// When a slider or a menu is let go, not in each frame in which it moves
 		const bool isWidgetActive = ImGui::IsAnyItemActive();

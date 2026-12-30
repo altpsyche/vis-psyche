@@ -50,9 +50,9 @@ namespace Editor
 	bool ExportCommand::Run() const
 	{
 		// The compiler and the arguments from the preferences of this user
-		GameBuild build(Paths::GetProjectFile(), {});
+		BuildOptions build;
 		VizEngine::FieldFile preferences(Paths::GetUserFile(".preferences.json"));
-		build.DescribeOptions(preferences);
+		DescribeBuildOptions(preferences, build);
 		preferences.Read();
 
 		GameExport game(FindPackage(Paths::GetProgramFile()));
@@ -62,7 +62,7 @@ namespace Editor
 			else if (level == BuildLevel::Warning) VP_WARN("{}", line);
 			else VP_INFO("{}", line);
 		};
-		game.Start(Options, build.Options);
+		game.Start(Options, build);
 		while (game.IsWorking())
 		{
 			game.Update();

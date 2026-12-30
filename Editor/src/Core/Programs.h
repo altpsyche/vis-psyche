@@ -1,6 +1,7 @@
 // Editor/src/Core/Programs.h
 // Chapter 72i: Creating and Opening Projects — starts other programs, and this one again.
 // Chapter 72j: Building the Code — Process, FindProgram and OpenCode.
+// Chapter 73e: Versions and Tools — FindCMake.
 
 #pragma once
 
@@ -66,4 +67,7 @@ namespace Editor
 		int m_Pipe = -1;
 #endif
 	};
+
+	/** "cmake". On Windows, if there is none in PATH, the one inside of Visual Studio, with its path (Chapter 73e). */
+	std::string FindCMake();
 }

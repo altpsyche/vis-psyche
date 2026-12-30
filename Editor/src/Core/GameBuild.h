@@ -1,6 +1,7 @@
 // Editor/src/Core/GameBuild.h
 // Chapter 72j: Building the Code — runs CMake and the compiler for the open project, while the editor goes on.
 // Chapter 73c: Export — another folder for another build, and what the engine was built as.
+// Chapter 73e: Versions and Tools — the arguments and the options without a project, for the start screen.
 
 #pragma once
 
@@ -47,6 +48,14 @@ namespace Editor
 	/** "Release" for example: how the engine of this editor was built (Chapter 73c). */
 	std::string GetEngineType();
 
+	// ----- Chapter 73e -----
+
+	/** What CMake needs to prepare a build. @param build The folder for it. @param package See FindPackage() */
+	std::vector<std::string> GetCMakeArguments(const std::filesystem::path& project, const std::filesystem::path& build, const std::filesystem::path& package, const BuildOptions& options);
+
+	/** The group "Code" in the preferences. */
+	void DescribeBuildOptions(VizEngine::FieldFile& file, BuildOptions& options);
+
 	class GameBuild
 	{
 	public:
@@ -82,8 +91,6 @@ namespace Editor
 
 		/** The compiler can name a file from its own folder. @return The complete path, or an empty one */
 		std::filesystem::path FindFile(const std::string& name) const;
-
-		void DescribeOptions(VizEngine::FieldFile& file);
 
 	private:
 		std::string GetType() const;

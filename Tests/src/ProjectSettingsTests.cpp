@@ -67,7 +67,7 @@ struct ProjectSettingsFixture
 
 TEST_CASE("Project settings survive the way through the file")
 {
-	ProjectSettings project{ "Pond", "art", "assets/a.scene", "assets/duck.png", "Old Pond", { "The Pond", 1600, 900, ProjectWindow::Fullscreen, false, false } };
+	ProjectSettings project{ "Pond", "art", "assets/a.scene", "assets/duck.png", "Old Pond", { "The Pond", 1600, 900, ProjectWindow::Fullscreen, false, false }, "0.1" };
 	ProjectSettings read;
 	CHECK(ReadProject(WriteProject("", project), read) == "");
 	CHECK(read == project);

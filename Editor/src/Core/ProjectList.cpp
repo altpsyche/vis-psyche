@@ -1,6 +1,7 @@
 // Editor/src/Core/ProjectList.cpp
 
 #include "ProjectList.h"
+#include "ProjectVersion.h"
 
 #include <VizEngine/Core/Paths.h>
 
@@ -23,6 +24,7 @@ namespace Editor
 		std::vector<std::string> Names;   // In the same order
 		std::vector<std::string> Opened;
 		std::vector<std::string> Stars;   // Files
+		std::vector<std::string> Accepted;  // In the order of the files (Chapter 73e)
 	};
 
 	static void Describe(VizEngine::FieldFile& file, SavedProjects& saved, ProjectOptions& options)
@@ -31,7 +33,8 @@ namespace Editor
 			.Field("Files", &SavedProjects::Files)
 			.Field("Names", &SavedProjects::Names)
 			.Field("Opened", &SavedProjects::Opened)
-			.Field("Stars", &SavedProjects::Stars);
+			.Field("Stars", &SavedProjects::Stars)
+			.Field("Accepted", &SavedProjects::Accepted);
 		file.AddGroup("Options", options)
 			.Choice("Order", &ProjectOptions::Order, { "Time", "Name", "Folder" })
 			.Field("Open the Last One", &ProjectOptions::OpenLast)
@@ -46,6 +49,7 @@ namespace Editor
 		file.Read();
 		saved.Names.resize(saved.Files.size());
 		saved.Opened.resize(saved.Files.size());
+		saved.Accepted.resize(saved.Files.size());
 
 		m_Projects.clear();
 		for (size_t i = 0; i < saved.Files.size(); i++)
@@ -53,6 +57,7 @@ namespace Editor
 			KnownProject& project = FindOrAdd(saved.Files[i]);
 			if (project.IsMissing) project.Name = saved.Names[i];
 			project.Opened = saved.Opened[i];
+			project.Accepted = saved.Accepted[i];
 			project.IsStarred = std::find(saved.Stars.begin(), saved.Stars.end(), saved.Files[i]) != saved.Stars.end();
 		}
 		Sort();
@@ -67,6 +72,7 @@ namespace Editor
 			saved.Files.push_back(project.File);
 			saved.Names.push_back(project.Name);
 			saved.Opened.push_back(project.Opened);
+			saved.Accepted.push_back(project.Accepted);
 			if (project.IsStarred) saved.Stars.push_back(project.File);
 		}
 		VizEngine::FieldFile file(m_File);
@@ -79,7 +85,7 @@ namespace Editor
 		const auto found = std::find_if(m_Projects.begin(), m_Projects.end(), [&](const KnownProject& project) { return project.File == file; });
 		if (found != m_Projects.end()) return *found;
 		const std::string name = Paths::ReadProjectName(Paths::Resolve(file));
-		return m_Projects.emplace_back(KnownProject{ file, name, "", false, name.empty() });
+		return m_Projects.emplace_back(KnownProject{ file, name, "", false, name.empty(), "" });
 	}
 
 	void ProjectList::Sort()
@@ -116,6 +122,23 @@ namespace Editor
 		KnownProject& project = FindOrAdd(file);
 		project.IsStarred = !project.IsStarred;
 		Save();
+	}
+
+	// ----- Versions (Chapter 73e) -----
+
+	void ProjectList::Accept(const std::string& file, const std::string& version)
+	{
+		Load();
+		FindOrAdd(file).Accepted = version;
+		Save();
+	}
+
+	bool ProjectList::NeedsAnswer(const std::string& file) const
+	{
+		const std::string version = ReadProjectVersion(Paths::Resolve(file));
+		const VersionFit fit = CompareVersions(version, GetEngineVersion());
+		if (fit != VersionFit::Newer) return fit == VersionFit::Older;
+		return std::none_of(m_Projects.begin(), m_Projects.end(), [&](const KnownProject& project) { return project.File == file && project.Accepted == version; });
 	}
 
 	void ProjectList::Remove(const std::string& file)

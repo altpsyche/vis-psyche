@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Core/ProjectSettings.h
 // Chapter 73: Project Settings — everything that a project file says.
+// Chapter 73e: Versions and Tools — also the version of the engine.
 
 #pragma once
 
@@ -32,6 +33,7 @@ namespace VizEngine
 		std::string Icon;        // Such as "assets/icon.png". Can be empty
 		std::string UserFolder;  // For the settings and the log of the player. Empty: the name of the project
 		ProjectWindow Window;
+		std::string Engine;  // The version that it was made for, such as "0.1". Empty: older than this entry (Chapter 73e)
 
 		const std::string& GetTitle() const { return Window.Title.empty() ? Name : Window.Title; }
 		const std::string& GetUserFolder() const { return UserFolder.empty() ? Name : UserFolder; }

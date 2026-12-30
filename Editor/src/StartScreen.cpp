@@ -5,6 +5,7 @@
 #include "Core/FolderList.h"
 #include "Core/NamedFiles.h"
 #include "Core/PictureFolder.h"
+#include "Core/ProjectVersion.h"
 #include "Icons.h"
 #include "Panels/AssetPicture.h"
 
@@ -16,6 +17,8 @@
 #include <imgui_internal.h>  // The hook
 
 #include <algorithm>
+#include <fstream>
+#include <iterator>
 #include <utility>
 
 namespace fs = std::filesystem;
@@ -26,11 +29,18 @@ namespace Editor
 	using VizEngine::Paths;
 
 	static constexpr const char* s_NewTitle = "New Project";
+	static constexpr const char* s_VersionTitle = "Another Version";  // Chapter 73e
 
 	fs::path GetProjectPicture(const std::string& file) { return GetPictureFile(NamedFiles::GetUserFolder("projects"), file, ""); }
 	fs::path GetProjectListFile() { return Paths::GetUserFile(".projects.json"); }
 
 	static ImVec4 ToColor(const glm::vec3& color) { return ImVec4(color.r, color.g, color.b, 1.0f); }
+
+	StartScreen::StartScreen(std::optional<std::string>& next, std::string message, std::string question)
+		: m_Next(next), m_Message(std::move(message)), m_Question(std::move(question)),
+		m_Tools(NamedFiles::GetUserFolder("tools"), FindPackage(Paths::GetProgramFile()))
+	{
+	}
 
 	void StartScreen::OnCreate()
 	{
@@ -40,8 +50,10 @@ namespace Editor
 		m_Appearance.LoadFonts();
 		m_Appearance.DescribeOptions(m_File);
 		m_Idle.DescribeOptions(m_File);
+		DescribeBuildOptions(m_File, m_BuildOptions);  // Chapter 73e
 		m_File.Read();
 		m_File.Clamp();
+		m_Tools.Start(m_BuildOptions);
 
 		// Between two frames, as in the editor (Chapter 67d)
 		ImGuiContextHook hook;
@@ -75,6 +87,12 @@ namespace Editor
 			m_List.Load();  // Then it is shown as missing
 			m_Message = file + " is not there any more, or it is no project file.";
 			m_IsMessageNew = true;
+			return;
+		}
+		if (m_List.NeedsAnswer(file))  // Chapter 73e
+		{
+			m_Question = file;
+			m_IsQuestionNew = true;
 			return;
 		}
 		m_Next = file;
@@ -115,6 +133,7 @@ namespace Editor
 	{
 		m_Appearance.Update();
 		TakeFound();
+		m_Tools.Update();
 
 		const ImGuiViewport* window = ImGui::GetMainViewport();
 		ImGui::SetNextWindowPos(window->WorkPos);
@@ -123,6 +142,7 @@ namespace Editor
 		ImGui::Begin("Projects", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus);
 		ImGui::PopStyleVar();
 		DrawTop();
+		DrawTools();
 		DrawProjects();
 		DrawBottom();
 		if (const auto then = std::exchange(m_Then, {})) then();
@@ -133,9 +153,11 @@ namespace Editor
 			else m_Found = std::async(std::launch::async, [this, folder = Paths::Resolve(m_Dialog.GetPaths().front())] { return SearchProjects(folder, m_IsStopped); });
 		}
 		DrawMessage();
+		DrawVersionQuestion();
+		m_About.Draw();
 		ImGui::End();
 
-		const bool isBusy = !ImGui::GetCurrentContext()->InputEventsTrail.empty() || ImGui::IsAnyMouseDown() || m_Dialog.IsReading() || m_Found.valid();
+		const bool isBusy = !ImGui::GetCurrentContext()->InputEventsTrail.empty() || ImGui::IsAnyMouseDown() || m_Dialog.IsReading() || m_Found.valid() || m_Tools.IsWorking();
 		m_Idle.Update(ImGui::GetTime(), isBusy, true);
 		Engine::Get().SetIdleWait(m_Idle.GetWait());
 	}
@@ -287,6 +309,7 @@ namespace Editor
 
 	void StartScreen::DrawBottom()
 	{
+		const float end = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;  // Of the line (Chapter 73e)
 		const auto selected = std::find_if(m_List.Get().begin(), m_List.Get().end(), [this](const KnownProject& project) { return project.File == m_Selected; });
 		ImGui::Spacing();
 		ImGui::BeginDisabled(selected == m_List.Get().end() || selected->IsMissing);
@@ -301,6 +324,98 @@ namespace Editor
 		ImGui::SameLine();
 		if (ImGui::Checkbox("Open the last project at the start", &m_List.Options.OpenLast)) m_List.Save();
 		ImGui::SetItemTooltip("Then \"Projects...\" in the menu \"File\" leads back to this list");
+
+		// Chapter 73e
+		const float about = ImGui::CalcTextSize("About").x + 2.0f * ImGui::GetStyle().FramePadding.x;
+		const ToolReport& tools = m_Tools.Get();
+		const std::string text = tools.State == ToolState::Checking ? "Looking for CMake and a compiler..." : tools.State == ToolState::Ready ? tools.Text : "";
+		const float right = end - about;
+		ImGui::SameLine(std::max(ImGui::GetCursorPosX(), right - ImGui::CalcTextSize(text.c_str()).x - ImGui::GetFontSize()));
+		ImGui::TextDisabled("%s", text.c_str());
+		ImGui::SetItemTooltip("Builds the code of your games");
+		ImGui::SameLine(right);
+		if (ImGui::Button("About")) m_About.Open();
+	}
+
+	// ----- Programs that are missing (Chapter 73e) -----
+
+	void StartScreen::DrawTools()
+	{
+		const ToolReport& tools = m_Tools.Get();
+		if (tools.State == ToolState::None || tools.State == ToolState::Checking || tools.State == ToolState::Ready) return;
+
+		ImGui::Spacing();
+		ImGui::BeginChild("Tools", ImVec2(), ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_NavFlattened);
+		ImGui::PushTextWrapPos(0.0f);
+		ImGui::TextColored(ToColor(m_Appearance.GetTheme().Warning), "%s  %s.", Icons::Warning, tools.Text.c_str());
+#ifdef _WIN32
+		ImGui::TextUnformatted("You can open projects, but not build their code. Visual Studio 2022 has everything, in version 17.14 or newer, with the part \"Desktop development with C++\".");
+		const std::string help = "https://visualstudio.microsoft.com/downloads/";
+		if (ImGui::Button("Open the Page of Visual Studio")) ImGui::GetPlatformIO().Platform_OpenInShellFn(ImGui::GetCurrentContext(), help.c_str());
+		ImGui::SameLine();
+#else
+		static const std::string s_Command = []
+		{
+			std::ifstream stream("/etc/os-release");
+			return GetInstallCommand(std::string(std::istreambuf_iterator<char>(stream), {}));
+		}();
+		ImGui::TextUnformatted("You can open projects, but not build their code.");
+		if (!s_Command.empty())
+		{
+			ImGui::Text("This command installs what is needed:  %s", s_Command.c_str());
+			if (ImGui::Button("Copy the Command")) ImGui::SetClipboardText(s_Command.c_str());
+			ImGui::SameLine();
+		}
+#endif
+		if (ImGui::Button("Check Again")) m_Then = [this] { m_Tools.Start(m_BuildOptions); };
+		if (!tools.Output.empty())
+		{
+			ImGui::SameLine();
+			if (ImGui::Button("Copy the Details")) ImGui::SetClipboardText(tools.Output.c_str());
+			ImGui::SetItemTooltip("What CMake has written");
+		}
+		ImGui::PopTextWrapPos();
+		ImGui::EndChild();
+	}
+
+	// ----- A project for another version (Chapter 73e) -----
+
+	void StartScreen::DrawVersionQuestion()
+	{
+		if (m_Question.empty()) return;
+		if (std::exchange(m_IsQuestionNew, false)) ImGui::OpenPopup(s_VersionTitle);
+		ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetWorkCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+		if (!ImGui::BeginPopupModal(s_VersionTitle, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) return;
+
+		const std::filesystem::path file = Paths::Resolve(m_Question);
+		if (ImGui::IsWindowAppearing()) m_Version = ReadProjectVersion(file);
+		const bool isNewer = CompareVersions(m_Version, GetEngineVersion()) == VersionFit::Newer;
+		ImGui::PushTextWrapPos(36.0f * ImGui::GetFontSize());
+		ImGui::TextUnformatted((Paths::ReadProjectName(file) + " was made for " + (m_Version.empty() ? "an older version" : "version " + m_Version)
+			+ " of VizPsyche. This is version " + GetEngineVersion() + ".").c_str());
+		ImGui::Spacing();
+		ImGui::TextUnformatted(isNewer ? "It can contain values that this version does not know, and saving may lose them. Make a copy of the project first."
+			: "The update writes the new version into the project. Make a copy of the project first if you still need it in the older one.");
+		ImGui::PopTextWrapPos();
+		ImGui::Spacing();
+
+		const bool isAccepted = ImGui::Button(isNewer ? "Open Anyway" : "Update and Open");
+		ImGui::SetItemDefaultFocus();
+		ImGui::SameLine();
+		const bool isCancelled = ImGui::Button("Cancel") || (!ImGui::IsWindowAppearing() && ImGui::IsKeyPressed(ImGuiKey_Escape, false));
+		if (isAccepted || isCancelled) ImGui::CloseCurrentPopup();
+		ImGui::EndPopup();
+		if (!isAccepted && !isCancelled) return;
+
+		const std::string project = std::exchange(m_Question, {});
+		if (isCancelled) return;
+		if (isNewer) m_List.Accept(project, m_Version);
+		else if (m_Message = UpdateProject(file); !m_Message.empty())
+		{
+			m_IsMessageNew = true;
+			return;
+		}
+		Open(project);
 	}
 
 	// ----- A new project -----

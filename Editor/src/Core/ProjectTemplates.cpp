@@ -2,6 +2,8 @@
 
 #include "ProjectTemplates.h"
 #include "FileChanges.h"
+#include "ProjectList.h"
+#include "ProjectVersion.h"
 
 #include <VizEngine/Core/Paths.h>
 
@@ -100,6 +102,8 @@ namespace Editor
 			}
 		}
 		catch (const fs::filesystem_error& failure) { fault = failure.what(); }
+		// Also a template of the user, who may have made it with an older engine (Chapter 73e)
+		if (const std::string file = FindProjectFile(folder); fault.empty() && !file.empty()) fault = UpdateProject(Paths::Resolve(file));
 		if (fault.empty()) return "";
 
 		// Everything in there is from us. The folder was empty, see CheckNewProject()

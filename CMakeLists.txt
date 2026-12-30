@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(VizPsyche VERSION 1.0.0 LANGUAGES C CXX)
+project(VizPsyche VERSION 0.1.0 LANGUAGES C CXX)
 
 # C++ Standard
 set(CMAKE_CXX_STANDARD 20)
