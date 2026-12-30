@@ -14,7 +14,7 @@ CC=cl CXX=cl cmake -S /source -B /work/build -G Ninja -DCMAKE_SYSTEM_NAME=Window
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_TRY_COMPILE_CONFIGURATION=Release \
     -DCMAKE_POLICY_DEFAULT_CMP0141=NEW -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded \
     "-DCMAKE_SHARED_LINKER_FLAGS=$link" "-DCMAKE_EXE_LINKER_FLAGS=$link"
-cmake --build /work/build
+cmake --build /work/build --parallel 12  # With 34 at once, cl.exe sometimes crashes in Wine
 
 cmake --install /work/build --prefix "/work/$NAME" > /dev/null
 cd "/work/$NAME"
