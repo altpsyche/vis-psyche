@@ -1,6 +1,6 @@
 # Ch 73f: Release 0.1
 
-Status: done (engine and chapter written, not committed)
+Status: done
 
 ## Goal
 Somebody who has never seen this repository downloads the engine for Windows or Linux, starts the editor, opens the
@@ -47,7 +47,7 @@ example project, and builds a game of their own. No engine build is needed.
 - **Sizes, packed**: Linux 3.6 MB, Windows 4.6 MB.
 - **Clean systems**: the Linux package exports a game in Debian 12 and in Fedora, with their own compilers.
 
-## Built (2026-12-30, engine half, not committed)
+## Built (2026-12-30)
 - The folder is `Packaging`, not `Release`: `.gitignore` ignores every `Release/` folder, so the scripts would have been missing from the repository without a message.
 - `wineserver --persistent` returns 2 if the server of `wineboot` still runs. `wineserver --wait` comes before it.
 - Linux: 608 tests and InstalledEngine pass in the container, the street exports in Debian 12 and Fedora 43. Windows: 605 tests pass in Wine, the street exports. With finished images, Windows takes 90 s, all of Linux with the clean systems under 4 minutes including their first build.
