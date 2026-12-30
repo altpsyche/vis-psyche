@@ -20,6 +20,7 @@
 // Chapter 71f: Play Mode — an exception of the game goes to the application, which can also ask for the game to be loaded again.
 // Chapter 72b: Previews — draws more scenes than the active one.
 // Chapter 72j: Building the Code — a game can come later, and an editor also runs without one.
+// Chapter 73: Project Settings — a configuration from the project file, fullscreen, and an icon.
 
 #pragma once
 
@@ -47,6 +48,7 @@ namespace VizEngine
 	struct ExtraScene;
 	class UIManager;
 	class Event;
+	struct ProjectSettings;
 
 	/**
 	 * Configuration for the Engine.
@@ -80,7 +82,17 @@ namespace VizEngine
 
 		// False for a program that goes on without the game if its library cannot be loaded (Chapter 72j)
 		bool NeedsGame = true;
+
+		// Chapter 73
+		bool Maximized = false;
+		bool Fullscreen = false;
+		bool Resizable = true;
+		std::string Icon;            // A picture, such as "assets/icon.png"
+		bool FullscreenKeys = false;  // Alt+Enter goes to fullscreen and back
 	};
+
+	/** What a project wants. CreateApplication() gets it, and can still change it (Chapter 73). */
+	VizEngine_API EngineConfig MakeConfig(const ProjectSettings& project);
 
 	/**
 	 * Engine singleton that owns the game loop and core subsystems.
@@ -198,6 +210,7 @@ namespace VizEngine
 
 		void SetTitle(const std::string& title);  // Of the window (Chapter 67e)
 		void SetVSync(bool enable);
+		void SetFullscreen(bool enable);  // Chapter 73
 
 		/**
 		 * Wait before each frame until something happens, but at most this long (Chapter 67c). 0: never wait.
@@ -279,5 +292,6 @@ namespace VizEngine
 		bool m_Running = false;
 		bool m_SceneInWindow = true;  // Chapter 67b
 		bool m_HasDebugContext = false;
+		bool m_HasFullscreenKeys = false;  // Chapter 73
 	};
 }

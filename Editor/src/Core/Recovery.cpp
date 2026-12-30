@@ -70,6 +70,14 @@ namespace Editor
 		}
 	}
 
+	void Recovery::MoveTo(const fs::path& file)
+	{
+		std::error_code ignored;
+		if (m_IsOurs)
+			fs::rename(m_File, file, ignored);
+		m_File = file;
+	}
+
 	void Recovery::Clear()
 	{
 		std::error_code ignored;

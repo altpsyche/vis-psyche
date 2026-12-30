@@ -7,12 +7,14 @@
 // Chapter 72d: Changing Files — GetProjectFile and SetStartScene added.
 // Chapter 72i: Creating and Opening Projects — a program can open a project without a paths file, or none at all.
 // Chapter 72j: Building the Code — ReadGameLibrary and SetGameLibrary added.
+// Chapter 73: Project Settings — keeps everything that the project file says. SetProject replaces SetStartScene.
 
 #pragma once
 
 #include <filesystem>
 #include <string>
 #include "VizEngine/Core.h"
+#include "VizEngine/Core/ProjectSettings.h"
 
 namespace VizEngine
 {
@@ -64,7 +66,7 @@ namespace VizEngine
 		static std::string Clean(const std::string& path);
 
 		/**
-		 * A file in the user folder, named after the program: ".log" gives "Sandbox.log".
+		 * A file in the user folder of the project, named after the program: ".log" gives "Sandbox.log".
 		 * Creates the folder, not the file. Empty if that is not possible.
 		 */
 		static std::filesystem::path GetUserFile(const std::string& ending);
@@ -76,12 +78,15 @@ namespace VizEngine
 		 */
 		static void SetUserFolder(const std::string& name) { s_UserFolder = name; }
 
-		static const std::string& GetProjectName() { return s_ProjectName; }
+		static const std::string& GetProjectName() { return s_Project.Name; }
 
 		/** The first scene of the project, such as "assets/scenes/sandbox.scene". Can be empty (Chapter 65). */
-		static const std::string& GetStartScene() { return s_StartScene; }
-		/** After its file got another name. Does not change the project file (Chapter 72d). */
-		static void SetStartScene(const std::string& path) { s_StartScene = path; }
+		static const std::string& GetStartScene() { return s_Project.StartScene; }
+
+		/** Everything that the project file says (Chapter 73). */
+		static const ProjectSettings& GetProject() { return s_Project; }
+		/** After somebody has changed the file. Does not write it, and the folder of the assets stays the one from the start. */
+		static void SetProject(const ProjectSettings& project) { s_Project = project; }
 
 		/** Such as "/home/me/Game/Game.vizproject" (Chapter 72d). */
 		static const std::filesystem::path& GetProjectFile() { return s_ProjectFile; }
@@ -102,9 +107,8 @@ namespace VizEngine
 		static std::filesystem::path s_Resources;
 		static std::filesystem::path s_Assets;
 		static std::filesystem::path s_ProjectFile;
-		static std::string s_ProjectName;
-		static std::string s_StartScene;
+		static ProjectSettings s_Project;  // Chapter 73
 		static std::filesystem::path s_GameLibrary;
-		static std::string s_UserFolder;  // Empty: the name of the project
+		static std::string s_UserFolder;  // Empty: the one of the project
 	};
 }

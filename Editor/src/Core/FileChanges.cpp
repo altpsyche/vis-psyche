@@ -30,7 +30,7 @@ namespace Editor
 	}
 
 	// First under another name: if this fails halfway, the old one is still there (Chapter 55b)
-	static bool WriteText(const fs::path& file, const std::string& text)
+	bool WriteText(const fs::path& file, const std::string& text)
 	{
 		fs::path temporary = file;
 		temporary += ".tmp";
@@ -101,7 +101,7 @@ namespace Editor
 			const std::string other = path.ends_with(".gltf") ? ReplaceNamesInModel(text, path, names, isMove) : ReplaceNames(text, names);
 			add(path, file, isMove ? Paths::Resolve(GetNewName(path, names)) : file, text, other);
 		}
-		// The first scene of the project
+		// The first scene of the project, and its icon (Chapter 73)
 		const fs::path& project = Paths::GetProjectFile();
 		const std::string text = ReadText(project);
 		add(Paths::ToUtf8(project.filename()), project, project, text, ReplaceNames(text, names));
@@ -144,7 +144,10 @@ namespace Editor
 		}
 		for (const FileChange::Text& text : change.Texts)
 			if (!WriteText(text.File, text.New)) fault += (fault.empty() ? "These files still have the old name inside:\n" : "\n") + text.User;
-		if (const std::string first = Paths::GetStartScene(); !first.empty()) Paths::SetStartScene(GetNewName(first, change.Names));
+		VizEngine::ProjectSettings project = Paths::GetProject();  // Chapter 73
+		for (std::string* path : { &project.StartScene, &project.Icon })
+			if (!path->empty()) *path = GetNewName(*path, change.Names);
+		Paths::SetProject(project);
 		return true;
 	}
 }

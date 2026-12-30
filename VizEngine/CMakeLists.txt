@@ -21,7 +21,9 @@ set(VIZENGINE_SOURCES
     src/VizEngine/Core/Model.cpp
     src/VizEngine/Core/Input.cpp
     src/VizEngine/Core/InputActions.cpp
+    src/VizEngine/Core/InputFile.cpp
     src/VizEngine/Core/Paths.cpp
+    src/VizEngine/Core/ProjectSettings.cpp
     src/VizEngine/Core/Image.cpp
     src/VizEngine/Core/Settings.cpp
     src/VizEngine/Core/Assets.cpp
@@ -111,7 +113,9 @@ set(VIZENGINE_HEADERS
     src/VizEngine/Core/Material.h
     src/VizEngine/Core/Input.h
     src/VizEngine/Core/InputActions.h
+    src/VizEngine/Core/InputFile.h
     src/VizEngine/Core/Paths.h
+    src/VizEngine/Core/ProjectSettings.h
     src/VizEngine/Core/Image.h
     src/VizEngine/Core/Settings.h
     src/VizEngine/Core/Assets.h
@@ -354,6 +358,7 @@ set(GAME_HEADERS
     VizEngine/Core/Messages.h
     VizEngine/Core/Model.h
     VizEngine/Core/Paths.h
+    VizEngine/Core/ProjectSettings.h
     VizEngine/Core/Prefab.h
     VizEngine/Core/Scene.h
     VizEngine/Core/SceneRuntime.h

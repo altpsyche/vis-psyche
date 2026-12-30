@@ -19,6 +19,8 @@
 // Chapter 72f: File Dialog — connects the commands for files with the import.
 // Chapter 72i: Creating and Opening Projects — the way back to the list of projects, and the picture for it.
 // Chapter 72j: Building the Code — connects the build with console, menu bar and engine.
+// Chapter 73: Project Settings — another window with options.
+// Chapter 73b: Editing Actions — that window can take all keys.
 
 #pragma once
 
@@ -45,6 +47,7 @@
 #include "Panels/PreferencesPanel.h"
 #include "Panels/StatisticsPanel.h"
 #include "Panels/ViewportPanel.h"
+#include "ProjectSettingsWindow.h"
 #include "SceneFiles.h"
 
 #include <VizEngine/Application.h>
@@ -113,7 +116,7 @@ namespace Editor
 
 		// Each part has its options, the file only points to them (Chapter 67c)
 		VizEngine::FieldFile m_File{ VizEngine::Paths::GetUserFile(".preferences.json") };
-		PreferencesPanel m_Preferences;
+		PreferencesPanel m_Preferences{ "Preferences" };
 		RenderingOptions m_Rendering;
 		IdleTimer m_Idle;
 		bool m_HasFocus = true;  // The window gets the keys
@@ -166,6 +169,7 @@ namespace Editor
 		ImportWindow m_Import{ m_SceneFiles, m_Assets, m_Viewport };  // Chapter 72e
 
 		CodeCommands m_Code{ m_SceneFiles, m_Console };  // Chapter 72j
+		ProjectSettingsWindow m_Project;  // Chapter 73
 
 		OpenPanels m_Open;
 		bool m_ShowPreferences = false;

@@ -1,5 +1,8 @@
 {
   "name": "Sandbox",
   "assets": "assets",
-  "startScene": "assets/scenes/sandbox.scene"
+  "startScene": "assets/scenes/sandbox.scene",
+  "window": {
+    "title": "Sandbox - VizPsyche"
+  }
 }

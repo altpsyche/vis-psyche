@@ -7,6 +7,7 @@
 // Chapter 67c: Preferences — waits for events, starts maximized.
 // Chapter 67e: Scene Documents — the title can change, and the window can stay open.
 // Chapter 72e: Importing Files — files that are dropped on the window.
+// Chapter 73: Project Settings — fullscreen, a fixed size and an icon.
 
 #pragma once
 
@@ -18,6 +19,8 @@
 
 namespace VizEngine
 {
+    struct Image;
+
     class VizEngine_API GLFWManager
     {
     public:
@@ -32,6 +35,12 @@ namespace VizEngine
         void KeepOpen();                          // After WindowShouldClose() (Chapter 67e)
         void SetTitle(const std::string& title);  // Chapter 67e
         void SwapBuffers();
+
+        // Chapter 73
+        void SetFullscreen(bool fullscreen);  // On the screen that shows the window, with the size that this screen has
+        bool IsFullscreen() const;
+        void SetResizable(bool resizable);    // By the user
+        void SetIcon(const Image& image);     // Not on Wayland, where it comes from the file that starts the program
         GLFWwindow* GetWindow() const;
 
         void SetEventCallback(const EventCallbackFn& callback) { m_EventCallback = callback; }
@@ -39,6 +48,9 @@ namespace VizEngine
     private:
         GLFWwindow* m_Window;
         EventCallbackFn m_EventCallback;
+
+        struct Place { int X = 0, Y = 0, Width = 0, Height = 0; bool IsMaximized = false; };
+        Place m_PlaceBefore;  // Fullscreen (Chapter 73)
 
         static void FramebufferSizeCallback(GLFWwindow* window, int width, int height);
         static void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods);

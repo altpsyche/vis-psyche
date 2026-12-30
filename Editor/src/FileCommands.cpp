@@ -271,6 +271,12 @@ namespace Editor
 			if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_AllowWhenDisabled))
 				ImGui::SetTooltip("%s", !isKnown ? "This file was not imported on this computer" : paths.size() == 1 ? source.c_str() : "All of them that were imported");
 			ImGui::Separator();
+			// Chapter 73
+			if (paths.size() == 1 && GetAssetKind(paths.front()) == AssetKind::Scene)
+			{
+				const bool isFirst = Paths::GetStartScene() == paths.front();
+				if (ImGui::MenuItem("First Scene of the Project", nullptr, isFirst, m_CanChange && !isFirst)) SetStartScene(paths.front());
+			}
 			if (ImGui::MenuItem("Who Uses This?", nullptr, false, paths.size() == 1)) m_Shown = paths.front();
 		}
 		if (ImGui::MenuItem("Show in the File Manager"))

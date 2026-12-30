@@ -43,6 +43,7 @@ namespace Editor
 	void PreferencesPanel::Draw(bool& isOpen, FieldFile& file, const Theme& theme)
 	{
 		m_WarningColor = theme.Warning;
+		m_HasFocus = false;
 		if (!isOpen)
 		{
 			m_WaitingField = -1;
@@ -53,12 +54,13 @@ namespace Editor
 		const ImVec2 room = ImGui::GetMainViewport()->WorkSize;
 		ImGui::SetNextWindowSize(ImVec2(std::min(54.0f * unit, room.x), std::min(30.0f * unit, room.y)), ImGuiCond_FirstUseEver);
 		ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetWorkCenter(), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
-		if (!ImGui::Begin(Name, &isOpen))
+		if (!ImGui::Begin(m_Name.c_str(), &isOpen))
 		{
 			m_WaitingField = -1;
 			ImGui::End();
 			return;
 		}
+		m_HasFocus = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
 		if (IsWaitingForKey())
 			ReadKey();
 
@@ -133,7 +135,7 @@ namespace Editor
 			ImGui::SetNextItemWidth(14.0f * ImGui::GetFontSize());
 			if (&group == m_Keys)
 				DrawKey(static_cast<int>(i));
-			else
+			else if (!DrawOwn || !DrawOwn(field))
 				VizEngine::DrawField(VizEngine::Engine::Get().GetUIManager(), field, field.Get(group.Object));
 			ImGui::PopID();
 		}
@@ -145,7 +147,7 @@ namespace Editor
 				part.Draw();
 		}
 
-		if (!isSearch)
+		if (!isSearch && !group.Type.Fields.empty())  // Chapter 73b
 		{
 			ImGui::Spacing();
 			ImGui::BeginDisabled(!canReset);

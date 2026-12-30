@@ -1,5 +1,6 @@
 // VizEngine/src/VizEngine/Core/InputActions.h
 // Chapter 64: Input Actions — names for what the player can do. A file says which keys do it.
+// Chapter 73b: Editing Actions — names for all controls, a dead zone for each action, and answers for an editor.
 
 #pragma once
 
@@ -10,6 +11,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -40,6 +42,7 @@ namespace VizEngine
 	{
 		InputDevice Device = InputDevice::Key;
 		int Code = 0;  // A KeyCode, MouseCode, GamepadButton and so on
+		float DeadZone = 0.0f;  // Of a stick or a trigger (Chapter 73b)
 	};
 
 	struct InputBinding
@@ -61,6 +64,7 @@ namespace VizEngine
 	struct InputAction
 	{
 		ActionType Type = ActionType::Button;
+		float Threshold = 0.5f;  // A button is held from here on (Chapter 73b)
 		std::vector<InputBinding> Bindings;
 		ActionState Frame;  // Since the last frame
 		ActionState Step;   // Since the last fixed step
@@ -75,6 +79,21 @@ namespace VizEngine
 		bool UIWantsMouse = false;
 		std::function<glm::vec2(InputControl)> Read;  // Up and right are positive. Keys are (1, 0) or (0, 0)
 	};
+
+	// ----- The names in the file (Chapter 73b) -----
+
+	/** Such as "Space". The names never change, because they are in files. */
+	VizEngine_API const std::map<std::string, InputControl>& GetControls();
+	VizEngine_API std::string GetControlName(const InputControl& control);  // Empty if it has none
+
+	VizEngine_API std::optional<ActionType> FindActionType(const std::string& name);  // Such as "button"
+
+	/**
+	 * Does this control fit an action of this type?
+	 * @param part "control", or a direction such as "up"
+	 * @return Why not, or an empty text
+	 */
+	VizEngine_API std::string CheckControl(ActionType type, const std::string& part, const InputControl& control, float speed);
 
 	/**
 	 * Game code asks for an action such as "Jump", and not for a key.

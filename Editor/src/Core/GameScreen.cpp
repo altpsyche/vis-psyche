@@ -17,7 +17,8 @@ namespace Editor
 			{ "1280 x 720", 1280, 720, true },
 			{ "1920 x 1080", 1920, 1080, true },
 			{ "2560 x 1440", 2560, 1440, true },
-			{ "3840 x 2160", 3840, 2160, true } };
+			{ "3840 x 2160", 3840, 2160, true },
+			{ ProjectScreen } };
 		return s_Screens;
 	}
 

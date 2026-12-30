@@ -58,7 +58,7 @@ namespace Editor
 		/** For UIManager. */
 		VizEngine::GameArea GetArea() const;
 
-		const GameScreen& GetScreen() const;
+		GameScreen GetScreen() const;
 		void DescribeOptions(VizEngine::FieldFile& file);
 
 	private:

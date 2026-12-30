@@ -122,6 +122,7 @@ namespace VizEngine
 		Read(window, "height", settings.Window.Height, WindowSettings::MinSize, WindowSettings::MaxSize);
 		Read(window, "vsync", settings.Window.VSync);
 		Read(window, "maximized", settings.Window.Maximized);  // Chapter 67c
+		Read(window, "fullscreen", settings.Window.Fullscreen);  // Chapter 73
 
 		Read(root, "debugContext", settings.DebugContext);
 
@@ -142,32 +143,42 @@ namespace VizEngine
 	}
 
 
-	void SaveSettings(const fs::path& file, const Settings& settings)
+	// Chapter 73
+	template <typename Value>
+	static void Write(json& root, const char* group, const char* key, const Value& value, const Value& usual)
+	{
+		if (value != usual) root[group][key] = value;  // The group comes with its first entry
+	}
+
+	void SaveSettings(const fs::path& file, const Settings& settings, const Settings& defaults)
 	{
 		if (file.empty())
 			return;  // No user folder (Chapter 55)
 
-		json root;
-		root["window"] = {
-			{ "width", settings.Window.Width },
-			{ "height", settings.Window.Height },
-			{ "vsync", settings.Window.VSync },
-			{ "maximized", settings.Window.Maximized }
-		};
+		json root = json::object();
+		Write(root, "window", "width", settings.Window.Width, defaults.Window.Width);
+		Write(root, "window", "height", settings.Window.Height, defaults.Window.Height);
+		Write(root, "window", "vsync", settings.Window.VSync, defaults.Window.VSync);
+		Write(root, "window", "maximized", settings.Window.Maximized, defaults.Window.Maximized);
+		Write(root, "window", "fullscreen", settings.Window.Fullscreen, defaults.Window.Fullscreen);
 		if (settings.DebugContext)
 			root["debugContext"] = *settings.DebugContext;
 
 		const GraphicsSettings& graphics = settings.Graphics;
-		root["graphics"] = {
-			{ "path", s_PathNames[static_cast<int>(graphics.Path)] },
-			{ "level", s_LevelNames[static_cast<int>(graphics.Level)] },
-			{ "ssao", graphics.SSAO },
-			{ "ssaoSamples", graphics.SSAOSamples },
-			{ "ssr", graphics.SSR },
-			{ "ssrSteps", graphics.SSRSteps },
-			{ "bloom", graphics.Bloom },
-			{ "shadowMapSize", graphics.ShadowMapSize }
-		};
+		if (graphics.Path != defaults.Graphics.Path)
+			root["graphics"]["path"] = s_PathNames[static_cast<int>(graphics.Path)];
+		if (graphics.Level != defaults.Graphics.Level || graphics.Level == QualityLevel::Custom)
+			root["graphics"]["level"] = s_LevelNames[static_cast<int>(graphics.Level)];
+		if (graphics.Level == QualityLevel::Custom)  // The user has seen all of them together, so they stay together
+		{
+			json& group = root["graphics"];
+			group["ssao"] = graphics.SSAO;
+			group["ssaoSamples"] = graphics.SSAOSamples;
+			group["ssr"] = graphics.SSR;
+			group["ssrSteps"] = graphics.SSRSteps;
+			group["bloom"] = graphics.Bloom;
+			group["shadowMapSize"] = graphics.ShadowMapSize;
+		}
 
 		// First into a second file: if this fails halfway, the old settings are still there
 		fs::path temporary = file;

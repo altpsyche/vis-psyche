@@ -20,6 +20,8 @@ namespace Editor
 		float GetRatio() const { return Width > 0 ? static_cast<float>(Width) / Height : 16.0f / 9.0f; }
 	};
 
+	/** The last one has no size here. It is the window that the project settings ask for (Chapter 73). */
+	inline constexpr const char* ProjectScreen = "Window of the Project";
 	const std::vector<GameScreen>& GetGameScreens();
 
 	/** Where the picture is in its panel, and how many pixels it has. */

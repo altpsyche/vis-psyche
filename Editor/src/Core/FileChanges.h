@@ -1,5 +1,6 @@
 // Editor/src/Core/FileChanges.h
 // Chapter 72d: Changing Files — gives files another name, and repairs everything that names them.
+// Chapter 73: Project Settings — WriteText is public, and the icon of the project follows too.
 
 #pragma once
 
@@ -36,6 +37,9 @@ namespace Editor
 	 * @return False if nothing has changed
 	 */
 	bool CarryOut(const FileChange& change, std::string& fault);
+
+	/** First under another name, so that the old file is still there if this fails halfway. @return False: nothing has changed */
+	bool WriteText(const std::filesystem::path& file, const std::string& text);
 
 	/** For a file or a folder, without the path. @return What is wrong with it, or an empty text */
 	std::string CheckFileName(const std::string& name);

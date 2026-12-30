@@ -1,5 +1,6 @@
 // Editor/src/Core/AssetUsers.h
 // Chapter 72d: Changing Files — which files name an asset, also in the code of the game.
+// Chapter 73b: Editing Actions — ListCode is public.
 
 #pragma once
 
@@ -22,6 +23,9 @@ namespace Editor
 
 		bool operator==(const CodeLine&) const = default;
 	};
+
+	/** The C++ files of the project: next to the project file and below. */
+	std::vector<std::filesystem::path> ListCode();
 
 	/** The other direction of AssetFiles. */
 	struct ProjectUses

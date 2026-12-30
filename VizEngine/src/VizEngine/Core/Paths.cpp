@@ -7,6 +7,7 @@
 
 #include <cstdlib>
 #include <fstream>
+#include <iterator>
 
 #ifdef _WIN32
 	#include <windows.h>
@@ -20,8 +21,7 @@ namespace VizEngine
 	fs::path Paths::s_Resources;
 	fs::path Paths::s_Assets;
 	fs::path Paths::s_ProjectFile;
-	std::string Paths::s_ProjectName;
-	std::string Paths::s_StartScene;
+	ProjectSettings Paths::s_Project;
 	fs::path Paths::s_GameLibrary;
 	std::string Paths::s_UserFolder;
 
@@ -59,17 +59,6 @@ namespace VizEngine
 	}
 
 
-	// The name of a project becomes the name of a folder
-	static bool IsFolderName(const std::string& name)
-	{
-		if (name.empty() || name.find_first_of("/\\:*?\"<>|") != std::string::npos)
-			return false;
-
-		// Also refuses "." and "..", which are other folders
-		const auto isBad = [](char c) { return c == '.' || c == ' '; };
-		return !isBad(name.front()) && !isBad(name.back());
-	}
-
 	// Empty if the entry is missing or is not a text
 	static std::string ReadText(const json& object, const char* key)
 	{
@@ -77,15 +66,25 @@ namespace VizEngine
 		return entry != object.end() && entry->is_string() ? entry->get<std::string>() : "";
 	}
 
-	// Fills the object, or returns what is wrong with the file
-	static std::string ReadObject(const fs::path& file, json& object)
+	// Fills the text, or returns what is wrong with the file
+	static std::string ReadFile(const fs::path& file, std::string& text)
 	{
 		std::error_code ignored;
 		if (!fs::is_regular_file(file, ignored))  // Opening a folder can throw later
 			return "There is no file " + Paths::ToUtf8(file);
 
 		std::ifstream stream(file);
-		object = json::parse(stream, nullptr, false);  // false: no exception, the result is not an object
+		text.assign(std::istreambuf_iterator<char>(stream), {});
+		return "";
+	}
+
+	// The same for a JSON object
+	static std::string ReadObject(const fs::path& file, json& object)
+	{
+		std::string text;
+		if (const std::string error = ReadFile(file, text); !error.empty())
+			return error;
+		object = json::parse(text, nullptr, false);  // false: no exception, the result is not an object
 		return object.is_object() ? "" : Paths::ToUtf8(file) + " is not a valid JSON object";
 	}
 
@@ -112,7 +111,7 @@ namespace VizEngine
 	{
 		s_Resources = resources;
 		s_Assets = s_ProjectFile = s_GameLibrary = fs::path();
-		s_ProjectName = s_StartScene = "";
+		s_Project = {};
 
 		std::error_code ignored;
 		if (!fs::is_directory(s_Resources / "shaders", ignored))
@@ -120,29 +119,24 @@ namespace VizEngine
 		if (projectFile.empty())
 			return "";
 
-		// The project file: its name, its assets and its first scene
-		json project;
-		const std::string error = ReadObject(projectFile, project);
-		if (!error.empty())
+		std::string text;
+		if (const std::string error = ReadFile(projectFile, text); !error.empty())
 			return error;
-		const std::string name = ReadText(project, "name");
-		if (!IsFolderName(name))
-			return "\"" + name + "\" cannot be the name of a project, see " + ToUtf8(projectFile);
-		s_ProjectName = name;
+		ProjectSettings project;  // Chapter 73
+		if (const std::string error = ReadProject(text, project); !error.empty())
+			return ToUtf8(projectFile) + ": " + error;
+		s_Project = project;
 		s_ProjectFile = fs::absolute(projectFile).lexically_normal();  // Chapter 72d
-		s_Assets = s_ProjectFile.parent_path() / FromUtf8(ReadText(project, "assets"));
-		s_StartScene = ReadText(project, "startScene");  // Chapter 65
+		s_Assets = s_ProjectFile.parent_path() / FromUtf8(project.Assets);
 
 		return "";
 	}
 
 	std::string Paths::ReadProjectName(const fs::path& projectFile)
 	{
-		json project;
-		if (!ReadObject(projectFile, project).empty())
-			return "";
-		const std::string name = ReadText(project, "name");
-		return IsFolderName(name) ? name : "";
+		std::string text;
+		ProjectSettings project;
+		return ReadFile(projectFile, text).empty() && ReadProject(text, project).empty() ? project.Name : "";
 	}
 
 	fs::path Paths::ReadGameLibrary(const fs::path& pathsFile, const fs::path& projectFile)
@@ -197,7 +191,7 @@ namespace VizEngine
 	{
 		// Without a project there is no name for the folder
 		fs::path folder = GetDataFolder();
-		const std::string& name = s_UserFolder.empty() ? s_ProjectName : s_UserFolder;  // Chapter 67b
+		const std::string& name = s_UserFolder.empty() ? s_Project.GetUserFolder() : s_UserFolder;  // Chapters 67b and 73
 		if (folder.empty() || name.empty())
 			return {};
 

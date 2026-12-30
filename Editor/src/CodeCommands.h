@@ -1,5 +1,6 @@
 // Editor/src/CodeCommands.h
 // Chapter 72j: Building the Code — commands for the code of the project, and what the user sees of a build.
+// Chapter 73b: Editing Actions — Open is public.
 
 #pragma once
 
@@ -37,11 +38,13 @@ namespace Editor
 
 		bool IsWorking() const { return m_Build.IsWorking(); }
 
+		/** In the code editor of the user. @param line 0: a folder */
+		void Open(const std::filesystem::path& path, int line);
+
 	private:
 		void OnEnd();
 		void ShowMistake();
 		void DrawState(const Theme& theme);
-		void Open(const std::filesystem::path& path, int line);
 
 		SceneFiles& m_Files;
 		ConsolePanel& m_Console;

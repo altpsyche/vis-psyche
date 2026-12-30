@@ -64,7 +64,7 @@ namespace Editor
 	}
 
 	// Next to the project file and below. Not the assets, and no folder that CMake has filled
-	static std::vector<fs::path> ListCode()
+	std::vector<fs::path> ListCode()
 	{
 		std::vector<fs::path> files;
 		const fs::path assets = Paths::Resolve("assets");
@@ -110,8 +110,8 @@ namespace Editor
 		for (const std::string& file : files.Files)
 			if (HasNames(file)) add(file, m_Files.GetUses(file));
 		for (const auto& [user, text] : unsaved) add(user, FindNames(text));
-		if (!Paths::GetStartScene().empty())
-			add(Paths::ToUtf8(Paths::GetProjectFile().filename()), { Paths::Clean(Paths::GetStartScene()) });
+		for (const std::string& path : { Paths::GetStartScene(), Paths::GetProject().Icon })  // Chapter 73
+			if (!path.empty()) add(Paths::ToUtf8(Paths::GetProjectFile().filename()), { Paths::Clean(path) });
 
 		for (const fs::path& file : ListCode())
 		{

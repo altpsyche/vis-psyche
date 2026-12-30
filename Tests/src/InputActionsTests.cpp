@@ -1,10 +1,12 @@
 // Tests/src/InputActionsTests.cpp
 // Chapter 64: Input Actions — with devices that the tests control. Works without a window.
+// Chapter 73b: Editing Actions — the file as an editor sees it, and dead zones.
 
 #include <doctest.h>
 
 #include <VizEngine/Core/Input.h>
 #include <VizEngine/Core/InputActions.h>
+#include <VizEngine/Core/InputFile.h>
 
 #include <filesystem>
 #include <fstream>
@@ -289,4 +291,91 @@ TEST_CASE("A stick starts with 0 at the edge of its dead zone")
 	CHECK(Input::ApplyDeadZone({ 0.21f, 0.0f }).x == doctest::Approx(0.0125f));
 	CHECK(Input::ApplyDeadZone({ 0.0f, -1.0f }).y == doctest::Approx(-1.0f));
 	CHECK(glm::length(Input::ApplyDeadZone({ 1.0f, 1.0f })) == doctest::Approx(1.0f));
+}
+
+// ----- Chapter 73b -----
+
+TEST_CASE("The file is the same after reading and writing")
+{
+	const std::string text = R"({
+  "Move": { "type": "vector", "bindings": [ { "up": "W", "down": "S", "left": "A", "right": "D" }, "LeftStick" ] },
+  "Look": { "type": "motion", "deadZone": 0.3, "bindings": [ "MouseMove", { "control": "RightStick", "speed": 600 } ] },
+  "Aim \"high\"": { "type": "wings", "bindings": [ "Spacebar" ] },
+  "Sit": { "type": "button", "bindings": [] }
+}
+)";
+	std::vector<ActionEntry> actions;
+	REQUIRE(ReadInputFile(text, actions));
+	REQUIRE(actions.size() == 4);
+	CHECK(actions[0].Name == "Move");  // In the order of the file
+	CHECK(actions[0].Bindings[0].Controls[1] == std::pair<std::string, std::string>("down", "S"));
+	CHECK(actions[1].DeadZone == 0.3f);
+	CHECK(actions[1].Bindings[1].Speed == 600.0f);
+	CHECK(WriteInputFile(actions) == text);
+
+	CHECK_FALSE(ReadInputFile("{ \"Jump\": ", actions));
+	CHECK(actions.size() == 4);
+	CHECK(ReadInputFile(" \n", actions));  // A new file
+	CHECK(actions.empty());
+	CHECK(WriteInputFile(actions) == "{\n}\n");
+}
+
+TEST_CASE("Each control has one name, and each code that a device can send has a control")
+{
+	for (const auto& [name, control] : GetControls())
+	{
+		CAPTURE(name);
+		CHECK(GetControlName(control) == name);
+	}
+	CHECK(GetControlName({ InputDevice::Key, static_cast<int>(KeyCode::KPEnter) }) == "KeypadEnter");
+	CHECK(GetControlName({ InputDevice::MouseButton, 3 }) == "Mouse4");
+	CHECK(GetControlName({ InputDevice::Key, 1 }) == "");
+	CHECK(FindActionType("axis") == ActionType::Axis);
+	CHECK_FALSE(FindActionType("wings"));
+}
+
+TEST_CASE("An action can have a dead zone of its own")
+{
+	Player player;
+	float asked = -1.0f;
+	const auto read = player.Frame.Read;
+	player.Frame.Read = [&](InputControl control)
+	{
+		if (control.Device == InputDevice::GamepadStick) asked = control.DeadZone;
+		return read(control);
+	};
+	REQUIRE(player.Load(R"({
+		"Move": { "type": "vector", "deadZone": 0.4, "bindings": [ "LeftStick" ] },
+		"Jump": { "type": "button", "deadZone": 0.8, "bindings": [ "Space", "RightTrigger" ] }
+	})"));
+	player.Update();
+	CHECK(asked == 0.4f);
+
+	player.Set(InputDevice::GamepadTrigger, 1, { 0.7f, 0.0f });
+	player.Update();
+	CHECK_FALSE(player.Actions.IsHeld("Jump"));
+	player.Set(InputDevice::GamepadTrigger, 1, { 0.9f, 0.0f });
+	player.Update();
+	CHECK(player.Actions.IsHeld("Jump"));
+
+	REQUIRE(player.Load(R"({ "Move": { "type": "vector", "bindings": [ "LeftStick" ] }, "Jump": { "type": "button", "deadZone": 7, "bindings": [ "Space" ] } })"));
+	player.Update();
+	CHECK(asked == Input::DeadZone);
+	player.Key(Space, true);
+	player.Update();
+	CHECK(player.Actions.IsHeld("Jump"));  // A key can always do it
+
+	CHECK(Input::ApplyDeadZone({ 0.4f, 0.0f }, 0.4f) == glm::vec2(0.0f));
+	CHECK(Input::ApplyDeadZone({ 0.7f, 0.0f }, 0.4f).x == doctest::Approx(0.5f));
+	CHECK(Input::ApplyDeadZone({ 0.0f, 0.0f }, 0.0f) == glm::vec2(0.0f));
+}
+
+TEST_CASE("A direction needs a type that has it")
+{
+	const InputControl key = GetControls().at("W");
+	CHECK(CheckControl(ActionType::Vector, "up", key, 0.0f) == "");
+	CHECK(CheckControl(ActionType::Axis, "negative", key, 0.0f) == "");
+	CHECK(CheckControl(ActionType::Axis, "up", key, 0.0f) != "");
+	CHECK(CheckControl(ActionType::Button, "up", key, 0.0f) != "");
+	CHECK(CheckControl(ActionType::Button, "control", key, 0.0f) == "");
 }

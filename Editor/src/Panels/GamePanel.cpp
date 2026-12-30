@@ -9,6 +9,7 @@
 
 #include <VizEngine/Core/Components.h>
 #include <VizEngine/Core/Input.h>
+#include <VizEngine/Core/Paths.h>
 #include <VizEngine/Engine.h>
 #include <VizEngine/OpenGL/Texture.h>
 
@@ -34,10 +35,13 @@ namespace Editor
 			m_View->ActiveCamera = scene.GetCamera(camera, static_cast<float>(m_View->Width) / m_View->Height);
 	}
 
-	const GameScreen& GamePanel::GetScreen() const
+	GameScreen GamePanel::GetScreen() const
 	{
 		const std::vector<GameScreen>& screens = GetGameScreens();
-		return screens[std::clamp(Options.Screen, 0, static_cast<int>(screens.size()) - 1)];
+		const GameScreen& screen = screens[std::clamp(Options.Screen, 0, static_cast<int>(screens.size()) - 1)];
+		if (screen.Name != ProjectScreen) return screen;
+		const VizEngine::ProjectWindow& window = VizEngine::Paths::GetProject().Window;  // Chapter 73
+		return { screen.Name, window.Width, window.Height, true };
 	}
 
 	VizEngine::GameArea GamePanel::GetArea() const

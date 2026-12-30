@@ -1,6 +1,7 @@
 // Editor/src/Panels/PreferencesPanel.h
 // Chapter 67c: Preferences — all options of the editor in one window.
 // Chapter 67d: Themes and Layouts — a page can have a part that is no list of fields.
+// Chapter 73: Project Settings — also for the options of a project, and a field can have a widget of its own.
 
 #pragma once
 
@@ -13,6 +14,7 @@
 
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace Editor
@@ -23,7 +25,11 @@ namespace Editor
 	class PreferencesPanel
 	{
 	public:
-		static constexpr const char* Name = "Preferences";
+		/** @param name The title of the window */
+		explicit PreferencesPanel(std::string name) : m_Name(std::move(name)) {}
+
+		/** Draws the widget and the name of a field. @return False: draw the usual one (Chapter 73) */
+		std::function<bool(const VizEngine::ComponentField& field)> DrawOwn;
 
 		/** One more page, with the keys of all commands. The list must not grow after this. */
 		void AddKeys(VizEngine::FieldFile& file, std::vector<Command>& commands);
@@ -39,6 +45,8 @@ namespace Editor
 		/** The next key belongs to this window. No command must run now. */
 		bool IsWaitingForKey() const { return m_WaitingField >= 0; }
 
+		bool HasFocus() const { return m_HasFocus; }  // Chapter 73
+
 	private:
 		void DrawPage(VizEngine::FieldFile& file, VizEngine::FieldGroup& group, bool isSearch);
 		void DrawKey(int field);
@@ -50,6 +58,8 @@ namespace Editor
 			std::string Words;
 			std::function<void()> Draw;
 		};
+		std::string m_Name;
+		bool m_HasFocus = false;
 		std::vector<Part> m_Parts;
 		glm::vec3 m_WarningColor{ 1.0f };
 

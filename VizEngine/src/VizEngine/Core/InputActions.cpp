@@ -2,7 +2,7 @@
 
 #include "InputActions.h"
 #include "Input.h"
-#include "JsonFiles.h"
+#include "InputFile.h"
 #include "Paths.h"
 #include "VizEngine/Log.h"
 
@@ -51,7 +51,13 @@ namespace VizEngine
 			{ "Right", KeyCode::Right }, { "Left", KeyCode::Left }, { "Down", KeyCode::Down }, { "Up", KeyCode::Up },
 			{ "PageUp", KeyCode::PageUp }, { "PageDown", KeyCode::PageDown }, { "Home", KeyCode::Home }, { "End", KeyCode::End },
 			{ "LeftShift", KeyCode::LeftShift }, { "LeftControl", KeyCode::LeftControl }, { "LeftAlt", KeyCode::LeftAlt },
-			{ "RightShift", KeyCode::RightShift }, { "RightControl", KeyCode::RightControl }, { "RightAlt", KeyCode::RightAlt }
+			{ "RightShift", KeyCode::RightShift }, { "RightControl", KeyCode::RightControl }, { "RightAlt", KeyCode::RightAlt },
+			// Chapter 73b
+			{ "CapsLock", KeyCode::CapsLock }, { "ScrollLock", KeyCode::ScrollLock }, { "NumLock", KeyCode::NumLock },
+			{ "PrintScreen", KeyCode::PrintScreen }, { "Pause", KeyCode::Pause }, { "Menu", KeyCode::Menu },
+			{ "LeftSuper", KeyCode::LeftSuper }, { "RightSuper", KeyCode::RightSuper },
+			{ "KeypadDecimal", KeyCode::KPDecimal }, { "KeypadDivide", KeyCode::KPDivide }, { "KeypadMultiply", KeyCode::KPMultiply },
+			{ "KeypadSubtract", KeyCode::KPSubtract }, { "KeypadAdd", KeyCode::KPAdd }, { "KeypadEnter", KeyCode::KPEnter }, { "KeypadEqual", KeyCode::KPEqual }
 		};
 		for (const auto& [name, key] : keys)
 			names[name] = Control(InputDevice::Key, key);
@@ -63,6 +69,11 @@ namespace VizEngine
 			names[std::to_string(i)] = { InputDevice::Key, static_cast<int>(KeyCode::D0) + i };
 		for (int i = 0; i < 12; i++)
 			names["F" + std::to_string(i + 1)] = { InputDevice::Key, static_cast<int>(KeyCode::F1) + i };
+		// Chapter 73b
+		for (int i = 0; i < 10; i++)
+			names["Keypad" + std::to_string(i)] = { InputDevice::Key, static_cast<int>(KeyCode::KP0) + i };
+		for (int i = 3; i < 8; i++)
+			names["Mouse" + std::to_string(i + 1)] = { InputDevice::MouseButton, i };
 
 		static const char* const buttons[] = {  // In the order of GamepadButton
 			"GamepadA", "GamepadB", "GamepadX", "GamepadY", "LeftBumper", "RightBumper", "GamepadBack", "GamepadStart",
@@ -73,6 +84,28 @@ namespace VizEngine
 		return names;
 	}
 
+	// ----- Chapter 73b -----
+
+	const std::map<std::string, InputControl>& GetControls()
+	{
+		static const std::map<std::string, InputControl> names = MakeControlNames();
+		return names;
+	}
+
+	std::string GetControlName(const InputControl& control)
+	{
+		for (const auto& [name, each] : GetControls())
+			if (each.Device == control.Device && each.Code == control.Code) return name;
+		return "";
+	}
+
+	std::optional<ActionType> FindActionType(const std::string& name)
+	{
+		const auto type = std::find(std::begin(s_TypeNames), std::end(s_TypeNames), name);
+		if (type == std::end(s_TypeNames)) return {};
+		return static_cast<ActionType>(type - std::begin(s_TypeNames));
+	}
+
 	// =========================================================================
 	// Reading the file
 	// =========================================================================
@@ -81,55 +114,52 @@ namespace VizEngine
 		return device == InputDevice::MouseMove || device == InputDevice::MouseWheel || device == InputDevice::GamepadStick;
 	}
 
+	// At 1, nobody could ever leave it
+	static float ClampZone(float zone) { return glm::clamp(zone, 0.0f, 0.95f); }
+
 	static bool IsDistance(InputDevice device)
 	{
 		return device == InputDevice::MouseMove || device == InputDevice::MouseWheel;
 	}
 
-	static std::optional<InputControl> FindControl(const json& text, const std::string& action)
+	std::string CheckControl(ActionType type, const std::string& part, const InputControl& control, float speed)
 	{
-		static const std::map<std::string, InputControl> names = MakeControlNames();
-		const auto found = text.is_string() ? names.find(text.get<std::string>()) : names.end();
-		if (found != names.end()) return found->second;
-
-		VP_CORE_WARN("Input: {} is no control, in the action \"{}\"", text.dump(), action);
-		return {};
+		const bool isMotion = type == ActionType::Motion;
+		if (type == ActionType::Button && part != "control") return "is a direction, and a button has none";
+		if (type == ActionType::Axis && (part == "up" || part == "down")) return "is for \"" + part + "\", and an axis has only two directions";
+		if (HasTwoAxes(control.Device) && !isMotion && type != ActionType::Vector) return "has two axes, so it does not fit";
+		if (IsDistance(control.Device) && !isMotion) return "fits only the type \"motion\"";
+		if (isMotion && !IsDistance(control.Device) && speed == 0.0f) return "needs a \"speed\"";
+		return "";
 	}
 
-	// An entry is the name of a control, or a group with a speed, a stick or keys for directions
-	static void ReadBinding(const json& entry, const std::string& name, InputAction& action)
+	// An entry is one control, a stick with a speed, or keys for directions
+	static void ReadBinding(const BindingEntry& entry, const ActionEntry& from, InputAction& action)
 	{
-		static const std::pair<const char*, glm::vec2> parts[] = {
+		static const std::map<std::string, glm::vec2> parts = {
 			{ "control", { 1.0f, 0.0f } },
 			{ "negative", { -1.0f, 0.0f } }, { "positive", { 1.0f, 0.0f } },
 			{ "left", { -1.0f, 0.0f } }, { "right", { 1.0f, 0.0f } },
 			{ "down", { 0.0f, -1.0f } }, { "up", { 0.0f, 1.0f } }
 		};
-
-		const json group = entry.is_object() ? entry : json{ { "control", entry } };
-		const auto speed = group.find("speed");
-
-		for (const auto& [part, direction] : parts)
+		for (const auto& [part, name] : entry.Controls)
 		{
-			const auto text = group.find(part);
-			if (text == group.end()) continue;
-			const auto control = FindControl(*text, name);
-			if (!control) continue;
+			const auto direction = parts.find(part);
+			if (direction == parts.end()) continue;
+			const auto control = GetControls().find(name);
+			const std::string fault = control == GetControls().end() ? "is no control" : CheckControl(action.Type, part, control->second, entry.Speed);
+			if (!fault.empty())
+			{
+				VP_CORE_WARN("Input: \"{}\" {}, in the action \"{}\"", name, fault, from.Name);
+				continue;
+			}
 
-			InputBinding binding{ *control, direction };
-			if (speed != group.end() && speed->is_number())
-				binding.Speed = speed->get<float>();
-
-			const bool isMotion = action.Type == ActionType::Motion;
-			const bool isVector = action.Type == ActionType::Vector;
-			if (HasTwoAxes(control->Device) && !isMotion && !isVector)
-				VP_CORE_WARN("Input: {} has two axes, so it does not fit the action \"{}\"", text->dump(), name);
-			else if (IsDistance(control->Device) && !isMotion)
-				VP_CORE_WARN("Input: {} fits only an action of the type \"motion\", not \"{}\"", text->dump(), name);
-			else if (isMotion && !IsDistance(control->Device) && binding.Speed == 0.0f)
-				VP_CORE_WARN("Input: {} needs a \"speed\" in the action \"{}\"", text->dump(), name);
-			else
-				action.Bindings.push_back(binding);
+			InputBinding binding{ control->second, direction->second };
+			binding.Speed = entry.Speed;
+			// Without an entry, a stick has the usual zone, and a trigger has none. For a button, it is the threshold
+			const bool isStick = binding.Control.Device == InputDevice::GamepadStick;
+			binding.Control.DeadZone = action.Type == ActionType::Button ? 0.0f : ClampZone(from.DeadZone.value_or(isStick ? Input::DeadZone : 0.0f));
+			action.Bindings.push_back(binding);
 		}
 	}
 
@@ -148,8 +178,9 @@ namespace VizEngine
 		if (!fs::is_regular_file(file, error)) return false;
 
 		std::ifstream stream(file);
-		const json root = json::parse(stream, nullptr, false);  // false: no exception (Chapter 55)
-		if (!root.is_object())
+		const std::string text(std::istreambuf_iterator<char>(stream), {});
+		std::vector<ActionEntry> entries;  // Chapter 73b
+		if (!ReadInputFile(text, entries))
 		{
 			VP_CORE_ERROR("{} is not a valid JSON object. The actions stay as they are", Paths::ToUtf8(file));
 			m_IsFileBroken = true;
@@ -157,19 +188,20 @@ namespace VizEngine
 		}
 
 		std::map<std::string, InputAction> actions;
-		for (const auto& [name, entry] : root.items())
+		for (const ActionEntry& entry : entries)
 		{
-			const auto type = std::find(std::begin(s_TypeNames), std::end(s_TypeNames), FindObject(root, name.c_str()).value("type", json()));
-			if (type == std::end(s_TypeNames))
+			const auto type = FindActionType(entry.Type);
+			if (!type)
 			{
-				VP_CORE_WARN("Input: the \"type\" of \"{}\" must be button, axis, vector or motion", name);
+				VP_CORE_WARN("Input: the \"type\" of \"{}\" must be button, axis, vector or motion", entry.Name);
 				continue;
 			}
 
-			InputAction& action = actions[name];
-			action.Type = static_cast<ActionType>(type - std::begin(s_TypeNames));
-			for (const json& binding : entry.value("bindings", json::array()))
-				ReadBinding(binding, name, action);
+			InputAction& action = actions[entry.Name];
+			action.Type = *type;
+			if (entry.DeadZone) action.Threshold = ClampZone(*entry.DeadZone);
+			for (const BindingEntry& binding : entry.Bindings)
+				ReadBinding(binding, entry, action);
 		}
 
 		m_Actions = std::move(actions);
@@ -194,8 +226,8 @@ namespace VizEngine
 			case InputDevice::Key:            return button(Input::IsKeyHeld(static_cast<KeyCode>(control.Code)));
 			case InputDevice::MouseButton:    return button(Input::IsMouseButtonHeld(static_cast<MouseCode>(control.Code)));
 			case InputDevice::GamepadButton:  return button(Input::IsGamepadButtonHeld(static_cast<GamepadButton>(control.Code)));
-			case InputDevice::GamepadStick:   return Input::GetGamepadStick(static_cast<GamepadStick>(control.Code));
-			case InputDevice::GamepadTrigger: return glm::vec2(Input::GetGamepadTrigger(static_cast<GamepadTrigger>(control.Code)), 0.0f);
+			case InputDevice::GamepadStick:   return Input::GetGamepadStick(static_cast<GamepadStick>(control.Code), control.DeadZone);
+			case InputDevice::GamepadTrigger: return Input::ApplyDeadZone(glm::vec2(Input::GetGamepadTrigger(static_cast<GamepadTrigger>(control.Code)), 0.0f), control.DeadZone);
 			case InputDevice::MouseWheel:     return glm::vec2(0.0f, Input::GetScrollDelta());
 			case InputDevice::MouseMove:
 				// A free cursor points at something. Only a captured one looks around. On the screen, down is positive
@@ -234,7 +266,7 @@ namespace VizEngine
 			if (action.Type == ActionType::Vector && glm::length(sum) > 1.0f)
 				sum = glm::normalize(sum);  // W and D together are not faster than W
 
-			const bool held = sum.x > 0.5f;  // A trigger can be pulled halfway
+			const bool held = sum.x > action.Threshold;  // A trigger can be pulled halfway
 			action.Frame = { held && !action.Frame.Held, held, !held && action.Frame.Held, sum };
 
 			// The next fixed step gets everything that happened since the last one

@@ -37,6 +37,7 @@ namespace Editor
 		std::function<void(const std::vector<std::string>& paths)> ImportAgain;
 		std::function<std::string(const std::string& path)> GetSource;  // Empty: nobody knows it
 		std::function<void(const NewNames& names)> OnRenamed;
+		std::function<void(const std::string& path)> SetStartScene;  // Chapter 73
 
 		FileCommands(SceneFiles& scenes, AssetPanel& assets, const Visibility& visibility);
 

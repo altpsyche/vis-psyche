@@ -4,6 +4,7 @@
 #include "Application.h"
 #include "Log.h"
 #include "Events/Event.h"
+#include "Events/KeyEvent.h"
 
 #include "OpenGL/GLFWManager.h"
 #include "OpenGL/Renderer.h"
@@ -12,6 +13,7 @@
 #include "GUI/UIManager.h"
 #include "Core/Assets.h"
 #include "Core/ComponentRegistry.h"
+#include "Core/Image.h"
 #include "Core/Input.h"
 #include "Core/Paths.h"
 #include "Core/Prefab.h"
@@ -36,6 +38,22 @@ namespace VizEngine
 	{
 		static Engine instance;
 		return instance;
+	}
+
+	// Chapter 73
+	EngineConfig MakeConfig(const ProjectSettings& project)
+	{
+		EngineConfig config;
+		config.Title = project.GetTitle();
+		config.Width = static_cast<uint32_t>(project.Window.Width);
+		config.Height = static_cast<uint32_t>(project.Window.Height);
+		config.VSync = project.Window.VSync;
+		config.Maximized = project.Window.Mode == ProjectWindow::Maximized;
+		config.Fullscreen = project.Window.Mode == ProjectWindow::Fullscreen;
+		config.Resizable = project.Window.Resizable;
+		config.Icon = project.Icon;
+		config.FullscreenKeys = true;
+		return config;
 	}
 
 	bool Engine::Run(std::unique_ptr<Application> app, const EngineConfig& config)
@@ -254,7 +272,7 @@ namespace VizEngine
 
 		// Only after a normal end: the settings may be the reason for the failure (Chapter 55b)
 		if (success)
-			SaveSettings(Paths::GetUserFile(".settings.json"), m_Settings);
+			SaveSettings(Paths::GetUserFile(".settings.json"), m_Settings, m_DefaultSettings);
 
 		// Nothing from the game may be left when its library goes (Chapter 66d). The renderer keeps the maps
 		// of the last sky, and shaders that the game has given to it
@@ -495,7 +513,7 @@ namespace VizEngine
 		VP_CORE_INFO("Initializing Engine...");
 
 		// The application chooses the defaults, the file of the user replaces them (Chapter 55b)
-		m_DefaultSettings.Window = { static_cast<int>(config.Width), static_cast<int>(config.Height), config.VSync };
+		m_DefaultSettings.Window = { static_cast<int>(config.Width), static_cast<int>(config.Height), config.VSync, config.Maximized, config.Fullscreen };
 		m_DefaultSettings.Graphics = config.Graphics;
 		m_Settings = m_DefaultSettings;
 		LoadSettings(Paths::GetUserFile(".settings.json"), m_Settings);
@@ -523,6 +541,13 @@ namespace VizEngine
 			return false;
 		}
 
+		// Chapter 73
+		if (!config.Resizable)
+			m_Window->SetResizable(false);
+		if (!config.Icon.empty())
+			m_Window->SetIcon(Image::Read(Paths::Resolve(config.Icon)));
+		m_HasFullscreenKeys = config.FullscreenKeys;
+
 		// Initialize GLAD
 		if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
 		{
@@ -544,6 +569,7 @@ namespace VizEngine
 		VP_CORE_INFO("GPU: {}, debug context: {}", reinterpret_cast<const char*>(glGetString(GL_RENDERER)),
 			m_HasDebugContext ? "yes" : "no");
 
+		m_Window->SetFullscreen(m_Settings.Window.Fullscreen);  // Before the VSync, which some drivers keep for each screen (Chapter 73)
 		SetVSync(m_Settings.Window.VSync);
 
 		// OpenGL state setup
@@ -579,9 +605,17 @@ namespace VizEngine
 		glfwSwapInterval(enable ? 1 : 0);
 	}
 
+	// Chapter 73
+	void Engine::SetFullscreen(bool enable)
+	{
+		m_Settings.Window.Fullscreen = enable;  // First, because the window reports its new size at once
+		GetWindow().SetFullscreen(enable);
+	}
+
 	void Engine::ResetSettings()
 	{
 		m_Settings = m_DefaultSettings;
+		SetFullscreen(m_Settings.Window.Fullscreen);
 		SetVSync(m_Settings.Window.VSync);
 		glfwRestoreWindow(m_Window->GetWindow());  // A maximized window has no size of its own
 		glfwSetWindowSize(m_Window->GetWindow(), m_Settings.Window.Width, m_Settings.Window.Height);
@@ -591,6 +625,9 @@ namespace VizEngine
 	// the framebuffer, which is larger, so the window would grow with every start
 	void Engine::RememberWindowSize()
 	{
+		if (m_Settings.Window.Fullscreen || m_Window->IsFullscreen())
+			return;  // This is the size of the screen (Chapter 73)
+
 		int width = 0, height = 0;
 		glfwGetWindowSize(m_Window->GetWindow(), &width, &height);
 
@@ -614,6 +651,20 @@ namespace VizEngine
 		if (e.GetEventType() == EventType::WindowResize)
 		{
 			RememberWindowSize();
+		}
+
+		// Before everybody else, and the game does not hear of this Enter (Chapter 73)
+		if (m_HasFullscreenKeys && e.GetEventType() == EventType::KeyPressed)
+		{
+			const auto& pressed = static_cast<KeyPressedEvent&>(e);
+			const auto isHeld = [this](int key) { return glfwGetKey(m_Window->GetWindow(), key) == GLFW_PRESS; };
+			if (pressed.GetKeyCode() == KeyCode::Enter && (isHeld(GLFW_KEY_LEFT_ALT) || isHeld(GLFW_KEY_RIGHT_ALT)))
+			{
+				Input::TakeKey(KeyCode::Enter);
+				if (!pressed.IsRepeat())
+					SetFullscreen(!m_Window->IsFullscreen());
+				return;
+			}
 		}
 
 		// Give ImGui first chance to handle events

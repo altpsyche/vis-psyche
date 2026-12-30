@@ -67,6 +67,8 @@ namespace Editor
 		const PartChangeMap& GetPartChanges() const { return m_Document.GetPartChanges(); }
 		const std::vector<std::string>& GetChangedMaterials() const { return m_Document.GetChangedMaterials(); }  // Chapter 70c
 
+		void OnProjectRenamed() { m_Recovery.MoveTo(Recovery::GetProjectFile()); }  // Chapter 73
+
 		// Chapter 70e
 		History& GetHistory() { return m_History; }
 		std::string GetSceneName() const { return m_Document.GetName(); }

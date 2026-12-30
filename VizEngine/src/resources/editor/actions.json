@@ -1,0 +1,9 @@
+{
+  "Move": { "type": "vector", "bindings": [ { "up": "W", "down": "S", "left": "A", "right": "D" }, { "up": "Up", "down": "Down", "left": "Left", "right": "Right" }, "LeftStick" ] },
+  "Look": { "type": "motion", "bindings": [ "MouseMove", { "control": "RightStick", "speed": 600 } ] },
+  "Jump": { "type": "button", "bindings": [ "Space", "GamepadA" ] },
+  "Sprint": { "type": "button", "bindings": [ "LeftShift", "LeftStickPress" ] },
+  "Interact": { "type": "button", "bindings": [ "F", "GamepadX" ] },
+  "Fire": { "type": "button", "bindings": [ "MouseLeft", "RightTrigger" ] },
+  "Cancel": { "type": "button", "bindings": [ "Escape", "GamepadB" ] }
+}

@@ -2,6 +2,8 @@
 // Chapter 21: Input System — static polling for keyboard state, mouse position, and scroll delta.
 // Chapter 64: Input Actions — gamepad, captured cursor, and very short presses are no longer lost.
 // Chapter 71g: Game View — an editor can overrule what the game wants to do with the cursor.
+// Chapter 73: Project Settings — the engine can keep a key for itself.
+// Chapter 73b: Editing Actions — a dead zone of another size.
 
 #pragma once
 
@@ -9,6 +11,7 @@
 #include "glm.hpp"
 
 #include <optional>
+#include <string>
 
 struct GLFWwindow;
 
@@ -124,6 +127,12 @@ namespace VizEngine
         static bool IsKeyHeld(KeyCode key);      // Currently held
         static bool IsKeyReleased(KeyCode key);  // Just released this frame
 
+        // Nobody hears of this key until the user has released it (Chapter 73)
+        static void TakeKey(KeyCode key);
+
+        // What is printed on this key, such as "Z" for KeyCode::W on a French keyboard. Empty for keys without a letter (Chapter 73b)
+        static std::string GetKeyLabel(KeyCode key);
+
         // Mouse buttons
         static bool IsMouseButtonPressed(MouseCode button);
         static bool IsMouseButtonHeld(MouseCode button);
@@ -152,11 +161,11 @@ namespace VizEngine
         static bool IsGamepadConnected() { return s_GamepadConnected; }
         static bool IsGamepadButtonHeld(GamepadButton button);
         // Right and up are positive, and the length is at most 1
-        static glm::vec2 GetGamepadStick(GamepadStick stick);
+        static glm::vec2 GetGamepadStick(GamepadStick stick, float deadZone = DeadZone);
         // From 0 to 1
         static float GetGamepadTrigger(GamepadTrigger trigger);
 
-        static glm::vec2 ApplyDeadZone(const glm::vec2& stick);
+        static glm::vec2 ApplyDeadZone(const glm::vec2& stick, float deadZone = DeadZone);
 
         // GLFW callbacks (called by GLFWManager)
         static void ScrollCallback(GLFWwindow* window, double xoffset, double yoffset);
@@ -180,6 +189,7 @@ namespace VizEngine
         // Pressed since the last frame, even if it is already released again (Chapter 64)
         static bool s_NewKeys[512];
         static bool s_NewMouseButtons[8];
+        static std::optional<KeyCode> s_TakenKey;  // Chapter 73
         static bool s_CursorCaptured;
         static bool s_WantsCursor;  // The game (Chapter 71g)
         static std::optional<bool> s_OverruledCursor;

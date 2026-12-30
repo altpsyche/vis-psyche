@@ -1,5 +1,6 @@
 // Tests/src/SettingsTests.cpp
 // Chapter 55b: Settings and Quality Levels — whatever is in the file, the program gets values it can use.
+// Chapter 73: Project Settings — the file has only what the user has changed.
 
 #include <doctest.h>
 
@@ -132,4 +133,55 @@ TEST_CASE("Single values count only with the level Custom")
 	CHECK(test.Load(R"({ "graphics": { "level": "Low", "ssaoSamples": 50 } })").Graphics.SSAOSamples == low.SSAOSamples);
 	CHECK(test.Load(R"({ "graphics": { "level": "Custom", "ssaoSamples": 50 } })").Graphics.SSAOSamples == 50);
 	CHECK(test.Load(R"({ "graphics": { "ssaoSamples": 50 } })").Graphics.SSAOSamples == 16);
+}
+
+// ----- Chapter 73 -----
+
+TEST_CASE("Only what the user has changed is in the file")
+{
+	SettingsFile test;
+	Settings defaults;
+	defaults.Window = { 1280, 720 };
+	defaults.Graphics.SetLevel(QualityLevel::High);
+	const auto read = [&]
+	{
+		std::ifstream stream(test.File);
+		return std::string(std::istreambuf_iterator<char>(stream), {});
+	};
+
+	SaveSettings(test.File, defaults, defaults);
+	CHECK(read() == "{}\n");
+
+	Settings settings = defaults;
+	settings.Window.Width = 1000;
+	settings.Window.Fullscreen = true;
+	SaveSettings(test.File, settings, defaults);
+	CHECK(read().find("height") == std::string::npos);
+	CHECK(read().find("graphics") == std::string::npos);
+
+	// The next version of the game has another window and other graphics
+	Settings later;
+	later.Window = { 1920, 1080 };
+	later.Graphics.SetLevel(QualityLevel::Low);
+	LoadSettings(test.File, later);
+	CHECK(later.Window.Width == 1000);
+	CHECK(later.Window.Height == 1080);
+	CHECK(later.Window.Fullscreen);
+	CHECK(later.Graphics.Level == QualityLevel::Low);
+}
+
+TEST_CASE("Values of the level Custom stay together")
+{
+	SettingsFile test;
+	Settings settings;
+	settings.Graphics.Level = QualityLevel::Custom;
+	settings.Graphics.SSAOSamples = 30;
+	SaveSettings(test.File, settings, settings);
+
+	Settings later;
+	later.Graphics.SetLevel(QualityLevel::High);
+	LoadSettings(test.File, later);
+	CHECK(later.Graphics.Level == QualityLevel::Custom);
+	CHECK(later.Graphics.SSAOSamples == 30);
+	CHECK(later.Graphics.SSRSteps == 64);
 }

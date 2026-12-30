@@ -1,6 +1,7 @@
 // VizEngine/src/VizEngine/Core/Settings.h
 // Chapter 55b: Settings and Quality Levels — what the user chose, kept in a file.
 // Chapter 67c: Preferences — a maximized window stays maximized.
+// Chapter 73: Project Settings — fullscreen, and a file with only what the user has changed.
 
 #pragma once
 
@@ -22,6 +23,9 @@ namespace VizEngine
 		int Height = 800;
 		bool VSync = true;
 		bool Maximized = false;  // Then Width and Height are those from before (Chapter 67c)
+		bool Fullscreen = false;  // Here too (Chapter 73)
+
+		bool operator==(const WindowSettings&) const = default;
 	};
 
 	enum class QualityLevel
@@ -66,5 +70,9 @@ namespace VizEngine
 	 */
 	VizEngine_API void LoadSettings(const std::filesystem::path& file, Settings& settings);
 
-	VizEngine_API void SaveSettings(const std::filesystem::path& file, const Settings& settings);
+	/**
+	 * Writes only what is different, so that a new version of the program can have other defaults (Chapter 73).
+	 * @param defaults What the program starts with if there is no file
+	 */
+	VizEngine_API void SaveSettings(const std::filesystem::path& file, const Settings& settings, const Settings& defaults = {});
 }

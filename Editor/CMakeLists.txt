@@ -2,6 +2,8 @@ project(Editor)
 
 # What the editor knows, without any UI (Chapter 67b). The tests use it too, and they have no window
 add_library(EditorCore STATIC
+    src/Core/ActionDocument.cpp
+    src/Core/ActionDocument.h
     src/Core/AssetFiles.cpp
     src/Core/AssetFiles.h
     src/Core/AssetList.cpp
@@ -63,6 +65,8 @@ add_library(EditorCore STATIC
     src/Core/Previews.h
     src/Core/Programs.cpp
     src/Core/Programs.h
+    src/Core/ProjectDocument.cpp
+    src/Core/ProjectDocument.h
     src/Core/ProjectList.cpp
     src/Core/ProjectList.h
     src/Core/ProjectTemplates.cpp
@@ -85,6 +89,8 @@ add_library(EditorCore STATIC
     src/Core/Style.h
     src/Core/Surfaces.cpp
     src/Core/Surfaces.h
+    src/Core/TextHistory.cpp
+    src/Core/TextHistory.h
     src/Core/TextureSets.cpp
     src/Core/TextureSets.h
     src/Core/Theme.cpp
@@ -117,6 +123,8 @@ add_executable(Editor
     src/ImportWindow.h
     src/Layouts.cpp
     src/Layouts.h
+    src/ProjectSettingsWindow.cpp
+    src/ProjectSettingsWindow.h
     src/SceneFiles.cpp
     src/SceneFiles.h
     src/StartScreen.cpp
@@ -124,6 +132,8 @@ add_executable(Editor
     src/Commands.cpp
     src/Commands.h
     src/Icons.h
+    src/Panels/ActionsPage.cpp
+    src/Panels/ActionsPage.h
     src/Panels/AssetDrag.cpp
     src/Panels/AssetDrag.h
     src/Panels/AssetPanel.cpp

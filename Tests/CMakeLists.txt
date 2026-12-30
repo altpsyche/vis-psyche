@@ -53,6 +53,7 @@ add_executable(VizEngineTests
     src/TextureSetTests.cpp
     src/ProjectTests.cpp
     src/BuildTests.cpp
+    src/ProjectSettingsTests.cpp
 )
 
 target_link_libraries(VizEngineTests PRIVATE VizEngine EditorCore)

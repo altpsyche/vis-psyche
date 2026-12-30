@@ -1466,10 +1466,7 @@ private:
 	float m_LookSensitivity = 0.003f;
 };
 
-std::unique_ptr<VizEngine::Application> VizEngine::CreateApplication(VizEngine::EngineConfig& config)
+std::unique_ptr<VizEngine::Application> VizEngine::CreateApplication(VizEngine::EngineConfig&)
 {
-	config.Title = "Sandbox - VizPsyche";
-	config.Width = 1280;
-	config.Height = 720;
 	return std::make_unique<Sandbox>();
 }

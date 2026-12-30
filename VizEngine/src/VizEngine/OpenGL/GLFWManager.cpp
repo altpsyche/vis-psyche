@@ -2,12 +2,15 @@
 
 #include "GLFWManager.h"
 #include "VizEngine/Log.h"
+#include "VizEngine/Core/Image.h"
 #include "VizEngine/Core/Input.h"
 #include "VizEngine/Events/ApplicationEvent.h"
 #include "VizEngine/Events/KeyEvent.h"
 #include "VizEngine/Events/MouseEvent.h"
 
 #include <stdexcept>
+#include <utility>
+#include <vector>
 
 namespace VizEngine
 {
@@ -104,6 +107,75 @@ namespace VizEngine
     void GLFWManager::SetTitle(const std::string& title)
     {
         glfwSetWindowTitle(m_Window, title.c_str());
+    }
+
+    // ----- Chapter 73 -----
+
+    bool GLFWManager::IsFullscreen() const
+    {
+        return glfwGetWindowMonitor(m_Window) != nullptr;
+    }
+
+    // The screen with the middle of the window. A window on Wayland does not know where it is, so there it is the first one
+    static GLFWmonitor* FindMonitor(int x, int y)
+    {
+        int count = 0;
+        GLFWmonitor** monitors = glfwGetMonitors(&count);
+        for (int i = 0; i < count; i++)
+        {
+            int left = 0, top = 0;
+            glfwGetMonitorPos(monitors[i], &left, &top);
+            const GLFWvidmode* mode = glfwGetVideoMode(monitors[i]);
+            if (mode && x >= left && x < left + mode->width && y >= top && y < top + mode->height) return monitors[i];
+        }
+        return glfwGetPrimaryMonitor();
+    }
+
+    void GLFWManager::SetFullscreen(bool fullscreen)
+    {
+        if (fullscreen == IsFullscreen()) return;
+        Place& place = m_PlaceBefore;
+        if (!fullscreen)
+        {
+            glfwSetWindowMonitor(m_Window, nullptr, place.X, place.Y, place.Width, place.Height, 0);
+            if (place.IsMaximized) glfwMaximizeWindow(m_Window);
+            return;
+        }
+
+        place = {};
+        if (glfwGetPlatform() != GLFW_PLATFORM_WAYLAND)
+            glfwGetWindowPos(m_Window, &place.X, &place.Y);
+        glfwGetWindowSize(m_Window, &place.Width, &place.Height);
+        place.IsMaximized = glfwGetWindowAttrib(m_Window, GLFW_MAXIMIZED) == GLFW_TRUE;
+
+        GLFWmonitor* monitor = FindMonitor(place.X + place.Width / 2, place.Y + place.Height / 2);
+        const GLFWvidmode* mode = monitor ? glfwGetVideoMode(monitor) : nullptr;
+        if (!mode) return;
+        // The screen keeps its size and its rate, so other windows do not move, and going back is fast
+        glfwSetWindowMonitor(m_Window, monitor, 0, 0, mode->width, mode->height, mode->refreshRate);
+    }
+
+    void GLFWManager::SetResizable(bool resizable)
+    {
+        glfwSetWindowAttrib(m_Window, GLFW_RESIZABLE, resizable ? GLFW_TRUE : GLFW_FALSE);
+    }
+
+    void GLFWManager::SetIcon(const Image& image)
+    {
+        if (image.IsEmpty() || glfwGetPlatform() == GLFW_PLATFORM_WAYLAND) return;
+
+        // The system takes the one that fits best: for the title, for the list of programs, and so on
+        std::vector<Image> images;
+        for (int size : { 256, 64, 48, 32, 16 })
+        {
+            Image smaller = images.empty() ? image : images.back();
+            smaller.Shrink(size);
+            images.push_back(std::move(smaller));
+        }
+        std::vector<GLFWimage> icons;
+        for (Image& each : images)
+            icons.push_back({ each.Width, each.Height, each.Pixels.data() });
+        glfwSetWindowIcon(m_Window, static_cast<int>(icons.size()), icons.data());
     }
 
     void GLFWManager::PollEvents()

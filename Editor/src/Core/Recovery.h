@@ -53,6 +53,9 @@ namespace Editor
 		/** At once, before something dangerous. Not if the scene is saved, or if it cannot be. */
 		void Write(const SceneDocument& document);
 
+		/** The project has another name. The next start looks for this file (Chapter 73). */
+		void MoveTo(const std::filesystem::path& file);
+
 		/** Delete the file, if it is ours. */
 		void Clear();
 

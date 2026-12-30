@@ -3,6 +3,7 @@
 #include "Input.h"
 #include <GLFW/glfw3.h>
 #include <algorithm>
+#include <cctype>
 #include <cstring>
 
 namespace VizEngine
@@ -23,6 +24,7 @@ namespace VizEngine
     bool Input::s_FirstMouse = true;
     bool Input::s_NewKeys[MAX_KEYS] = { false };
     bool Input::s_NewMouseButtons[MAX_MOUSE_BUTTONS] = { false };
+    std::optional<KeyCode> Input::s_TakenKey;
     bool Input::s_CursorCaptured = false;
     bool Input::s_WantsCursor = false;
     std::optional<bool> Input::s_OverruledCursor;
@@ -56,6 +58,14 @@ namespace VizEngine
             s_CurrentKeys[key] = s_NewKeys[key] || (glfwGetKey(s_Window, key) == GLFW_PRESS);
         }
         
+        // Chapter 73
+        if (s_TakenKey)
+        {
+            bool& isHeld = s_CurrentKeys[static_cast<int>(*s_TakenKey)];
+            if (!isHeld) s_TakenKey.reset();
+            isHeld = false;
+        }
+
         // Update current mouse button states
         for (int button = 0; button < MAX_MOUSE_BUTTONS; button++)
         {
@@ -106,6 +116,19 @@ namespace VizEngine
         int k = static_cast<int>(key);
         if (k < 0 || k >= MAX_KEYS) return false;
         return !s_CurrentKeys[k] && s_PreviousKeys[k];
+    }
+
+    void Input::TakeKey(KeyCode key)
+    {
+        s_TakenKey = key;
+    }
+
+    std::string Input::GetKeyLabel(KeyCode key)
+    {
+        const char* name = glfwGetKeyName(static_cast<int>(key), 0);
+        std::string label = name ? name : "";
+        if (label.size() == 1) label[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(label[0])));
+        return label;
     }
 
     bool Input::IsMouseButtonPressed(MouseCode button)
@@ -216,10 +239,10 @@ namespace VizEngine
         return s_GamepadButtons[static_cast<int>(button)];
     }
 
-    glm::vec2 Input::GetGamepadStick(GamepadStick stick)
+    glm::vec2 Input::GetGamepadStick(GamepadStick stick, float deadZone)
     {
         const int first = stick == GamepadStick::Left ? GLFW_GAMEPAD_AXIS_LEFT_X : GLFW_GAMEPAD_AXIS_RIGHT_X;
-        return ApplyDeadZone(glm::vec2(s_GamepadAxes[first], -s_GamepadAxes[first + 1]));  // In GLFW, down is positive
+        return ApplyDeadZone(glm::vec2(s_GamepadAxes[first], -s_GamepadAxes[first + 1]), deadZone);  // In GLFW, down is positive
     }
 
     float Input::GetGamepadTrigger(GamepadTrigger trigger)
@@ -227,13 +250,13 @@ namespace VizEngine
         return s_GamepadAxes[trigger == GamepadTrigger::Left ? GLFW_GAMEPAD_AXIS_LEFT_TRIGGER : GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER];
     }
 
-    glm::vec2 Input::ApplyDeadZone(const glm::vec2& stick)
+    glm::vec2 Input::ApplyDeadZone(const glm::vec2& stick, float deadZone)
     {
         const float length = glm::length(stick);
-        if (length <= DeadZone) return glm::vec2(0.0f);
+        if (length <= deadZone) return glm::vec2(0.0f);
 
-        // Begin with 0 at the edge of the zone, not with a jump to 0.2
-        const float strength = std::min((length - DeadZone) / (1.0f - DeadZone), 1.0f);
+        // Begin with 0 at the edge of the zone, not with a jump
+        const float strength = std::min((length - deadZone) / (1.0f - deadZone), 1.0f);
         return stick / length * strength;
     }
 
