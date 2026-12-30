@@ -21,6 +21,7 @@
 // Chapter 72j: Building the Code — connects the build with console, menu bar and engine.
 // Chapter 73: Project Settings — another window with options.
 // Chapter 73b: Editing Actions — that window can take all keys.
+// Chapter 73c: Export — one more window.
 
 #pragma once
 
@@ -35,6 +36,7 @@
 #include "Core/Selection.h"
 #include "Core/Visibility.h"
 #include "EntityCommands.h"
+#include "ExportWindow.h"
 #include "FileCommands.h"
 #include "ImportWindow.h"
 #include "Layouts.h"
@@ -170,6 +172,7 @@ namespace Editor
 
 		CodeCommands m_Code{ m_SceneFiles, m_Console };  // Chapter 72j
 		ProjectSettingsWindow m_Project;  // Chapter 73
+		ExportWindow m_Export;  // Chapter 73c
 
 		OpenPanels m_Open;
 		bool m_ShowPreferences = false;

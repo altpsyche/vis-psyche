@@ -1,6 +1,7 @@
 // Editor/src/Core/AssetUsers.h
 // Chapter 72d: Changing Files — which files name an asset, also in the code of the game.
 // Chapter 73b: Editing Actions — ListCode is public.
+// Chapter 73c: Export — the list of files that always go along is a user too.
 
 #pragma once
 

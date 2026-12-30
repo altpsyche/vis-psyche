@@ -74,8 +74,10 @@ namespace Editor
 		return stamp;
 	}
 
-	GameBuild::GameBuild(const fs::path& projectFile, fs::path package)
-		: m_ProjectFile(projectFile), m_Project(projectFile.parent_path()), m_Folder(m_Project / "build/editor"), m_Package(std::move(package))
+	std::string GetEngineType() { return EDITOR_BUILD_TYPE; }
+
+	GameBuild::GameBuild(const fs::path& projectFile, fs::path package, const fs::path& folder)
+		: m_ProjectFile(projectFile), m_Project(projectFile.parent_path()), m_Folder(m_Project / folder), m_Package(std::move(package))
 	{
 		m_IsPossible = !m_Package.empty() && HasGameCode(m_Project);
 	}

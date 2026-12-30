@@ -8,6 +8,7 @@
 // Chapter 72i: Creating and Opening Projects — a program can open a project without a paths file, or none at all.
 // Chapter 72j: Building the Code — ReadGameLibrary and SetGameLibrary added.
 // Chapter 73: Project Settings — keeps everything that the project file says. SetProject replaces SetStartScene.
+// Chapter 73c: Export — GetExport added.
 
 #pragma once
 
@@ -98,6 +99,9 @@ namespace VizEngine
 		/** The library in a paths file, without opening it. Empty if the file is for another project (Chapter 72j). */
 		static std::filesystem::path ReadGameLibrary(const std::filesystem::path& pathsFile, const std::filesystem::path& projectFile);
 
+		/** "Release", "Test" or "Debug" if this is a finished game that the editor has exported. Otherwise empty (Chapter 73c). */
+		static const std::string& GetExport() { return s_Export; }
+
 		/**
 		 * Text for the log and for libraries. On Windows, path.string() loses some characters.
 		 */
@@ -109,6 +113,7 @@ namespace VizEngine
 		static std::filesystem::path s_ProjectFile;
 		static ProjectSettings s_Project;  // Chapter 73
 		static std::filesystem::path s_GameLibrary;
+		static std::string s_Export;  // Chapter 73c
 		static std::string s_UserFolder;  // Empty: the one of the project
 	};
 }

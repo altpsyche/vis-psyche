@@ -140,7 +140,7 @@ It looked at Windows and at the layer with two backends. The findings are in the
 `ROADMAP.md`: direction table, milestones, phases, rows 66, 67, 68, 68b, 71, 71b, 73b, 73c, 77, 88, 94-111, notes, book structure, total, decisions, future.
 
 ## Open
-- Models for the people and the props of Checkpoint, with a license that allows a release (Ch 73c)
+- Models for the people and the props of Checkpoint, with a license that allows a release (Ch 73f)
 
 ## Review of the editor phase (2026-12-28)
 A review by a fresh agent (Fable) found that the plan was strong on the inside of the engine and thin on what a user touches every minute. The user accepted all of this. The details are in `ROADMAP.md`, Phase 4.

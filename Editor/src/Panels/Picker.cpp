@@ -57,7 +57,17 @@ namespace Editor
 					if (hasPictures)
 					{
 						const std::string& asset = found[i]->Asset;
-						if (asset.empty()) ImGui::Dummy(ImVec2(height, height));  // "None"
+						if (asset.empty())  // "None", or a folder (Chapter 73c)
+						{
+							const ImVec2 corner = ImGui::GetCursorScreenPos();
+							ImGui::Dummy(ImVec2(height, height));
+							if (const char* icon = found[i]->Icon)
+							{
+								const ImVec2 size = ImGui::CalcTextSize(icon);
+								ImGui::GetWindowDrawList()->AddText(ImVec2(corner.x + 0.5f * (height - size.x), corner.y + 0.5f * (height - size.y)),
+									ImGui::GetColorU32(ImGuiCol_TextDisabled), icon);
+							}
+						}
 						else DrawAsset(GetPicture(asset), GetAssetKind(asset), height);
 						ImGui::SameLine();
 						// The folder is below the name
@@ -66,7 +76,7 @@ namespace Editor
 						ImGui::PushStyleVarY(ImGuiStyleVar_ItemSpacing, 0.0f);
 						ImGui::BeginGroup();
 					}
-					if (found[i]->Icon)
+					if (found[i]->Icon && !hasPictures)
 					{
 						// The icons are not equally wide, but the names begin at the same place
 						const float left = ImGui::GetCursorPosX();

@@ -24,6 +24,10 @@ add_library(EditorCore STATIC
     src/Core/CopyChanges.h
     src/Core/EditorCamera.cpp
     src/Core/EditorCamera.h
+    src/Core/ExportCommand.cpp
+    src/Core/ExportCommand.h
+    src/Core/ExportFiles.cpp
+    src/Core/ExportFiles.h
     src/Core/FieldEditing.cpp
     src/Core/FieldEditing.h
     src/Core/FileChanges.cpp
@@ -34,6 +38,8 @@ add_library(EditorCore STATIC
     src/Core/FolderList.h
     src/Core/GameBuild.cpp
     src/Core/GameBuild.h
+    src/Core/GameExport.cpp
+    src/Core/GameExport.h
     src/Core/GameScreen.cpp
     src/Core/GameScreen.h
     src/Core/Gizmo.cpp
@@ -63,6 +69,8 @@ add_library(EditorCore STATIC
     src/Core/PlayMode.h
     src/Core/Previews.cpp
     src/Core/Previews.h
+    src/Core/ProgramFile.cpp
+    src/Core/ProgramFile.h
     src/Core/Programs.cpp
     src/Core/Programs.h
     src/Core/ProjectDocument.cpp
@@ -117,6 +125,8 @@ add_executable(Editor
     src/CodeCommands.h
     src/EntityCommands.cpp
     src/EntityCommands.h
+    src/ExportWindow.cpp
+    src/ExportWindow.h
     src/FileCommands.cpp
     src/FileCommands.h
     src/ImportWindow.cpp

@@ -23,6 +23,7 @@ namespace VizEngine
 	fs::path Paths::s_ProjectFile;
 	ProjectSettings Paths::s_Project;
 	fs::path Paths::s_GameLibrary;
+	std::string Paths::s_Export;
 	std::string Paths::s_UserFolder;
 
 	// JSON files and our source code are UTF-8. A path made from a std::string is not, on Windows
@@ -104,6 +105,7 @@ namespace VizEngine
 			return error;
 		const std::string library = ReadText(paths, "library");  // Chapter 66d
 		s_GameLibrary = library.empty() ? fs::path() : file.parent_path() / FromUtf8(library);
+		s_Export = ReadText(paths, "export");  // Chapter 73c
 		return "";
 	}
 
@@ -112,6 +114,7 @@ namespace VizEngine
 		s_Resources = resources;
 		s_Assets = s_ProjectFile = s_GameLibrary = fs::path();
 		s_Project = {};
+		s_Export.clear();
 
 		std::error_code ignored;
 		if (!fs::is_directory(s_Resources / "shaders", ignored))

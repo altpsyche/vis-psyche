@@ -110,6 +110,20 @@ namespace Editor
 		});
 		m_Project.OnRenamed = [this] { m_SceneFiles.OnProjectRenamed(); };
 		m_FileCommands.SetStartScene = [this](const std::string& path) { m_Project.SetStartScene(path); };
+		// Chapter 73c
+		m_Export.SetPictures([this](const std::string& id) -> const VizEngine::Texture*
+		{
+			return Previews::CanShow(GetAssetKind(id)) ? m_Assets.Pictures.Get(id, ImGui::GetTime()) : nullptr;
+		});
+		m_Export.GetBuildOptions = [this] { return m_Code.GetOptions(); };
+		m_Export.CountUnsaved = [this] { return m_SceneFiles.GetUnsaved().size(); };
+		m_Export.Save = [this]
+		{
+			const auto command = std::find_if(m_Commands.begin(), m_Commands.end(), [](const Command& each) { return each.Name == "Save Scene"; });
+			if (command->IsPossible()) command->Run();  // Not while the game plays
+		};
+		m_Export.ShowAsset = [this](const std::string& path) { ShowAsset(path); };
+		m_Export.OnSettings = [this] { m_Project.TakeChange(); };
 		// Chapter 72h
 		m_Assets.CheckPrefabs = [this](const std::vector<entt::entity>& entities) { return m_Entities.CheckPrefabs(entities); };
 		m_Assets.MakePrefabs = [this](const std::vector<entt::entity>& entities, const std::string& folder) { m_Entities.MakePrefabs(entities, folder); };
@@ -162,6 +176,7 @@ namespace Editor
 			command.IsPossible = [this, isPossible = command.IsPossible] { return !m_Play.IsActive() && (!isPossible || isPossible()); };
 		m_Commands.push_back({ "File", "Preferences", "Ctrl+Comma", [this] { m_ShowPreferences = true; } });
 		m_Project.AddCommands(m_Commands);  // Chapter 73
+		m_Export.AddCommands(m_Commands);  // Chapter 73c
 		m_Commands.push_back({ "File", "Projects...", "Ctrl+Shift+Q", [this] { Quit(StartScreen::Argument); } });  // Chapter 72i
 		m_Commands.push_back({ "File", "Quit", "Ctrl+Q", [this] { Quit({}); } });
 		m_Entities.AddCommands(m_Commands);
@@ -560,6 +575,7 @@ namespace Editor
 		m_Preferences.Draw(m_ShowPreferences, m_File, m_Appearance.GetTheme());
 		ApplyRendering();
 		m_Project.Draw(m_Appearance.GetTheme());  // Chapter 73
+		m_Export.Draw(m_Appearance.GetTheme());  // Chapter 73c
 
 		// When a slider or a menu is let go, not in each frame in which it moves
 		const bool isWidgetActive = ImGui::IsAnyItemActive();
@@ -616,7 +632,7 @@ namespace Editor
 		// The trail has everything that ImGui got from mouse and keyboard for this frame
 		const bool hasInput = !ImGui::GetCurrentContext()->InputEventsTrail.empty() || ImGui::IsAnyMouseDown() || m_Import.IsBusy();
 		m_Assets.Pictures.Update(ImGui::GetTime(), hasInput || m_Viewport.IsMoving(), !m_Play.IsActive());  // Chapter 72b
-		m_Idle.Update(ImGui::GetTime(), hasInput || m_Viewport.IsMoving() || m_Play.IsPlaying() || m_Assets.Pictures.IsWorking() || m_Code.IsWorking() || m_Project.TakesInput(), m_HasFocus);
+		m_Idle.Update(ImGui::GetTime(), hasInput || m_Viewport.IsMoving() || m_Play.IsPlaying() || m_Assets.Pictures.IsWorking() || m_Code.IsWorking() || m_Export.IsWorking() || m_Project.TakesInput(), m_HasFocus);
 		Engine::Get().SetIdleWait(m_Idle.GetWait());
 	}
 

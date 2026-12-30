@@ -1,6 +1,7 @@
 // Editor/src/Core/AssetUsers.cpp
 
 #include "AssetUsers.h"
+#include "ExportFiles.h"
 
 #include <VizEngine/Core/Paths.h>
 
@@ -112,6 +113,8 @@ namespace Editor
 		for (const auto& [user, text] : unsaved) add(user, FindNames(text));
 		for (const std::string& path : { Paths::GetStartScene(), Paths::GetProject().Icon })  // Chapter 73
 			if (!path.empty()) add(Paths::ToUtf8(Paths::GetProjectFile().filename()), { Paths::Clean(path) });
+		for (const std::string& path : ReadExportSettings().Always)  // Chapter 73c
+			add(Paths::ToUtf8(Paths::GetProjectFile().filename()), { path });
 
 		for (const fs::path& file : ListCode())
 		{

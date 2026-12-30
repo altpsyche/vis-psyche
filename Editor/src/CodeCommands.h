@@ -1,6 +1,7 @@
 // Editor/src/CodeCommands.h
 // Chapter 72j: Building the Code — commands for the code of the project, and what the user sees of a build.
 // Chapter 73b: Editing Actions — Open is public.
+// Chapter 73c: Export — GetOptions added.
 
 #pragma once
 
@@ -37,6 +38,7 @@ namespace Editor
 		void Update(const Theme& theme);
 
 		bool IsWorking() const { return m_Build.IsWorking(); }
+		const BuildOptions& GetOptions() const { return m_Build.Options; }  // Chapter 73c
 
 		/** In the code editor of the user. @param line 0: a folder */
 		void Open(const std::filesystem::path& path, int line);

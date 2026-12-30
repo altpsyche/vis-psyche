@@ -2,9 +2,11 @@
 // Chapter 67b: The Editor Program — starts the editor: Editor MyGame.paths.json
 // Chapter 72i: Creating and Opening Projects — also Editor MyGame.vizproject, or without an argument a list of projects.
 // Chapter 72j: Building the Code — goes on without the game if its library cannot be loaded.
+// Chapter 73c: Export — Editor --export Release MyGame.vizproject opens no window.
 // Not with EntryPoint.h, because the editor keeps its files in a folder of its own, and shows the log.
 
 #include "EditorApp.h"
+#include "Core/ExportCommand.h"
 #include "Core/Programs.h"
 #include "Core/ProjectList.h"
 #include "StartScreen.h"
@@ -16,6 +18,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 using VizEngine::Paths;
 
@@ -29,6 +32,27 @@ static std::filesystem::path FindResources()
 	return Paths::GetProgramFile().parent_path().parent_path() / "share/vizpsyche/resources";
 }
 
+// Chapter 73c
+static int ExportGame(const std::vector<std::string>& arguments, const std::filesystem::path& resources)
+{
+	VizEngine::Log::Init(Paths::GetUserFile(".export.log"));  // An editor that is open has the other one
+	const auto command = Editor::ExportCommand::Read(arguments);
+	if (!command)
+	{
+		VP_ERROR("This is how to export a game: {}", Editor::ExportCommand::Usage);
+		return 1;
+	}
+	const auto toPath = [](const std::string& text) { return std::filesystem::path(std::u8string(text.begin(), text.end())); };
+	const std::string file = Editor::FindProjectFile(toPath(command->Project));
+	const std::string fault = file.empty() ? "There is no project " + command->Project : Paths::OpenProject(toPath(file), resources);
+	if (!fault.empty())
+	{
+		VP_ERROR("{}", fault);
+		return 1;
+	}
+	return command->Run() ? 0 : 1;
+}
+
 #ifdef VP_PLATFORM_WINDOWS
 int wmain(int argc, wchar_t** argv)
 #else
@@ -39,6 +63,12 @@ int main(int argc, char** argv)
 	Paths::SetUserFolder("Editor");
 	const std::filesystem::path argument = argc > 1 ? std::filesystem::path(argv[1]) : std::filesystem::path();
 	const std::filesystem::path resources = FindResources();
+	if (argument == Editor::ExportCommand::Argument)  // Chapter 73c
+	{
+		std::vector<std::string> arguments;
+		for (int i = 2; i < argc; i++) arguments.push_back(Paths::ToUtf8(argv[i]));
+		return ExportGame(arguments, resources);
+	}
 	Editor::ProjectList projects{ Editor::GetProjectListFile() };
 	projects.Load();
 

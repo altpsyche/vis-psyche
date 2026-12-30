@@ -6,6 +6,7 @@
 // Chapter 55: Projects and Paths — finds the folders before anything else.
 // Chapter 66d: The Game as a Library — takes a paths file as argument. No longer a part of VizEngine.h.
 // Chapter 73: Project Settings — the project file chooses the window.
+// Chapter 73c: Export — a finished game does not wait for changes of its files.
 
 #pragma once
 
@@ -46,6 +47,11 @@ int main(int argc, char** argv)
 		VP_CORE_INFO("Log file: {}", VizEngine::Paths::ToUtf8(logFile));
 
 	VizEngine::EngineConfig config = VizEngine::MakeConfig(VizEngine::Paths::GetProject());  // Chapter 73
+	if (const std::string& kind = VizEngine::Paths::GetExport(); !kind.empty())  // Chapter 73c
+	{
+		config.HotReload = false;
+		config.GraphicsDebug = kind == "Debug";
+	}
 	auto app = VizEngine::CreateApplication(config);
 	const bool success = VizEngine::Engine::Get().Run(std::move(app), config);
 	// No delete needed - unique_ptr ownership transferred to Engine

@@ -92,6 +92,12 @@ namespace Editor
 		Save();
 	}
 
+	void ProjectSettingsWindow::TakeChange()
+	{
+		m_Document.TakeChange();
+		Take();
+	}
+
 	void ProjectSettingsWindow::Save()
 	{
 		const std::string name = Paths::GetProjectName();

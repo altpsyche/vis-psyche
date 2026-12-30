@@ -1,6 +1,7 @@
 // Editor/src/ProjectSettingsWindow.h
 // Chapter 73: Project Settings — everything that belongs to the project, and not to a scene.
 // Chapter 73b: Editing Actions — one more page.
+// Chapter 73c: Export — TakeChange added.
 
 #pragma once
 
@@ -44,6 +45,9 @@ namespace Editor
 
 		/** From the asset browser. */
 		void SetStartScene(const std::string& path);
+
+		/** Another window has written something into the project file (Chapter 73c). */
+		void TakeChange();
 
 		/** In each frame, also while the window is closed. */
 		void Draw(const Theme& theme);

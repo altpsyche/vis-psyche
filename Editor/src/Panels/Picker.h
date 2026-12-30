@@ -1,6 +1,7 @@
 // Editor/src/Panels/Picker.h
 // Chapter 70: Inspector — a list with a search, for long lists.
 // Chapter 72g: Materials — pictures of assets in the list.
+// Chapter 73c: Export — folders in a list with pictures.
 
 #pragma once
 

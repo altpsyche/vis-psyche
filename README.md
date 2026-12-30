@@ -75,9 +75,10 @@ git clone --recursive https://github.com/altpsyche/vis-psyche-docs.git
 - Import files with a drop on the window or with a file dialog. The editor finds what belongs to a model, asks if a file has the same name, and can import the newest version again
 - Click a material file to change it with a preview, or several at once. Make new materials, scenes and prefabs in the browser, and a material from a set of textures with one click
 - Set up the project in a window: name, first scene, icon, and how the window of the game starts. Choose the keys of the actions by pressing them, and test them without the game
+- Export a finished game as a folder or zip file, with only the files that it uses, also from a terminal
 - Panels that dock, layouts with names, themes, preferences, and keys that you can change
 
-**Not there yet**: physics, audio, text and user interface for games, animation, and export.
+**Not there yet**: physics, audio, text and user interface for games, and animation.
 
 **Tested on**: Linux. A Windows build made with Clang passes all tests in Wine. The current version has not been tried with Visual Studio or on a real Windows.
 
@@ -278,6 +279,7 @@ The code of the game includes `<VizEngine/Game.h>`. It needs the same kind of co
 ```bash
 build/bin/Editor                             # the list of projects, with the Sandbox
 build/bin/Editor Sandbox/Sandbox.vizproject  # one project
+build/bin/Editor --export Release Gems.vizproject  # a finished game, without a window
 ```
 
 For a first game, click **New Project...**, choose the template "First Game", and wait until the bar in the menu bar is gone. Then press F5. This needs CMake and a compiler on your computer.

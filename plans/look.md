@@ -19,7 +19,7 @@ The pictures and the assets of the last chapters do not look good. Finish all ch
 - The chapters download scenes and prefabs from a fixed commit. New files need a new commit and new links in each of these chapters
 - Art rule so far: matching texture sets from the Khronos samples, no checker. They have hardly any buildings or street furniture, so another source may be needed. Check the license, and that it is not AI-generated
 - Planned later: spot lights and their shadows (80), better sun shadow (81), anti-aliasing (92). Moving one of them forward changes the roadmap
-- Checkpoint begins in Ch 73c and needs a road, a booth, a fence and a barrier too
+- Checkpoint begins in Ch 73f and needs a road, a booth, a fence and a barrier too
 
 ## Answers of the user (2026-12-27)
 1. Both scenes, the street and the test scene. All pictures should be beautiful

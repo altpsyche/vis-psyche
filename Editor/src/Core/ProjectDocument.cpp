@@ -51,6 +51,13 @@ namespace Editor
 		return true;
 	}
 
+	void ProjectDocument::TakeChange()
+	{
+		const std::string before = m_Text;
+		Read();
+		if (m_Text != before) m_History.Add(m_File, before, m_Text);
+	}
+
 	std::string ProjectDocument::Save()
 	{
 		if (!IsChanged()) return "";

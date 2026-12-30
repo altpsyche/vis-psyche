@@ -1,5 +1,6 @@
 // Editor/src/Core/GameBuild.h
 // Chapter 72j: Building the Code — runs CMake and the compiler for the open project, while the editor goes on.
+// Chapter 73c: Export — another folder for another build, and what the engine was built as.
 
 #pragma once
 
@@ -43,6 +44,9 @@ namespace Editor
 	/** A number that is different after somebody has saved, added or deleted a source file. Can run in any thread. */
 	uint64_t GetCodeStamp(const std::filesystem::path& folder);
 
+	/** "Release" for example: how the engine of this editor was built (Chapter 73c). */
+	std::string GetEngineType();
+
 	class GameBuild
 	{
 	public:
@@ -52,8 +56,8 @@ namespace Editor
 		std::function<void(BuildLevel level, const std::string& line)> OnLine;
 		std::function<void()> OnEnd;
 
-		/** @param projectFile Of the open project. @param package See FindPackage() */
-		GameBuild(const std::filesystem::path& projectFile, std::filesystem::path package);
+		/** @param projectFile Of the open project. @param package See FindPackage(). @param folder For the build, seen from the project */
+		GameBuild(const std::filesystem::path& projectFile, std::filesystem::path package, const std::filesystem::path& folder = "build/editor");
 
 		/** Is there something to build? */
 		bool IsPossible() const { return m_IsPossible; }
