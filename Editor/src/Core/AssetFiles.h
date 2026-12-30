@@ -53,7 +53,7 @@ namespace Editor
 	/** In a text of ours: a scene, a prefab, a material, or a step of the history. Everything else stays as it is. */
 	std::string ReplaceNames(const std::string& text, const NewNames& names);
 
-	/** The same for a glTF file. It names its files relative to its own folder, which can change too. */
+	/** The same for a .gltf or .glb file. It names its files relative to its own folder, which can change too. */
 	std::string ReplaceNamesInModel(const std::string& text, const std::string& path, const NewNames& names, bool isMoved);
 
 	/** Can this file name others? */

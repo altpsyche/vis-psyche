@@ -68,7 +68,30 @@ namespace Editor
 		paths.erase(std::unique(paths.begin(), paths.end()), paths.end());
 	}
 
-	static bool IsModel(const std::string& path) { return path.ends_with(".gltf"); }
+	static bool IsModel(const std::string& path) { return path.ends_with(".gltf") || path.ends_with(".glb"); }
+
+	// A .glb file is the text of a .gltf file with its data behind it. It begins with five numbers of 4 bytes:
+	// "glTF", the version, the size of the file, the size of the text, "JSON"
+	constexpr size_t s_TextBegin = 20;
+
+	static bool IsBinary(const std::string& bytes)
+	{
+		return bytes.size() >= s_TextBegin && bytes.starts_with("glTF") && bytes.compare(16, 4, "JSON") == 0;
+	}
+
+	static size_t GetNumber(const std::string& bytes, size_t place)
+	{
+		size_t number = 0;
+		for (size_t i = 4; i-- > 0;) number = number * 256 + static_cast<unsigned char>(bytes[place + i]);  // The last byte counts most
+		return number;
+	}
+
+	static std::string ToBytes(size_t number)
+	{
+		std::string bytes;
+		for (int i = 0; i < 4; i++, number /= 256) bytes += static_cast<char>(number % 256);
+		return bytes;
+	}
 
 	bool HasNames(const std::string& path)
 	{
@@ -87,8 +110,17 @@ namespace Editor
 	static std::vector<std::string> ReadNames(const std::string& path)
 	{
 		if (!HasNames(path)) return {};
+		std::error_code error;
 		std::ifstream stream(Paths::Resolve(path), std::ios::binary);
-		const std::string text{ std::istreambuf_iterator<char>(stream), {} };
+		std::string text(path.ends_with(".glb") ? s_TextBegin : 0, ' ');
+		stream.read(text.data(), static_cast<std::streamsize>(text.size()));
+		if (IsBinary(text))  // Only its text. The data can be large
+		{
+			text.resize(std::min<std::uintmax_t>(GetNumber(text, 12), fs::file_size(Paths::Resolve(path), error)));
+			stream.read(text.data(), static_cast<std::streamsize>(text.size()));
+		}
+		else
+			text.append(std::istreambuf_iterator<char>(stream), {});
 		if (!IsModel(path)) return FindNames(text);
 
 		std::vector<std::string> paths;
@@ -177,6 +209,18 @@ namespace Editor
 
 	std::string ReplaceNamesInModel(const std::string& text, const std::string& path, const NewNames& names, bool isMoved)
 	{
+		if (IsBinary(text))
+		{
+			const size_t size = GetNumber(text, 12);
+			if (size > text.size() - s_TextBegin) return text;  // The file is not complete
+			const std::string old = text.substr(s_TextBegin, size), data = text.substr(s_TextBegin + size);
+			std::string other = ReplaceNamesInModel(old, path, names, isMoved);
+			if (other == old) return text;
+			other.erase(other.find_last_not_of(' ') + 1);  // The filling of the old text
+			while (other.size() % 4 != 0) other += ' ';  // The data has to begin at a multiple of 4
+			return text.substr(0, 8) + ToBytes(s_TextBegin + other.size() + data.size()) + ToBytes(other.size()) + "JSON" + other + data;
+		}
+
 		const std::string before = GetFolder(path), after = isMoved ? GetFolder(GetNewName(path, names)) : before;
 		return Replace(text, FindQuoted(text), [&](const Quoted& quoted)
 		{

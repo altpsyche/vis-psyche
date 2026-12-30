@@ -86,6 +86,30 @@ TEST_CASE("Only whole names in a text change, and the rest stays as it was writt
 		== "{\n\t\"A\":   \"assets/long/name.glb#mesh/2\", \"assets/long/name.glb\": 1.50, \"B\": \"see assets/a.glb\", \"C\": \"a \\\" b\" }");
 }
 
+// The text of a .glb file, and data behind it
+static std::string MakeBinary(std::string text, const std::string& data)
+{
+	while (text.size() % 4 != 0) text += ' ';
+	const auto number = [](size_t value) { return std::string{ static_cast<char>(value % 256), static_cast<char>(value / 256), 0, 0 }; };
+	return "glTF" + number(2) + number(20 + text.size() + data.size()) + number(text.size()) + "JSON" + text + data;
+}
+
+TEST_CASE_FIXTURE(FileChangeFixture, "A .glb file is read and changed like a .gltf file, and keeps its data")
+{
+	const std::string path = "assets/models/box.glb", data = "\"uri\": \"no name\"";
+	const std::string file = MakeBinary(R"({ "images": [ { "uri": "textures/my%20wood.png" } ] })", data);
+	Write(path, file);
+	AssetFiles files;
+	CHECK(files.GetUses(path) == std::vector<std::string>{ "assets/models/textures/my wood.png" });
+	CHECK(ReplaceNamesInModel(file, path, { { path, "assets/box.glb" } }, true) == MakeBinary(R"({ "images": [ { "uri": "models/textures/my%20wood.png" } ] })", data));
+	CHECK(ReplaceNamesInModel(file, path, { { "assets/models", "assets/shapes" } }, true) == file);
+
+	// A file that is not complete does no harm
+	Write(path, file.substr(0, 30));
+	CHECK(files.GetUses(path).empty());
+	CHECK(ReplaceNamesInModel(file.substr(0, 30), path, { { path, "assets/box.glb" } }, true) == file.substr(0, 30));
+}
+
 TEST_CASE_FIXTURE(FileChangeFixture, "A glTF file finds its files again")
 {
 	const std::string path = "assets/models/door.gltf", text = Read(path);
@@ -142,6 +166,15 @@ TEST_CASE_FIXTURE(FileChangeFixture, "A folder moves with everything inside, als
 	CHECK(Read("assets/models/walls/brick.material").find("\"assets/models/walls/brick.png\"") != std::string::npos);
 	CHECK(Read("assets/house.prefab").find("\"assets/models/walls/brick.material\"") != std::string::npos);
 	CHECK(FindMissing(ListProject(), UserSearch().Look(ListProject(), {})) == List{ "assets/models/walls/gone.material" });
+}
+
+TEST_CASE_FIXTURE(FileChangeFixture, "A .glb file finds a texture that has moved")
+{
+	Write("assets/models/box.glb", MakeBinary(R"({ "images": [ { "uri": "textures/my%20wood.png" } ] })", "data"));
+	Write("assets/models/alone.glb", MakeBinary("{}", "data"));
+	REQUIRE(Move({ { "assets/models/textures/my wood.png", "assets/walls/wood.png" } }).empty());
+	CHECK(Read("assets/models/box.glb") == MakeBinary(R"({ "images": [ { "uri": "../walls/wood.png" } ] })", "data"));
+	CHECK(Read("assets/models/alone.glb") == MakeBinary("{}", "data"));
 }
 
 TEST_CASE_FIXTURE(FileChangeFixture, "What is not possible changes nothing")

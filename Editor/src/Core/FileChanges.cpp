@@ -93,12 +93,14 @@ namespace Editor
 			change.Texts.push_back({ user, later, other });
 			if (!std::ofstream(file, std::ios::binary | std::ios::app)) change.Fault = user + " cannot be written";  // Opening it does not change it
 		};
+		AssetFiles files;
 		for (const std::string& path : ListProject().Files)
 		{
-			if (!HasNames(path)) continue;
+			const bool isModel = GetAssetKind(path) == AssetKind::Model;
+			if (!HasNames(path) || (isModel && files.GetUses(path).empty())) continue;  // Most .glb files are large, and name nothing
 			const fs::path file = Paths::Resolve(path);
 			const std::string text = ReadText(file);
-			const std::string other = path.ends_with(".gltf") ? ReplaceNamesInModel(text, path, names, isMove) : ReplaceNames(text, names);
+			const std::string other = isModel ? ReplaceNamesInModel(text, path, names, isMove) : ReplaceNames(text, names);
 			add(path, file, isMove ? Paths::Resolve(GetNewName(path, names)) : file, text, other);
 		}
 		// The first scene of the project, and its icon (Chapter 73)
@@ -109,7 +111,6 @@ namespace Editor
 		// A prefab cannot contain itself. That could happen if B takes the place of A, but contains somebody who contains A
 		if (!isMove)
 		{
-			AssetFiles files;
 			for (const auto& [from, to] : names)
 			{
 				const std::vector<std::string> behind = files.Look(to).Files;

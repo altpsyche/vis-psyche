@@ -111,6 +111,16 @@ TEST_CASE_FIXTURE(FileImportFixture, "A model brings its files along, into a fol
 	Find(plan = Plan({ Downloads + "/chair/chair.gltf" }, "assets/models/chair"), "assets/models/chair/textures/my wood.png");
 }
 
+TEST_CASE_FIXTURE(FileImportFixture, "A .glb file brings its texture along too")
+{
+	const std::string text = R"({"images":[{"uri":"Textures/color map.png"}]}   )";  // 48 letters
+	Write("downloads/box.glb", std::string("glTF\2\0\0\0\x44\0\0\0\x30\0\0\0JSON", 20) + text);
+	Write("downloads/Textures/color map.png", "colors");
+	REQUIRE(Copy(Plan({ Downloads + "/box.glb" })).empty());
+	CHECK(GetFiles() == List{ "assets/models/box/Textures/color map.png", "assets/models/box/box.glb" });
+	CHECK(Read("assets/models/box/box.glb") == Read("downloads/box.glb"));
+}
+
 TEST_CASE_FIXTURE(FileImportFixture, "A file with the same name is replaced, stays, or gets a neighbor")
 {
 	Write("assets/models/chair/textures/my wood.png", "old wood");
